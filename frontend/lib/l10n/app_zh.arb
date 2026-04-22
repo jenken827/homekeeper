@@ -1,0 +1,8 @@
+{
+    "@@locale": "zh",
+
+    "home": "主页",
+    "@home": {
+        "description": "主页标签"
+    }
+}

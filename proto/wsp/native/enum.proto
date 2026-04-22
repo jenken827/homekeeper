@@ -1,0 +1,20 @@
+syntax = "proto3";
+
+package native;
+
+option go_package = "jenken827.com/jenken827/project-name/proto/gen/native";
+
+// RespCode 应用状态码
+enum RespCode {
+  // 根据protobuf规范，枚举值必须从0开始，且建议后缀使用_UNSPECIFIED表示未指定的状态，所以前端在处理时不要用0作为成功的状态码。
+  CODE_UNSPECIFIED = 0;
+  SUCCESS = 1;
+  TOKEN_INVALID = 2;
+  PARAMS_ERROR = 3;
+  NOT_FOUND = 4;
+  ALREADY_EXISTS = 5;
+  PERMISSION_DENIED = 6;
+  INTERNAL_ERROR = 7;
+  DB_ERROR = 8;
+  RATE_LIMIT_EXCEEDED = 9;
+}
