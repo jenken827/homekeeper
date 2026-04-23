@@ -89,7 +89,7 @@ cmd_build() {
     echo "📌 输出: $OUTPUT"
 
     check_command "go"
-    go build -ldflags "-w -s -X jenken827.com/jenken827/fs-server/globals.Version=${VERSION}" -o "$OUTPUT" .
+    go build -ldflags "-w -s -X jenken827.com/jenken827/money-tracker/globals.Version=${VERSION}" -o "$OUTPUT" .
 
     echo "✅ 编译完成！版本: $VERSION"
 }
