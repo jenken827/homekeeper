@@ -1,0 +1,76 @@
+syntax = "proto3";
+
+package native;
+
+import "native/common.proto";
+import "native/enum.proto";
+import "gorm/gorm.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "jenken827.com/jenken827/money-tracker/proto/gen/native";
+
+// AssetAccount 资产账户表
+message AssetAccount {
+  option (gorm.opts).ormable = true;
+
+  optional uint32 id = 1 [(gorm.field).tag = {
+    primary_key: true
+    auto_increment: true
+  }];
+  optional google.protobuf.Timestamp created_at = 2 [(gorm.field).tag = {auto_create_time: true}];
+  optional google.protobuf.Timestamp updated_at = 3 [(gorm.field).tag = {auto_update_time: true}];
+  optional google.protobuf.Timestamp deleted_at = 4 [(gorm.field).tag = {type: "deleted_at"}];
+
+  optional string name = 5;
+  optional AssetAccountType type = 6;
+  optional string icon = 7;
+  optional string color = 8;
+  optional int32 sort_order = 9;
+  optional string user_id = 10;
+  optional bool is_system = 11;
+  optional string note = 12;
+}
+
+// AssetAccountCreateReq 创建资产账户请求
+message AssetAccountCreateReq {
+  optional string name = 1;
+  optional AssetAccountType type = 2;
+  optional string icon = 3;
+  optional string color = 4;
+  optional string note = 5;
+}
+
+// AssetAccountUpdateReq 更新资产账户请求
+message AssetAccountUpdateReq {
+  optional uint32 id = 1;
+  optional string name = 2;
+  optional AssetAccountType type = 3;
+  optional string icon = 4;
+  optional string color = 5;
+  optional string note = 6;
+}
+
+// AssetAccountDeleteReq 删除资产账户请求
+message AssetAccountDeleteReq {
+  optional uint32 id = 1;
+}
+
+// AssetAccountListReq 获取资产账户列表请求
+message AssetAccountListReq {
+  optional AssetAccountType type = 1;
+  optional int32 page = 2;
+  optional int32 page_size = 3;
+}
+
+// AssetAccountListRespData 资产账户列表响应数据
+message AssetAccountListRespData {
+  repeated AssetAccount list = 1;
+  optional int32 total = 2;
+}
+
+service AssetAccountService {
+  rpc AssetAccountCreate(AssetAccountCreateReq) returns (BaseResp);
+  rpc AssetAccountList(AssetAccountListReq) returns (BaseResp);
+  rpc AssetAccountUpdate(AssetAccountUpdateReq) returns (BaseResp);
+  rpc AssetAccountDelete(AssetAccountDeleteReq) returns (BaseResp);
+}

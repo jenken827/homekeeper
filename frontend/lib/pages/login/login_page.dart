@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_skeleton/api/server_repository.dart';
+import 'package:money_tracker/api/server_repository.dart';
 import 'package:get_it/get_it.dart';
 import '../../models/models.dart';
 import '../../router/router.dart';
@@ -66,18 +66,14 @@ class _LoginPageState extends State<LoginPage> {
     await showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text('设置后端api服务器'),
         content: TextField(
           controller: controller,
           decoration: InputDecoration(
             hintText: '请输入api服务器地址',
             prefixIcon: const Icon(Icons.link),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
             ),

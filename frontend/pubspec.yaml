@@ -1,4 +1,4 @@
-name: flutter_skeleton
+name: money_tracker
 description: "A new Flutter project."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
@@ -53,6 +53,7 @@ dependencies:
   protobuf: ^6.0.0
   dio: ^5.9.2
   equatable: ^2.0.8
+  fixnum: ^1.1.1
 
 dev_dependencies:
   flutter_test:

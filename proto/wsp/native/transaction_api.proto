@@ -1,0 +1,182 @@
+syntax = "proto3";
+
+package native;
+
+import "native/common.proto";
+import "native/enum.proto";
+import "native/tag_api.proto";
+import "gorm/gorm.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "jenken827.com/jenken827/money-tracker/proto/gen/native";
+
+// Transaction 交易记录表
+message Transaction {
+  option (gorm.opts).ormable = true;
+
+  optional uint32 id = 1 [(gorm.field).tag = {
+    primary_key: true
+    auto_increment: true
+  }];
+  optional google.protobuf.Timestamp created_at = 2 [(gorm.field).tag = {auto_create_time: true}];
+  optional google.protobuf.Timestamp updated_at = 3 [(gorm.field).tag = {auto_update_time: true}];
+  optional google.protobuf.Timestamp deleted_at = 4 [(gorm.field).tag = {type: "deleted_at"}];
+
+  optional int64 amount = 5;                         // 金额，单位为分
+  optional TransactionType type = 6;                 // 交易类型：支出/收入
+  optional uint32 category_id = 7;                   // 关联分类ID
+  optional uint32 asset_account_id = 8;              // 关联资产账户ID
+  optional string user_id = 9;                       // 所属用户ID
+  optional google.protobuf.Timestamp record_date = 10; // 交易日期
+  optional string note = 11;                         // 备注
+}
+
+// TransactionCreateReq 创建交易请求
+message TransactionCreateReq {
+  optional int64 amount = 1;
+  optional TransactionType type = 2;
+  optional uint32 category_id = 3;
+  optional uint32 asset_account_id = 4;
+  optional string record_date = 5;  // ISO 8601 格式日期字符串
+  optional string note = 6;
+  repeated uint32 tag_ids = 7;
+}
+
+// TransactionUpdateReq 更新交易请求
+message TransactionUpdateReq {
+  optional uint32 id = 1;
+  optional int64 amount = 2;
+  optional TransactionType type = 3;
+  optional uint32 category_id = 4;
+  optional uint32 asset_account_id = 5;
+  optional string record_date = 6;
+  optional string note = 7;
+  repeated uint32 tag_ids = 8;
+}
+
+// TransactionDeleteReq 删除交易请求
+message TransactionDeleteReq {
+  optional uint32 id = 1;
+}
+
+// TransactionGetReq 获取单条交易请求
+message TransactionGetReq {
+  optional uint32 id = 1;
+}
+
+// TransactionListReq 获取交易列表请求
+message TransactionListReq {
+  optional int32 page = 1;
+  optional int32 page_size = 2;
+  optional string start_date = 3;     // ISO 8601
+  optional string end_date = 4;       // ISO 8601
+  optional TransactionType type = 5;
+  optional uint32 category_id = 6;
+  optional uint32 asset_account_id = 7;
+  repeated uint32 tag_ids = 8;
+}
+
+// TransactionItem 交易列表项（含关联标签）
+message TransactionItem {
+  optional uint32 id = 1;
+  optional int64 amount = 2;
+  optional TransactionType type = 3;
+  optional uint32 category_id = 4;
+  optional string category_name = 5;
+  optional uint32 asset_account_id = 6;
+  optional string asset_account_name = 7;
+  optional string record_date = 8;
+  optional string note = 9;
+  repeated Tag tags = 10;
+  optional google.protobuf.Timestamp created_at = 11;
+}
+
+// TransactionListRespData 交易列表响应数据
+message TransactionListRespData {
+  repeated TransactionItem list = 1;
+  optional int32 total = 2;
+}
+
+// TransactionSummaryReq 月度收支汇总请求
+message TransactionSummaryReq {
+  optional int32 year = 1;
+  optional int32 month = 2;
+}
+
+// TransactionSummaryRespData 月度收支汇总响应数据
+message TransactionSummaryRespData {
+  optional int64 total_income = 1;   // 单位：分
+  optional int64 total_expense = 2;  // 单位：分
+  optional int64 balance = 3;        // 单位：分
+}
+
+// TransactionCategoryStatsReq 分类统计请求
+message TransactionCategoryStatsReq {
+  optional int32 year = 1;
+  optional int32 month = 2;
+  optional TransactionType type = 3;
+}
+
+// CategoryStat 分类统计项
+message CategoryStat {
+  optional uint32 category_id = 1;
+  optional string category_name = 2;
+  optional int64 total_amount = 3;   // 单位：分
+  optional float percentage = 4;
+}
+
+// TransactionCategoryStatsRespData 分类统计响应数据
+message TransactionCategoryStatsRespData {
+  repeated CategoryStat list = 1;
+}
+
+// TransactionAssetAccountStatsReq 资产账户统计请求
+message TransactionAssetAccountStatsReq {
+  optional int32 year = 1;
+  optional int32 month = 2;
+}
+
+// AssetAccountStat 资产账户统计项
+message AssetAccountStat {
+  optional uint32 asset_account_id = 1;
+  optional string asset_account_name = 2;
+  optional int64 total_amount = 3;   // 单位：分
+  optional float percentage = 4;
+}
+
+// TransactionAssetAccountStatsRespData 资产账户统计响应数据
+message TransactionAssetAccountStatsRespData {
+  repeated AssetAccountStat list = 1;
+}
+
+// TransactionTagStatsReq 标签统计请求
+message TransactionTagStatsReq {
+  optional int32 year = 1;
+  optional int32 month = 2;
+  optional TransactionType type = 3;
+}
+
+// TagStat 标签统计项
+message TagStat {
+  optional uint32 tag_id = 1;
+  optional string tag_name = 2;
+  optional int64 total_amount = 3;   // 单位：分
+  optional uint32 usage_count = 4;
+}
+
+// TransactionTagStatsRespData 标签统计响应数据
+message TransactionTagStatsRespData {
+  repeated TagStat list = 1;
+}
+
+service TransactionService {
+  rpc TransactionCreate(TransactionCreateReq) returns (BaseResp);
+  rpc TransactionUpdate(TransactionUpdateReq) returns (BaseResp);
+  rpc TransactionDelete(TransactionDeleteReq) returns (BaseResp);
+  rpc TransactionGet(TransactionGetReq) returns (BaseResp);
+  rpc TransactionList(TransactionListReq) returns (BaseResp);
+  rpc TransactionSummary(TransactionSummaryReq) returns (BaseResp);
+  rpc TransactionCategoryStats(TransactionCategoryStatsReq) returns (BaseResp);
+  rpc TransactionAssetAccountStats(TransactionAssetAccountStatsReq) returns (BaseResp);
+  rpc TransactionTagStats(TransactionTagStatsReq) returns (BaseResp);
+}

@@ -2,8 +2,8 @@ package casdoor
 
 import (
 	"github.com/casdoor/casdoor-go-sdk/casdoorsdk"
-	"jenken827.com/jenken827/project-name/internal/config"
-	"jenken827.com/jenken827/project-name/internal/llog"
+	"jenken827.com/jenken827/money-tracker/internal/config"
+	"jenken827.com/jenken827/money-tracker/internal/llog"
 )
 
 // Init 初始化casdoor

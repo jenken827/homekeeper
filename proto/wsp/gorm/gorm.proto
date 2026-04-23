@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package gorm;
 
-option go_package = "jenken827.com/jenken827/project-name/proto/gen/gorm";
+option go_package = "jenken827.com/jenken827/money-tracker/proto/gen/gorm";
 
 import "google/protobuf/descriptor.proto";
 
@@ -134,7 +134,7 @@ message ManyToManyOptions {
     bool preload = 9;
     bool replace = 10;
     bool append = 11;
-    bool clear = 13;
+    bool clear = 12;
 }
 
 

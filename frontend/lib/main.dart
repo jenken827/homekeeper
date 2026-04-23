@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_skeleton/api/server_repository.dart';
-import 'package:flutter_skeleton/hive/hive.dart';
+import 'package:money_tracker/api/server_repository.dart';
+import 'package:money_tracker/hive/hive.dart';
 import 'package:get_it/get_it.dart';
 import 'package:hive_ce_flutter/hive_ce_flutter.dart';
 import 'package:talker_flutter/talker_flutter.dart';
@@ -14,20 +14,21 @@ void main() async {
 
   _initTalkerLogger();
 
-  await Hive.initFlutter('project-name');
+  await Hive.initFlutter('money-tracker');
   Hive.registerAdapters();
 
   final ls = await LocalStorage.instance();
   GetIt.I.registerSingleton<LocalStorage>(ls);
 
+  final sr = ServerRepository();
+  GetIt.I.registerSingleton<ServerRepository>(sr);
+
   // 根据登录状态设置初始路由
   if (ls.isLoggedIn) {
-    approuter.go(HomeRoute().location);
+    approuter.go(const HomeRoute().location);
   } else {
-    approuter.go(LoginRoute().location);
+    approuter.go(const LoginRoute().location);
   }
-
-  final sr = ServerRepository();
 
   runApp(App(serverRepository: sr));
 }

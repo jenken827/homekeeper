@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package native;
 
-option go_package = "jenken827.com/jenken827/project-name/proto/gen/native";
+option go_package = "jenken827.com/jenken827/money-tracker/proto/gen/native";
 
 // RespCode 应用状态码
 enum RespCode {
@@ -17,4 +17,20 @@ enum RespCode {
   INTERNAL_ERROR = 7;
   DB_ERROR = 8;
   RATE_LIMIT_EXCEEDED = 9;
+}
+
+// TransactionType 交易类型
+enum TransactionType {
+  TRANSACTION_TYPE_UNSPECIFIED = 0;
+  EXPENSE = 1; // 支出
+  INCOME = 2; // 收入
+}
+
+// AssetAccountType 资产账户类型
+enum AssetAccountType {
+  ASSET_ACCOUNT_TYPE_UNSPECIFIED = 0;
+  DIGITAL_WALLET = 1; // 数字钱包（微信、支付宝等）
+  BANK_CARD = 2; // 银行卡
+  CASH = 3; // 现金
+  OTHER = 4; // 其他
 }

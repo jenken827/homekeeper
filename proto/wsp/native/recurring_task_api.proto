@@ -1,0 +1,91 @@
+syntax = "proto3";
+
+package native;
+
+import "native/common.proto";
+import "native/enum.proto";
+import "gorm/gorm.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "jenken827.com/jenken827/money-tracker/proto/gen/native";
+
+// RecurringTask 周期性记账任务表
+message RecurringTask {
+  option (gorm.opts).ormable = true;
+
+  optional uint32 id = 1 [(gorm.field).tag = {
+    primary_key: true
+    auto_increment: true
+  }];
+  optional google.protobuf.Timestamp created_at = 2 [(gorm.field).tag = {auto_create_time: true}];
+  optional google.protobuf.Timestamp updated_at = 3 [(gorm.field).tag = {auto_update_time: true}];
+  optional google.protobuf.Timestamp deleted_at = 4 [(gorm.field).tag = {type: "deleted_at"}];
+
+  optional string name = 5;                          // 任务名称，如"余额宝收益"
+  optional int64 amount = 6;                         // 金额（分）
+  optional TransactionType type = 7;                 // 交易类型
+  optional uint32 category_id = 8;                   // 分类ID
+  optional uint32 asset_account_id = 9;              // 资产账户ID
+  optional string user_id = 10;                      // 所属用户
+  optional string note = 11;                         // 备注
+  optional string cron_expr = 12;                    // Cron表达式，如"0 0 * * *"每天
+  optional bool enabled = 13;                        // 是否启用
+  optional google.protobuf.Timestamp last_run_at = 14; // 上次执行时间
+  optional google.protobuf.Timestamp next_run_at = 15; // 下次执行时间
+}
+
+// RecurringTaskCreateReq 创建周期性任务请求
+message RecurringTaskCreateReq {
+  optional string name = 1;
+  optional int64 amount = 2;
+  optional TransactionType type = 3;
+  optional uint32 category_id = 4;
+  optional uint32 asset_account_id = 5;
+  optional string note = 6;
+  optional string cron_expr = 7;  // 如 "daily", "weekly", "monthly"
+}
+
+// RecurringTaskUpdateReq 更新周期性任务请求
+message RecurringTaskUpdateReq {
+  optional uint32 id = 1;
+  optional string name = 2;
+  optional int64 amount = 3;
+  optional TransactionType type = 4;
+  optional uint32 category_id = 5;
+  optional uint32 asset_account_id = 6;
+  optional string note = 7;
+  optional string cron_expr = 8;
+  optional bool enabled = 9;
+}
+
+// RecurringTaskDeleteReq 删除周期性任务请求
+message RecurringTaskDeleteReq {
+  optional uint32 id = 1;
+}
+
+// RecurringTaskListReq 获取周期性任务列表请求
+message RecurringTaskListReq {
+  optional int32 page = 1;
+  optional int32 page_size = 2;
+}
+
+// RecurringTaskListRespData 周期性任务列表响应数据
+message RecurringTaskListRespData {
+  repeated RecurringTask list = 1;
+  optional int32 total = 2;
+}
+
+// RecurringTaskToggleReq 启用/禁用任务请求
+message RecurringTaskToggleReq {
+  optional uint32 id = 1;
+  optional bool enabled = 2;
+}
+
+service RecurringTaskService {
+  rpc RecurringTaskCreate(RecurringTaskCreateReq) returns (BaseResp);
+  rpc RecurringTaskList(RecurringTaskListReq) returns (BaseResp);
+  rpc RecurringTaskUpdate(RecurringTaskUpdateReq) returns (BaseResp);
+  rpc RecurringTaskDelete(RecurringTaskDeleteReq) returns (BaseResp);
+  rpc RecurringTaskToggle(RecurringTaskToggleReq) returns (BaseResp);
+  rpc RecurringTaskRunNow(RecurringTaskDeleteReq) returns (BaseResp);  // 立即执行一次
+}

@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"path"
 
-	"jenken827.com/jenken827/project-name/globals"
-	"jenken827.com/jenken827/project-name/internal/config"
-	"jenken827.com/jenken827/project-name/internal/llog"
-	"jenken827.com/jenken827/project-name/proto/gen/native"
+	"jenken827.com/jenken827/money-tracker/globals"
+	"jenken827.com/jenken827/money-tracker/internal/config"
+	"jenken827.com/jenken827/money-tracker/internal/llog"
+	"jenken827.com/jenken827/money-tracker/proto/gen/native"
 	"github.com/glebarez/sqlite"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
@@ -15,6 +15,84 @@ import (
 )
 
 var db *gorm.DB
+
+// TransactionTag 交易标签关联表
+type TransactionTag struct {
+	TransactionId uint32 `gorm:"primaryKey"`
+	TagId         uint32 `gorm:"primaryKey"`
+}
+
+// TableName 指定表名
+func (TransactionTag) TableName() string {
+	return "transaction_tags"
+}
+
+// initData 初始化系统预设数据
+func initData() error {
+	// 初始化资产账户
+	assetAccounts := []native.AssetAccountORM{
+		{Name: strPtr("微信零钱"), Type: int32Ptr(int32(native.AssetAccountType_DIGITAL_WALLET)), Icon: strPtr("wechat"), Color: strPtr("#07C160"), SortOrder: int32Ptr(1), IsSystem: boolPtr(true), UserId: strPtr("")},
+		{Name: strPtr("支付宝"), Type: int32Ptr(int32(native.AssetAccountType_DIGITAL_WALLET)), Icon: strPtr("alipay"), Color: strPtr("#1677FF"), SortOrder: int32Ptr(2), IsSystem: boolPtr(true), UserId: strPtr("")},
+		{Name: strPtr("现金"), Type: int32Ptr(int32(native.AssetAccountType_CASH)), Icon: strPtr("money"), Color: strPtr("#FF9800"), SortOrder: int32Ptr(3), IsSystem: boolPtr(true), UserId: strPtr("")},
+		{Name: strPtr("其他"), Type: int32Ptr(int32(native.AssetAccountType_OTHER)), Icon: strPtr("more"), Color: strPtr("#9E9E9E"), SortOrder: int32Ptr(4), IsSystem: boolPtr(true), UserId: strPtr("")},
+	}
+	for _, a := range assetAccounts {
+		var count int64
+		db.Model(&native.AssetAccountORM{}).Where("name = ? AND is_system = ?", *a.Name, true).Count(&count)
+		if count == 0 {
+			if err := db.Create(&a).Error; err != nil {
+				return err
+			}
+		}
+	}
+
+	// 初始化支出分类
+	expenseCategories := []native.CategoryORM{
+		{Name: strPtr("餐饮"), Type: int32Ptr(int32(native.TransactionType_EXPENSE)), Icon: strPtr("restaurant"), Color: strPtr("#FF5722"), SortOrder: int32Ptr(1), IsSystem: boolPtr(true), UserId: strPtr("")},
+		{Name: strPtr("交通"), Type: int32Ptr(int32(native.TransactionType_EXPENSE)), Icon: strPtr("directions_car"), Color: strPtr("#2196F3"), SortOrder: int32Ptr(2), IsSystem: boolPtr(true), UserId: strPtr("")},
+		{Name: strPtr("购物"), Type: int32Ptr(int32(native.TransactionType_EXPENSE)), Icon: strPtr("shopping_cart"), Color: strPtr("#E91E63"), SortOrder: int32Ptr(3), IsSystem: boolPtr(true), UserId: strPtr("")},
+		{Name: strPtr("娱乐"), Type: int32Ptr(int32(native.TransactionType_EXPENSE)), Icon: strPtr("movie"), Color: strPtr("#9C27B0"), SortOrder: int32Ptr(4), IsSystem: boolPtr(true), UserId: strPtr("")},
+		{Name: strPtr("医疗"), Type: int32Ptr(int32(native.TransactionType_EXPENSE)), Icon: strPtr("local_hospital"), Color: strPtr("#F44336"), SortOrder: int32Ptr(5), IsSystem: boolPtr(true), UserId: strPtr("")},
+		{Name: strPtr("教育"), Type: int32Ptr(int32(native.TransactionType_EXPENSE)), Icon: strPtr("school"), Color: strPtr("#3F51B5"), SortOrder: int32Ptr(6), IsSystem: boolPtr(true), UserId: strPtr("")},
+		{Name: strPtr("住房"), Type: int32Ptr(int32(native.TransactionType_EXPENSE)), Icon: strPtr("home"), Color: strPtr("#795548"), SortOrder: int32Ptr(7), IsSystem: boolPtr(true), UserId: strPtr("")},
+		{Name: strPtr("通讯"), Type: int32Ptr(int32(native.TransactionType_EXPENSE)), Icon: strPtr("phone"), Color: strPtr("#00BCD4"), SortOrder: int32Ptr(8), IsSystem: boolPtr(true), UserId: strPtr("")},
+		{Name: strPtr("其他"), Type: int32Ptr(int32(native.TransactionType_EXPENSE)), Icon: strPtr("more_horiz"), Color: strPtr("#607D8B"), SortOrder: int32Ptr(9), IsSystem: boolPtr(true), UserId: strPtr("")},
+	}
+	for _, c := range expenseCategories {
+		var count int64
+		db.Model(&native.CategoryORM{}).Where("name = ? AND type = ? AND is_system = ?", *c.Name, *c.Type, true).Count(&count)
+		if count == 0 {
+			if err := db.Create(&c).Error; err != nil {
+				return err
+			}
+		}
+	}
+
+	// 初始化收入分类
+	incomeCategories := []native.CategoryORM{
+		{Name: strPtr("工资"), Type: int32Ptr(int32(native.TransactionType_INCOME)), Icon: strPtr("account_balance_wallet"), Color: strPtr("#4CAF50"), SortOrder: int32Ptr(1), IsSystem: boolPtr(true), UserId: strPtr("")},
+		{Name: strPtr("奖金"), Type: int32Ptr(int32(native.TransactionType_INCOME)), Icon: strPtr("card_giftcard"), Color: strPtr("#FF9800"), SortOrder: int32Ptr(2), IsSystem: boolPtr(true), UserId: strPtr("")},
+		{Name: strPtr("投资"), Type: int32Ptr(int32(native.TransactionType_INCOME)), Icon: strPtr("trending_up"), Color: strPtr("#673AB7"), SortOrder: int32Ptr(3), IsSystem: boolPtr(true), UserId: strPtr("")},
+		{Name: strPtr("兼职"), Type: int32Ptr(int32(native.TransactionType_INCOME)), Icon: strPtr("work"), Color: strPtr("#009688"), SortOrder: int32Ptr(4), IsSystem: boolPtr(true), UserId: strPtr("")},
+		{Name: strPtr("红包"), Type: int32Ptr(int32(native.TransactionType_INCOME)), Icon: strPtr("redeem"), Color: strPtr("#E91E63"), SortOrder: int32Ptr(5), IsSystem: boolPtr(true), UserId: strPtr("")},
+		{Name: strPtr("其他"), Type: int32Ptr(int32(native.TransactionType_INCOME)), Icon: strPtr("more_horiz"), Color: strPtr("#607D8B"), SortOrder: int32Ptr(6), IsSystem: boolPtr(true), UserId: strPtr("")},
+	}
+	for _, c := range incomeCategories {
+		var count int64
+		db.Model(&native.CategoryORM{}).Where("name = ? AND type = ? AND is_system = ?", *c.Name, *c.Type, true).Count(&count)
+		if count == 0 {
+			if err := db.Create(&c).Error; err != nil {
+				return err
+			}
+		}
+	}
+
+	return nil
+}
+
+func strPtr(s string) *string { return &s }
+func int32Ptr(i int32) *int32 { return &i }
+func boolPtr(b bool) *bool    { return &b }
 
 // Init 初始化数据库
 func Init() {
@@ -68,9 +146,9 @@ func Init() {
 		panic(fmt.Sprintf("failed to migrate database:%s", err.Error()))
 
 	}
-	// if err := initData(); err != nil {
-	// 	panic(fmt.Sprintf("failed to init data:%s", err.Error()))
-	// }
+	if err := initData(); err != nil {
+		panic(fmt.Sprintf("failed to init data:%s", err.Error()))
+	}
 	llog.L().Info("db init success")
 
 }
@@ -83,7 +161,11 @@ func GetDB() *gorm.DB {
 // 迁移数据库
 func autoMigrate() error {
 	return db.AutoMigrate(
-		//TODO: 迁移数据表
-		&native.DemoORM{},
+		&native.AssetAccountORM{},
+		&native.CategoryORM{},
+		&native.TagORM{},
+		&native.TransactionORM{},
+		&native.RecurringTaskORM{},
+		&TransactionTag{},
 	)
 }

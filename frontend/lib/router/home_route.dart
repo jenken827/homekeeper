@@ -4,10 +4,7 @@ import '../pages/pages.dart';
 
 part 'home_route.g.dart';
 
-@TypedGoRoute<HomeRoute>(
-  path: '/home',
-  routes: [TypedGoRoute<HomeChildRoute>(path: 'child')],
-)
+@TypedGoRoute<HomeRoute>(path: '/home')
 @immutable
 class HomeRoute extends GoRouteData with $HomeRoute {
   const HomeRoute();
@@ -15,15 +12,5 @@ class HomeRoute extends GoRouteData with $HomeRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) {
     return const HomePage();
-  }
-}
-
-@immutable
-class HomeChildRoute extends GoRouteData with $HomeChildRoute {
-  const HomeChildRoute();
-
-  @override
-  Widget build(BuildContext context, GoRouterState state) {
-    return const HomeChildPage();
   }
 }

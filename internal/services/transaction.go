@@ -1,0 +1,322 @@
+package services
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"jenken827.com/jenken827/money-tracker/internal/db"
+	"jenken827.com/jenken827/money-tracker/internal/models"
+	"jenken827.com/jenken827/money-tracker/proto/gen/native"
+	"google.golang.org/protobuf/types/known/timestamppb"
+	"gorm.io/gorm"
+)
+
+func TransactionCreate(ctx context.Context, userId string, req *native.TransactionCreateReq) (uint32, *models.Err) {
+	if req.Amount == nil || req.GetAmount() <= 0 {
+		return 0, &models.Err{E: errors.New("amount is required and must be positive"), C: native.RespCode_PARAMS_ERROR}
+	}
+	if req.Type == nil || *req.Type == native.TransactionType_TRANSACTION_TYPE_UNSPECIFIED {
+		return 0, &models.Err{E: errors.New("type is required"), C: native.RespCode_PARAMS_ERROR}
+	}
+	if req.CategoryId == nil || *req.CategoryId == 0 {
+		return 0, &models.Err{E: errors.New("category_id is required"), C: native.RespCode_PARAMS_ERROR}
+	}
+	if req.AssetAccountId == nil || *req.AssetAccountId == 0 {
+		return 0, &models.Err{E: errors.New("asset_account_id is required"), C: native.RespCode_PARAMS_ERROR}
+	}
+
+	// 验证分类存在
+	_, err := db.CategoryGetById(req.GetCategoryId(), userId)
+	if err != nil {
+		return 0, &models.Err{E: errors.New("category not found"), C: native.RespCode_NOT_FOUND}
+	}
+
+	// 验证账户存在
+	_, err = db.AssetAccountGetById(req.GetAssetAccountId(), userId)
+	if err != nil {
+		return 0, &models.Err{E: errors.New("asset account not found"), C: native.RespCode_NOT_FOUND}
+	}
+
+	recordDate := time.Now()
+	if req.RecordDate != nil && req.GetRecordDate() != "" {
+		parsed, err := time.Parse(time.RFC3339, req.GetRecordDate())
+		if err == nil {
+			recordDate = parsed
+		}
+	}
+
+	orm := &native.TransactionORM{
+		Amount:         req.Amount,
+		Type:           (*int32)(req.Type),
+		CategoryId:     req.CategoryId,
+		AssetAccountId: req.AssetAccountId,
+		UserId:         &userId,
+		RecordDate:     &recordDate,
+		Note:           req.Note,
+	}
+
+	var tagIds []uint32
+	if req.TagIds != nil {
+		tagIds = req.TagIds
+	}
+
+	if err := db.TransactionCreate(orm, tagIds); err != nil {
+		return 0, &models.Err{E: err, C: native.RespCode_DB_ERROR}
+	}
+	return *orm.Id, nil
+}
+
+func TransactionUpdate(ctx context.Context, userId string, req *native.TransactionUpdateReq) *models.Err {
+	if req.Id == nil || *req.Id == 0 {
+		return &models.Err{E: errors.New("id is required"), C: native.RespCode_PARAMS_ERROR}
+	}
+
+	existing, err := db.TransactionGetById(req.GetId(), userId)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return &models.Err{E: errors.New("transaction not found"), C: native.RespCode_NOT_FOUND}
+		}
+		return &models.Err{E: err, C: native.RespCode_DB_ERROR}
+	}
+
+	if req.CategoryId != nil && *req.CategoryId > 0 {
+		_, err := db.CategoryGetById(req.GetCategoryId(), userId)
+		if err != nil {
+			return &models.Err{E: errors.New("category not found"), C: native.RespCode_NOT_FOUND}
+		}
+	}
+	if req.AssetAccountId != nil && *req.AssetAccountId > 0 {
+		_, err := db.AssetAccountGetById(req.GetAssetAccountId(), userId)
+		if err != nil {
+			return &models.Err{E: errors.New("asset account not found"), C: native.RespCode_NOT_FOUND}
+		}
+	}
+
+	orm := &native.TransactionORM{
+		Id: existing.Id,
+	}
+	if req.Amount != nil {
+		orm.Amount = req.Amount
+	}
+	if req.Type != nil {
+		orm.Type = (*int32)(req.Type)
+	}
+	if req.CategoryId != nil {
+		orm.CategoryId = req.CategoryId
+	}
+	if req.AssetAccountId != nil {
+		orm.AssetAccountId = req.AssetAccountId
+	}
+	if req.RecordDate != nil && req.GetRecordDate() != "" {
+		parsed, err := time.Parse(time.RFC3339, req.GetRecordDate())
+		if err == nil {
+			orm.RecordDate = &parsed
+		}
+	}
+	if req.Note != nil {
+		orm.Note = req.Note
+	}
+
+	var tagIds []uint32
+	if req.TagIds != nil {
+		tagIds = req.TagIds
+	}
+
+	if err := db.TransactionUpdate(orm, tagIds); err != nil {
+		return &models.Err{E: err, C: native.RespCode_DB_ERROR}
+	}
+	return nil
+}
+
+func TransactionDelete(ctx context.Context, userId string, req *native.TransactionDeleteReq) *models.Err {
+	if req.Id == nil || *req.Id == 0 {
+		return &models.Err{E: errors.New("id is required"), C: native.RespCode_PARAMS_ERROR}
+	}
+
+	_, err := db.TransactionGetById(req.GetId(), userId)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return &models.Err{E: errors.New("transaction not found"), C: native.RespCode_NOT_FOUND}
+		}
+		return &models.Err{E: err, C: native.RespCode_DB_ERROR}
+	}
+
+	if err := db.TransactionDelete(req.GetId(), userId); err != nil {
+		return &models.Err{E: err, C: native.RespCode_DB_ERROR}
+	}
+	return nil
+}
+
+func TransactionGet(ctx context.Context, userId string, req *native.TransactionGetReq) (*native.TransactionItem, *models.Err) {
+	if req.Id == nil || *req.Id == 0 {
+		return nil, &models.Err{E: errors.New("id is required"), C: native.RespCode_PARAMS_ERROR}
+	}
+
+	orm, err := db.TransactionGetById(req.GetId(), userId)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, &models.Err{E: errors.New("transaction not found"), C: native.RespCode_NOT_FOUND}
+		}
+		return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
+	}
+
+	item, err := buildTransactionItem(ctx, orm)
+	if err != nil {
+		return nil, &models.Err{E: err, C: native.RespCode_INTERNAL_ERROR}
+	}
+	return item, nil
+}
+
+func TransactionList(ctx context.Context, userId string, req *native.TransactionListReq) ([]*native.TransactionItem, int64, *models.Err) {
+	page := 1
+	pageSize := 20
+	if req.Page != nil && req.PageSize != nil {
+		page = int(req.GetPage())
+		pageSize = int(req.GetPageSize())
+	}
+	if page <= 0 {
+		page = 1
+	}
+	if pageSize <= 0 || pageSize > 100 {
+		pageSize = 20
+	}
+
+	var startDate, endDate *time.Time
+	if req.StartDate != nil && req.GetStartDate() != "" {
+		parsed, err := time.Parse(time.RFC3339, req.GetStartDate())
+		if err == nil {
+			startDate = &parsed
+		}
+	}
+	if req.EndDate != nil && req.GetEndDate() != "" {
+		parsed, err := time.Parse(time.RFC3339, req.GetEndDate())
+		if err == nil {
+			endDate = &parsed
+		}
+	}
+
+	list, total, err := db.TransactionList(userId, startDate, endDate, req.Type, req.CategoryId, req.AssetAccountId, req.TagIds, page, pageSize)
+	if err != nil {
+		return nil, 0, &models.Err{E: err, C: native.RespCode_DB_ERROR}
+	}
+
+	result := make([]*native.TransactionItem, len(list))
+	for i, item := range list {
+		itemPb, err := buildTransactionItem(ctx, item)
+		if err != nil {
+			return nil, 0, &models.Err{E: err, C: native.RespCode_INTERNAL_ERROR}
+		}
+		result[i] = itemPb
+	}
+	return result, total, nil
+}
+
+func TransactionSummary(ctx context.Context, userId string, req *native.TransactionSummaryReq) (*native.TransactionSummaryRespData, *models.Err) {
+	if req.Year == nil {
+		return nil, &models.Err{E: errors.New("year is required"), C: native.RespCode_PARAMS_ERROR}
+	}
+
+	income, expense, err := db.TransactionSummary(userId, int(req.GetYear()), int(req.GetMonth()))
+	if err != nil {
+		return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
+	}
+
+	return &native.TransactionSummaryRespData{
+		TotalIncome:  &income,
+		TotalExpense: &expense,
+		Balance:      func() *int64 { b := income - expense; return &b }(),
+	}, nil
+}
+
+func TransactionCategoryStats(ctx context.Context, userId string, req *native.TransactionCategoryStatsReq) ([]*native.CategoryStat, *models.Err) {
+	if req.Year == nil {
+		return nil, &models.Err{E: errors.New("year is required"), C: native.RespCode_PARAMS_ERROR}
+	}
+	if req.Type == nil || *req.Type == native.TransactionType_TRANSACTION_TYPE_UNSPECIFIED {
+		return nil, &models.Err{E: errors.New("type is required"), C: native.RespCode_PARAMS_ERROR}
+	}
+
+	stats, err := db.TransactionCategoryStats(userId, int(req.GetYear()), int(req.GetMonth()), req.GetType())
+	if err != nil {
+		return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
+	}
+	return stats, nil
+}
+
+func TransactionAssetAccountStats(ctx context.Context, userId string, req *native.TransactionAssetAccountStatsReq) ([]*native.AssetAccountStat, *models.Err) {
+	if req.Year == nil {
+		return nil, &models.Err{E: errors.New("year is required"), C: native.RespCode_PARAMS_ERROR}
+	}
+
+	stats, err := db.TransactionAssetAccountStats(userId, int(req.GetYear()), int(req.GetMonth()))
+	if err != nil {
+		return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
+	}
+	return stats, nil
+}
+
+func TransactionTagStats(ctx context.Context, userId string, req *native.TransactionTagStatsReq) ([]*native.TagStat, *models.Err) {
+	if req.Year == nil || req.Month == nil {
+		return nil, &models.Err{E: errors.New("year and month are required"), C: native.RespCode_PARAMS_ERROR}
+	}
+
+	stats, err := db.TransactionTagStats(userId, int(req.GetYear()), int(req.GetMonth()), req.Type)
+	if err != nil {
+		return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
+	}
+	return stats, nil
+}
+
+// buildTransactionItem 构建交易列表项（含关联信息）
+func buildTransactionItem(ctx context.Context, t *native.TransactionORM) (*native.TransactionItem, error) {
+	item := &native.TransactionItem{
+		Id:             t.Id,
+		Amount:         t.Amount,
+		Type:           (*native.TransactionType)(t.Type),
+		CategoryId:     t.CategoryId,
+		AssetAccountId: t.AssetAccountId,
+		RecordDate:     func() *string { s := t.RecordDate.Format(time.RFC3339); return &s }(),
+		Note:           t.Note,
+	}
+	if t.CreatedAt != nil {
+		item.CreatedAt = timestamppb.New(*t.CreatedAt)
+	}
+
+	userId := ""
+	if t.UserId != nil {
+		userId = *t.UserId
+	}
+
+	// 获取分类名称
+	if t.CategoryId != nil && *t.CategoryId > 0 {
+		cat, err := db.CategoryGetById(*t.CategoryId, userId)
+		if err == nil && cat.Name != nil {
+			item.CategoryName = cat.Name
+		}
+	}
+
+	// 获取账户名称
+	if t.AssetAccountId != nil && *t.AssetAccountId > 0 {
+		acc, err := db.AssetAccountGetById(*t.AssetAccountId, userId)
+		if err == nil && acc.Name != nil {
+			item.AssetAccountName = acc.Name
+		}
+	}
+
+	// 获取标签
+	tagIds, err := db.GetTransactionTagIds(*t.Id)
+	if err == nil && len(tagIds) > 0 {
+		tags := make([]*native.Tag, 0, len(tagIds))
+		for _, tagId := range tagIds {
+			tag, err := db.TagGetById(tagId, userId)
+			if err == nil {
+				pb, _ := tag.ToPB(ctx)
+				tags = append(tags, &pb)
+			}
+		}
+		item.Tags = tags
+	}
+
+	return item, nil
+}

@@ -1,180 +1,263 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_skeleton/api/server_repository.dart';
-import 'package:flutter_skeleton/blocs/blocs.dart';
-import 'package:get_it/get_it.dart';
+import 'package:money_tracker/api/server_repository.dart';
+import 'package:money_tracker/blocs/home_cubit.dart';
+import 'package:fixnum/fixnum.dart';
+import 'package:money_tracker/proto/native/transaction_api.pb.dart';
+import 'package:money_tracker/router/router.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
-import '../../models/casdoor.dart';
-import '../../router/router.dart';
-import '../../services/casdoor_webview_login.dart';
-import '../../services/desktop_oauth_service.dart';
-import '../../services/local_storage.dart';
-import '../../utils/utils.dart';
-
-class HomePage extends StatefulWidget {
+class HomePage extends StatelessWidget {
   const HomePage({super.key});
-
-  @override
-  State<HomePage> createState() => _HomePageState();
-}
-
-class _HomePageState extends State<HomePage> {
-  User? _user;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadUser();
-  }
-
-  void _loadUser() {
-    final ls = GetIt.I<LocalStorage>();
-    setState(() {
-      _user = ls.user;
-    });
-  }
-
-  void _showAddDialog(BuildContext blocContext) {
-    final nameController = TextEditingController();
-    final emailController = TextEditingController();
-    final formKey = GlobalKey<FormState>();
-
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
-        title: const Text('添加 Demo'),
-        content: Form(
-          key: formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextFormField(
-                controller: nameController,
-                decoration: InputDecoration(
-                  labelText: '用户名',
-                  prefixIcon: const Icon(Icons.person_outline),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                validator: (v) =>
-                    v == null || v.trim().isEmpty ? '请输入用户名' : null,
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: emailController,
-                decoration: InputDecoration(
-                  labelText: 'Email',
-                  prefixIcon: const Icon(Icons.email_outlined),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                keyboardType: TextInputType.emailAddress,
-                validator: (v) =>
-                    v == null || v.trim().isEmpty ? '请输入 Email' : null,
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (formKey.currentState!.validate()) {
-                blocContext.read<DemoBloc>().add(
-                      DemoAddEvent(
-                        nameController.text.trim(),
-                        emailController.text.trim(),
-                      ),
-                    );
-                Navigator.pop(ctx);
-              }
-            },
-            child: const Text('提交'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _handleLogin() async {
-    try {
-      User? user;
-
-      if (isDesktop()) {
-        final oauthService = DesktopOAuthService();
-        user = await oauthService.login();
-        oauthService.dispose();
-      } else if (isMobile()) {
-        user = await showCasdoorWebViewLogin(context);
-      }
-
-      if (user != null && mounted) {
-        _loadUser();
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Login success: ${user.name}')));
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Login error: $e')));
-      }
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (ctx) => DemoBloc(context.read<ServerRepository>()),
-      child: Builder(
-        builder: (context) => Scaffold(
-          appBar: AppBar(title: const Text('Home Page')),
-          body: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
+      create: (_) => HomeCubit(context.read<ServerRepository>())..load(),
+      child: const _HomeView(),
+    );
+  }
+}
+
+class _HomeView extends StatelessWidget {
+  const _HomeView();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Money Tracker')),
+      body: BlocBuilder<HomeCubit, HomeState>(
+        builder: (context, state) {
+          if (state.isLoading) {
+            return const Center(child: CircularProgressIndicator());
+          }
+
+          final summary = state.summary;
+          final transactions = state.transactions;
+
+          return RefreshIndicator(
+            onRefresh: () => context.read<HomeCubit>().load(),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 80),
               children: [
-                Text('Welcome to the Home Page!'),
-                const SizedBox(height: 20),
-                FilledButton(
-                  onPressed: () => _showAddDialog(context),
-                  child: const Text('Demo Add'),
+                _SummaryCard(
+                  income: (summary?.totalIncome ?? Int64(0)).toInt(),
+                  expense: (summary?.totalExpense ?? Int64(0)).toInt(),
                 ),
-                const SizedBox(height: 20),
-                if (_user != null) ...[
-                  Text('Logged in as: ${_user!.name}'),
-                  const SizedBox(height: 20),
-                ],
-                FilledButton(
-                  onPressed: _handleLogin,
-                  child: Text(_user != null ? 'Re-login' : 'Login'),
+                const SizedBox(height: 16),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      '最近交易',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () => context.go(TransactionsRoute().location),
+                      child: const Text('查看全部'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                if (transactions.isEmpty)
+                  const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(32),
+                      child: Text(
+                        '暂无交易记录',
+                        style: TextStyle(color: Colors.grey),
+                      ),
+                    ),
+                  )
+                else
+                  ...transactions.map(
+                    (t) => _TransactionItemTile(transaction: t),
+                  ),
+              ],
+            ),
+          );
+        },
+      ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: () async {
+          await context.push(TransactionAddRoute().location);
+          if (context.mounted) {
+            context.read<HomeCubit>().load();
+          }
+        },
+        child: const Icon(Icons.add),
+      ),
+      bottomNavigationBar: const _BottomNav(currentIndex: 0),
+    );
+  }
+}
+
+class _SummaryCard extends StatelessWidget {
+  final int income;
+  final int expense;
+
+  const _SummaryCard({required this.income, required this.expense});
+
+  String _fmt(int amount) {
+    final v = amount / 100;
+    return v >= 0 ? '+${v.toStringAsFixed(2)}' : v.toStringAsFixed(2);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final balance = income - expense;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          children: [
+            Text(
+              '本月结余',
+              style: TextStyle(fontSize: 14, color: Colors.grey[600]),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '¥${(balance / 100).toStringAsFixed(2)}',
+              style: TextStyle(
+                fontSize: 32,
+                fontWeight: FontWeight.bold,
+                color: balance >= 0 ? Colors.green : Colors.red,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: [
+                _SummaryItem(
+                  label: '收入',
+                  value: _fmt(income),
+                  color: Colors.green,
+                ),
+                _SummaryItem(
+                  label: '支出',
+                  value: _fmt(expense),
+                  color: Colors.red,
                 ),
               ],
             ),
-          ),
+          ],
         ),
       ),
+    );
+  }
+}
+
+class _SummaryItem extends StatelessWidget {
+  final String label;
+  final String value;
+  final Color color;
+
+  const _SummaryItem({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Text(label, style: TextStyle(fontSize: 12, color: Colors.grey[600])),
+        const SizedBox(height: 4),
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+            color: color,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _TransactionItemTile extends StatelessWidget {
+  final TransactionItem transaction;
+
+  const _TransactionItemTile({required this.transaction});
+
+  @override
+  Widget build(BuildContext context) {
+    final amount = (transaction.amount.toInt() / 100);
+    final isExpense = transaction.type.value == 1;
+    final dateStr = DateFormat(
+      'MM-dd',
+    ).format(DateTime.parse(transaction.recordDate));
+
+    return ListTile(
+      leading: CircleAvatar(
+        backgroundColor: Colors.grey[200],
+        child: Icon(
+          isExpense ? Icons.arrow_downward : Icons.arrow_upward,
+          color: isExpense ? Colors.red : Colors.green,
+        ),
+      ),
+      title: Text(
+        transaction.categoryName.isNotEmpty ? transaction.categoryName : '未分类',
+      ),
+      subtitle: Text('${transaction.assetAccountName} ${transaction.note}'),
+      trailing: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Text(
+            '${isExpense ? '-' : '+'}¥${amount.toStringAsFixed(2)}',
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              color: isExpense ? Colors.red : Colors.green,
+            ),
+          ),
+          Text(
+            dateStr,
+            style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+          ),
+        ],
+      ),
+      onTap: () => context.push(
+        TransactionEditRoute(id: transaction.id.toInt()).location,
+      ),
+    );
+  }
+}
+
+class _BottomNav extends StatelessWidget {
+  final int currentIndex;
+
+  const _BottomNav({required this.currentIndex});
+
+  @override
+  Widget build(BuildContext context) {
+    return BottomNavigationBar(
+      currentIndex: currentIndex,
+      type: BottomNavigationBarType.fixed,
+      onTap: (index) {
+        switch (index) {
+          case 0:
+            context.go(HomeRoute().location);
+          case 1:
+            context.go(TransactionsRoute().location);
+          case 2:
+            context.go(StatsRoute().location);
+          case 3:
+            context.go(SettingsRoute().location);
+        }
+      },
+      items: const [
+        BottomNavigationBarItem(icon: Icon(Icons.home), label: '首页'),
+        BottomNavigationBarItem(icon: Icon(Icons.receipt_long), label: '流水'),
+        BottomNavigationBarItem(icon: Icon(Icons.pie_chart), label: '统计'),
+        BottomNavigationBarItem(icon: Icon(Icons.settings), label: '设置'),
+      ],
     );
   }
 }

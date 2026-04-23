@@ -5,8 +5,9 @@ import (
 
 	"os"
 
-	"jenken827.com/jenken827/project-name/globals"
-	"jenken827.com/jenken827/project-name/internal/models"
+	"jenken827.com/jenken827/money-tracker/globals"
+	"jenken827.com/jenken827/money-tracker/internal/models"
+	"github.com/go-viper/mapstructure/v2"
 	"github.com/spf13/viper"
 )
 
@@ -16,7 +17,9 @@ var cfg *models.Config
 func Init() {
 	initViper()
 	cfg = defaultConfig()
-	if err := viper.Unmarshal(cfg); err != nil {
+	if err := viper.Unmarshal(cfg, func(dc *mapstructure.DecoderConfig) {
+		dc.TagName = "yaml"
+	}); err != nil {
 		panic(fmt.Errorf("fatal error config file: %v", err))
 	}
 
@@ -39,7 +42,7 @@ func initViper() {
 }
 
 func checkConfigFile() {
-	fmt.Printf("config path: %s", globals.ConfigPath)
+	fmt.Printf("config path: %s\n", globals.ConfigPath)
 	stat, err := os.Stat(globals.ConfigPath)
 	if err != nil {
 		panic(fmt.Errorf("parse config file: %v err: %v", globals.ConfigPath, err))

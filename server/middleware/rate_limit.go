@@ -9,9 +9,9 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	"jenken827.com/jenken827/project-name/internal/models"
-	"jenken827.com/jenken827/project-name/proto/gen/native"
-	"jenken827.com/jenken827/project-name/server/response"
+	"jenken827.com/jenken827/money-tracker/internal/models"
+	"jenken827.com/jenken827/money-tracker/proto/gen/native"
+	"jenken827.com/jenken827/money-tracker/server/response"
 )
 
 // RateLimiter defines the interface for rate limiting

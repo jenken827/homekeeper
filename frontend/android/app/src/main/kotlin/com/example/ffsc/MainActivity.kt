@@ -1,4 +1,4 @@
-package com.example.flutter_skeleton
+package com.example.money_tracker
 
 import io.flutter.embedding.android.FlutterActivity
 

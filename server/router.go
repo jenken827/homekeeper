@@ -6,9 +6,9 @@ import (
 	"connectrpc.com/connect"
 	"connectrpc.com/validate"
 	"connectrpc.com/vanguard"
-	"jenken827.com/jenken827/project-name/api"
-	"jenken827.com/jenken827/project-name/proto/gen/native/nativeconnect"
-	"jenken827.com/jenken827/project-name/server/middleware"
+	"jenken827.com/jenken827/money-tracker/api"
+	"jenken827.com/jenken827/money-tracker/proto/gen/native/nativeconnect"
+	"jenken827.com/jenken827/money-tracker/server/middleware"
 )
 
 var vanguardServices []*vanguard.Service = make([]*vanguard.Service, 0)
@@ -16,6 +16,11 @@ var vanguardServices []*vanguard.Service = make([]*vanguard.Service, 0)
 func route(mux *http.ServeMux) {
 
 	demoRoute(mux)
+	assetAccountRoute(mux)
+	categoryRoute(mux)
+	tagRoute(mux)
+	transactionRoute(mux)
+	recurringTaskRoute(mux)
 
 	// Then create transcoder with all registered services
 	transcoder, err := vanguard.NewTranscoder(vanguardServices)
@@ -26,19 +31,65 @@ func route(mux *http.ServeMux) {
 	mux.Handle("/", transcoder)
 }
 
+func newInterceptors() connect.Option {
+	return connect.WithInterceptors(
+		middleware.GInterceptor(),
+		middleware.RateLimitInterceptor(),
+		validate.NewInterceptor(),
+		middleware.AuthInterceptor(),
+	)
+}
+
 // DemoRoute demo服务路由
 func demoRoute(mux *http.ServeMux) {
 	nav := &api.DemoServer{}
-	path, handler := nativeconnect.NewDemoServiceHandler(
-		nav,
-		// Validation via Protovalidate is almost always recommended
-		connect.WithInterceptors(middleware.GInterceptor(), middleware.RateLimitInterceptor(), validate.NewInterceptor(), middleware.AuthInterceptor()),
-	)
-
-	// 1. 注册 Connect RPC handler
+	path, handler := nativeconnect.NewDemoServiceHandler(nav, newInterceptors())
 	mux.Handle(path, handler)
+	service := vanguard.NewService(path, handler)
+	vanguardServices = append(vanguardServices, service)
+}
 
-	// 2. 创建 Vanguard Service 用于 RESTful 支持
+// AssetAccountRoute 资产账户服务路由
+func assetAccountRoute(mux *http.ServeMux) {
+	s := &api.AssetAccountServer{}
+	path, handler := nativeconnect.NewAssetAccountServiceHandler(s, newInterceptors())
+	mux.Handle(path, handler)
+	service := vanguard.NewService(path, handler)
+	vanguardServices = append(vanguardServices, service)
+}
+
+// CategoryRoute 分类服务路由
+func categoryRoute(mux *http.ServeMux) {
+	s := &api.CategoryServer{}
+	path, handler := nativeconnect.NewCategoryServiceHandler(s, newInterceptors())
+	mux.Handle(path, handler)
+	service := vanguard.NewService(path, handler)
+	vanguardServices = append(vanguardServices, service)
+}
+
+// TagRoute 标签服务路由
+func tagRoute(mux *http.ServeMux) {
+	s := &api.TagServer{}
+	path, handler := nativeconnect.NewTagServiceHandler(s, newInterceptors())
+	mux.Handle(path, handler)
+	service := vanguard.NewService(path, handler)
+	vanguardServices = append(vanguardServices, service)
+}
+
+// TransactionRoute 交易服务路由
+func transactionRoute(mux *http.ServeMux) {
+	s := &api.TransactionServer{}
+	path, handler := nativeconnect.NewTransactionServiceHandler(s, newInterceptors())
+	mux.Handle(path, handler)
+	service := vanguard.NewService(path, handler)
+	vanguardServices = append(vanguardServices, service)
+}
+
+// RecurringTaskRoute 周期性任务服务路由
+func recurringTaskRoute(mux *http.ServeMux) {
+	s := &api.RecurringTaskServer{}
+	path, handler := nativeconnect.NewRecurringTaskServiceHandler(s, newInterceptors())
+	mux.Handle(path, handler)
 	service := vanguard.NewService(path, handler)
 	vanguardServices = append(vanguardServices, service)
 }

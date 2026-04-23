@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"net/http"
 
-	"jenken827.com/jenken827/project-name/internal/config"
+	"jenken827.com/jenken827/money-tracker/internal/config"
 	"github.com/rs/cors"
 )
 

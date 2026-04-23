@@ -1,0 +1,334 @@
+package db
+
+import (
+	"time"
+
+	"jenken827.com/jenken827/money-tracker/proto/gen/native"
+	"gorm.io/gorm"
+)
+
+// TransactionCreate 创建交易记录
+func TransactionCreate(t *native.TransactionORM, tagIds []uint32) error {
+	return db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(t).Error; err != nil {
+			return err
+		}
+		if len(tagIds) > 0 {
+			for _, tagId := range tagIds {
+				if err := tx.Create(&TransactionTag{TransactionId: *t.Id, TagId: tagId}).Error; err != nil {
+					return err
+				}
+			}
+			if err := tx.Model(&native.TagORM{}).Where("id IN ?", tagIds).UpdateColumn("usage_count", gorm.Expr("usage_count + 1")).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// TransactionGetById 根据ID获取交易记录
+func TransactionGetById(id uint32, userId string) (*native.TransactionORM, error) {
+	var t native.TransactionORM
+	if err := db.Where("id = ? AND user_id = ?", id, userId).First(&t).Error; err != nil {
+		return nil, err
+	}
+	return &t, nil
+}
+
+// TransactionList 获取交易列表
+func TransactionList(userId string, startDate, endDate *time.Time, transactionType *native.TransactionType, categoryId, assetAccountId *uint32, tagIds []uint32, page, pageSize int) ([]*native.TransactionORM, int64, error) {
+	var list []*native.TransactionORM
+	var total int64
+
+	query := db.Model(&native.TransactionORM{}).Where("user_id = ?", userId)
+
+	if startDate != nil {
+		query = query.Where("record_date >= ?", *startDate)
+	}
+	if endDate != nil {
+		query = query.Where("record_date <= ?", *endDate)
+	}
+	if transactionType != nil && *transactionType != native.TransactionType_TRANSACTION_TYPE_UNSPECIFIED {
+		query = query.Where("type = ?", *transactionType)
+	}
+	if categoryId != nil && *categoryId > 0 {
+		query = query.Where("category_id = ?", *categoryId)
+	}
+	if assetAccountId != nil && *assetAccountId > 0 {
+		query = query.Where("asset_account_id = ?", *assetAccountId)
+	}
+	if len(tagIds) > 0 {
+		query = query.Where("id IN (SELECT transaction_id FROM transaction_tags WHERE tag_id IN ?)", tagIds)
+	}
+
+	if err := query.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+
+	offset := (page - 1) * pageSize
+	if err := query.Order("record_date DESC, id DESC").Offset(offset).Limit(pageSize).Find(&list).Error; err != nil {
+		return nil, 0, err
+	}
+	return list, total, nil
+}
+
+// TransactionUpdate 更新交易记录
+func TransactionUpdate(t *native.TransactionORM, newTagIds []uint32) error {
+	return db.Transaction(func(tx *gorm.DB) error {
+		// 获取旧标签
+		var oldTags []TransactionTag
+		if err := tx.Where("transaction_id = ?", *t.Id).Find(&oldTags).Error; err != nil {
+			return err
+		}
+
+		// 更新交易
+		if err := tx.Where("id = ?", t.Id).Updates(t).Error; err != nil {
+			return err
+		}
+
+		// 删除旧标签关联
+		if err := tx.Where("transaction_id = ?", *t.Id).Delete(&TransactionTag{}).Error; err != nil {
+			return err
+		}
+
+		// 减少旧标签使用次数
+		if len(oldTags) > 0 {
+			oldTagIds := make([]uint32, len(oldTags))
+			for i, ot := range oldTags {
+				oldTagIds[i] = ot.TagId
+			}
+			if err := tx.Model(&native.TagORM{}).Where("id IN ?", oldTagIds).UpdateColumn("usage_count", gorm.Expr("CASE WHEN usage_count > 0 THEN usage_count - 1 ELSE 0 END")).Error; err != nil {
+				return err
+			}
+		}
+
+		// 创建新标签关联
+		if len(newTagIds) > 0 {
+			for _, tagId := range newTagIds {
+				if err := tx.Create(&TransactionTag{TransactionId: *t.Id, TagId: tagId}).Error; err != nil {
+					return err
+				}
+			}
+			if err := tx.Model(&native.TagORM{}).Where("id IN ?", newTagIds).UpdateColumn("usage_count", gorm.Expr("usage_count + 1")).Error; err != nil {
+				return err
+			}
+		}
+
+		return nil
+	})
+}
+
+// TransactionDelete 删除交易记录
+func TransactionDelete(id uint32, userId string) error {
+	return db.Transaction(func(tx *gorm.DB) error {
+		// 获取旧标签
+		var oldTags []TransactionTag
+		if err := tx.Where("transaction_id = ?", id).Find(&oldTags).Error; err != nil {
+			return err
+		}
+
+		// 软删除交易
+		if err := tx.Where("id = ? AND user_id = ?", id, userId).Delete(&native.TransactionORM{}).Error; err != nil {
+			return err
+		}
+
+		// 删除标签关联
+		if err := tx.Where("transaction_id = ?", id).Delete(&TransactionTag{}).Error; err != nil {
+			return err
+		}
+
+		// 减少标签使用次数
+		if len(oldTags) > 0 {
+			oldTagIds := make([]uint32, len(oldTags))
+			for i, ot := range oldTags {
+				oldTagIds[i] = ot.TagId
+			}
+			if err := tx.Model(&native.TagORM{}).Where("id IN ?", oldTagIds).UpdateColumn("usage_count", gorm.Expr("CASE WHEN usage_count > 0 THEN usage_count - 1 ELSE 0 END")).Error; err != nil {
+				return err
+			}
+		}
+
+		return nil
+	})
+}
+
+// TransactionSummary 月度收支汇总
+func TransactionSummary(userId string, year, month int) (income, expense int64, err error) {
+	var start, end time.Time
+	if month == 0 {
+		start = time.Date(year, time.January, 1, 0, 0, 0, 0, time.Local)
+		end = start.AddDate(1, 0, 0)
+	} else {
+		start = time.Date(year, time.Month(month), 1, 0, 0, 0, 0, time.Local)
+		end = start.AddDate(0, 1, 0)
+	}
+
+	var result struct {
+		Income  int64
+		Expense int64
+	}
+
+	err = db.Model(&native.TransactionORM{}).
+		Select("SUM(CASE WHEN type = ? THEN amount ELSE 0 END) as income, SUM(CASE WHEN type = ? THEN amount ELSE 0 END) as expense", native.TransactionType_INCOME, native.TransactionType_EXPENSE).
+		Where("user_id = ? AND record_date >= ? AND record_date < ?", userId, start, end).
+		Scan(&result).Error
+
+	return result.Income, result.Expense, err
+}
+
+// TransactionCategoryStats 分类统计
+func TransactionCategoryStats(userId string, year, month int, transactionType native.TransactionType) ([]*native.CategoryStat, error) {
+	var start, end time.Time
+	if month == 0 {
+		start = time.Date(year, time.January, 1, 0, 0, 0, 0, time.Local)
+		end = start.AddDate(1, 0, 0)
+	} else {
+		start = time.Date(year, time.Month(month), 1, 0, 0, 0, 0, time.Local)
+		end = start.AddDate(0, 1, 0)
+	}
+
+	var stats []*native.CategoryStat
+	err := db.Raw(`
+		SELECT 
+			c.id as category_id,
+			c.name as category_name,
+			COALESCE(SUM(t.amount), 0) as total_amount
+		FROM categories c
+		LEFT JOIN transactions t ON t.category_id = c.id AND t.user_id = ? AND t.record_date >= ? AND t.record_date < ? AND t.type = ? AND t.deleted_at IS NULL
+		WHERE (c.user_id = ? OR c.is_system = ?) AND c.type = ?
+		GROUP BY c.id, c.name
+		HAVING total_amount > 0
+		ORDER BY total_amount DESC
+	`, userId, start, end, transactionType, userId, true, transactionType).Scan(&stats).Error
+
+	if err != nil {
+		return nil, err
+	}
+
+	// 计算百分比
+	var total int64
+	for _, s := range stats {
+		if s.TotalAmount != nil {
+			total += *s.TotalAmount
+		}
+	}
+	if total > 0 {
+		for _, s := range stats {
+			if s.TotalAmount != nil {
+				p := float32(*s.TotalAmount) / float32(total) * 100
+				s.Percentage = &p
+			}
+		}
+	}
+
+	return stats, nil
+}
+
+// TransactionAssetAccountStats 资产账户统计
+func TransactionAssetAccountStats(userId string, year, month int) ([]*native.AssetAccountStat, error) {
+	var start, end time.Time
+	if month == 0 {
+		start = time.Date(year, time.January, 1, 0, 0, 0, 0, time.Local)
+		end = start.AddDate(1, 0, 0)
+	} else {
+		start = time.Date(year, time.Month(month), 1, 0, 0, 0, 0, time.Local)
+		end = start.AddDate(0, 1, 0)
+	}
+
+	var stats []*native.AssetAccountStat
+	err := db.Raw(`
+		SELECT 
+			a.id as asset_account_id,
+			a.name as asset_account_name,
+			COALESCE(SUM(t.amount), 0) as total_amount
+		FROM asset_accounts a
+		LEFT JOIN transactions t ON t.asset_account_id = a.id AND t.user_id = ? AND t.record_date >= ? AND t.record_date < ? AND t.type = ? AND t.deleted_at IS NULL
+		WHERE a.user_id = ? OR a.is_system = ?
+		GROUP BY a.id, a.name
+		HAVING total_amount > 0
+		ORDER BY total_amount DESC
+	`, userId, start, end, native.TransactionType_EXPENSE, userId, true).Scan(&stats).Error
+
+	if err != nil {
+		return nil, err
+	}
+
+	var total int64
+	for _, s := range stats {
+		if s.TotalAmount != nil {
+			total += *s.TotalAmount
+		}
+	}
+	if total > 0 {
+		for _, s := range stats {
+			if s.TotalAmount != nil {
+				p := float32(*s.TotalAmount) / float32(total) * 100
+				s.Percentage = &p
+			}
+		}
+	}
+
+	return stats, nil
+}
+
+// TransactionTagStats 标签统计
+func TransactionTagStats(userId string, year, month int, transactionType *native.TransactionType) ([]*native.TagStat, error) {
+	start := time.Date(year, time.Month(month), 1, 0, 0, 0, 0, time.Local)
+	end := start.AddDate(0, 1, 0)
+
+	var stats []*native.TagStat
+	query := db.Raw(`
+		SELECT 
+			t.id as tag_id,
+			t.name as tag_name,
+			COALESCE(SUM(tr.amount), 0) as total_amount,
+			t.usage_count
+		FROM tags t
+		LEFT JOIN transaction_tags tt ON tt.tag_id = t.id
+		LEFT JOIN transactions tr ON tr.id = tt.transaction_id AND tr.user_id = ? AND tr.record_date >= ? AND tr.record_date < ? AND tr.deleted_at IS NULL
+		WHERE t.user_id = ?
+	`, userId, start, end, userId)
+
+	if transactionType != nil && *transactionType != native.TransactionType_TRANSACTION_TYPE_UNSPECIFIED {
+		query = db.Raw(`
+			SELECT 
+				t.id as tag_id,
+				t.name as tag_name,
+				COALESCE(SUM(tr.amount), 0) as total_amount,
+				t.usage_count
+			FROM tags t
+			LEFT JOIN transaction_tags tt ON tt.tag_id = t.id
+			LEFT JOIN transactions tr ON tr.id = tt.transaction_id AND tr.user_id = ? AND tr.record_date >= ? AND tr.record_date < ? AND tr.type = ? AND tr.deleted_at IS NULL
+			WHERE t.user_id = ?
+		`, userId, start, end, *transactionType, userId)
+	}
+
+	err := query.Scan(&stats).Error
+	if err != nil {
+		return nil, err
+	}
+
+	// 过滤掉无金额的标签并按金额排序
+	var filtered []*native.TagStat
+	for _, s := range stats {
+		if s.TotalAmount != nil && *s.TotalAmount > 0 {
+			filtered = append(filtered, s)
+		}
+	}
+
+	return filtered, nil
+}
+
+// GetTransactionTagIds 获取交易的标签ID列表
+func GetTransactionTagIds(transactionId uint32) ([]uint32, error) {
+	var tags []TransactionTag
+	if err := db.Where("transaction_id = ?", transactionId).Find(&tags).Error; err != nil {
+		return nil, err
+	}
+	ids := make([]uint32, len(tags))
+	for i, t := range tags {
+		ids[i] = t.TagId
+	}
+	return ids, nil
+}

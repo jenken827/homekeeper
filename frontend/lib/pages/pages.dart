@@ -1,4 +1,11 @@
 export 'home/home_page.dart';
-export 'home/home_child_page.dart';
+export 'transactions/transactions_page.dart';
+export 'stats/stats_page.dart';
+export 'settings/settings_page.dart';
+export 'transaction_form/transaction_form_page.dart';
+export 'asset_accounts/asset_accounts_page.dart';
+export 'categories/categories_page.dart';
+export 'tags/tags_page.dart';
+export 'recurring_tasks/recurring_tasks_page.dart';
 export 'login/login_page.dart';
 export 'login/casdoor_config_page.dart';

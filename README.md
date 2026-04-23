@@ -8,7 +8,7 @@
 - 使用 vanguard 库，可以将请求协议在 RPC 和 REST 之间无缝转换， 即使客户端无法使用 connectrpc 支持的协议，也可以使用传统的 REST 协议
 
 # 如何使用
-1. 将项目 clone 下来后，利用编辑器全局替换功能，将 project-name 替换成你自己的项目名称
+1. 将项目 clone 下来后，利用编辑器全局替换功能，将 money-tracker 替换成你自己的项目名称
 2. 在 [proto/wsp/native](proto/wsp/native) 里面定义数据结构及接口服务
 4. 在 api 目录下实现定义的接口
 5. 在 [router.go](server/router.go) 里面注册路由

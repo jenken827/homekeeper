@@ -5,7 +5,7 @@ package native;
 import "google/protobuf/any.proto";
 import "native/enum.proto";
 
-option go_package = "jenken827.com/jenken827/project-name/proto/gen/native";
+option go_package = "jenken827.com/jenken827/money-tracker/proto/gen/native";
 
 // BaseResp 应用响应
 message BaseResp {

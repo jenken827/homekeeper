@@ -1,7 +1,7 @@
 package db
 
 import (
-	"jenken827.com/jenken827/project-name/proto/gen/native"
+	"jenken827.com/jenken827/money-tracker/proto/gen/native"
 )
 
 // DemoCreate 创建demo

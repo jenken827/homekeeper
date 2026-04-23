@@ -4,8 +4,8 @@ import (
 	"path"
 	"strings"
 
-	"jenken827.com/jenken827/project-name/globals"
-	"jenken827.com/jenken827/project-name/internal/config"
+	"jenken827.com/jenken827/money-tracker/globals"
+	"jenken827.com/jenken827/money-tracker/internal/config"
 	"github.com/sirupsen/logrus"
 	"gopkg.in/natefinch/lumberjack.v2"
 )

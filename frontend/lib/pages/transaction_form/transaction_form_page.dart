@@ -1,0 +1,382 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:money_tracker/api/server_repository.dart';
+import 'package:money_tracker/blocs/transaction_form_cubit.dart';
+import 'package:money_tracker/proto/native/enum.pbenum.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
+
+class TransactionFormPage extends StatelessWidget {
+  final int? transactionId;
+
+  const TransactionFormPage({super.key, this.transactionId});
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (_) => TransactionFormCubit(
+        context.read<ServerRepository>(),
+        transactionId: transactionId,
+      )..load(),
+      child: const _TransactionFormView(),
+    );
+  }
+}
+
+class _TransactionFormView extends StatelessWidget {
+  const _TransactionFormView();
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocConsumer<TransactionFormCubit, TransactionFormState>(
+      listenWhen: (prev, curr) => curr.isSaved || curr.error != null,
+      listener: (context, state) {
+        if (state.isSaved) {
+          // 返回时携带交易类型，让流水页可以同步切换
+          context.pop(state.type);
+        } else if (state.error != null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(state.error!), backgroundColor: Colors.red),
+          );
+        }
+      },
+      builder: (context, state) {
+        return Scaffold(
+          appBar: AppBar(
+            title: Text(state.transactionId == null ? '记一笔' : '编辑交易'),
+          ),
+          body: state.isLoading
+              ? const Center(child: CircularProgressIndicator())
+              : SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _TypeSelector(),
+                      const SizedBox(height: 16),
+                      _AmountInput(),
+                      const SizedBox(height: 16),
+                      _AccountSelector(),
+                      const SizedBox(height: 16),
+                      _CategorySelector(),
+                      const SizedBox(height: 16),
+                      _TagInput(),
+                      const SizedBox(height: 16),
+                      _DatePicker(),
+                      const SizedBox(height: 16),
+                      _NoteInput(),
+                      const SizedBox(height: 32),
+                      ElevatedButton(
+                        onPressed: state.isSaving
+                            ? null
+                            : () => context.read<TransactionFormCubit>().save(),
+                        style: ElevatedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                        ),
+                        child: state.isSaving
+                            ? const SizedBox(
+                                height: 20,
+                                width: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Text('保存', style: TextStyle(fontSize: 16)),
+                      ),
+                    ],
+                  ),
+                ),
+        );
+      },
+    );
+  }
+}
+
+class _TypeSelector extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<TransactionFormCubit, TransactionFormState>(
+      builder: (context, state) {
+        return SegmentedButton<TransactionType>(
+          segments: const [
+            ButtonSegment(value: TransactionType.EXPENSE, label: Text('支出')),
+            ButtonSegment(value: TransactionType.INCOME, label: Text('收入')),
+          ],
+          selected: {state.type},
+          onSelectionChanged: (set) {
+            if (set.isNotEmpty) {
+              context.read<TransactionFormCubit>().setType(set.first);
+            }
+          },
+        );
+      },
+    );
+  }
+}
+
+class _AmountInput extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<TransactionFormCubit, TransactionFormState>(
+      builder: (context, state) {
+        return TextFormField(
+          initialValue: state.amount > 0
+              ? (state.amount / 100).toStringAsFixed(2)
+              : '',
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          inputFormatters: [
+            FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
+          ],
+          decoration: const InputDecoration(
+            labelText: '金额',
+            prefixText: '¥ ',
+            border: OutlineInputBorder(),
+          ),
+          style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+          onChanged: (v) {
+            final val = double.tryParse(v) ?? 0;
+            context.read<TransactionFormCubit>().setAmount((val * 100).round());
+          },
+        );
+      },
+    );
+  }
+}
+
+class _AccountSelector extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<TransactionFormCubit, TransactionFormState>(
+      builder: (context, state) {
+        return InputDecorator(
+          decoration: const InputDecoration(
+            labelText: '资产账户',
+            border: OutlineInputBorder(),
+          ),
+          child: Wrap(
+            spacing: 8,
+            children: state.accounts.map((acc) {
+              final isSelected = state.selectedAccountId == acc.id.toInt();
+              return ChoiceChip(
+                avatar: acc.icon.isNotEmpty
+                    ? Icon(_iconData(acc.icon), size: 18)
+                    : null,
+                label: Text(acc.name),
+                selected: isSelected,
+                onSelected: (_) => context
+                    .read<TransactionFormCubit>()
+                    .selectAccount(acc.id.toInt()),
+              );
+            }).toList(),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _CategorySelector extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<TransactionFormCubit, TransactionFormState>(
+      builder: (context, state) {
+        final categories = state.categories
+            .where((c) => c.type == state.type)
+            .toList();
+        return InputDecorator(
+          decoration: const InputDecoration(
+            labelText: '分类',
+            border: OutlineInputBorder(),
+          ),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: categories.map((cat) {
+              final isSelected = state.selectedCategoryId == cat.id.toInt();
+              return FilterChip(
+                avatar: cat.icon.isNotEmpty
+                    ? Icon(_iconData(cat.icon), size: 18)
+                    : null,
+                label: Text(cat.name),
+                selected: isSelected,
+                onSelected: (_) => context
+                    .read<TransactionFormCubit>()
+                    .selectCategory(cat.id.toInt()),
+              );
+            }).toList(),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _TagInput extends StatefulWidget {
+  @override
+  State<_TagInput> createState() => _TagInputState();
+}
+
+class _TagInputState extends State<_TagInput> {
+  final _controller = TextEditingController();
+  final _focusNode = FocusNode();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  void _submit(String value) {
+    if (value.trim().isNotEmpty) {
+      context.read<TransactionFormCubit>().createAndAddTags(value.trim());
+      _controller.clear();
+      // 保持焦点
+      _focusNode.requestFocus();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<TransactionFormCubit, TransactionFormState>(
+      builder: (context, state) {
+        // 常用标签：使用次数最多的前 10 个未选中标签
+        final frequentTags =
+            state.allTags
+                .where((t) => !state.selectedTags.any((st) => st.id == t.id))
+                .toList()
+              ..sort((a, b) => b.usageCount.compareTo(a.usageCount));
+        final topTags = frequentTags.take(10).toList();
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              '标签',
+              style: TextStyle(fontSize: 12, color: Colors.grey),
+            ),
+            const SizedBox(height: 4),
+            // 已选标签
+            Wrap(
+              spacing: 8,
+              children: state.selectedTags
+                  .map(
+                    (tag) => Chip(
+                      label: Text(tag.name),
+                      onDeleted: () =>
+                          context.read<TransactionFormCubit>().removeTag(tag),
+                    ),
+                  )
+                  .toList(),
+            ),
+            const SizedBox(height: 8),
+            // 标签输入框
+            TextField(
+              controller: _controller,
+              focusNode: _focusNode,
+              decoration: const InputDecoration(
+                hintText: '输入标签，空格或逗号分隔，回车添加',
+                border: OutlineInputBorder(),
+              ),
+              onSubmitted: _submit,
+            ),
+            // 常用标签
+            if (topTags.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              const Text(
+                '常用标签',
+                style: TextStyle(fontSize: 12, color: Colors.grey),
+              ),
+              const SizedBox(height: 4),
+              Wrap(
+                spacing: 8,
+                children: topTags
+                    .map(
+                      (tag) => ActionChip(
+                        label: Text(tag.name),
+                        onPressed: () =>
+                            context.read<TransactionFormCubit>().addTag(tag),
+                      ),
+                    )
+                    .toList(),
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _DatePicker extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<TransactionFormCubit, TransactionFormState>(
+      builder: (context, state) {
+        return ListTile(
+          leading: const Icon(Icons.calendar_today),
+          title: Text(DateFormat('yyyy-MM-dd').format(state.recordDate)),
+          trailing: const Icon(Icons.chevron_right),
+          shape: RoundedRectangleBorder(
+            side: BorderSide(color: Colors.grey[400]!),
+            borderRadius: BorderRadius.circular(4),
+          ),
+          onTap: () async {
+            final picked = await showDatePicker(
+              context: context,
+              initialDate: state.recordDate,
+              firstDate: DateTime(2020),
+              lastDate: DateTime.now().add(const Duration(days: 1)),
+            );
+            if (picked != null && context.mounted) {
+              context.read<TransactionFormCubit>().setDate(picked);
+            }
+          },
+        );
+      },
+    );
+  }
+}
+
+class _NoteInput extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<TransactionFormCubit, TransactionFormState>(
+      builder: (context, state) {
+        return TextFormField(
+          initialValue: state.note,
+          decoration: const InputDecoration(
+            labelText: '备注',
+            border: OutlineInputBorder(),
+          ),
+          onChanged: (v) => context.read<TransactionFormCubit>().setNote(v),
+        );
+      },
+    );
+  }
+}
+
+IconData _iconData(String name) {
+  final map = <String, IconData>{
+    'wechat': Icons.chat,
+    'alipay': Icons.account_balance_wallet,
+    'money': Icons.money,
+    'more': Icons.more_horiz,
+    'restaurant': Icons.restaurant,
+    'directions_car': Icons.directions_car,
+    'shopping_cart': Icons.shopping_cart,
+    'movie': Icons.movie,
+    'local_hospital': Icons.local_hospital,
+    'school': Icons.school,
+    'home': Icons.home,
+    'phone': Icons.phone,
+    'more_horiz': Icons.more_horiz,
+    'account_balance_wallet': Icons.account_balance_wallet,
+    'card_giftcard': Icons.card_giftcard,
+    'trending_up': Icons.trending_up,
+    'work': Icons.work,
+    'redeem': Icons.redeem,
+  };
+  return map[name] ?? Icons.label;
+}

@@ -7,11 +7,11 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/casdoor/casdoor-go-sdk/casdoorsdk"
-	"jenken827.com/jenken827/project-name/globals"
-	"jenken827.com/jenken827/project-name/internal/llog"
-	"jenken827.com/jenken827/project-name/internal/models"
-	"jenken827.com/jenken827/project-name/proto/gen/native"
-	"jenken827.com/jenken827/project-name/server/response"
+	"jenken827.com/jenken827/money-tracker/globals"
+	"jenken827.com/jenken827/money-tracker/internal/llog"
+	"jenken827.com/jenken827/money-tracker/internal/models"
+	"jenken827.com/jenken827/money-tracker/proto/gen/native"
+	"jenken827.com/jenken827/money-tracker/server/response"
 )
 
 const tokenHeader = "Authorization"

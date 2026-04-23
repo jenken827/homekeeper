@@ -1,0 +1,57 @@
+syntax = "proto3";
+
+package native;
+
+import "native/common.proto";
+import "gorm/gorm.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "jenken827.com/jenken827/money-tracker/proto/gen/native";
+
+// Tag 标签表
+message Tag {
+  option (gorm.opts).ormable = true;
+
+  optional uint32 id = 1 [(gorm.field).tag = {
+    primary_key: true
+    auto_increment: true
+  }];
+  optional google.protobuf.Timestamp created_at = 2 [(gorm.field).tag = {auto_create_time: true}];
+  optional google.protobuf.Timestamp updated_at = 3 [(gorm.field).tag = {auto_update_time: true}];
+  optional google.protobuf.Timestamp deleted_at = 4 [(gorm.field).tag = {type: "deleted_at"}];
+
+  optional string name = 5;
+  optional string color = 6;
+  optional string user_id = 7;
+  optional uint32 usage_count = 8;
+}
+
+// TagCreateReq 创建标签请求
+message TagCreateReq {
+  optional string name = 1;
+  optional string color = 2;
+}
+
+// TagDeleteReq 删除标签请求
+message TagDeleteReq {
+  optional uint32 id = 1;
+}
+
+// TagListReq 获取标签列表请求
+message TagListReq {
+  optional string keyword = 1;
+  optional int32 page = 2;
+  optional int32 page_size = 3;
+}
+
+// TagListRespData 标签列表响应数据
+message TagListRespData {
+  repeated Tag list = 1;
+  optional int32 total = 2;
+}
+
+service TagService {
+  rpc TagCreate(TagCreateReq) returns (BaseResp);
+  rpc TagList(TagListReq) returns (BaseResp);
+  rpc TagDelete(TagDeleteReq) returns (BaseResp);
+}

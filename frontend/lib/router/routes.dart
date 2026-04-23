@@ -1,5 +1,13 @@
 import 'package:go_router/go_router.dart';
 import 'home_route.dart' as home;
+import 'transactions_route.dart' as transactions;
+import 'stats_route.dart' as stats;
+import 'settings_route.dart' as settings;
+import 'transaction_form_route.dart' as transaction_form;
+import 'asset_accounts_route.dart' as asset_accounts;
+import 'categories_route.dart' as categories;
+import 'tags_route.dart' as tags;
+import 'recurring_tasks_route.dart' as recurring_tasks;
 import 'login_route.dart' as login;
 import 'casdoor_config_route.dart' as casdoorconfig;
 
@@ -9,5 +17,13 @@ final GoRouter approuter = GoRouter(
     ...login.$appRoutes,
     ...casdoorconfig.$appRoutes,
     ...home.$appRoutes,
+    ...transactions.$appRoutes,
+    ...stats.$appRoutes,
+    ...settings.$appRoutes,
+    ...transaction_form.$appRoutes,
+    ...asset_accounts.$appRoutes,
+    ...categories.$appRoutes,
+    ...tags.$appRoutes,
+    ...recurring_tasks.$appRoutes,
   ],
 );

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_skeleton/api/server_repository.dart';
+import 'package:money_tracker/api/server_repository.dart';
 import 'package:get_it/get_it.dart';
 import 'services/services.dart';
 import 'l10n/l10n.dart';
@@ -26,8 +26,17 @@ class App extends StatelessWidget {
           value: serverRepository,
           child: MaterialApp.router(
             debugShowCheckedModeBanner: false,
-            theme: AppTheme(themeName: ls.currentThemeName).light(),
-            darkTheme: AppTheme(themeName: ls.currentThemeName).dark(),
+            theme: ThemeData(
+              colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
+              useMaterial3: true,
+            ),
+            darkTheme: ThemeData(
+              colorScheme: ColorScheme.fromSeed(
+                seedColor: Colors.blue,
+                brightness: Brightness.dark,
+              ),
+              useMaterial3: true,
+            ),
             themeMode: tl.themeMode,
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,

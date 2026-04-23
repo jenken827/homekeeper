@@ -1,10 +1,10 @@
 package bootstrap
 
 import (
-	"jenken827.com/jenken827/project-name/internal/casdoor"
-	"jenken827.com/jenken827/project-name/internal/config"
-	"jenken827.com/jenken827/project-name/internal/db"
-	"jenken827.com/jenken827/project-name/internal/llog"
+	"jenken827.com/jenken827/money-tracker/internal/casdoor"
+	"jenken827.com/jenken827/money-tracker/internal/config"
+	"jenken827.com/jenken827/money-tracker/internal/db"
+	"jenken827.com/jenken827/money-tracker/internal/llog"
 )
 
 // Init 初始化

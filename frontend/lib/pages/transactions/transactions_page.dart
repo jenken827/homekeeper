@@ -1,0 +1,343 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:money_tracker/api/server_repository.dart';
+import 'package:money_tracker/blocs/transaction_list_cubit.dart';
+import 'package:money_tracker/proto/native/enum.pbenum.dart';
+import 'package:money_tracker/proto/native/transaction_api.pb.dart';
+import 'package:money_tracker/router/router.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
+
+class TransactionsPage extends StatefulWidget {
+  final TransactionType initialFilterType;
+
+  const TransactionsPage({
+    super.key,
+    this.initialFilterType = TransactionType.EXPENSE,
+  });
+
+  @override
+  State<TransactionsPage> createState() => _TransactionsPageState();
+}
+
+class _TransactionsPageState extends State<TransactionsPage> {
+  @override
+  Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (_) {
+        final cubit = TransactionListCubit(context.read<ServerRepository>());
+        cubit.setTypeFilter(widget.initialFilterType);
+        return cubit;
+      },
+      child: const _TransactionsView(),
+    );
+  }
+}
+
+class _TransactionsView extends StatefulWidget {
+  const _TransactionsView();
+
+  @override
+  State<_TransactionsView> createState() => _TransactionsViewState();
+}
+
+class _TransactionsViewState extends State<_TransactionsView> {
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('交易流水')),
+      body: Column(
+        children: [
+          _FilterBar(),
+          Expanded(
+            child: BlocBuilder<TransactionListCubit, TransactionListState>(
+              builder: (context, state) {
+                if (state.isLoading && state.transactions.isEmpty) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+
+                final transactions = state.transactions;
+                if (transactions.isEmpty) {
+                  return const Center(child: Text('暂无交易记录'));
+                }
+
+                return ListView.builder(
+                  padding: const EdgeInsets.only(bottom: 80),
+                  itemCount: transactions.length + (state.hasMore ? 1 : 0),
+                  itemBuilder: (context, index) {
+                    if (index >= transactions.length) {
+                      context.read<TransactionListCubit>().loadMore();
+                      return const Center(
+                        child: Padding(
+                          padding: EdgeInsets.all(16),
+                          child: CircularProgressIndicator(),
+                        ),
+                      );
+                    }
+                    return _TransactionTile(transaction: transactions[index]);
+                  },
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: () async {
+          final result = await context.push<TransactionType>(
+            TransactionAddRoute().location,
+          );
+          if (context.mounted) {
+            final cubit = context.read<TransactionListCubit>();
+            // 如果记账类型与当前筛选不同，切换到对应类型
+            if (result != null && result != cubit.state.filterType) {
+              cubit.setTypeFilter(result);
+            } else {
+              cubit.refresh();
+            }
+          }
+        },
+        child: const Icon(Icons.add),
+      ),
+      bottomNavigationBar: BottomNavigationBar(
+        currentIndex: 1,
+        type: BottomNavigationBarType.fixed,
+        onTap: (index) {
+          switch (index) {
+            case 0:
+              context.go(const HomeRoute().location);
+            case 2:
+              context.go(StatsRoute().location);
+            case 3:
+              context.go(SettingsRoute().location);
+          }
+        },
+        items: const [
+          BottomNavigationBarItem(icon: Icon(Icons.home), label: '首页'),
+          BottomNavigationBarItem(icon: Icon(Icons.receipt_long), label: '流水'),
+          BottomNavigationBarItem(icon: Icon(Icons.pie_chart), label: '统计'),
+          BottomNavigationBarItem(icon: Icon(Icons.settings), label: '设置'),
+        ],
+      ),
+    );
+  }
+}
+
+class _FilterBar extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<TransactionListCubit, TransactionListState>(
+      builder: (context, state) {
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+          child: ToggleButtons(
+            isSelected: [
+              state.filterType == TransactionType.EXPENSE,
+              state.filterType == TransactionType.INCOME,
+            ],
+            onPressed: (index) {
+              final type = index == 0
+                  ? TransactionType.EXPENSE
+                  : TransactionType.INCOME;
+              context.read<TransactionListCubit>().setTypeFilter(type);
+            },
+            borderRadius: BorderRadius.circular(8),
+            constraints: const BoxConstraints(minHeight: 36, minWidth: 64),
+            children: const [Text('支出'), Text('收入')],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _TransactionTile extends StatelessWidget {
+  final TransactionItem transaction;
+
+  const _TransactionTile({required this.transaction});
+
+  void _showActionMenu(BuildContext context, TransactionItem tx) {
+    showModalBottomSheet(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.copy),
+              title: const Text('复制并修改'),
+              onTap: () {
+                Navigator.pop(ctx);
+                _copyTransaction(context, tx);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.edit),
+              title: const Text('编辑'),
+              onTap: () {
+                Navigator.pop(ctx);
+                context.push(TransactionEditRoute(id: tx.id.toInt()).location);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete, color: Colors.red),
+              title: const Text('删除', style: TextStyle(color: Colors.red)),
+              onTap: () {
+                Navigator.pop(ctx);
+                _confirmDelete(context, tx);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _copyTransaction(BuildContext context, TransactionItem tx) async {
+    final repo = context.read<ServerRepository>();
+    final result = await repo.transactionCreate(
+      amount: tx.amount.toInt(),
+      type: tx.type,
+      categoryId: tx.categoryId.toInt(),
+      assetAccountId: tx.assetAccountId.toInt(),
+      note: tx.note,
+      tagIds: tx.tags.map((t) => t.id.toInt()).toList(),
+    );
+    if (result.success &&
+        result.data != null &&
+        result.data!.list.isNotEmpty &&
+        context.mounted) {
+      final newId = result.data!.list.first.id.toInt();
+      await context.push(TransactionEditRoute(id: newId).location);
+      if (context.mounted) {
+        context.read<TransactionListCubit>().refresh();
+      }
+    }
+  }
+
+  void _confirmDelete(BuildContext context, TransactionItem tx) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('确认删除'),
+        content: const Text('确定要删除这条交易记录吗？'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              context.read<TransactionListCubit>().deleteTransaction(
+                tx.id.toInt(),
+              );
+            },
+            child: const Text('删除', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final amount = (transaction.amount.toInt() / 100);
+    final isExpense = transaction.type.value == 1;
+    final dateStr = DateFormat(
+      'yyyy-MM-dd',
+    ).format(DateTime.parse(transaction.recordDate));
+
+    return Dismissible(
+      key: Key('tx_${transaction.id}'),
+      direction: DismissDirection.endToStart,
+      background: Container(
+        color: Colors.red,
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.only(right: 16),
+        child: const Icon(Icons.delete, color: Colors.white),
+      ),
+      confirmDismiss: (_) async {
+        return await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('确认删除'),
+            content: const Text('确定要删除这条交易记录吗？'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('取消'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('删除'),
+              ),
+            ],
+          ),
+        );
+      },
+      onDismissed: (_) {
+        context.read<TransactionListCubit>().deleteTransaction(
+          transaction.id.toInt(),
+        );
+      },
+      child: ListTile(
+        leading: CircleAvatar(
+          backgroundColor: isExpense ? Colors.red[50] : Colors.green[50],
+          child: Icon(
+            isExpense ? Icons.arrow_downward : Icons.arrow_upward,
+            color: isExpense ? Colors.red : Colors.green,
+          ),
+        ),
+        title: Text(
+          transaction.categoryName.isNotEmpty
+              ? transaction.categoryName
+              : '未分类',
+        ),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('${transaction.assetAccountName} ${transaction.note}'),
+            if (transaction.tags.isNotEmpty)
+              Wrap(
+                spacing: 4,
+                children: transaction.tags
+                    .map(
+                      (t) => Chip(
+                        label: Text(
+                          t.name,
+                          style: const TextStyle(fontSize: 10),
+                        ),
+                        padding: EdgeInsets.zero,
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                    )
+                    .toList(),
+              ),
+          ],
+        ),
+        trailing: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Text(
+              '${isExpense ? '-' : '+'}¥${amount.toStringAsFixed(2)}',
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                color: isExpense ? Colors.red : Colors.green,
+              ),
+            ),
+            Text(
+              dateStr,
+              style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+            ),
+          ],
+        ),
+        onTap: () => context.push(
+          TransactionEditRoute(id: transaction.id.toInt()).location,
+        ),
+        onLongPress: () => _showActionMenu(context, transaction),
+      ),
+    );
+  }
+}

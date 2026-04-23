@@ -1,13 +1,19 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
-import 'package:flutter_skeleton/proto/native/common.pb.dart';
-import 'package:flutter_skeleton/proto/native/demo_api.pb.dart';
+import 'package:money_tracker/proto/native/common.pb.dart';
 import 'package:get_it/get_it.dart';
 import 'package:protobuf/protobuf.dart';
 import 'package:talker_flutter/talker_flutter.dart';
 
+import 'package:fixnum/fixnum.dart';
+import '../proto/native/recurring_task_api.pb.dart';
+
+import '../proto/native/asset_account_api.pb.dart';
+import '../proto/native/category_api.pb.dart';
 import '../proto/native/enum.pbenum.dart';
+import '../proto/native/tag_api.pb.dart';
+import '../proto/native/transaction_api.pb.dart';
 import '../services/local_storage.dart';
 import '../services/logger.dart';
 
@@ -22,7 +28,8 @@ class ApiResult<T> {
 
 class ServerRepository {
   late final Dio _dio;
-  Talker get _logger => getLogger();
+  final Talker _logger = getLogger();
+  final _ls = GetIt.I.get<LocalStorage>();
 
   String? _baseUrl;
 
@@ -30,31 +37,25 @@ class ServerRepository {
 
   factory ServerRepository() {
     final inst = ServerRepository._();
-    final ls = GetIt.I.get<LocalStorage>();
-    //TODO: 从本地存储获取配置
-    inst._init(null);
+    inst._init();
     return inst;
   }
 
-  void _init(String? baseUrl) {
-    _baseUrl = baseUrl;
+  void _init() {
+    _baseUrl = _ls.serverUrl;
     _dio = Dio(
       BaseOptions(
         connectTimeout: const Duration(seconds: 30),
         receiveTimeout: const Duration(seconds: 30),
         sendTimeout: const Duration(seconds: 30),
-        // 默认使用 JSON 格式
         contentType: 'application/json',
       ),
     );
 
-    // 添加拦截器
     _dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) {
-          // 动态获取认证 Token，确保登录后能使用最新 token
-          final ls = GetIt.I.get<LocalStorage>();
-          final token = ls.token;
+          final token = _ls.token;
           if (token?.accessToken != null) {
             options.headers['Authorization'] = 'Bearer ${token!.accessToken}';
           }
@@ -81,27 +82,420 @@ class ServerRepository {
     _baseUrl = baseUrl;
   }
 
-  /// 创建demo
-  Future<ApiResult<DemoRespData>> demoCreate({
-    required String name,
-    required String email,
-  }) async {
-    try {
-      final req = DemoReq(name: name, email: email);
+  // ========== AssetAccount API ==========
 
+  Future<ApiResult<AssetAccountListRespData>> assetAccountList({
+    AssetAccountType? type,
+    int page = 1,
+    int pageSize = 100,
+  }) async {
+    return _post(
+      'native.AssetAccountService/AssetAccountList',
+      AssetAccountListReq(type: type, page: page, pageSize: pageSize),
+      AssetAccountListRespData(),
+    );
+  }
+
+  Future<ApiResult<AssetAccountListRespData>> assetAccountCreate({
+    required String name,
+    required AssetAccountType type,
+    String? icon,
+    String? color,
+    String? note,
+  }) async {
+    return _post(
+      'native.AssetAccountService/AssetAccountCreate',
+      AssetAccountCreateReq(
+        name: name,
+        type: type,
+        icon: icon,
+        color: color,
+        note: note,
+      ),
+      AssetAccountListRespData(),
+    );
+  }
+
+  Future<ApiResult<void>> assetAccountUpdate({
+    required int id,
+    String? name,
+    AssetAccountType? type,
+    String? icon,
+    String? color,
+    String? note,
+  }) async {
+    return _postVoid(
+      'native.AssetAccountService/AssetAccountUpdate',
+      AssetAccountUpdateReq(
+        id: id,
+        name: name,
+        type: type,
+        icon: icon,
+        color: color,
+        note: note,
+      ),
+    );
+  }
+
+  Future<ApiResult<void>> assetAccountDelete(int id) async {
+    return _postVoid(
+      'native.AssetAccountService/AssetAccountDelete',
+      AssetAccountDeleteReq(id: id),
+    );
+  }
+
+  // ========== Category API ==========
+
+  Future<ApiResult<CategoryListRespData>> categoryList({
+    TransactionType? type,
+    int page = 1,
+    int pageSize = 100,
+  }) async {
+    return _post(
+      'native.CategoryService/CategoryList',
+      CategoryListReq(type: type, page: page, pageSize: pageSize),
+      CategoryListRespData(),
+    );
+  }
+
+  Future<ApiResult<CategoryListRespData>> categoryCreate({
+    required String name,
+    required TransactionType type,
+    String? icon,
+    String? color,
+  }) async {
+    return _post(
+      'native.CategoryService/CategoryCreate',
+      CategoryCreateReq(name: name, type: type, icon: icon, color: color),
+      CategoryListRespData(),
+    );
+  }
+
+  Future<ApiResult<void>> categoryUpdate({
+    required int id,
+    String? name,
+    String? icon,
+    String? color,
+  }) async {
+    return _postVoid(
+      'native.CategoryService/CategoryUpdate',
+      CategoryUpdateReq(id: id, name: name, icon: icon, color: color),
+    );
+  }
+
+  Future<ApiResult<void>> categoryDelete(int id) async {
+    return _postVoid(
+      'native.CategoryService/CategoryDelete',
+      CategoryDeleteReq(id: id),
+    );
+  }
+
+  // ========== Tag API ==========
+
+  Future<ApiResult<TagListRespData>> tagList({
+    String? keyword,
+    int page = 1,
+    int pageSize = 100,
+  }) async {
+    return _post(
+      'native.TagService/TagList',
+      TagListReq(keyword: keyword, page: page, pageSize: pageSize),
+      TagListRespData(),
+    );
+  }
+
+  Future<ApiResult<Tag>> tagCreate({
+    required String name,
+    String? color,
+  }) async {
+    return _post(
+      'native.TagService/TagCreate',
+      TagCreateReq(name: name, color: color),
+      Tag(),
+    );
+  }
+
+  Future<ApiResult<void>> tagDelete(int id) async {
+    return _postVoid('native.TagService/TagDelete', TagDeleteReq(id: id));
+  }
+
+  // ========== Transaction API ==========
+
+  Future<ApiResult<TransactionListRespData>> transactionCreate({
+    required int amount,
+    required TransactionType type,
+    required int categoryId,
+    required int assetAccountId,
+    String? recordDate,
+    String? note,
+    List<int> tagIds = const [],
+  }) async {
+    return _post(
+      'native.TransactionService/TransactionCreate',
+      TransactionCreateReq(
+        amount: Int64(amount),
+        type: type,
+        categoryId: categoryId,
+        assetAccountId: assetAccountId,
+        recordDate: recordDate,
+        note: note,
+        tagIds: tagIds,
+      ),
+      TransactionListRespData(),
+    );
+  }
+
+  Future<ApiResult<void>> transactionUpdate({
+    required int id,
+    int? amount,
+    TransactionType? type,
+    int? categoryId,
+    int? assetAccountId,
+    String? recordDate,
+    String? note,
+    List<int> tagIds = const [],
+  }) async {
+    return _postVoid(
+      'native.TransactionService/TransactionUpdate',
+      TransactionUpdateReq(
+        id: id,
+        amount: amount != null ? Int64(amount) : null,
+        type: type,
+        categoryId: categoryId,
+        assetAccountId: assetAccountId,
+        recordDate: recordDate,
+        note: note,
+        tagIds: tagIds,
+      ),
+    );
+  }
+
+  Future<ApiResult<void>> transactionDelete(int id) async {
+    return _postVoid(
+      'native.TransactionService/TransactionDelete',
+      TransactionDeleteReq(id: id),
+    );
+  }
+
+  Future<ApiResult<TransactionItem>> transactionGet(int id) async {
+    return _post(
+      'native.TransactionService/TransactionGet',
+      TransactionGetReq(id: id),
+      TransactionItem(),
+    );
+  }
+
+  Future<ApiResult<TransactionListRespData>> transactionList({
+    int page = 1,
+    int pageSize = 20,
+    String? startDate,
+    String? endDate,
+    TransactionType? type,
+    int? categoryId,
+    int? assetAccountId,
+    List<int> tagIds = const [],
+  }) async {
+    return _post(
+      'native.TransactionService/TransactionList',
+      TransactionListReq(
+        page: page,
+        pageSize: pageSize,
+        startDate: startDate,
+        endDate: endDate,
+        type: type,
+        categoryId: categoryId,
+        assetAccountId: assetAccountId,
+        tagIds: tagIds,
+      ),
+      TransactionListRespData(),
+    );
+  }
+
+  Future<ApiResult<TransactionSummaryRespData>> transactionSummary({
+    required int year,
+    int? month,
+  }) async {
+    final req = TransactionSummaryReq(year: year);
+    if (month != null && month > 0) {
+      req.month = month;
+    }
+    return _post(
+      'native.TransactionService/TransactionSummary',
+      req,
+      TransactionSummaryRespData(),
+    );
+  }
+
+  Future<ApiResult<TransactionCategoryStatsRespData>> transactionCategoryStats({
+    required int year,
+    int? month,
+    required TransactionType type,
+  }) async {
+    final req = TransactionCategoryStatsReq(year: year, type: type);
+    if (month != null && month > 0) {
+      req.month = month;
+    }
+    return _post(
+      'native.TransactionService/TransactionCategoryStats',
+      req,
+      TransactionCategoryStatsRespData(),
+    );
+  }
+
+  Future<ApiResult<TransactionAssetAccountStatsRespData>>
+  transactionAssetAccountStats({required int year, int? month}) async {
+    final req = TransactionAssetAccountStatsReq(year: year);
+    if (month != null && month > 0) {
+      req.month = month;
+    }
+    return _post(
+      'native.TransactionService/TransactionAssetAccountStats',
+      req,
+      TransactionAssetAccountStatsRespData(),
+    );
+  }
+
+  Future<ApiResult<TransactionTagStatsRespData>> transactionTagStats({
+    required int year,
+    required int month,
+    TransactionType? type,
+  }) async {
+    return _post(
+      'native.TransactionService/TransactionTagStats',
+      TransactionTagStatsReq(year: year, month: month, type: type),
+      TransactionTagStatsRespData(),
+    );
+  }
+
+  // ========== RecurringTask API ==========
+
+  Future<ApiResult<RecurringTaskListRespData>> recurringTaskList({
+    int page = 1,
+    int pageSize = 100,
+  }) async {
+    return _post(
+      'native.RecurringTaskService/RecurringTaskList',
+      RecurringTaskListReq(page: page, pageSize: pageSize),
+      RecurringTaskListRespData(),
+    );
+  }
+
+  Future<ApiResult<RecurringTaskListRespData>> recurringTaskCreate({
+    required String name,
+    required int amount,
+    required TransactionType type,
+    required int categoryId,
+    required int assetAccountId,
+    String? note,
+    String cronExpr = 'daily',
+  }) async {
+    return _post(
+      'native.RecurringTaskService/RecurringTaskCreate',
+      RecurringTaskCreateReq(
+        name: name,
+        amount: Int64(amount),
+        type: type,
+        categoryId: categoryId,
+        assetAccountId: assetAccountId,
+        note: note,
+        cronExpr: cronExpr,
+      ),
+      RecurringTaskListRespData(),
+    );
+  }
+
+  Future<ApiResult<void>> recurringTaskUpdate({
+    required int id,
+    String? name,
+    int? amount,
+    TransactionType? type,
+    int? categoryId,
+    int? assetAccountId,
+    String? note,
+    String? cronExpr,
+    bool? enabled,
+  }) async {
+    return _postVoid(
+      'native.RecurringTaskService/RecurringTaskUpdate',
+      RecurringTaskUpdateReq(
+        id: id,
+        name: name,
+        amount: amount != null ? Int64(amount) : null,
+        type: type,
+        categoryId: categoryId,
+        assetAccountId: assetAccountId,
+        note: note,
+        cronExpr: cronExpr,
+        enabled: enabled,
+      ),
+    );
+  }
+
+  Future<ApiResult<void>> recurringTaskDelete(int id) async {
+    return _postVoid(
+      'native.RecurringTaskService/RecurringTaskDelete',
+      RecurringTaskDeleteReq(id: id),
+    );
+  }
+
+  Future<ApiResult<void>> recurringTaskToggle(int id, bool enabled) async {
+    return _postVoid(
+      'native.RecurringTaskService/RecurringTaskToggle',
+      RecurringTaskToggleReq(id: id, enabled: enabled),
+    );
+  }
+
+  Future<ApiResult<void>> recurringTaskRunNow(int id) async {
+    return _postVoid(
+      'native.RecurringTaskService/RecurringTaskRunNow',
+      RecurringTaskDeleteReq(id: id),
+    );
+  }
+
+  // ========== Generic HTTP Helper ==========
+
+  Future<ApiResult<T>> _post<T extends GeneratedMessage>(
+    String path,
+    GeneratedMessage req,
+    T respMessage,
+  ) async {
+    try {
       final response = await _dio.post(
-        '$_baseUrl/native.DemoSerivce/DemoCreate',
+        '$_baseUrl/$path',
         data: req.toProto3Json(),
       );
 
       final data = response.data as Map<String, dynamic>;
-      final respData = extractRespData<DemoRespData>(data, DemoRespData());
+      final respData = extractRespData<T>(data, respMessage);
       return ApiResult(success: true, data: respData);
     } on DioException catch (e) {
-      _logger.error('新增demo失败: ${e.message}');
+      _logger.error('API Error: ${e.message}');
       return ApiResult(success: false, message: e.toString());
     } catch (e) {
-      _logger.error('新增demo失败: $e');
+      _logger.error('API Error: $e');
+      return ApiResult(success: false, message: e.toString());
+    }
+  }
+
+  Future<ApiResult<void>> _postVoid(String path, GeneratedMessage req) async {
+    try {
+      final response = await _dio.post(
+        '$_baseUrl/$path',
+        data: req.toProto3Json(),
+      );
+
+      final data = response.data as Map<String, dynamic>;
+      final br = BaseResp();
+      br.mergeFromProto3Json(data);
+      if (br.code != RespCode.SUCCESS) {
+        return ApiResult(success: false, message: br.message);
+      }
+      return ApiResult(success: true, data: null);
+    } on DioException catch (e) {
+      _logger.error('API Error: ${e.message}');
+      return ApiResult(success: false, message: e.toString());
+    } catch (e) {
+      _logger.error('API Error: $e');
       return ApiResult(success: false, message: e.toString());
     }
   }

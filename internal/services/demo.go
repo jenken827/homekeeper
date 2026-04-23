@@ -3,9 +3,9 @@ package services
 import (
 	"context"
 
-	"jenken827.com/jenken827/project-name/internal/db"
-	"jenken827.com/jenken827/project-name/internal/models"
-	"jenken827.com/jenken827/project-name/proto/gen/native"
+	"jenken827.com/jenken827/money-tracker/internal/db"
+	"jenken827.com/jenken827/money-tracker/internal/models"
+	"jenken827.com/jenken827/money-tracker/proto/gen/native"
 )
 
 func DemoCreate(ctx context.Context, req *native.DemoReq) (uint32, *models.Err) {

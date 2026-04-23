@@ -1,4 +1,4 @@
-# flutter_skeleton
+# money_tracker
 flutter 项目框架，使用此框架可以快速搭建启动一个flutter项目。
 
 ## 引入的核心包说明
