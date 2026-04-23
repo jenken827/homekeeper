@@ -23,6 +23,10 @@ func TransactionCreate(t *native.TransactionORM, tagIds []uint32) error {
 				return err
 			}
 		}
+		// 失效统计缓存
+		if t.RecordDate != nil {
+			InvalidateStatsCache(*t.UserId, *t.RecordDate)
+		}
 		return nil
 	})
 }
@@ -115,6 +119,11 @@ func TransactionUpdate(t *native.TransactionORM, newTagIds []uint32) error {
 			}
 		}
 
+		// 失效统计缓存
+		if t.RecordDate != nil && t.UserId != nil {
+			InvalidateStatsCache(*t.UserId, *t.RecordDate)
+		}
+
 		return nil
 	})
 }
@@ -125,6 +134,12 @@ func TransactionDelete(id uint32, userId string) error {
 		// 获取旧标签
 		var oldTags []TransactionTag
 		if err := tx.Where("transaction_id = ?", id).Find(&oldTags).Error; err != nil {
+			return err
+		}
+
+		// 获取交易记录（用于缓存失效）
+		var txOrm native.TransactionORM
+		if err := tx.Where("id = ? AND user_id = ?", id, userId).First(&txOrm).Error; err != nil {
 			return err
 		}
 
@@ -147,6 +162,11 @@ func TransactionDelete(id uint32, userId string) error {
 			if err := tx.Model(&native.TagORM{}).Where("id IN ?", oldTagIds).UpdateColumn("usage_count", gorm.Expr("CASE WHEN usage_count > 0 THEN usage_count - 1 ELSE 0 END")).Error; err != nil {
 				return err
 			}
+		}
+
+		// 失效统计缓存
+		if txOrm.RecordDate != nil {
+			InvalidateStatsCache(userId, *txOrm.RecordDate)
 		}
 
 		return nil
@@ -198,7 +218,7 @@ func TransactionCategoryStats(userId string, year, month int, transactionType na
 		LEFT JOIN transactions t ON t.category_id = c.id AND t.user_id = ? AND t.record_date >= ? AND t.record_date < ? AND t.type = ? AND t.deleted_at IS NULL
 		WHERE (c.user_id = ? OR c.is_system = ?) AND c.type = ?
 		GROUP BY c.id, c.name
-		HAVING total_amount > 0
+		HAVING COALESCE(SUM(t.amount), 0) > 0
 		ORDER BY total_amount DESC
 	`, userId, start, end, transactionType, userId, true, transactionType).Scan(&stats).Error
 
@@ -246,7 +266,7 @@ func TransactionAssetAccountStats(userId string, year, month int) ([]*native.Ass
 		LEFT JOIN transactions t ON t.asset_account_id = a.id AND t.user_id = ? AND t.record_date >= ? AND t.record_date < ? AND t.type = ? AND t.deleted_at IS NULL
 		WHERE a.user_id = ? OR a.is_system = ?
 		GROUP BY a.id, a.name
-		HAVING total_amount > 0
+		HAVING COALESCE(SUM(t.amount), 0) > 0
 		ORDER BY total_amount DESC
 	`, userId, start, end, native.TransactionType_EXPENSE, userId, true).Scan(&stats).Error
 

@@ -62,26 +62,19 @@ class StatsCubit extends Cubit<StatsState> {
       final year = state.currentMonth.year;
       final month = state.isYearly ? null : state.currentMonth.month;
 
-      final summaryRes = await _repo.transactionSummary(
+      final batchRes = await _repo.transactionStatsBatch(
         year: year,
         month: month,
-      );
-      final catStatsRes = await _repo.transactionCategoryStats(
-        year: year,
-        month: month,
-        type: state.categoryStatsType,
-      );
-      final accStatsRes = await _repo.transactionAssetAccountStats(
-        year: year,
-        month: month,
+        categoryStatsType: state.categoryStatsType,
       );
 
+      final batchData = batchRes.data;
       emit(
         state.copyWith(
           isLoading: false,
-          summary: summaryRes.data,
-          categoryStats: catStatsRes.data?.list ?? [],
-          accountStats: accStatsRes.data?.list ?? [],
+          summary: batchData?.summary,
+          categoryStats: batchData?.categoryStats ?? [],
+          accountStats: batchData?.accountStats ?? [],
         ),
       );
     } catch (e) {

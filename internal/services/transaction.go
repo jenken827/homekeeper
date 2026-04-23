@@ -268,6 +268,25 @@ func TransactionTagStats(ctx context.Context, userId string, req *native.Transac
 	return stats, nil
 }
 
+func TransactionStatsBatch(ctx context.Context, userId string, req *native.TransactionStatsBatchReq) (*native.TransactionStatsBatchRespData, *models.Err) {
+	if req.Year == nil {
+		return nil, &models.Err{E: errors.New("year is required"), C: native.RespCode_PARAMS_ERROR}
+	}
+
+	month := int(req.GetMonth())
+	year := int(req.GetYear())
+	catStatsType := req.GetCategoryStatsType()
+	if catStatsType == native.TransactionType_TRANSACTION_TYPE_UNSPECIFIED {
+		catStatsType = native.TransactionType_EXPENSE
+	}
+
+	data, err := db.TransactionStatsBatch(userId, year, month, catStatsType)
+	if err != nil {
+		return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
+	}
+	return data, nil
+}
+
 // buildTransactionItem 构建交易列表项（含关联信息）
 func buildTransactionItem(ctx context.Context, t *native.TransactionORM) (*native.TransactionItem, error) {
 	item := &native.TransactionItem{

@@ -367,6 +367,25 @@ class ServerRepository {
     );
   }
 
+  Future<ApiResult<TransactionStatsBatchRespData>> transactionStatsBatch({
+    required int year,
+    int? month,
+    TransactionType categoryStatsType = TransactionType.EXPENSE,
+  }) async {
+    final req = TransactionStatsBatchReq(
+      year: year,
+      categoryStatsType: categoryStatsType,
+    );
+    if (month != null && month > 0) {
+      req.month = month;
+    }
+    return _post(
+      'native.TransactionService/TransactionStatsBatch',
+      req,
+      TransactionStatsBatchRespData(),
+    );
+  }
+
   // ========== RecurringTask API ==========
 
   Future<ApiResult<RecurringTaskListRespData>> recurringTaskList({

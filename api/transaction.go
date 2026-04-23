@@ -128,3 +128,15 @@ func (s *TransactionServer) TransactionTagStats(ctx context.Context, req *connec
 	}
 	return response.SuccessResp(&native.TransactionTagStatsRespData{List: data})
 }
+
+func (s *TransactionServer) TransactionStatsBatch(ctx context.Context, req *connect.Request[native.TransactionStatsBatchReq]) (*connect.Response[native.BaseResp], error) {
+	userId := getUserId(ctx)
+	if userId == "" {
+		return response.ErrResp(&models.Err{E: errors.New("no user"), C: native.RespCode_TOKEN_INVALID})
+	}
+	data, err := services.TransactionStatsBatch(ctx, userId, req.Msg)
+	if err != nil {
+		return response.ErrResp(err)
+	}
+	return response.SuccessResp(data)
+}

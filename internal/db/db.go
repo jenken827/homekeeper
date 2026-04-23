@@ -160,12 +160,48 @@ func GetDB() *gorm.DB {
 
 // 迁移数据库
 func autoMigrate() error {
-	return db.AutoMigrate(
+	if err := db.AutoMigrate(
 		&native.AssetAccountORM{},
 		&native.CategoryORM{},
 		&native.TagORM{},
 		&native.TransactionORM{},
 		&native.RecurringTaskORM{},
 		&TransactionTag{},
-	)
+	); err != nil {
+		return err
+	}
+	return createIndexes()
+}
+
+// createIndexes 创建数据库索引
+func createIndexes() error {
+	indexes := []struct {
+		Name  string
+		Table string
+		SQL   string
+	}{
+		// transactions 表：统计查询核心索引（user_id + record_date 范围查询）
+		{"idx_transactions_user_record_date", "transactions",
+			"CREATE INDEX IF NOT EXISTS idx_transactions_user_record_date ON transactions(user_id, record_date, deleted_at)"},
+		// 按类型筛选统计
+		{"idx_transactions_user_type", "transactions",
+			"CREATE INDEX IF NOT EXISTS idx_transactions_user_type ON transactions(user_id, type, record_date, deleted_at)"},
+		// 按分类统计关联
+		{"idx_transactions_category_id", "transactions",
+			"CREATE INDEX IF NOT EXISTS idx_transactions_category_id ON transactions(category_id, user_id, deleted_at)"},
+		// 按资产账户统计关联
+		{"idx_transactions_asset_account_id", "transactions",
+			"CREATE INDEX IF NOT EXISTS idx_transactions_asset_account_id ON transactions(asset_account_id, user_id, deleted_at)"},
+		// transaction_tags 表：标签统计关联
+		{"idx_transaction_tags_tag_id", "transaction_tags",
+			"CREATE INDEX IF NOT EXISTS idx_transaction_tags_tag_id ON transaction_tags(tag_id)"},
+		{"idx_transaction_tags_transaction_id", "transaction_tags",
+			"CREATE INDEX IF NOT EXISTS idx_transaction_tags_transaction_id ON transaction_tags(transaction_id)"},
+	}
+	for _, idx := range indexes {
+		if err := db.Exec(idx.SQL).Error; err != nil {
+			llog.L().Warnf("create index %s: %v", idx.Name, err)
+		}
+	}
+	return nil
 }

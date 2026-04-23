@@ -169,6 +169,20 @@ message TransactionTagStatsRespData {
   repeated TagStat list = 1;
 }
 
+// TransactionStatsBatchReq 统计批量查询请求（一次返回多种统计）
+message TransactionStatsBatchReq {
+  optional int32 year = 1;
+  optional int32 month = 2;
+  optional TransactionType category_stats_type = 3;
+}
+
+// TransactionStatsBatchRespData 统计批量查询响应
+message TransactionStatsBatchRespData {
+  optional TransactionSummaryRespData summary = 1;
+  repeated CategoryStat category_stats = 2;
+  repeated AssetAccountStat account_stats = 3;
+}
+
 service TransactionService {
   rpc TransactionCreate(TransactionCreateReq) returns (BaseResp);
   rpc TransactionUpdate(TransactionUpdateReq) returns (BaseResp);
@@ -179,4 +193,5 @@ service TransactionService {
   rpc TransactionCategoryStats(TransactionCategoryStatsReq) returns (BaseResp);
   rpc TransactionAssetAccountStats(TransactionAssetAccountStatsReq) returns (BaseResp);
   rpc TransactionTagStats(TransactionTagStatsReq) returns (BaseResp);
+  rpc TransactionStatsBatch(TransactionStatsBatchReq) returns (BaseResp);
 }
