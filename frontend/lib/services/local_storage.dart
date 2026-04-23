@@ -114,7 +114,7 @@ class LocalStorage {
 
   /// 获取 Casdoor 配置
   CasdoorConfig? get casdoorConfig {
-    final config = _settingsBox.get(_casdoorConfigKey);
+    final config = _box.get(_casdoorConfigKey);
     if (config != null) {
       return config;
     }
@@ -123,7 +123,7 @@ class LocalStorage {
 
   /// 保存 Casdoor 配置
   Future<void> saveCasdoorConfig(CasdoorConfig config) async {
-    await _settingsBox.put(_casdoorConfigKey, config);
+    await _box.put(_casdoorConfigKey, config);
   }
 
   /// 获取已登录的用户

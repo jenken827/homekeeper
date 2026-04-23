@@ -5,6 +5,7 @@ import 'package:money_tracker/blocs/transaction_list_cubit.dart';
 import 'package:money_tracker/proto/native/enum.pbenum.dart';
 import 'package:money_tracker/proto/native/transaction_api.pb.dart';
 import 'package:money_tracker/router/router.dart';
+import 'package:money_tracker/utils/utils.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
@@ -282,13 +283,7 @@ class _TransactionTile extends StatelessWidget {
         );
       },
       child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: isExpense ? Colors.red[50] : Colors.green[50],
-          child: Icon(
-            isExpense ? Icons.arrow_downward : Icons.arrow_upward,
-            color: isExpense ? Colors.red : Colors.green,
-          ),
-        ),
+        leading: _TxLeading(transaction: transaction, isExpense: isExpense),
         title: Text(
           transaction.categoryName.isNotEmpty
               ? transaction.categoryName
@@ -337,6 +332,32 @@ class _TransactionTile extends StatelessWidget {
           TransactionEditRoute(id: transaction.id.toInt()).location,
         ),
         onLongPress: () => _showActionMenu(context, transaction),
+      ),
+    );
+  }
+}
+
+class _TxLeading extends StatelessWidget {
+  final TransactionItem transaction;
+  final bool isExpense;
+
+  const _TxLeading({required this.transaction, required this.isExpense});
+
+  @override
+  Widget build(BuildContext context) {
+    final category = context
+        .read<TransactionListCubit>()
+        .state
+        .categoryMap[transaction.categoryId.toInt()];
+    final iconData = category != null && category.icon.isNotEmpty
+        ? parseCategoryIcon(category.icon)
+        : (isExpense ? Icons.arrow_downward : Icons.arrow_upward);
+
+    return CircleAvatar(
+      backgroundColor: isExpense ? Colors.red[50] : Colors.green[50],
+      child: Icon(
+        iconData,
+        color: isExpense ? Colors.red : Colors.green,
       ),
     );
   }

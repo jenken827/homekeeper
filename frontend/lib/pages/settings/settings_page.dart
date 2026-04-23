@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:get_it/get_it.dart';
 import 'package:money_tracker/router/router.dart';
+import 'package:money_tracker/services/services.dart';
 import 'package:go_router/go_router.dart';
 
 class SettingsPage extends StatelessWidget {
@@ -40,6 +42,12 @@ class SettingsPage extends StatelessWidget {
           ),
           const Divider(),
           ListTile(
+            leading: const Icon(Icons.logout, color: Colors.red),
+            title: const Text('退出登录', style: TextStyle(color: Colors.red)),
+            onTap: () => _confirmLogout(context),
+          ),
+          const Divider(),
+          ListTile(
             leading: const Icon(Icons.info),
             title: const Text('关于'),
             subtitle: const Text('Money Tracker v1.0.0'),
@@ -64,6 +72,33 @@ class SettingsPage extends StatelessWidget {
           BottomNavigationBarItem(icon: Icon(Icons.receipt_long), label: '流水'),
           BottomNavigationBarItem(icon: Icon(Icons.pie_chart), label: '统计'),
           BottomNavigationBarItem(icon: Icon(Icons.settings), label: '设置'),
+        ],
+      ),
+    );
+  }
+
+  void _confirmLogout(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('确认退出'),
+        content: const Text('确定要退出登录吗？'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () async {
+              Navigator.pop(ctx);
+              final ls = GetIt.I<LocalStorage>();
+              await ls.clearLoginInfo();
+              if (context.mounted) {
+                context.go(LoginRoute().location);
+              }
+            },
+            child: const Text('退出', style: TextStyle(color: Colors.red)),
+          ),
         ],
       ),
     );

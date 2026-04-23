@@ -45,9 +45,23 @@ class CategoryCubit extends Cubit<CategoryState> {
   Future<void> createCategory({
     required String name,
     required TransactionType type,
+    String? icon,
   }) async {
     try {
-      await _repo.categoryCreate(name: name, type: type);
+      await _repo.categoryCreate(name: name, type: type, icon: icon);
+      load();
+    } catch (e) {
+      emit(state.copyWith(error: e.toString()));
+    }
+  }
+
+  Future<void> updateCategory({
+    required int id,
+    String? name,
+    String? icon,
+  }) async {
+    try {
+      await _repo.categoryUpdate(id: id, name: name, icon: icon);
       load();
     } catch (e) {
       emit(state.copyWith(error: e.toString()));

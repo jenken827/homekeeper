@@ -1,5 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:money_tracker/api/server_repository.dart';
+import 'package:money_tracker/proto/native/category_api.pb.dart';
 import 'package:money_tracker/proto/native/enum.pbenum.dart';
 import 'package:money_tracker/proto/native/transaction_api.pb.dart';
 
@@ -11,6 +12,7 @@ class TransactionListState {
   final int page;
   final String? error;
   final int refreshToken; // 用于触发刷新
+  final Map<int, Category> categoryMap;
 
   TransactionListState({
     this.isLoading = false,
@@ -20,6 +22,7 @@ class TransactionListState {
     this.page = 1,
     this.error,
     this.refreshToken = 0,
+    this.categoryMap = const {},
   });
 
   TransactionListState copyWith({
@@ -30,6 +33,7 @@ class TransactionListState {
     int? page,
     String? error,
     int? refreshToken,
+    Map<int, Category>? categoryMap,
   }) {
     return TransactionListState(
       isLoading: isLoading ?? this.isLoading,
@@ -39,6 +43,7 @@ class TransactionListState {
       page: page ?? this.page,
       error: error,
       refreshToken: refreshToken ?? this.refreshToken,
+      categoryMap: categoryMap ?? this.categoryMap,
     );
   }
 }
@@ -70,20 +75,25 @@ class TransactionListCubit extends Cubit<TransactionListState> {
 
   Future<void> _fetch({required int page, bool append = false}) async {
     try {
-      final res = await _repo.transactionList(
+      final txRes = await _repo.transactionList(
         page: page,
         pageSize: 20,
         type: state.filterType,
       );
+      final catRes = await _repo.categoryList();
 
-      final newList = res.data?.list ?? [];
+      final newList = txRes.data?.list ?? [];
       final allList = append ? [...state.transactions, ...newList] : newList;
+      final catMap = <int, Category>{
+        for (var c in (catRes.data?.list ?? <Category>[])) c.id.toInt(): c,
+      };
 
       emit(
         state.copyWith(
           isLoading: false,
           transactions: List<TransactionItem>.from(allList),
           hasMore: newList.length >= 20,
+          categoryMap: catMap,
         ),
       );
     } catch (e) {
