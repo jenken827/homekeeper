@@ -3,6 +3,7 @@ export 'home_route.dart' hide $appRoutes;
 export 'transactions_route.dart' hide $appRoutes;
 export 'stats_route.dart' hide $appRoutes;
 export 'settings_route.dart' hide $appRoutes;
+export 'about_route.dart' hide $appRoutes;
 export 'transaction_form_route.dart' hide $appRoutes;
 export 'asset_accounts_route.dart' hide $appRoutes;
 export 'categories_route.dart' hide $appRoutes;

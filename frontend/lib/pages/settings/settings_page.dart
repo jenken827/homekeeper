@@ -50,7 +50,8 @@ class SettingsPage extends StatelessWidget {
           ListTile(
             leading: const Icon(Icons.info),
             title: const Text('关于'),
-            subtitle: const Text('Money Tracker v1.0.0'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push(AboutRoute().location),
           ),
         ],
       ),

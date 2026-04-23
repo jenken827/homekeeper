@@ -3,6 +3,7 @@ import 'home_route.dart' as home;
 import 'transactions_route.dart' as transactions;
 import 'stats_route.dart' as stats;
 import 'settings_route.dart' as settings;
+import 'about_route.dart' as about;
 import 'transaction_form_route.dart' as transaction_form;
 import 'asset_accounts_route.dart' as asset_accounts;
 import 'categories_route.dart' as categories;
@@ -20,6 +21,7 @@ final GoRouter approuter = GoRouter(
     ...transactions.$appRoutes,
     ...stats.$appRoutes,
     ...settings.$appRoutes,
+    ...about.$appRoutes,
     ...transaction_form.$appRoutes,
     ...asset_accounts.$appRoutes,
     ...categories.$appRoutes,
