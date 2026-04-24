@@ -3,7 +3,7 @@
 # scheme
 scheme:
   addr: 127.0.0.1
-  port: 10980
+  port: 10998
 # redis configuration
 # redis:
 #     addr: 127.0.0.1
@@ -13,7 +13,7 @@ scheme:
 # log
 log:
   logger: 
-    filename: logs/log.txt
+    filename: logs/log.log
   level: debug
 db:
   type: sqlite3

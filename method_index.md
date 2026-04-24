@@ -1,0 +1,177 @@
+# 后端方法索引
+
+*(新增公共方法时请在此记录，方便复用)*
+
+## Database 层 (`internal/db`)
+
+### `db.go`
+- `Init() error` - 初始化数据库连接，执行 autoMigrate 和 createIndexes
+- `autoMigrate() error` - 自动迁移所有 ORM 模型表结构
+- `createIndexes() error` - 创建数据库索引（transactions 4 个 + transaction_tags 2 个）
+
+### `transaction.go`
+- `TransactionCreate(t *native.TransactionORM, tagIds []uint32) error` - 创建交易记录，关联标签并失效统计缓存
+- `TransactionUpdate(t *native.TransactionORM, tagIds []uint32) error` - 更新交易记录，处理标签变更并失效统计缓存
+- `TransactionDelete(id uint32, userId string) error` - 软删除交易记录，清理标签关联并失效统计缓存
+- `TransactionGet(id uint32, userId string) (*native.TransactionORM, error)` - 根据 ID 和 userId 查询交易详情
+- `TransactionList(userId string, page, pageSize int, txType native.TransactionType) ([]*native.TransactionORM, int64, error)` - 分页查询交易列表（含标签预加载）
+- `TransactionSummary(userId string, year, month int) (*native.TransactionSummary, error)` - 按年月统计总收入/总支出/结余
+- `TransactionCategoryStats(userId string, year, month int, txType native.TransactionType) ([]*native.CategoryStat, error)` - 按分类统计收支金额
+- `TransactionAssetAccountStats(userId string, year, month int) ([]*native.AssetAccountStat, error)` - 按资产账户统计净值/资产/负债
+- `TransactionTagStats(userId string, year, month int, txType native.TransactionType) ([]*native.TagStat, error)` - 按标签统计收支金额
+
+### `category.go`
+- `CategoryCreate(c *native.CategoryORM) error` - 创建分类
+- `CategoryList(userId string, txType native.TransactionType) ([]*native.CategoryORM, error)` - 查询用户分类列表（含系统分类）
+- `CategoryUpdate(c *native.CategoryORM) error` - 更新分类名称/图标
+- `CategoryDelete(id uint32, userId string) error` - 删除非系统分类
+
+### `asset_account.go`
+- `AssetAccountCreate(a *native.AssetAccountORM) error` - 创建资产账户
+- `AssetAccountList(userId string) ([]*native.AssetAccountORM, error)` - 查询用户资产账户列表
+- `AssetAccountUpdate(a *native.AssetAccountORM) error` - 更新资产账户
+- `AssetAccountDelete(id uint32, userId string) error` - 软删除资产账户
+
+### `tag.go`
+- `TagCreate(t *native.TagORM) error` - 创建标签
+- `TagList(userId string) ([]*native.TagORM, error)` - 查询用户标签列表（含系统标签）
+- `TagUpdate(t *native.TagORM) error` - 更新标签
+- `TagDelete(id uint32, userId string) error` - 软删除标签
+
+### `recurring_task.go`
+- `RecurringTaskCreate(t *native.RecurringTaskORM) error` - 创建周期性记账任务
+- `RecurringTaskList(userId string) ([]*native.RecurringTaskORM, error)` - 查询周期性任务列表
+- `RecurringTaskGetByID(id uint32, userId string) (*native.RecurringTaskORM, error)` - 根据 ID 查询周期性任务
+- `RecurringTaskUpdate(t *native.RecurringTaskORM) error` - 更新周期性任务
+- `RecurringTaskDelete(id uint32, userId string) error` - 软删除周期性任务
+
+### `stats_cache.go`
+- `TransactionStatsBatch(userId string, year, month int, txType native.TransactionType) (*native.TransactionStatsBatchRespData, error)` - 批量查询统计（summary + categoryStats + accountStats），带内存缓存
+- `InvalidateStatsCache(userId string, txDate time.Time)` - 根据交易日期失效对应月份和年度的统计缓存
+- `runCacheCleaner()` - 后台 goroutine 定期清理过期缓存条目（Ticker 30s）
+
+---
+
+## Service 层 (`internal/services`)
+
+### `transaction.go`
+- `TransactionCreate(ctx, userId, req) (*native.TransactionORM, *models.Err)` - 创建交易业务逻辑
+- `TransactionUpdate(ctx, userId, req) (*native.TransactionORM, *models.Err)` - 更新交易业务逻辑
+- `TransactionDelete(ctx, userId, req) (*models.Err)` - 删除交易业务逻辑
+- `TransactionGet(ctx, userId, req) (*native.TransactionORM, *models.Err)` - 查询交易详情
+- `TransactionList(ctx, userId, req) ([]*native.TransactionORM, int64, *models.Err)` - 分页查询交易列表
+- `TransactionSummary(ctx, userId, req) (*native.TransactionSummary, *models.Err)` - 收支汇总统计
+- `TransactionCategoryStats(ctx, userId, req) ([]*native.CategoryStat, *models.Err)` - 分类统计
+- `TransactionAssetAccountStats(ctx, userId, req) ([]*native.AssetAccountStat, *models.Err)` - 资产账户统计
+- `TransactionTagStats(ctx, userId, req) ([]*native.TagStat, *models.Err)` - 标签统计
+- `TransactionStatsBatch(ctx, userId, req) (*native.TransactionStatsBatchRespData, *models.Err)` - 批量统计接口
+
+### `category.go`
+- `CategoryCreate(ctx, userId, req) (*models.Err)` - 创建分类业务逻辑
+- `CategoryList(ctx, userId, req) ([]*native.CategoryORM, *models.Err)` - 查询分类列表
+- `CategoryUpdate(ctx, userId, req) (*models.Err)` - 更新分类业务逻辑
+- `CategoryDelete(ctx, userId, req) (*models.Err)` - 删除分类业务逻辑
+
+### `asset_account.go`
+- `AssetAccountCreate(ctx, userId, req) (*models.Err)` - 创建资产账户业务逻辑
+- `AssetAccountList(ctx, userId, req) ([]*native.AssetAccountORM, *models.Err)` - 查询资产账户列表
+- `AssetAccountUpdate(ctx, userId, req) (*models.Err)` - 更新资产账户业务逻辑
+- `AssetAccountDelete(ctx, userId, req) (*models.Err)` - 删除资产账户业务逻辑
+
+### `tag.go`
+- `TagCreate(ctx, userId, req) (*models.Err)` - 创建标签业务逻辑
+- `TagList(ctx, userId, req) ([]*native.TagORM, *models.Err)` - 查询标签列表
+- `TagUpdate(ctx, userId, req) (*models.Err)` - 更新标签业务逻辑
+- `TagDelete(ctx, userId, req) (*models.Err)` - 删除标签业务逻辑
+
+### `recurring_task.go`
+- `RecurringTaskCreate(ctx, userId, req) (*models.Err)` - 创建周期性任务业务逻辑
+- `RecurringTaskList(ctx, userId, req) ([]*native.RecurringTaskORM, *models.Err)` - 查询周期性任务列表
+- `RecurringTaskUpdate(ctx, userId, req) (*models.Err)` - 更新周期性任务业务逻辑
+- `RecurringTaskDelete(ctx, userId, req) (*models.Err)` - 删除周期性任务业务逻辑
+
+---
+
+## API 层 (`api`)
+
+### `transaction.go` - `TransactionServer`
+- `TransactionCreate(ctx, req) (*connect.Response[native.BaseResp], error)` - RPC: 创建交易
+- `TransactionUpdate(ctx, req) (*connect.Response[native.BaseResp], error)` - RPC: 更新交易
+- `TransactionDelete(ctx, req) (*connect.Response[native.BaseResp], error)` - RPC: 删除交易
+- `TransactionGet(ctx, req) (*connect.Response[native.BaseResp], error)` - RPC: 查询交易详情
+- `TransactionList(ctx, req) (*connect.Response[native.BaseResp], error)` - RPC: 分页查询交易列表
+- `TransactionSummary(ctx, req) (*connect.Response[native.BaseResp], error)` - RPC: 收支汇总
+- `TransactionCategoryStats(ctx, req) (*connect.Response[native.BaseResp], error)` - RPC: 分类统计
+- `TransactionAssetAccountStats(ctx, req) (*connect.Response[native.BaseResp], error)` - RPC: 资产账户统计
+- `TransactionTagStats(ctx, req) (*connect.Response[native.BaseResp], error)` - RPC: 标签统计
+- `TransactionStatsBatch(ctx, req) (*connect.Response[native.BaseResp], error)` - RPC: 批量统计
+
+### `category.go` - `CategoryServer`
+- `CategoryCreate(ctx, req) (*connect.Response[native.BaseResp], error)` - RPC: 创建分类
+- `CategoryList(ctx, req) (*connect.Response[native.BaseResp], error)` - RPC: 查询分类列表
+- `CategoryUpdate(ctx, req) (*connect.Response[native.BaseResp], error)` - RPC: 更新分类
+- `CategoryDelete(ctx, req) (*connect.Response[native.BaseResp], error)` - RPC: 删除分类
+
+### `asset_account.go` - `AssetAccountServer`
+- `AssetAccountCreate(ctx, req) (*connect.Response[native.BaseResp], error)` - RPC: 创建资产账户
+- `AssetAccountList(ctx, req) (*connect.Response[native.BaseResp], error)` - RPC: 查询资产账户列表
+- `AssetAccountUpdate(ctx, req) (*connect.Response[native.BaseResp], error)` - RPC: 更新资产账户
+- `AssetAccountDelete(ctx, req) (*connect.Response[native.BaseResp], error)` - RPC: 删除资产账户
+
+### `tag.go` - `TagServer`
+- `TagCreate(ctx, req) (*connect.Response[native.BaseResp], error)` - RPC: 创建标签
+- `TagList(ctx, req) (*connect.Response[native.BaseResp], error)` - RPC: 查询标签列表
+- `TagUpdate(ctx, req) (*connect.Response[native.BaseResp], error)` - RPC: 更新标签
+- `TagDelete(ctx, req) (*connect.Response[native.BaseResp], error)` - RPC: 删除标签
+
+### `recurring_task.go` - `RecurringTaskServer`
+- `RecurringTaskCreate(ctx, req) (*connect.Response[native.BaseResp], error)` - RPC: 创建周期性任务
+- `RecurringTaskList(ctx, req) (*connect.Response[native.BaseResp], error)` - RPC: 查询周期性任务列表
+- `RecurringTaskUpdate(ctx, req) (*connect.Response[native.BaseResp], error)` - RPC: 更新周期性任务
+- `RecurringTaskDelete(ctx, req) (*connect.Response[native.BaseResp], error)` - RPC: 删除周期性任务
+
+### `common.go`
+- `getUserId(ctx) string` - 从 context 中提取 userId
+
+---
+
+## 全局变量 (`globals`)
+
+### `constant.go`
+- `Constant` struct - 全局常量配置（AppName, Version 等）
+
+### `flag.go`
+- `Flag` struct - 命令行参数定义（ConfigPath, IsDev 等）
+
+---
+
+## 工具函数 (`utils`)
+
+### `convert.go`
+- `ConvertToORM(req) (*native.TransactionORM, error)` - 将 protobuf TransactionItem 转换为 GORM ORM 模型
+
+---
+
+## 启动模块 (`bootstrap`)
+
+### `boot.go`
+- `Boot() error` - 应用启动入口：加载配置、初始化日志、初始化数据库、注册路由、启动 HTTP 服务
+
+---
+
+## Server 层 (`server`)
+
+### `router.go`
+- `NewRouter() (*http.ServeMux, error)` - 创建 HTTP 路由，注册所有 ConnectRPC 服务
+
+### `server.go`
+- `NewServer(mux *http.ServeMux) *http.Server` - 创建 HTTP Server 实例
+- `Start(srv *http.Server) error` - 启动 HTTP 服务（支持优雅关闭）
+
+### `middleware/interceptor.go`
+- `AuthInterceptor(next http.Handler) http.Handler` - JWT 认证中间件，拦截未授权请求
+- `CorsInterceptor(next http.Handler) http.Handler` - CORS 跨域中间件
+
+### `response/response.go`
+- `SuccessResp(data proto.Message) (*connect.Response[native.BaseResp], error)` - 构造成功响应
+- `ErrResp(err *models.Err) (*connect.Response[native.BaseResp], error)` - 构造错误响应

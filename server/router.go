@@ -14,8 +14,6 @@ import (
 var vanguardServices []*vanguard.Service = make([]*vanguard.Service, 0)
 
 func route(mux *http.ServeMux) {
-
-	demoRoute(mux)
 	assetAccountRoute(mux)
 	categoryRoute(mux)
 	tagRoute(mux)
@@ -38,15 +36,6 @@ func newInterceptors() connect.Option {
 		validate.NewInterceptor(),
 		middleware.AuthInterceptor(),
 	)
-}
-
-// DemoRoute demo服务路由
-func demoRoute(mux *http.ServeMux) {
-	nav := &api.DemoServer{}
-	path, handler := nativeconnect.NewDemoServiceHandler(nav, newInterceptors())
-	mux.Handle(path, handler)
-	service := vanguard.NewService(path, handler)
-	vanguardServices = append(vanguardServices, service)
 }
 
 // AssetAccountRoute 资产账户服务路由
