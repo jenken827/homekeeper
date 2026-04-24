@@ -42,16 +42,16 @@ class SettingsPage extends StatelessWidget {
           ),
           const Divider(),
           ListTile(
-            leading: const Icon(Icons.logout, color: Colors.red),
-            title: const Text('退出登录', style: TextStyle(color: Colors.red)),
-            onTap: () => _confirmLogout(context),
-          ),
-          const Divider(),
-          ListTile(
             leading: const Icon(Icons.info),
             title: const Text('关于'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => context.push(AboutRoute().location),
+          ),
+          const Divider(),
+          ListTile(
+            leading: const Icon(Icons.logout, color: Colors.red),
+            title: const Text('退出登录', style: TextStyle(color: Colors.red)),
+            onTap: () => _confirmLogout(context),
           ),
         ],
       ),
