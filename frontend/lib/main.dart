@@ -14,7 +14,12 @@ void main() async {
 
   _initTalkerLogger();
 
-  await Hive.initFlutter('money-tracker');
+  if (kReleaseMode) {
+    await Hive.initFlutter('money-tracker');
+  } else {
+    await Hive.initFlutter('money-tracker-dev');
+  }
+
   Hive.registerAdapters();
 
   final ls = await LocalStorage.instance();
