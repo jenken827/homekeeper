@@ -9,6 +9,7 @@ show_help() {
 
 选项:
   get          获取 Flutter 依赖包
+  add          添加 Flutter 依赖包（puro flutter pub add）
   icon         执行 flutter_launcher_icons 图标生成
   splash       执行 flutter_native_splash 启动页生成
   build_runner 执行 build_runner 代码生成
@@ -28,6 +29,7 @@ show_help() {
 
 示例:
   $0 get                     # 获取依赖包
+  $0 add <package_name>      # 添加依赖包
   $0 icon                    # 只生成应用图标
   $0 splash                  # 只生成启动页
   $0 build_runner            # 只运行代码生成
@@ -38,9 +40,10 @@ show_help() {
   $0 all                     # 执行所有任务（默认构建 Android APK）
   $0                         # 默认执行所有任务
 
-注意: 
+注意:
   - 只有在执行 'build' 或 'all' 命令时才会自动更新构建号
   - 如果不指定平台，默认构建 Android APK
+  - 'add' 命令支持添加多个包，如: $0 add dio hive
 EOF
 }
 
@@ -491,6 +494,17 @@ case "$ACTION" in
     get)
         check_flutter_commands
         puro flutter pub get
+        ;;
+
+    add)
+        check_flutter_commands
+        if [[ -z "$2" ]]; then
+            echo "❌ 错误: 请指定要添加的包名"
+            echo "用法: $0 add <package_name>"
+            exit 1
+        fi
+        echo "📦 添加依赖包: $2"
+        puro flutter pub add "$2"
         ;;
 
     icon)
