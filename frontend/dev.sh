@@ -207,14 +207,14 @@ restore_commit_hash_in_about() {
 # 生成应用图标
 generate_icons() {
     echo "🎨 生成应用图标..."
-    puro dart run flutter_launcher_icons
+    puro flutter pub run flutter_launcher_icons
     echo "✅ 应用图标生成完成"
 }
 
 # 生成启动页
 generate_splash() {
     echo "🌅 生成启动页..."
-    puro dart run flutter_native_splash:create
+    puro flutter pub run flutter_native_splash:create
     echo "✅ 启动页生成完成"
 }
 
