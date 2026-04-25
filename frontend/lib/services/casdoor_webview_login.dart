@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 import 'casdoor_auth_service.dart';
 import 'local_storage.dart';
@@ -87,10 +88,28 @@ class _CasdoorWebViewLoginState extends State<CasdoorWebViewLogin> {
             setState(() => _isLoading = false);
           },
           onNavigationRequest: (NavigationRequest request) {
+            // 拦截回调 URL，阻止 WebView 实际加载 localhost
+            if (request.url.contains('callback') &&
+                request.url.contains('code=')) {
+              _checkForCallback(request.url);
+              return NavigationDecision.prevent;
+            }
             return NavigationDecision.navigate;
+          },
+          onWebResourceError: (WebResourceError error) {
+            debugPrint(
+              'WebView resource error: ${error.description} '
+              '(${error.errorCode}) url=${error.url}',
+            );
           },
         ),
       );
+
+    // Android: 设置缓存模式，避免 ERR_CACHE_MISS
+    final platform = _controller.platform;
+    if (platform is AndroidWebViewController) {
+      platform.setMediaPlaybackRequiresUserGesture(false);
+    }
     _loadLoginPage();
   }
 

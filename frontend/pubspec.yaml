@@ -50,6 +50,7 @@ dependencies:
   jwt_decoder: ^2.0.1
   path: ^1.9.1
   webview_flutter: ^4.13.1
+  webview_flutter_android: ^4.10.13
   protobuf: ^6.0.0
   dio: ^5.9.2
   equatable: ^2.0.8
