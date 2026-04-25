@@ -3,6 +3,8 @@ package services
 import (
 	"context"
 	"errors"
+	"strconv"
+	"strings"
 	"time"
 
 	"jenken827.com/jenken827/money-tracker/internal/db"
@@ -11,17 +13,62 @@ import (
 	"gorm.io/gorm"
 )
 
-// 简化的 cron 解析：只支持 daily, weekly, monthly
+// 简化的 cron 解析：支持 daily, weekly, weekly:N(1-7), monthly, monthly:N(1-31)
 func parseCronExpr(expr string) (time.Duration, error) {
-	switch expr {
-	case "daily":
+	switch {
+	case expr == "daily":
 		return 24 * time.Hour, nil
-	case "weekly":
+	case expr == "weekly":
 		return 7 * 24 * time.Hour, nil
-	case "monthly":
+	case strings.HasPrefix(expr, "weekly:"):
+		return 7 * 24 * time.Hour, nil
+	case expr == "monthly":
+		return 30 * 24 * time.Hour, nil // 近似值
+	case strings.HasPrefix(expr, "monthly:"):
 		return 30 * 24 * time.Hour, nil // 近似值
 	default:
 		return 24 * time.Hour, nil // 默认每天
+	}
+}
+
+// calcNextRun 根据 cron 表达式计算下次执行时间
+func calcNextRun(expr string) time.Time {
+	now := time.Now()
+	switch {
+	case expr == "daily":
+		next := now.Add(24 * time.Hour)
+		return time.Date(next.Year(), next.Month(), next.Day(), 0, 0, 0, 0, next.Location())
+	case expr == "weekly" || strings.HasPrefix(expr, "weekly:"):
+		weekday := time.Monday // 默认周一
+		if strings.HasPrefix(expr, "weekly:") {
+			if n, err := strconv.Atoi(expr[7:]); err == nil && n >= 1 && n <= 7 {
+				weekday = time.Weekday(n) // 1=Monday ... 7=Sunday
+			}
+		}
+		next := now.AddDate(0, 0, 1)
+		for d := next; ; d = d.AddDate(0, 0, 1) {
+			if d.Weekday() == weekday {
+				return time.Date(d.Year(), d.Month(), d.Day(), 0, 0, 0, 0, d.Location())
+			}
+		}
+	case expr == "monthly" || strings.HasPrefix(expr, "monthly:"):
+		day := 1 // 默认1号
+		if strings.HasPrefix(expr, "monthly:") {
+			if n, err := strconv.Atoi(expr[8:]); err == nil && n >= 1 && n <= 31 {
+				day = n
+			}
+		}
+		// 先算下个月
+		next := now.AddDate(0, 1, 0)
+		t := time.Date(next.Year(), next.Month(), day, 0, 0, 0, 0, next.Location())
+		// 如果该月没有这一天（如2月31号），取该月最后一天
+		if t.Month() != next.Month() {
+			t = time.Date(next.Year(), next.Month()+1, 0, 0, 0, 0, 0, next.Location())
+		}
+		return t
+	default:
+		next := now.Add(24 * time.Hour)
+		return time.Date(next.Year(), next.Month(), next.Day(), 0, 0, 0, 0, next.Location())
 	}
 }
 
@@ -57,8 +104,7 @@ func RecurringTaskCreate(ctx context.Context, userId string, req *native.Recurri
 		cronExpr = "daily"
 	}
 
-	duration, _ := parseCronExpr(cronExpr)
-	nextRun := time.Now().Add(duration)
+	nextRun := calcNextRun(cronExpr)
 
 	orm := &native.RecurringTaskORM{
 		Name:           req.Name,
@@ -140,8 +186,7 @@ func RecurringTaskUpdate(ctx context.Context, userId string, req *native.Recurri
 	if req.CronExpr != nil && *req.CronExpr != "" {
 		orm.CronExpr = req.CronExpr
 		// 更新下次执行时间
-		duration, _ := parseCronExpr(*req.CronExpr)
-		nextRun := time.Now().Add(duration)
+		nextRun := calcNextRun(*req.CronExpr)
 		if existing.NextRunAt == nil || existing.NextRunAt.Before(time.Now()) {
 			orm.NextRunAt = &nextRun
 		}
@@ -213,8 +258,7 @@ func RunRecurringTaskNow(ctx context.Context, userId string, taskId uint32) *mod
 	}
 
 	// 更新下次执行时间
-	duration, _ := parseCronExpr(*task.CronExpr)
-	nextRun := time.Now().Add(duration)
+	nextRun := calcNextRun(*task.CronExpr)
 	if err := db.UpdateTaskRunTime(taskId, time.Now(), nextRun); err != nil {
 		return &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}

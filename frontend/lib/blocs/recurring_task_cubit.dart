@@ -7,22 +7,34 @@ class RecurringTaskState {
   final bool isLoading;
   final List<RecurringTask> tasks;
   final String? error;
+  final Set<int> runningTaskIds;
+  final int? lastCompletedTaskId;
+  final bool lastRunSuccess;
 
   RecurringTaskState({
     this.isLoading = false,
     this.tasks = const [],
     this.error,
+    this.runningTaskIds = const {},
+    this.lastCompletedTaskId,
+    this.lastRunSuccess = true,
   });
 
   RecurringTaskState copyWith({
     bool? isLoading,
     List<RecurringTask>? tasks,
     String? error,
+    Set<int>? runningTaskIds,
+    int? lastCompletedTaskId,
+    bool? lastRunSuccess,
   }) {
     return RecurringTaskState(
       isLoading: isLoading ?? this.isLoading,
       tasks: tasks ?? this.tasks,
       error: error,
+      runningTaskIds: runningTaskIds ?? this.runningTaskIds,
+      lastCompletedTaskId: lastCompletedTaskId,
+      lastRunSuccess: lastRunSuccess ?? this.lastRunSuccess,
     );
   }
 }
@@ -46,31 +58,45 @@ class RecurringTaskCubit extends Cubit<RecurringTaskState> {
     required String name,
     required int amount,
     required TransactionType type,
+    required int categoryId,
+    required int assetAccountId,
     String? note,
     String cronExpr = 'daily',
   }) async {
     try {
-      // 简化：使用第一个账户和分类
-      final accountsRes = await _repo.assetAccountList();
-      final categoriesRes = await _repo.categoryList();
-      final accounts = accountsRes.data?.list ?? [];
-      final categories = categoriesRes.data?.list ?? [];
-
-      if (accounts.isEmpty || categories.isEmpty) {
-        emit(state.copyWith(error: '请先创建账户和分类'));
-        return;
-      }
-
-      final category =
-          categories.where((c) => c.type == type).firstOrNull ??
-          categories.first;
-
       await _repo.recurringTaskCreate(
         name: name,
         amount: amount,
         type: type,
-        categoryId: category.id.toInt(),
-        assetAccountId: accounts.first.id.toInt(),
+        categoryId: categoryId,
+        assetAccountId: assetAccountId,
+        note: note,
+        cronExpr: cronExpr,
+      );
+      load();
+    } catch (e) {
+      emit(state.copyWith(error: e.toString()));
+    }
+  }
+
+  Future<void> updateTask({
+    required int id,
+    String? name,
+    int? amount,
+    TransactionType? type,
+    int? categoryId,
+    int? assetAccountId,
+    String? note,
+    String? cronExpr,
+  }) async {
+    try {
+      await _repo.recurringTaskUpdate(
+        id: id,
+        name: name,
+        amount: amount,
+        type: type,
+        categoryId: categoryId,
+        assetAccountId: assetAccountId,
         note: note,
         cronExpr: cronExpr,
       );
@@ -90,11 +116,25 @@ class RecurringTaskCubit extends Cubit<RecurringTaskState> {
   }
 
   Future<void> runNow(int id) async {
+    final running = {...state.runningTaskIds}..add(id);
+    emit(state.copyWith(runningTaskIds: running, lastCompletedTaskId: null));
     try {
       await _repo.recurringTaskRunNow(id);
-      emit(state.copyWith(error: null));
+      final runningAfter = {...state.runningTaskIds}..remove(id);
+      emit(state.copyWith(
+        runningTaskIds: runningAfter,
+        lastCompletedTaskId: id,
+        lastRunSuccess: true,
+        error: null,
+      ));
     } catch (e) {
-      emit(state.copyWith(error: e.toString()));
+      final runningAfter = {...state.runningTaskIds}..remove(id);
+      emit(state.copyWith(
+        runningTaskIds: runningAfter,
+        lastCompletedTaskId: id,
+        lastRunSuccess: false,
+        error: e.toString(),
+      ));
     }
   }
 
@@ -105,5 +145,9 @@ class RecurringTaskCubit extends Cubit<RecurringTaskState> {
     } catch (e) {
       emit(state.copyWith(error: e.toString()));
     }
+  }
+
+  void clearCompletedState() {
+    emit(state.copyWith(lastCompletedTaskId: null));
   }
 }
