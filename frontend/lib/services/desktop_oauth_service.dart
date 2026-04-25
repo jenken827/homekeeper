@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:get_it/get_it.dart';
+import 'package:money_tracker/services/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'casdoor_auth_service.dart';
@@ -81,6 +82,7 @@ class DesktopOAuthService {
 
     // 等待回调
     final code = await _startCallbackServer(_pkce.state);
+    getLogger().info('login code: $code');
 
     try {
       // 交换 access token
@@ -90,11 +92,14 @@ class DesktopOAuthService {
       );
       final token = await tokenExchange.exchange(code, _pkce.codeVerifier);
       if (token.accessToken == null) {
+        getLogger().error('login failed: token.accessToken is null');
         return null;
       }
       // 保存登录信息并返回用户
+      getLogger().info('login success: ${token.accessToken}');
       return await CasdoorLoginHelper.saveLoginInfo(token);
     } catch (e) {
+      getLogger().error('login failed: $e');
       return null;
     }
   }

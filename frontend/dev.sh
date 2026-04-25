@@ -10,6 +10,7 @@ show_help() {
 选项:
   get          获取 Flutter 依赖包
   add          添加 Flutter 依赖包（puro flutter pub add）
+  run          运行 Flutter 应用（puro flutter run），可指定设备
   icon         执行 flutter_launcher_icons 图标生成
   splash       执行 flutter_native_splash 启动页生成
   build_runner 执行 build_runner 代码生成
@@ -30,6 +31,9 @@ show_help() {
 示例:
   $0 get                     # 获取依赖包
   $0 add <package_name>      # 添加依赖包
+  $0 run                     # 运行应用（默认设备）
+  $0 run windows             # 运行应用（Windows设备）
+  $0 run chrome              # 运行应用（Chrome浏览器）
   $0 icon                    # 只生成应用图标
   $0 splash                  # 只生成启动页
   $0 build_runner            # 只运行代码生成
@@ -505,6 +509,17 @@ case "$ACTION" in
         fi
         echo "📦 添加依赖包: $2"
         puro flutter pub add "$2"
+        ;;
+
+    run)
+        check_flutter_commands
+        if [[ -n "$2" ]]; then
+            echo "🚀 运行 Flutter 应用（设备: $2）..."
+            puro flutter run -d "$2"
+        else
+            echo "🚀 运行 Flutter 应用..."
+            puro flutter run
+        fi
         ;;
 
     icon)

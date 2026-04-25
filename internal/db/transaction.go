@@ -264,11 +264,11 @@ func TransactionAssetAccountStats(userId string, year, month int) ([]*native.Ass
 			COALESCE(SUM(t.amount), 0) as total_amount
 		FROM asset_accounts a
 		LEFT JOIN transactions t ON t.asset_account_id = a.id AND t.user_id = ? AND t.record_date >= ? AND t.record_date < ? AND t.type = ? AND t.deleted_at IS NULL
-		WHERE a.user_id = ? OR a.is_system = ?
+		WHERE a.user_id = ? AND a.deleted_at IS NULL
 		GROUP BY a.id, a.name
 		HAVING COALESCE(SUM(t.amount), 0) > 0
 		ORDER BY total_amount DESC
-	`, userId, start, end, native.TransactionType_EXPENSE, userId, true).Scan(&stats).Error
+	`, userId, start, end, native.TransactionType_EXPENSE, userId).Scan(&stats).Error
 
 	if err != nil {
 		return nil, err

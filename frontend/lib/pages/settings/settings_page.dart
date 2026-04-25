@@ -14,13 +14,6 @@ class SettingsPage extends StatelessWidget {
       body: ListView(
         children: [
           ListTile(
-            leading: const Icon(Icons.account_balance_wallet),
-            title: const Text('资产账户管理'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => context.push(AssetAccountsRoute().location),
-          ),
-          const Divider(),
-          ListTile(
             leading: const Icon(Icons.category),
             title: const Text('分类管理'),
             trailing: const Icon(Icons.chevron_right),
@@ -56,7 +49,7 @@ class SettingsPage extends StatelessWidget {
         ],
       ),
       bottomNavigationBar: BottomNavigationBar(
-        currentIndex: 3,
+        currentIndex: 4,
         type: BottomNavigationBarType.fixed,
         onTap: (index) {
           switch (index) {
@@ -66,12 +59,15 @@ class SettingsPage extends StatelessWidget {
               context.go(TransactionsRoute().location);
             case 2:
               context.go(StatsRoute().location);
+            case 3:
+              context.go(AssetsRoute().location);
           }
         },
         items: const [
           BottomNavigationBarItem(icon: Icon(Icons.home), label: '首页'),
           BottomNavigationBarItem(icon: Icon(Icons.receipt_long), label: '流水'),
           BottomNavigationBarItem(icon: Icon(Icons.pie_chart), label: '统计'),
+          BottomNavigationBarItem(icon: Icon(Icons.account_balance_wallet), label: '资产'),
           BottomNavigationBarItem(icon: Icon(Icons.settings), label: '设置'),
         ],
       ),

@@ -219,6 +219,54 @@ class TransactionFormCubit extends Cubit<TransactionFormState> {
     emit(state.copyWith(note: note));
   }
 
+  Future<void> quickAddAccount({
+    required String name,
+    int? initialBalance,
+    String? icon,
+  }) async {
+    try {
+      final res = await _repo.assetAccountCreate(
+        name: name,
+        initialBalance: initialBalance,
+        icon: icon,
+      );
+      final newId = res.data?.list.firstOrNull?.id.toInt();
+      if (newId != null) {
+        // 重新加载账户列表
+        final accountsRes = await _repo.assetAccountList();
+        final accounts = accountsRes.data?.list ?? [];
+        emit(state.copyWith(
+          accounts: List<AssetAccount>.from(accounts),
+          selectedAccountId: newId,
+        ));
+      }
+    } catch (e) {
+      emit(state.copyWith(error: e.toString()));
+    }
+  }
+
+  Future<void> quickAddCategory({
+    required String name,
+    required TransactionType type,
+    String? icon,
+  }) async {
+    try {
+      final res = await _repo.categoryCreate(name: name, type: type, icon: icon);
+      final newId = res.data?.list.firstOrNull?.id.toInt();
+      if (newId != null) {
+        // 重新加载分类列表
+        final categoriesRes = await _repo.categoryList();
+        final categories = categoriesRes.data?.list ?? [];
+        emit(state.copyWith(
+          categories: List<Category>.from(categories),
+          selectedCategoryId: newId,
+        ));
+      }
+    } catch (e) {
+      emit(state.copyWith(error: e.toString()));
+    }
+  }
+
   Future<void> save() async {
     if (state.amount <= 0) {
       emit(state.copyWith(error: '请输入金额'));

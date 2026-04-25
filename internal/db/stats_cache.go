@@ -55,14 +55,31 @@ func InvalidateStatsCache(userId string, txDate time.Time) {
 	year := txDate.Year()
 	month := int(txDate.Month())
 
-	// 失效该月的所有统计缓存
-	prefixes := []string{"summary", "catStats", "accStats", "tagStats", "batch"}
-	for _, prefix := range prefixes {
-		// 失效月度缓存
-		statsCache.Delete(cacheKey(userId, prefix, year, month))
-		// 失效年度缓存
-		statsCache.Delete(cacheKey(userId, prefix, year, 0))
+	// 需要失效的 key 前缀列表（不含 type 后缀）
+	prefixes := []string{
+		fmt.Sprintf("summary:%s:%d:%d", userId, year, month),
+		fmt.Sprintf("summary:%s:%d:0", userId, year),
+		fmt.Sprintf("catStats:%s:%d:%d", userId, year, month),
+		fmt.Sprintf("catStats:%s:%d:0", userId, year),
+		fmt.Sprintf("accStats:%s:%d:%d", userId, year, month),
+		fmt.Sprintf("accStats:%s:%d:0", userId, year),
+		fmt.Sprintf("tagStats:%s:%d:%d", userId, year, month),
+		fmt.Sprintf("tagStats:%s:%d:0", userId, year),
+		fmt.Sprintf("batch:%s:%d:%d", userId, year, month),
+		fmt.Sprintf("batch:%s:%d:0", userId, year),
 	}
+
+	// 遍历 sync.Map 删除所有匹配前缀的 key（batch 缓存 key 带有 categoryStatsType 后缀）
+	statsCache.Range(func(key, _ interface{}) bool {
+		keyStr := key.(string)
+		for _, prefix := range prefixes {
+			if keyStr == prefix || len(keyStr) > len(prefix) && keyStr[:len(prefix)+1] == prefix+":" {
+				statsCache.Delete(key)
+				break
+			}
+		}
+		return true
+	})
 }
 
 // CachedTransactionSummary 带缓存的月度收支汇总

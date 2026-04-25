@@ -62,6 +62,8 @@ class _StatsView extends StatelessWidget {
             case 1:
               context.go(TransactionsRoute().location);
             case 3:
+              context.go(AssetsRoute().location);
+            case 4:
               context.go(SettingsRoute().location);
           }
         },
@@ -69,6 +71,7 @@ class _StatsView extends StatelessWidget {
           BottomNavigationBarItem(icon: Icon(Icons.home), label: '首页'),
           BottomNavigationBarItem(icon: Icon(Icons.receipt_long), label: '流水'),
           BottomNavigationBarItem(icon: Icon(Icons.pie_chart), label: '统计'),
+          BottomNavigationBarItem(icon: Icon(Icons.account_balance_wallet), label: '资产'),
           BottomNavigationBarItem(icon: Icon(Icons.settings), label: '设置'),
         ],
       ),

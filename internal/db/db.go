@@ -29,23 +29,6 @@ func (TransactionTag) TableName() string {
 
 // initData 初始化系统预设数据
 func initData() error {
-	// 初始化资产账户
-	assetAccounts := []native.AssetAccountORM{
-		{Name: strPtr("微信零钱"), Type: int32Ptr(int32(native.AssetAccountType_DIGITAL_WALLET)), Icon: strPtr("wechat"), Color: strPtr("#07C160"), SortOrder: int32Ptr(1), IsSystem: boolPtr(true), UserId: strPtr("")},
-		{Name: strPtr("支付宝"), Type: int32Ptr(int32(native.AssetAccountType_DIGITAL_WALLET)), Icon: strPtr("alipay"), Color: strPtr("#1677FF"), SortOrder: int32Ptr(2), IsSystem: boolPtr(true), UserId: strPtr("")},
-		{Name: strPtr("现金"), Type: int32Ptr(int32(native.AssetAccountType_CASH)), Icon: strPtr("money"), Color: strPtr("#FF9800"), SortOrder: int32Ptr(3), IsSystem: boolPtr(true), UserId: strPtr("")},
-		{Name: strPtr("其他"), Type: int32Ptr(int32(native.AssetAccountType_OTHER)), Icon: strPtr("more"), Color: strPtr("#9E9E9E"), SortOrder: int32Ptr(4), IsSystem: boolPtr(true), UserId: strPtr("")},
-	}
-	for _, a := range assetAccounts {
-		var count int64
-		db.Model(&native.AssetAccountORM{}).Where("name = ? AND is_system = ?", *a.Name, true).Count(&count)
-		if count == 0 {
-			if err := db.Create(&a).Error; err != nil {
-				return err
-			}
-		}
-	}
-
 	// 初始化支出分类
 	expenseCategories := []native.CategoryORM{
 		{Name: strPtr("餐饮"), Type: int32Ptr(int32(native.TransactionType_EXPENSE)), Icon: strPtr("restaurant"), Color: strPtr("#FF5722"), SortOrder: int32Ptr(1), IsSystem: boolPtr(true), UserId: strPtr("")},

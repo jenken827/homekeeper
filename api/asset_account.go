@@ -68,3 +68,15 @@ func (s *AssetAccountServer) AssetAccountDelete(ctx context.Context, req *connec
 	}
 	return response.SuccessResp(nil)
 }
+
+func (s *AssetAccountServer) AssetAccountSummary(ctx context.Context, req *connect.Request[native.AssetAccountListReq]) (*connect.Response[native.BaseResp], error) {
+	userId := getUserId(ctx)
+	if userId == "" {
+		return response.ErrResp(&models.Err{E: errors.New("no user"), C: native.RespCode_TOKEN_INVALID})
+	}
+	data, err := services.AssetAccountSummary(ctx, userId)
+	if err != nil {
+		return response.ErrResp(err)
+	}
+	return response.SuccessResp(data)
+}

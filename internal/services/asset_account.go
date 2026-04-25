@@ -14,18 +14,15 @@ func AssetAccountCreate(ctx context.Context, userId string, req *native.AssetAcc
 	if req.Name == nil || req.GetName() == "" {
 		return 0, &models.Err{E: errors.New("name is required"), C: native.RespCode_PARAMS_ERROR}
 	}
-	if req.Type == nil || *req.Type == native.AssetAccountType_ASSET_ACCOUNT_TYPE_UNSPECIFIED {
-		return 0, &models.Err{E: errors.New("type is required"), C: native.RespCode_PARAMS_ERROR}
-	}
 
 	orm := &native.AssetAccountORM{
-		Name:     req.Name,
-		Type:     (*int32)(req.Type),
-		Icon:     req.Icon,
-		Color:    req.Color,
-		UserId:   &userId,
-		IsSystem: func() *bool { b := false; return &b }(),
-		Note:     req.Note,
+		Name:           req.Name,
+		Icon:           req.Icon,
+		Color:          req.Color,
+		InitialBalance: req.InitialBalance,
+		CurrentBalance: req.InitialBalance,
+		UserId:         &userId,
+		Note:           req.Note,
 	}
 	if err := db.AssetAccountCreate(orm); err != nil {
 		return 0, &models.Err{E: err, C: native.RespCode_DB_ERROR}
@@ -41,7 +38,7 @@ func AssetAccountList(ctx context.Context, userId string, req *native.AssetAccou
 		pageSize = int(req.GetPageSize())
 	}
 
-	list, total, err := db.AssetAccountList(userId, req.Type, page, pageSize)
+	list, total, err := db.AssetAccountList(userId, page, pageSize)
 	if err != nil {
 		return nil, 0, &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
@@ -69,20 +66,17 @@ func AssetAccountUpdate(ctx context.Context, userId string, req *native.AssetAcc
 		}
 		return &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
-	if existing.IsSystem != nil && *existing.IsSystem {
-		return &models.Err{E: errors.New("cannot update system asset account"), C: native.RespCode_PERMISSION_DENIED}
-	}
 	if existing.UserId != nil && *existing.UserId != userId {
 		return &models.Err{E: errors.New("permission denied"), C: native.RespCode_PERMISSION_DENIED}
 	}
 
 	orm := &native.AssetAccountORM{
-		Id:    req.Id,
-		Name:  req.Name,
-		Type:  (*int32)(req.Type),
-		Icon:  req.Icon,
-		Color: req.Color,
-		Note:  req.Note,
+		Id:             req.Id,
+		Name:           req.Name,
+		Icon:           req.Icon,
+		Color:          req.Color,
+		InitialBalance: req.InitialBalance,
+		Note:           req.Note,
 	}
 	if err := db.AssetAccountUpdate(orm); err != nil {
 		return &models.Err{E: err, C: native.RespCode_DB_ERROR}
@@ -95,19 +89,29 @@ func AssetAccountDelete(ctx context.Context, userId string, req *native.AssetAcc
 		return &models.Err{E: errors.New("id is required"), C: native.RespCode_PARAMS_ERROR}
 	}
 
-	existing, err := db.AssetAccountGetById(req.GetId(), userId)
+	_, err := db.AssetAccountGetById(req.GetId(), userId)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return &models.Err{E: errors.New("asset account not found"), C: native.RespCode_NOT_FOUND}
 		}
 		return &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
-	if existing.IsSystem != nil && *existing.IsSystem {
-		return &models.Err{E: errors.New("cannot delete system asset account"), C: native.RespCode_PERMISSION_DENIED}
-	}
 
 	if err := db.AssetAccountDelete(req.GetId(), userId); err != nil {
 		return &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
 	return nil
+}
+
+func AssetAccountSummary(ctx context.Context, userId string) (*native.AssetAccountSummaryRespData, *models.Err) {
+	totalAssets, totalIncome, totalExpense, accounts, err := db.AssetAccountSummary(userId)
+	if err != nil {
+		return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
+	}
+	return &native.AssetAccountSummaryRespData{
+		TotalAssets:  &totalAssets,
+		TotalIncome:  &totalIncome,
+		TotalExpense: &totalExpense,
+		Accounts:     accounts,
+	}, nil
 }

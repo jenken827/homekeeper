@@ -85,31 +85,30 @@ class ServerRepository {
   // ========== AssetAccount API ==========
 
   Future<ApiResult<AssetAccountListRespData>> assetAccountList({
-    AssetAccountType? type,
     int page = 1,
     int pageSize = 100,
   }) async {
     return _post(
       'native.AssetAccountService/AssetAccountList',
-      AssetAccountListReq(type: type, page: page, pageSize: pageSize),
+      AssetAccountListReq(page: page, pageSize: pageSize),
       AssetAccountListRespData(),
     );
   }
 
   Future<ApiResult<AssetAccountListRespData>> assetAccountCreate({
     required String name,
-    required AssetAccountType type,
     String? icon,
     String? color,
+    int? initialBalance,
     String? note,
   }) async {
     return _post(
       'native.AssetAccountService/AssetAccountCreate',
       AssetAccountCreateReq(
         name: name,
-        type: type,
         icon: icon,
         color: color,
+        initialBalance: initialBalance != null ? Int64(initialBalance) : null,
         note: note,
       ),
       AssetAccountListRespData(),
@@ -119,9 +118,9 @@ class ServerRepository {
   Future<ApiResult<void>> assetAccountUpdate({
     required int id,
     String? name,
-    AssetAccountType? type,
     String? icon,
     String? color,
+    int? initialBalance,
     String? note,
   }) async {
     return _postVoid(
@@ -129,9 +128,9 @@ class ServerRepository {
       AssetAccountUpdateReq(
         id: id,
         name: name,
-        type: type,
         icon: icon,
         color: color,
+        initialBalance: initialBalance != null ? Int64(initialBalance) : null,
         note: note,
       ),
     );
@@ -141,6 +140,14 @@ class ServerRepository {
     return _postVoid(
       'native.AssetAccountService/AssetAccountDelete',
       AssetAccountDeleteReq(id: id),
+    );
+  }
+
+  Future<ApiResult<AssetAccountSummaryRespData>> assetAccountSummary() async {
+    return _post(
+      'native.AssetAccountService/AssetAccountSummary',
+      AssetAccountListReq(),
+      AssetAccountSummaryRespData(),
     );
   }
 

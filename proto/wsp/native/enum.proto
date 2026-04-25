@@ -26,11 +26,4 @@ enum TransactionType {
   INCOME = 2; // 收入
 }
 
-// AssetAccountType 资产账户类型
-enum AssetAccountType {
-  ASSET_ACCOUNT_TYPE_UNSPECIFIED = 0;
-  DIGITAL_WALLET = 1; // 数字钱包（微信、支付宝等）
-  BANK_CARD = 2; // 银行卡
-  CASH = 3; // 现金
-  OTHER = 4; // 其他
-}
+

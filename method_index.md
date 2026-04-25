@@ -28,9 +28,11 @@
 
 ### `asset_account.go`
 - `AssetAccountCreate(a *native.AssetAccountORM) error` - 创建资产账户
-- `AssetAccountList(userId string) ([]*native.AssetAccountORM, error)` - 查询用户资产账户列表
+- `AssetAccountList(userId string, page, pageSize int) ([]*native.AssetAccountORM, int64, error)` - 查询用户资产账户列表
+- `AssetAccountGetById(id uint32, userId string) (*native.AssetAccountORM, error)` - 根据 ID 查询资产账户
 - `AssetAccountUpdate(a *native.AssetAccountORM) error` - 更新资产账户
 - `AssetAccountDelete(id uint32, userId string) error` - 软删除资产账户
+- `AssetAccountSummary(userId string) (totalAssets, totalIncome, totalExpense int64, accounts []*native.AssetAccountStatItem, err error)` - 资产账户汇总统计（含各账户收支明细）
 
 ### `tag.go`
 - `TagCreate(t *native.TagORM) error` - 创建标签
@@ -73,10 +75,11 @@
 - `CategoryDelete(ctx, userId, req) (*models.Err)` - 删除分类业务逻辑
 
 ### `asset_account.go`
-- `AssetAccountCreate(ctx, userId, req) (*models.Err)` - 创建资产账户业务逻辑
-- `AssetAccountList(ctx, userId, req) ([]*native.AssetAccountORM, *models.Err)` - 查询资产账户列表
+- `AssetAccountCreate(ctx, userId, req) (uint32, *models.Err)` - 创建资产账户业务逻辑
+- `AssetAccountList(ctx, userId, req) ([]*native.AssetAccount, int64, *models.Err)` - 查询资产账户列表
 - `AssetAccountUpdate(ctx, userId, req) (*models.Err)` - 更新资产账户业务逻辑
 - `AssetAccountDelete(ctx, userId, req) (*models.Err)` - 删除资产账户业务逻辑
+- `AssetAccountSummary(ctx, userId) (*native.AssetAccountSummaryRespData, *models.Err)` - 资产汇总统计（含各账户收支明细）
 
 ### `tag.go`
 - `TagCreate(ctx, userId, req) (*models.Err)` - 创建标签业务逻辑
@@ -117,6 +120,7 @@
 - `AssetAccountList(ctx, req) (*connect.Response[native.BaseResp], error)` - RPC: 查询资产账户列表
 - `AssetAccountUpdate(ctx, req) (*connect.Response[native.BaseResp], error)` - RPC: 更新资产账户
 - `AssetAccountDelete(ctx, req) (*connect.Response[native.BaseResp], error)` - RPC: 删除资产账户
+- `AssetAccountSummary(ctx, req) (*connect.Response[native.BaseResp], error)` - RPC: 资产汇总统计
 
 ### `tag.go` - `TagServer`
 - `TagCreate(ctx, req) (*connect.Response[native.BaseResp], error)` - RPC: 创建标签

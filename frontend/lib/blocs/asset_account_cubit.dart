@@ -1,27 +1,30 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:money_tracker/api/server_repository.dart';
 import 'package:money_tracker/proto/native/asset_account_api.pb.dart';
-import 'package:money_tracker/proto/native/enum.pbenum.dart';
 
 class AssetAccountState {
   final bool isLoading;
   final List<AssetAccount> accounts;
+  final AssetAccountSummaryRespData? summary;
   final String? error;
 
   AssetAccountState({
     this.isLoading = false,
     this.accounts = const [],
+    this.summary,
     this.error,
   });
 
   AssetAccountState copyWith({
     bool? isLoading,
     List<AssetAccount>? accounts,
+    AssetAccountSummaryRespData? summary,
     String? error,
   }) {
     return AssetAccountState(
       isLoading: isLoading ?? this.isLoading,
       accounts: accounts ?? this.accounts,
+      summary: summary ?? this.summary,
       error: error,
     );
   }
@@ -35,8 +38,13 @@ class AssetAccountCubit extends Cubit<AssetAccountState> {
   Future<void> load() async {
     emit(state.copyWith(isLoading: true, error: null));
     try {
-      final res = await _repo.assetAccountList();
-      emit(state.copyWith(isLoading: false, accounts: res.data?.list ?? []));
+      final accRes = await _repo.assetAccountList();
+      final sumRes = await _repo.assetAccountSummary();
+      emit(state.copyWith(
+        isLoading: false,
+        accounts: accRes.data?.list ?? [],
+        summary: sumRes.data,
+      ));
     } catch (e) {
       emit(state.copyWith(isLoading: false, error: e.toString()));
     }
@@ -44,10 +52,34 @@ class AssetAccountCubit extends Cubit<AssetAccountState> {
 
   Future<void> createAccount({
     required String name,
-    required AssetAccountType type,
+    String? icon,
+    int? initialBalance,
   }) async {
     try {
-      await _repo.assetAccountCreate(name: name, type: type);
+      await _repo.assetAccountCreate(
+        name: name,
+        icon: icon,
+        initialBalance: initialBalance,
+      );
+      load();
+    } catch (e) {
+      emit(state.copyWith(error: e.toString()));
+    }
+  }
+
+  Future<void> updateAccount({
+    required int id,
+    String? name,
+    String? icon,
+    int? initialBalance,
+  }) async {
+    try {
+      await _repo.assetAccountUpdate(
+        id: id,
+        name: name,
+        icon: icon,
+        initialBalance: initialBalance,
+      );
       load();
     } catch (e) {
       emit(state.copyWith(error: e.toString()));

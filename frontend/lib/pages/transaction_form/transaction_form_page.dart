@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_iconpicker/flutter_iconpicker.dart';
+import 'package:flutter_iconpicker/Models/configuration.dart';
 import 'package:money_tracker/api/server_repository.dart';
 import 'package:money_tracker/blocs/transaction_form_cubit.dart';
 import 'package:money_tracker/proto/native/enum.pbenum.dart';
+import 'package:money_tracker/utils/utils.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
@@ -156,22 +159,111 @@ class _AccountSelector extends StatelessWidget {
           ),
           child: Wrap(
             spacing: 8,
-            children: state.accounts.map((acc) {
-              final isSelected = state.selectedAccountId == acc.id.toInt();
-              return ChoiceChip(
-                avatar: acc.icon.isNotEmpty
-                    ? Icon(_iconData(acc.icon), size: 18)
-                    : null,
-                label: Text(acc.name),
-                selected: isSelected,
-                onSelected: (_) => context
-                    .read<TransactionFormCubit>()
-                    .selectAccount(acc.id.toInt()),
-              );
-            }).toList(),
+            children: [
+              ...state.accounts.map((acc) {
+                final isSelected = state.selectedAccountId == acc.id.toInt();
+                return ChoiceChip(
+                  avatar: acc.icon.isNotEmpty
+                      ? Icon(parseCategoryIcon(acc.icon), size: 18)
+                      : null,
+                  label: Text(acc.name),
+                  selected: isSelected,
+                  onSelected: (_) => context
+                      .read<TransactionFormCubit>()
+                      .selectAccount(acc.id.toInt()),
+                );
+              }),
+              ActionChip(
+                avatar: const Icon(Icons.add, size: 18),
+                label: const Text('新增'),
+                onPressed: () => _showQuickAddAccount(context),
+              ),
+            ],
           ),
         );
       },
+    );
+  }
+
+  void _showQuickAddAccount(BuildContext context) async {
+    final cubit = context.read<TransactionFormCubit>();
+    final nameCtrl = TextEditingController();
+    final balanceCtrl = TextEditingController();
+    IconPickerIcon? selectedIcon;
+
+    await showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          return AlertDialog(
+            title: const Text('快速添加资产账户'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: nameCtrl,
+                    decoration: const InputDecoration(labelText: '账户名称'),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: balanceCtrl,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    decoration: const InputDecoration(
+                      labelText: '初始余额',
+                      prefixText: '¥ ',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  ListTile(
+                    leading: selectedIcon?.data != null
+                        ? Icon(selectedIcon!.data)
+                        : const Icon(Icons.image),
+                    title: const Text('选择图标'),
+                    trailing: const Icon(Icons.chevron_right),
+                    contentPadding: EdgeInsets.zero,
+                    onTap: () async {
+                      final icon = await showIconPicker(
+                        ctx,
+                        configuration: const SinglePickerConfiguration(
+                          iconPackModes: [IconPack.material],
+                          showSearchBar: true,
+                        ),
+                      );
+                      if (icon != null) {
+                        setDialogState(() => selectedIcon = icon);
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('取消'),
+              ),
+              TextButton(
+                onPressed: () {
+                  if (nameCtrl.text.trim().isNotEmpty) {
+                    final balance = (double.tryParse(balanceCtrl.text) ?? 0) * 100;
+                    final iconStr = selectedIcon?.data != null
+                        ? serializeCategoryIcon(selectedIcon!.data)
+                        : null;
+                    cubit.quickAddAccount(
+                      name: nameCtrl.text.trim(),
+                      initialBalance: balance.round(),
+                      icon: iconStr,
+                    );
+                    Navigator.pop(ctx);
+                  }
+                },
+                child: const Text('确定'),
+              ),
+            ],
+          );
+        },
+      ),
     );
   }
 }
@@ -192,22 +284,100 @@ class _CategorySelector extends StatelessWidget {
           child: Wrap(
             spacing: 8,
             runSpacing: 8,
-            children: categories.map((cat) {
-              final isSelected = state.selectedCategoryId == cat.id.toInt();
-              return FilterChip(
-                avatar: cat.icon.isNotEmpty
-                    ? Icon(_iconData(cat.icon), size: 18)
-                    : null,
-                label: Text(cat.name),
-                selected: isSelected,
-                onSelected: (_) => context
-                    .read<TransactionFormCubit>()
-                    .selectCategory(cat.id.toInt()),
-              );
-            }).toList(),
+            children: [
+              ...categories.map((cat) {
+                final isSelected = state.selectedCategoryId == cat.id.toInt();
+                return FilterChip(
+                  avatar: cat.icon.isNotEmpty
+                      ? Icon(parseCategoryIcon(cat.icon), size: 18)
+                      : null,
+                  label: Text(cat.name),
+                  selected: isSelected,
+                  onSelected: (_) => context
+                      .read<TransactionFormCubit>()
+                      .selectCategory(cat.id.toInt()),
+                );
+              }),
+              ActionChip(
+                avatar: const Icon(Icons.add, size: 18),
+                label: const Text('新增'),
+                onPressed: () => _showQuickAddCategory(context, state.type),
+              ),
+            ],
           ),
         );
       },
+    );
+  }
+
+  void _showQuickAddCategory(BuildContext context, TransactionType type) async {
+    final cubit = context.read<TransactionFormCubit>();
+    final nameCtrl = TextEditingController();
+    IconPickerIcon? selectedIcon;
+
+    await showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          return AlertDialog(
+            title: const Text('快速添加分类'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: nameCtrl,
+                    decoration: const InputDecoration(labelText: '分类名称'),
+                  ),
+                  const SizedBox(height: 12),
+                  ListTile(
+                    leading: selectedIcon?.data != null
+                        ? Icon(selectedIcon!.data)
+                        : const Icon(Icons.image),
+                    title: const Text('选择图标'),
+                    trailing: const Icon(Icons.chevron_right),
+                    contentPadding: EdgeInsets.zero,
+                    onTap: () async {
+                      final icon = await showIconPicker(
+                        ctx,
+                        configuration: const SinglePickerConfiguration(
+                          iconPackModes: [IconPack.material],
+                          showSearchBar: true,
+                        ),
+                      );
+                      if (icon != null) {
+                        setDialogState(() => selectedIcon = icon);
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('取消'),
+              ),
+              TextButton(
+                onPressed: () {
+                  if (nameCtrl.text.trim().isNotEmpty) {
+                    final iconStr = selectedIcon?.data != null
+                        ? serializeCategoryIcon(selectedIcon!.data)
+                        : null;
+                    cubit.quickAddCategory(
+                      name: nameCtrl.text.trim(),
+                      type: type,
+                      icon: iconStr,
+                    );
+                    Navigator.pop(ctx);
+                  }
+                },
+                child: const Text('确定'),
+              ),
+            ],
+          );
+        },
+      ),
     );
   }
 }
@@ -355,28 +525,4 @@ class _NoteInput extends StatelessWidget {
       },
     );
   }
-}
-
-IconData _iconData(String name) {
-  final map = <String, IconData>{
-    'wechat': Icons.chat,
-    'alipay': Icons.account_balance_wallet,
-    'money': Icons.money,
-    'more': Icons.more_horiz,
-    'restaurant': Icons.restaurant,
-    'directions_car': Icons.directions_car,
-    'shopping_cart': Icons.shopping_cart,
-    'movie': Icons.movie,
-    'local_hospital': Icons.local_hospital,
-    'school': Icons.school,
-    'home': Icons.home,
-    'phone': Icons.phone,
-    'more_horiz': Icons.more_horiz,
-    'account_balance_wallet': Icons.account_balance_wallet,
-    'card_giftcard': Icons.card_giftcard,
-    'trending_up': Icons.trending_up,
-    'work': Icons.work,
-    'redeem': Icons.redeem,
-  };
-  return map[name] ?? Icons.label;
 }
