@@ -89,6 +89,7 @@ message TransactionItem {
   optional string note = 9;
   repeated Tag tags = 10;
   optional google.protobuf.Timestamp created_at = 11;
+  optional string category_icon = 12;  // 分类图标（JSON序列化的IconData）
 }
 
 // TransactionListRespData 交易列表响应数据
