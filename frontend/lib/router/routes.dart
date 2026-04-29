@@ -10,6 +10,7 @@ import 'asset_accounts_route.dart' as asset_accounts;
 import 'categories_route.dart' as categories;
 import 'tags_route.dart' as tags;
 import 'recurring_tasks_route.dart' as recurring_tasks;
+import 'borrow_lend_route.dart' as borrow_lend;
 import 'login_route.dart' as login;
 import 'casdoor_config_route.dart' as casdoorconfig;
 
@@ -29,5 +30,6 @@ final GoRouter approuter = GoRouter(
     ...categories.$appRoutes,
     ...tags.$appRoutes,
     ...recurring_tasks.$appRoutes,
+    ...borrow_lend.$appRoutes,
   ],
 );

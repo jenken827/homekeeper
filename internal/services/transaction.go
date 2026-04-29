@@ -307,11 +307,12 @@ func buildTransactionItem(ctx context.Context, t *native.TransactionORM) (*nativ
 		userId = *t.UserId
 	}
 
-	// 获取分类名称
+	// 获取分类名称和图标
 	if t.CategoryId != nil && *t.CategoryId > 0 {
 		cat, err := db.CategoryGetById(*t.CategoryId, userId)
 		if err == nil && cat.Name != nil {
 			item.CategoryName = cat.Name
+			item.CategoryIcon = cat.Icon
 		}
 	}
 

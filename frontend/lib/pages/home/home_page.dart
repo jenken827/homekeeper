@@ -7,6 +7,7 @@ import 'package:money_tracker/proto/native/transaction_api.pb.dart';
 import 'package:money_tracker/router/router.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:money_tracker/utils/category_icon.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
@@ -198,8 +199,11 @@ class _TransactionItemTile extends StatelessWidget {
       leading: CircleAvatar(
         backgroundColor: Colors.grey[200],
         child: Icon(
-          isExpense ? Icons.arrow_downward : Icons.arrow_upward,
+          transaction.categoryIcon.isNotEmpty
+              ? parseCategoryIcon(transaction.categoryIcon)
+              : (isExpense ? Icons.arrow_downward : Icons.arrow_upward),
           color: isExpense ? Colors.red : Colors.green,
+          size: transaction.categoryIcon.isNotEmpty ? 22 : 24,
         ),
       ),
       title: Text(
@@ -243,22 +247,22 @@ class _BottomNav extends StatelessWidget {
       onTap: (index) {
         switch (index) {
           case 0:
-            context.go(HomeRoute().location);
-          case 1:
             context.go(TransactionsRoute().location);
-          case 2:
+          case 1:
             context.go(StatsRoute().location);
-          case 3:
+          case 2:
             context.go(AssetsRoute().location);
+          case 3:
+            context.go(BorrowLendRoute().location);
           case 4:
             context.go(SettingsRoute().location);
         }
       },
       items: const [
-        BottomNavigationBarItem(icon: Icon(Icons.home), label: '首页'),
         BottomNavigationBarItem(icon: Icon(Icons.receipt_long), label: '流水'),
         BottomNavigationBarItem(icon: Icon(Icons.pie_chart), label: '统计'),
         BottomNavigationBarItem(icon: Icon(Icons.account_balance_wallet), label: '资产'),
+        BottomNavigationBarItem(icon: Icon(Icons.compare_arrows), label: '借贷'),
         BottomNavigationBarItem(icon: Icon(Icons.settings), label: '设置'),
       ],
     );

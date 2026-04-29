@@ -30,7 +30,7 @@ void main() async {
 
   // 根据登录状态设置初始路由
   if (ls.isLoggedIn) {
-    approuter.go(const HomeRoute().location);
+    approuter.go(const TransactionsRoute().location);
   } else {
     approuter.go(const LoginRoute().location);
   }

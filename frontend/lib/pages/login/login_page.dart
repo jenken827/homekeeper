@@ -53,7 +53,7 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   void _navigateToHome() {
-    const HomeRoute().go(context);
+    const TransactionsRoute().go(context);
   }
 
   void _navigateToConfig() {

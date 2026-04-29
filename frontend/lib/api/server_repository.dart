@@ -10,6 +10,7 @@ import 'package:fixnum/fixnum.dart';
 import '../proto/native/recurring_task_api.pb.dart';
 
 import '../proto/native/asset_account_api.pb.dart';
+import '../proto/native/borrow_lend_api.pb.dart';
 import '../proto/native/category_api.pb.dart';
 import '../proto/native/enum.pbenum.dart';
 import '../proto/native/tag_api.pb.dart';
@@ -501,6 +502,85 @@ class ServerRepository {
       _logger.error('API Error: $e');
       return ApiResult(success: false, message: e.toString());
     }
+  }
+
+  // ========== BorrowLend API ==========
+
+  Future<ApiResult<BorrowLendListRespData>> borrowLendList({
+    BorrowLendType? type,
+    bool? isReturned,
+    int page = 1,
+    int pageSize = 50,
+  }) async {
+    return _post(
+      'native.BorrowLendService/BorrowLendList',
+      BorrowLendListReq(
+        type: type,
+        isReturned: isReturned,
+        page: page,
+        pageSize: pageSize,
+      ),
+      BorrowLendListRespData(),
+    );
+  }
+
+  Future<ApiResult<BorrowLendListRespData>> borrowLendCreate({
+    required BorrowLendType type,
+    required int amount,
+    required String counterparty,
+    int? assetAccountId,
+    String? note,
+    String? recordDate,
+  }) async {
+    return _post(
+      'native.BorrowLendService/BorrowLendCreate',
+      BorrowLendCreateReq(
+        type: type,
+        amount: Int64(amount),
+        counterparty: counterparty,
+        assetAccountId: assetAccountId,
+        note: note,
+        recordDate: recordDate,
+      ),
+      BorrowLendListRespData(),
+    );
+  }
+
+  Future<ApiResult<void>> borrowLendUpdate({
+    required int id,
+    BorrowLendType? type,
+    int? amount,
+    String? counterparty,
+    int? assetAccountId,
+    String? note,
+    String? recordDate,
+  }) async {
+    return _postVoid(
+      'native.BorrowLendService/BorrowLendUpdate',
+      BorrowLendUpdateReq(
+        id: id,
+        type: type,
+        amount: amount != null ? Int64(amount) : null,
+        counterparty: counterparty,
+        assetAccountId: assetAccountId,
+        note: note,
+        recordDate: recordDate,
+      ),
+    );
+  }
+
+  Future<ApiResult<void>> borrowLendDelete(int id) async {
+    return _postVoid(
+      'native.BorrowLendService/BorrowLendDelete',
+      BorrowLendDeleteReq(id: id),
+    );
+  }
+
+  Future<ApiResult<void>> borrowLendReturn(int id, bool isReturned) async {
+    return _postVoid(
+      'native.BorrowLendService/BorrowLendReturn',
+      BorrowLendReturnReq(id: id, isReturned: isReturned),
+    );
   }
 
   Future<ApiResult<void>> _postVoid(String path, GeneratedMessage req) async {

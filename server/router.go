@@ -19,6 +19,7 @@ func route(mux *http.ServeMux) {
 	tagRoute(mux)
 	transactionRoute(mux)
 	recurringTaskRoute(mux)
+	borrowLendRoute(mux)
 
 	// Then create transcoder with all registered services
 	transcoder, err := vanguard.NewTranscoder(vanguardServices)
@@ -78,6 +79,15 @@ func transactionRoute(mux *http.ServeMux) {
 func recurringTaskRoute(mux *http.ServeMux) {
 	s := &api.RecurringTaskServer{}
 	path, handler := nativeconnect.NewRecurringTaskServiceHandler(s, newInterceptors())
+	mux.Handle(path, handler)
+	service := vanguard.NewService(path, handler)
+	vanguardServices = append(vanguardServices, service)
+}
+
+// BorrowLendRoute 借贷记录服务路由
+func borrowLendRoute(mux *http.ServeMux) {
+	s := &api.BorrowLendServer{}
+	path, handler := nativeconnect.NewBorrowLendServiceHandler(s, newInterceptors())
 	mux.Handle(path, handler)
 	service := vanguard.NewService(path, handler)
 	vanguardServices = append(vanguardServices, service)

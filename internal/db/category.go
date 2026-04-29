@@ -52,3 +52,12 @@ func CategoryUpdate(c *native.CategoryORM) error {
 func CategoryDelete(id uint32, userId string) error {
 	return db.Where("id = ? AND user_id = ? AND is_system = ?", id, userId, false).Delete(&native.CategoryORM{}).Error
 }
+
+// CategoryGetByName 根据名称获取系统分类
+func CategoryGetByName(name string, categoryType native.TransactionType) (*native.CategoryORM, error) {
+	var c native.CategoryORM
+	if err := db.Where("name = ? AND type = ? AND is_system = ?", name, categoryType, true).First(&c).Error; err != nil {
+		return nil, err
+	}
+	return &c, nil
+}

@@ -10,5 +10,6 @@ export 'asset_accounts_route.dart' hide $appRoutes;
 export 'categories_route.dart' hide $appRoutes;
 export 'tags_route.dart' hide $appRoutes;
 export 'recurring_tasks_route.dart' hide $appRoutes;
+export 'borrow_lend_route.dart' hide $appRoutes;
 export 'casdoor_config_route.dart' hide $appRoutes;
 export 'login_route.dart' hide $appRoutes;

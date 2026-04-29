@@ -27,19 +27,48 @@ func (TransactionTag) TableName() string {
 	return "transaction_tags"
 }
 
+// iconJSON 将图标名转为 JSON 序列化格式 {"c": codePoint, "f": "MaterialIcons"}
+func iconJSON(codePoint int) *string {
+	s := fmt.Sprintf(`{"c":%d,"f":"MaterialIcons"}`, codePoint)
+	return &s
+}
+
+// Material Icons codePoint 映射表
+var iconCodePoints = map[string]int{
+	"restaurant":              0xe532,
+	"directions_car":          0xe1d7,
+	"shopping_cart":           0xe59c,
+	"movie":                   0xe40d,
+	"local_hospital":          0xe396,
+	"school":                  0xe559,
+	"home":                    0xe318,
+	"phone":                   0xe4a2,
+	"more_horiz":              0xe402,
+	"account_balance_wallet":  0xe041,
+	"card_giftcard":           0xe13e,
+	"trending_up":             0xe67f,
+	"work":                    0xe6f2,
+	"redeem":                  0xe511,
+	"outbox":                  0xe462,
+	"inbox":                   0xe33a,
+	"send":                    0xe571,
+	"call_received":           0xe12c,
+}
+
 // initData 初始化系统预设数据
 func initData() error {
 	// 初始化支出分类
 	expenseCategories := []native.CategoryORM{
-		{Name: strPtr("餐饮"), Type: int32Ptr(int32(native.TransactionType_EXPENSE)), Icon: strPtr("restaurant"), Color: strPtr("#FF5722"), SortOrder: int32Ptr(1), IsSystem: boolPtr(true), UserId: strPtr("")},
-		{Name: strPtr("交通"), Type: int32Ptr(int32(native.TransactionType_EXPENSE)), Icon: strPtr("directions_car"), Color: strPtr("#2196F3"), SortOrder: int32Ptr(2), IsSystem: boolPtr(true), UserId: strPtr("")},
-		{Name: strPtr("购物"), Type: int32Ptr(int32(native.TransactionType_EXPENSE)), Icon: strPtr("shopping_cart"), Color: strPtr("#E91E63"), SortOrder: int32Ptr(3), IsSystem: boolPtr(true), UserId: strPtr("")},
-		{Name: strPtr("娱乐"), Type: int32Ptr(int32(native.TransactionType_EXPENSE)), Icon: strPtr("movie"), Color: strPtr("#9C27B0"), SortOrder: int32Ptr(4), IsSystem: boolPtr(true), UserId: strPtr("")},
-		{Name: strPtr("医疗"), Type: int32Ptr(int32(native.TransactionType_EXPENSE)), Icon: strPtr("local_hospital"), Color: strPtr("#F44336"), SortOrder: int32Ptr(5), IsSystem: boolPtr(true), UserId: strPtr("")},
-		{Name: strPtr("教育"), Type: int32Ptr(int32(native.TransactionType_EXPENSE)), Icon: strPtr("school"), Color: strPtr("#3F51B5"), SortOrder: int32Ptr(6), IsSystem: boolPtr(true), UserId: strPtr("")},
-		{Name: strPtr("住房"), Type: int32Ptr(int32(native.TransactionType_EXPENSE)), Icon: strPtr("home"), Color: strPtr("#795548"), SortOrder: int32Ptr(7), IsSystem: boolPtr(true), UserId: strPtr("")},
-		{Name: strPtr("通讯"), Type: int32Ptr(int32(native.TransactionType_EXPENSE)), Icon: strPtr("phone"), Color: strPtr("#00BCD4"), SortOrder: int32Ptr(8), IsSystem: boolPtr(true), UserId: strPtr("")},
-		{Name: strPtr("其他"), Type: int32Ptr(int32(native.TransactionType_EXPENSE)), Icon: strPtr("more_horiz"), Color: strPtr("#607D8B"), SortOrder: int32Ptr(9), IsSystem: boolPtr(true), UserId: strPtr("")},
+		{Name: strPtr("餐饮"), Type: int32Ptr(int32(native.TransactionType_EXPENSE)), Icon: iconJSON(0xe532), Color: strPtr("#FF5722"), SortOrder: int32Ptr(1), IsSystem: boolPtr(true), UserId: strPtr("")},
+		{Name: strPtr("交通"), Type: int32Ptr(int32(native.TransactionType_EXPENSE)), Icon: iconJSON(0xe1d7), Color: strPtr("#2196F3"), SortOrder: int32Ptr(2), IsSystem: boolPtr(true), UserId: strPtr("")},
+		{Name: strPtr("购物"), Type: int32Ptr(int32(native.TransactionType_EXPENSE)), Icon: iconJSON(0xe59c), Color: strPtr("#E91E63"), SortOrder: int32Ptr(3), IsSystem: boolPtr(true), UserId: strPtr("")},
+		{Name: strPtr("娱乐"), Type: int32Ptr(int32(native.TransactionType_EXPENSE)), Icon: iconJSON(0xe40d), Color: strPtr("#9C27B0"), SortOrder: int32Ptr(4), IsSystem: boolPtr(true), UserId: strPtr("")},
+		{Name: strPtr("医疗"), Type: int32Ptr(int32(native.TransactionType_EXPENSE)), Icon: iconJSON(0xe396), Color: strPtr("#F44336"), SortOrder: int32Ptr(5), IsSystem: boolPtr(true), UserId: strPtr("")},
+		{Name: strPtr("教育"), Type: int32Ptr(int32(native.TransactionType_EXPENSE)), Icon: iconJSON(0xe559), Color: strPtr("#3F51B5"), SortOrder: int32Ptr(6), IsSystem: boolPtr(true), UserId: strPtr("")},
+		{Name: strPtr("住房"), Type: int32Ptr(int32(native.TransactionType_EXPENSE)), Icon: iconJSON(0xe318), Color: strPtr("#795548"), SortOrder: int32Ptr(7), IsSystem: boolPtr(true), UserId: strPtr("")},
+		{Name: strPtr("通讯"), Type: int32Ptr(int32(native.TransactionType_EXPENSE)), Icon: iconJSON(0xe4a2), Color: strPtr("#00BCD4"), SortOrder: int32Ptr(8), IsSystem: boolPtr(true), UserId: strPtr("")},
+		{Name: strPtr("其他"), Type: int32Ptr(int32(native.TransactionType_EXPENSE)), Icon: iconJSON(0xe402), Color: strPtr("#607D8B"), SortOrder: int32Ptr(9), IsSystem: boolPtr(true), UserId: strPtr("")},
+		{Name: strPtr("出借"), Type: int32Ptr(int32(native.TransactionType_EXPENSE)), Icon: iconJSON(0xe462), Color: strPtr("#FF9800"), SortOrder: int32Ptr(10), IsSystem: boolPtr(true), UserId: strPtr("")},
 	}
 	for _, c := range expenseCategories {
 		var count int64
@@ -53,12 +82,13 @@ func initData() error {
 
 	// 初始化收入分类
 	incomeCategories := []native.CategoryORM{
-		{Name: strPtr("工资"), Type: int32Ptr(int32(native.TransactionType_INCOME)), Icon: strPtr("account_balance_wallet"), Color: strPtr("#4CAF50"), SortOrder: int32Ptr(1), IsSystem: boolPtr(true), UserId: strPtr("")},
-		{Name: strPtr("奖金"), Type: int32Ptr(int32(native.TransactionType_INCOME)), Icon: strPtr("card_giftcard"), Color: strPtr("#FF9800"), SortOrder: int32Ptr(2), IsSystem: boolPtr(true), UserId: strPtr("")},
-		{Name: strPtr("投资"), Type: int32Ptr(int32(native.TransactionType_INCOME)), Icon: strPtr("trending_up"), Color: strPtr("#673AB7"), SortOrder: int32Ptr(3), IsSystem: boolPtr(true), UserId: strPtr("")},
-		{Name: strPtr("兼职"), Type: int32Ptr(int32(native.TransactionType_INCOME)), Icon: strPtr("work"), Color: strPtr("#009688"), SortOrder: int32Ptr(4), IsSystem: boolPtr(true), UserId: strPtr("")},
-		{Name: strPtr("红包"), Type: int32Ptr(int32(native.TransactionType_INCOME)), Icon: strPtr("redeem"), Color: strPtr("#E91E63"), SortOrder: int32Ptr(5), IsSystem: boolPtr(true), UserId: strPtr("")},
-		{Name: strPtr("其他"), Type: int32Ptr(int32(native.TransactionType_INCOME)), Icon: strPtr("more_horiz"), Color: strPtr("#607D8B"), SortOrder: int32Ptr(6), IsSystem: boolPtr(true), UserId: strPtr("")},
+		{Name: strPtr("工资"), Type: int32Ptr(int32(native.TransactionType_INCOME)), Icon: iconJSON(0xe041), Color: strPtr("#4CAF50"), SortOrder: int32Ptr(1), IsSystem: boolPtr(true), UserId: strPtr("")},
+		{Name: strPtr("奖金"), Type: int32Ptr(int32(native.TransactionType_INCOME)), Icon: iconJSON(0xe13e), Color: strPtr("#FF9800"), SortOrder: int32Ptr(2), IsSystem: boolPtr(true), UserId: strPtr("")},
+		{Name: strPtr("投资"), Type: int32Ptr(int32(native.TransactionType_INCOME)), Icon: iconJSON(0xe67f), Color: strPtr("#673AB7"), SortOrder: int32Ptr(3), IsSystem: boolPtr(true), UserId: strPtr("")},
+		{Name: strPtr("兼职"), Type: int32Ptr(int32(native.TransactionType_INCOME)), Icon: iconJSON(0xe6f2), Color: strPtr("#009688"), SortOrder: int32Ptr(4), IsSystem: boolPtr(true), UserId: strPtr("")},
+		{Name: strPtr("红包"), Type: int32Ptr(int32(native.TransactionType_INCOME)), Icon: iconJSON(0xe511), Color: strPtr("#E91E63"), SortOrder: int32Ptr(5), IsSystem: boolPtr(true), UserId: strPtr("")},
+		{Name: strPtr("其他"), Type: int32Ptr(int32(native.TransactionType_INCOME)), Icon: iconJSON(0xe402), Color: strPtr("#607D8B"), SortOrder: int32Ptr(6), IsSystem: boolPtr(true), UserId: strPtr("")},
+		{Name: strPtr("借入"), Type: int32Ptr(int32(native.TransactionType_INCOME)), Icon: iconJSON(0xe33a), Color: strPtr("#8BC34A"), SortOrder: int32Ptr(7), IsSystem: boolPtr(true), UserId: strPtr("")},
 	}
 	for _, c := range incomeCategories {
 		var count int64
@@ -70,7 +100,43 @@ func initData() error {
 		}
 	}
 
+	// 迁移已有分类的图标从字符串名称到 JSON 格式
+	migrateCategoryIcons()
+
 	return nil
+}
+
+// migrateCategoryIcons 将旧版字符串格式的图标数据迁移为 JSON 格式
+func migrateCategoryIcons() {
+	var categories []native.CategoryORM
+	if err := db.Where("icon IS NOT NULL AND icon != '' AND icon NOT LIKE '{%'").Find(&categories).Error; err != nil {
+		return
+	}
+	for _, c := range categories {
+		if c.Icon == nil {
+			continue
+		}
+		iconName := *c.Icon
+		if codePoint, ok := iconCodePoints[iconName]; ok {
+			newIcon := fmt.Sprintf(`{"c":%d,"f":"MaterialIcons"}`, codePoint)
+			db.Model(&native.CategoryORM{}).Where("id = ?", *c.Id).Update("icon", newIcon)
+		}
+	}
+	// 同时迁移资产账户的图标
+	var accounts []native.AssetAccountORM
+	if err := db.Where("icon IS NOT NULL AND icon != '' AND icon NOT LIKE '{%'").Find(&accounts).Error; err != nil {
+		return
+	}
+	for _, a := range accounts {
+		if a.Icon == nil {
+			continue
+		}
+		iconName := *a.Icon
+		if codePoint, ok := iconCodePoints[iconName]; ok {
+			newIcon := fmt.Sprintf(`{"c":%d,"f":"MaterialIcons"}`, codePoint)
+			db.Model(&native.AssetAccountORM{}).Where("id = ?", *a.Id).Update("icon", newIcon)
+		}
+	}
 }
 
 func strPtr(s string) *string { return &s }
@@ -149,6 +215,7 @@ func autoMigrate() error {
 		&native.TagORM{},
 		&native.TransactionORM{},
 		&native.RecurringTaskORM{},
+		&native.BorrowLendORM{},
 		&TransactionTag{},
 	); err != nil {
 		return err
