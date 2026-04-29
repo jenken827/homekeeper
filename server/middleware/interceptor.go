@@ -23,7 +23,7 @@ func GInterceptor() connect.UnaryInterceptorFunc {
 		) (r connect.AnyResponse, e error) {
 			start := time.Now()
 			uuid := uuid.New().String()
-			llog.L().Infof("request received, uuid:%s, procedure:%s", uuid, req.Spec().Procedure)
+			llog.L().Infof("request received, uuid:%s, procedure:%s,params:%+v", uuid, req.Spec().Procedure, req.Any())
 			defer func() {
 				if p := recover(); p != nil {
 					llog.L().Errorf("panic occurred: %v", p)

@@ -40,17 +40,9 @@ class _BorrowLendViewState extends State<_BorrowLendView>
   }
 
   void _onTabChanged() {
+    // 仅刷新UI，不再重新请求接口
     if (!_tabController.indexIsChanging) {
-      _reload();
-    }
-  }
-
-  void _reload() {
-    final cubit = context.read<BorrowLendCubit>();
-    if (_tabController.index == 0) {
-      cubit.load(); // 全部
-    } else if (_tabController.index == 1) {
-      cubit.load(isReturned: false); // 未归还
+      setState(() {});
     }
   }
 
@@ -80,8 +72,8 @@ class _BorrowLendViewState extends State<_BorrowLendView>
             child: TabBarView(
               controller: _tabController,
               children: [
-                _RecordList(onEdit: _showEditDialog),
-                _RecordList(onEdit: _showEditDialog),
+                _RecordList(onEdit: _showEditDialog, filterUnreturned: false),
+                _RecordList(onEdit: _showEditDialog, filterUnreturned: true),
               ],
             ),
           ),
@@ -352,8 +344,9 @@ class _SummaryCard extends StatelessWidget {
 
 class _RecordList extends StatelessWidget {
   final void Function(BorrowLendItem) onEdit;
+  final bool filterUnreturned;
 
-  const _RecordList({required this.onEdit});
+  const _RecordList({required this.onEdit, this.filterUnreturned = false});
 
   @override
   Widget build(BuildContext context) {
@@ -363,15 +356,19 @@ class _RecordList extends StatelessWidget {
           return const Center(child: CircularProgressIndicator());
         }
 
-        if (state.items.isEmpty) {
+        final items = filterUnreturned
+            ? state.items.where((i) => !i.isReturned).toList()
+            : state.items;
+
+        if (items.isEmpty) {
           return const Center(child: Text('暂无借贷记录'));
         }
 
         return ListView.builder(
           padding: const EdgeInsets.only(bottom: 80),
-          itemCount: state.items.length,
+          itemCount: items.length,
           itemBuilder: (context, index) {
-            final item = state.items[index];
+            final item = items[index];
             final isLend = item.type == BorrowLendType.LEND;
             final amount = item.amount.toInt() / 100;
             final isReturned = item.isReturned;

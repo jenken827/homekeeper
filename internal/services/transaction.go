@@ -8,6 +8,7 @@ import (
 	"jenken827.com/jenken827/money-tracker/internal/db"
 	"jenken827.com/jenken827/money-tracker/internal/models"
 	"jenken827.com/jenken827/money-tracker/proto/gen/native"
+	"jenken827.com/jenken827/money-tracker/utils"
 	"google.golang.org/protobuf/types/known/timestamppb"
 	"gorm.io/gorm"
 )
@@ -40,8 +41,7 @@ func TransactionCreate(ctx context.Context, userId string, req *native.Transacti
 
 	recordDate := time.Now()
 	if req.RecordDate != nil && req.GetRecordDate() != "" {
-		parsed, err := time.Parse(time.RFC3339, req.GetRecordDate())
-		if err == nil {
+		if parsed, err := utils.ParseFlexibleDate(req.GetRecordDate()); err == nil {
 			recordDate = parsed
 		}
 	}
@@ -109,8 +109,7 @@ func TransactionUpdate(ctx context.Context, userId string, req *native.Transacti
 		orm.AssetAccountId = req.AssetAccountId
 	}
 	if req.RecordDate != nil && req.GetRecordDate() != "" {
-		parsed, err := time.Parse(time.RFC3339, req.GetRecordDate())
-		if err == nil {
+		if parsed, err := utils.ParseFlexibleDate(req.GetRecordDate()); err == nil {
 			orm.RecordDate = &parsed
 		}
 	}
@@ -184,14 +183,12 @@ func TransactionList(ctx context.Context, userId string, req *native.Transaction
 
 	var startDate, endDate *time.Time
 	if req.StartDate != nil && req.GetStartDate() != "" {
-		parsed, err := time.Parse(time.RFC3339, req.GetStartDate())
-		if err == nil {
+		if parsed, err := utils.ParseFlexibleDate(req.GetStartDate()); err == nil {
 			startDate = &parsed
 		}
 	}
 	if req.EndDate != nil && req.GetEndDate() != "" {
-		parsed, err := time.Parse(time.RFC3339, req.GetEndDate())
-		if err == nil {
+		if parsed, err := utils.ParseFlexibleDate(req.GetEndDate()); err == nil {
 			endDate = &parsed
 		}
 	}

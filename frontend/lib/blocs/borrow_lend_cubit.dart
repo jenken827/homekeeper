@@ -39,19 +39,28 @@ class BorrowLendCubit extends Cubit<BorrowLendState> {
 
   BorrowLendCubit(this._repo) : super(BorrowLendState());
 
-  Future<void> load({BorrowLendType? type, bool? isReturned}) async {
+  Future<void> load() async {
     emit(state.copyWith(isLoading: true, error: null));
     try {
-      final res = await _repo.borrowLendList(
-        type: type,
-        isReturned: isReturned,
-      );
+      final res = await _repo.borrowLendList();
       final data = res.data;
+      final allItems = data?.list ?? <BorrowLendItem>[];
+      // 汇总仅统计未归还的
+      int lendOut = 0, borrowed = 0;
+      for (final item in allItems) {
+        if (!item.isReturned) {
+          if (item.type == BorrowLendType.LEND) {
+            lendOut += item.amount.toInt() as int;
+          } else {
+            borrowed += item.amount.toInt() as int;
+          }
+        }
+      }
       emit(state.copyWith(
         isLoading: false,
-        items: data?.list ?? [],
-        totalLendOut: data?.totalLendOut.toInt() ?? 0,
-        totalBorrowed: data?.totalBorrowed.toInt() ?? 0,
+        items: allItems,
+        totalLendOut: lendOut,
+        totalBorrowed: borrowed,
       ));
     } catch (e) {
       emit(state.copyWith(isLoading: false, error: e.toString()));

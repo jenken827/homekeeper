@@ -9,6 +9,7 @@ import (
 	"jenken827.com/jenken827/money-tracker/internal/db"
 	"jenken827.com/jenken827/money-tracker/internal/models"
 	"jenken827.com/jenken827/money-tracker/proto/gen/native"
+	"jenken827.com/jenken827/money-tracker/utils"
 	"gorm.io/gorm"
 )
 
@@ -34,11 +35,7 @@ func BorrowLendCreate(ctx context.Context, userId string, req *native.BorrowLend
 
 	var recordDate time.Time
 	if req.GetRecordDate() != "" {
-		parsed, err := time.Parse(time.RFC3339, req.GetRecordDate())
-		if err != nil {
-			parsed, _ = time.Parse("2006-01-02", req.GetRecordDate())
-		}
-		if !parsed.IsZero() {
+		if parsed, err := utils.ParseFlexibleDate(req.GetRecordDate()); err == nil {
 			recordDate = parsed
 		}
 	}
@@ -220,7 +217,8 @@ func BorrowLendUpdate(ctx context.Context, userId string, req *native.BorrowLend
 	}
 
 	orm := &native.BorrowLendORM{
-		Id: existing.Id,
+		Id:     existing.Id,
+		UserId: existing.UserId,
 	}
 	if req.Type != nil {
 		orm.Type = (*int32)(req.Type)
@@ -238,11 +236,7 @@ func BorrowLendUpdate(ctx context.Context, userId string, req *native.BorrowLend
 		orm.Note = req.Note
 	}
 	if req.RecordDate != nil && *req.RecordDate != "" {
-		parsed, e := time.Parse(time.RFC3339, *req.RecordDate)
-		if e != nil {
-			parsed, _ = time.Parse("2006-01-02", *req.RecordDate)
-		}
-		if !parsed.IsZero() {
+		if parsed, err := utils.ParseFlexibleDate(*req.RecordDate); err == nil {
 			orm.RecordDate = &parsed
 		}
 	}

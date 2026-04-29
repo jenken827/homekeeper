@@ -1,5 +1,10 @@
 package utils
 
+import (
+	"fmt"
+	"time"
+)
+
 // StringPtr 辅助函数：字符串指针
 func StringPtr(s string) *string {
 	return &s
@@ -38,4 +43,20 @@ func Uint64Ptr(u uint64) *uint64 {
 func EnumPtr[T ~int32](v T) *int32 {
 	p := int32(v)
 	return &p
+}
+
+// ParseFlexibleDate 灵活解析日期字符串，支持多种格式
+func ParseFlexibleDate(dateStr string) (time.Time, error) {
+	formats := []string{
+		time.RFC3339,
+		"2006-01-02T15:04:05.000",    // Dart DateTime.toIso8601String()
+		"2006-01-02T15:04:05",        // ISO 8601 无时区
+		"2006-01-02",                  // 仅日期
+	}
+	for _, layout := range formats {
+		if t, err := time.Parse(layout, dateStr); err == nil {
+			return t, nil
+		}
+	}
+	return time.Time{}, fmt.Errorf("unable to parse date: %s", dateStr)
 }
