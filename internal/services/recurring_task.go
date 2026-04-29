@@ -154,7 +154,7 @@ func RecurringTaskCreate(ctx context.Context, userId string, req *native.Recurri
 		NextRunAt:      &nextRun,
 	}
 
-	if err := db.RecurringTaskCreate(orm); err != nil {
+	if err := db.RecurringTaskCreate(orm, req.TagIds); err != nil {
 		return 0, &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
 	return *orm.Id, nil
@@ -179,6 +179,9 @@ func RecurringTaskList(ctx context.Context, userId string, req *native.Recurring
 		if err != nil {
 			return nil, 0, &models.Err{E: err, C: native.RespCode_INTERNAL_ERROR}
 		}
+		// 填充标签ID
+		tagIds, _ := db.GetRecurringTaskTagIds(*item.Id)
+		pb.TagIds = tagIds
 		result[i] = &pb
 	}
 	return result, total, nil
@@ -228,7 +231,7 @@ func RecurringTaskUpdate(ctx context.Context, userId string, req *native.Recurri
 		orm.Enabled = req.Enabled
 	}
 
-	if err := db.RecurringTaskUpdate(orm); err != nil {
+	if err := db.RecurringTaskUpdate(orm, req.TagIds); err != nil {
 		return &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
 	return nil
@@ -286,7 +289,10 @@ func RunRecurringTaskNow(ctx context.Context, userId string, taskId uint32) *mod
 		Note:           func() *string { s := "【自动】" + *task.Name; return &s }(),
 	}
 
-	if err := db.TransactionCreate(transaction, nil); err != nil {
+	// 获取任务的标签ID
+	tagIds, _ := db.GetRecurringTaskTagIds(taskId)
+
+	if err := db.TransactionCreate(transaction, tagIds); err != nil {
 		return &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
 

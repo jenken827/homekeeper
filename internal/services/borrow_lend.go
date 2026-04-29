@@ -261,10 +261,22 @@ func BorrowLendUpdate(ctx context.Context, userId string, req *native.BorrowLend
 		// 读取更新后的记录
 		updated, err := db.BorrowLendGetById(req.GetId(), userId)
 		if err == nil {
-			txId, err := createBorrowLendTransaction(userId, updated, time.Now())
+			txDate := time.Now()
+			if updated.RecordDate != nil {
+				txDate = *updated.RecordDate
+			}
+			txId, err := createBorrowLendTransaction(userId, updated, txDate)
 			if err == nil && txId > 0 {
 				_ = db.BorrowLendSetTransactionId(req.GetId(), txId)
 			}
+		}
+	} else if req.RecordDate != nil && *req.RecordDate != "" && existing.TransactionId != nil && *existing.TransactionId > 0 {
+		// 仅日期变更时，更新关联交易的日期
+		if parsed, err := utils.ParseFlexibleDate(*req.RecordDate); err == nil {
+			_ = db.TransactionUpdate(&native.TransactionORM{
+				Id:         existing.TransactionId,
+				RecordDate: &parsed,
+			}, nil)
 		}
 	}
 

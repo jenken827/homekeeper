@@ -32,6 +32,7 @@ message RecurringTask {
   optional bool enabled = 13;                        // 是否启用
   optional google.protobuf.Timestamp last_run_at = 14; // 上次执行时间
   optional google.protobuf.Timestamp next_run_at = 15; // 下次执行时间
+  repeated uint32 tag_ids = 16;                       // 关联标签ID列表
 }
 
 // RecurringTaskCreateReq 创建周期性任务请求
@@ -43,6 +44,7 @@ message RecurringTaskCreateReq {
   optional uint32 asset_account_id = 5;
   optional string note = 6;
   optional string cron_expr = 7;  // 如 "daily", "weekly", "monthly"
+  repeated uint32 tag_ids = 8;
 }
 
 // RecurringTaskUpdateReq 更新周期性任务请求
@@ -56,6 +58,7 @@ message RecurringTaskUpdateReq {
   optional string note = 7;
   optional string cron_expr = 8;
   optional bool enabled = 9;
+  repeated uint32 tag_ids = 10;
 }
 
 // RecurringTaskDeleteReq 删除周期性任务请求

@@ -62,6 +62,7 @@ class RecurringTaskCubit extends Cubit<RecurringTaskState> {
     required int assetAccountId,
     String? note,
     String cronExpr = 'daily',
+    List<int>? tagIds,
   }) async {
     try {
       await _repo.recurringTaskCreate(
@@ -72,6 +73,7 @@ class RecurringTaskCubit extends Cubit<RecurringTaskState> {
         assetAccountId: assetAccountId,
         note: note,
         cronExpr: cronExpr,
+        tagIds: tagIds,
       );
       load();
     } catch (e) {
@@ -88,6 +90,7 @@ class RecurringTaskCubit extends Cubit<RecurringTaskState> {
     int? assetAccountId,
     String? note,
     String? cronExpr,
+    List<int>? tagIds,
   }) async {
     try {
       await _repo.recurringTaskUpdate(
@@ -99,6 +102,7 @@ class RecurringTaskCubit extends Cubit<RecurringTaskState> {
         assetAccountId: assetAccountId,
         note: note,
         cronExpr: cronExpr,
+        tagIds: tagIds,
       );
       load();
     } catch (e) {

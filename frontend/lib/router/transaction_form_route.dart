@@ -1,17 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../pages/pages.dart';
+import '../proto/native/enum.pbenum.dart';
 
 part 'transaction_form_route.g.dart';
 
 @TypedGoRoute<TransactionAddRoute>(path: '/transaction/add')
 @immutable
 class TransactionAddRoute extends GoRouteData with $TransactionAddRoute {
-  const TransactionAddRoute();
+  final String? initialType;
+
+  const TransactionAddRoute({this.initialType});
 
   @override
   Widget build(BuildContext context, GoRouterState state) {
-    return const TransactionFormPage();
+    TransactionType? type;
+    if (initialType == 'INCOME') {
+      type = TransactionType.INCOME;
+    } else if (initialType == 'EXPENSE') {
+      type = TransactionType.EXPENSE;
+    }
+    return TransactionFormPage(initialType: type);
   }
 }
 

@@ -12,8 +12,9 @@ import 'package:intl/intl.dart';
 
 class TransactionFormPage extends StatelessWidget {
   final int? transactionId;
+  final TransactionType? initialType;
 
-  const TransactionFormPage({super.key, this.transactionId});
+  const TransactionFormPage({super.key, this.transactionId, this.initialType});
 
   @override
   Widget build(BuildContext context) {
@@ -21,6 +22,7 @@ class TransactionFormPage extends StatelessWidget {
       create: (_) => TransactionFormCubit(
         context.read<ServerRepository>(),
         transactionId: transactionId,
+        initialType: initialType,
       )..load(),
       child: const _TransactionFormView(),
     );

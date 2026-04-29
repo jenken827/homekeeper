@@ -6,6 +6,7 @@ import 'package:money_tracker/proto/native/asset_account_api.pb.dart';
 import 'package:money_tracker/proto/native/category_api.pb.dart';
 import 'package:money_tracker/proto/native/enum.pbenum.dart';
 import 'package:money_tracker/proto/native/recurring_task_api.pb.dart';
+import 'package:money_tracker/proto/native/tag_api.pb.dart';
 
 class RecurringTasksPage extends StatelessWidget {
   const RecurringTasksPage({super.key});
@@ -76,6 +77,7 @@ class _RecurringTasksViewState extends State<_RecurringTasksView> {
     String selectedCron = task?.cronExpr ?? 'daily';
     int? selectedCategoryId = task?.categoryId.toInt();
     int? selectedAccountId = task?.assetAccountId.toInt();
+    List<int> selectedTagIds = task?.tagIds.toList() ?? [];
 
     // Parse weekly/monthly sub-options and time from cron expression
     int selectedWeekday = 1; // 1=Monday ... 7=Sunday
@@ -128,6 +130,7 @@ class _RecurringTasksViewState extends State<_RecurringTasksView> {
           future: Future.wait([
             repo.assetAccountList(),
             repo.categoryList(),
+            repo.tagList(),
           ]),
           builder: (ctx, snapshot) {
             if (!snapshot.hasData) {
@@ -144,6 +147,7 @@ class _RecurringTasksViewState extends State<_RecurringTasksView> {
                     [];
             final categories =
                 (snapshot.data![1].data as CategoryListRespData?)?.list ?? [];
+            final allTags = (snapshot.data![2].data as TagListRespData?)?.list ?? <Tag>[];
 
             // Default selections if creating
             if (!isEdit) {
@@ -321,6 +325,32 @@ class _RecurringTasksViewState extends State<_RecurringTasksView> {
                           controller: noteCtrl,
                           decoration: const InputDecoration(labelText: '备注'),
                         ),
+                        const SizedBox(height: 12),
+                        // 标签选择
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          children: [
+                            ...allTags.where((t) => selectedTagIds.contains(t.id.toInt())).map(
+                              (tag) => Chip(
+                                label: Text(tag.name),
+                                onDeleted: () {
+                                  setDialogState(() => selectedTagIds.remove(tag.id.toInt()));
+                                },
+                              ),
+                            ),
+                            ...allTags.where((t) => !selectedTagIds.contains(t.id.toInt())).map(
+                              (tag) => ActionChip(
+                                label: Text(tag.name),
+                                onPressed: () {
+                                  if (selectedTagIds.length < 5) {
+                                    setDialogState(() => selectedTagIds.add(tag.id.toInt()));
+                                  }
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
                       ],
                     ),
                   ),
@@ -352,6 +382,7 @@ class _RecurringTasksViewState extends State<_RecurringTasksView> {
                                 ? null
                                 : noteCtrl.text.trim(),
                             cronExpr: buildCronExpr(),
+                            tagIds: selectedTagIds,
                           );
                         } else {
                           cubit.createTask(
@@ -364,6 +395,7 @@ class _RecurringTasksViewState extends State<_RecurringTasksView> {
                                 ? null
                                 : noteCtrl.text.trim(),
                             cronExpr: buildCronExpr(),
+                            tagIds: selectedTagIds,
                           );
                         }
                         Navigator.pop(ctx);
@@ -464,8 +496,21 @@ class _TaskTile extends StatelessWidget {
                 .toggleTask(task.id.toInt(), v),
           ),
           title: Text(task.name),
-          subtitle: Text(
-            '${_cronLabel(task.cronExpr)} · ${isExpense ? '支出' : '收入'}',
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${_cronLabel(task.cronExpr)} · ${isExpense ? '支出' : '收入'}',
+              ),
+              if (task.tagIds.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(
+                    '标签: ${task.tagIds.length}个',
+                    style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                  ),
+                ),
+            ],
           ),
           trailing: Row(
             mainAxisSize: MainAxisSize.min,

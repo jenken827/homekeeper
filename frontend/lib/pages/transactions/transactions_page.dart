@@ -85,8 +85,10 @@ class _TransactionsViewState extends State<_TransactionsView> {
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () async {
+          final currentType = context.read<TransactionListCubit>().state.filterType;
+          final typeStr = currentType == TransactionType.INCOME ? 'INCOME' : 'EXPENSE';
           final result = await context.push<TransactionType>(
-            TransactionAddRoute().location,
+            TransactionAddRoute(initialType: typeStr).location,
           );
           if (context.mounted) {
             final cubit = context.read<TransactionListCubit>();

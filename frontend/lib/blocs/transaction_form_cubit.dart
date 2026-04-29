@@ -80,8 +80,8 @@ class TransactionFormCubit extends Cubit<TransactionFormState> {
   final ServerRepository _repo;
   final int? transactionId;
 
-  TransactionFormCubit(this._repo, {this.transactionId})
-    : super(TransactionFormState(transactionId: transactionId));
+  TransactionFormCubit(this._repo, {this.transactionId, TransactionType? initialType})
+    : super(TransactionFormState(transactionId: transactionId, type: initialType ?? TransactionType.EXPENSE));
 
   Future<void> load() async {
     emit(state.copyWith(isLoading: true, error: null));

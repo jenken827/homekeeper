@@ -415,6 +415,7 @@ class ServerRepository {
     required int assetAccountId,
     String? note,
     String cronExpr = 'daily',
+    List<int>? tagIds,
   }) async {
     return _post(
       'native.RecurringTaskService/RecurringTaskCreate',
@@ -426,6 +427,7 @@ class ServerRepository {
         assetAccountId: assetAccountId,
         note: note,
         cronExpr: cronExpr,
+        tagIds: tagIds ?? [],
       ),
       RecurringTaskListRespData(),
     );
@@ -441,6 +443,7 @@ class ServerRepository {
     String? note,
     String? cronExpr,
     bool? enabled,
+    List<int>? tagIds,
   }) async {
     return _postVoid(
       'native.RecurringTaskService/RecurringTaskUpdate',
@@ -454,6 +457,7 @@ class ServerRepository {
         note: note,
         cronExpr: cronExpr,
         enabled: enabled,
+        tagIds: tagIds ?? [],
       ),
     );
   }

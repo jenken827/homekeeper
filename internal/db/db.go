@@ -27,6 +27,17 @@ func (TransactionTag) TableName() string {
 	return "transaction_tags"
 }
 
+// RecurringTaskTag 周期性任务标签关联表
+type RecurringTaskTag struct {
+	RecurringTaskId uint32 `gorm:"primaryKey"`
+	TagId           uint32 `gorm:"primaryKey"`
+}
+
+// TableName 指定表名
+func (RecurringTaskTag) TableName() string {
+	return "recurring_task_tags"
+}
+
 // iconJSON 将图标名转为 JSON 序列化格式 {"c": codePoint, "f": "MaterialIcons"}
 func iconJSON(codePoint int) *string {
 	s := fmt.Sprintf(`{"c":%d,"f":"MaterialIcons"}`, codePoint)
@@ -217,6 +228,7 @@ func autoMigrate() error {
 		&native.RecurringTaskORM{},
 		&native.BorrowLendORM{},
 		&TransactionTag{},
+		&RecurringTaskTag{},
 	); err != nil {
 		return err
 	}
@@ -247,6 +259,11 @@ func createIndexes() error {
 			"CREATE INDEX IF NOT EXISTS idx_transaction_tags_tag_id ON transaction_tags(tag_id)"},
 		{"idx_transaction_tags_transaction_id", "transaction_tags",
 			"CREATE INDEX IF NOT EXISTS idx_transaction_tags_transaction_id ON transaction_tags(transaction_id)"},
+		// recurring_task_tags 表
+		{"idx_recurring_task_tags_tag_id", "recurring_task_tags",
+			"CREATE INDEX IF NOT EXISTS idx_recurring_task_tags_tag_id ON recurring_task_tags(tag_id)"},
+		{"idx_recurring_task_tags_task_id", "recurring_task_tags",
+			"CREATE INDEX IF NOT EXISTS idx_recurring_task_tags_task_id ON recurring_task_tags(recurring_task_id)"},
 	}
 	for _, idx := range indexes {
 		if err := db.Exec(idx.SQL).Error; err != nil {

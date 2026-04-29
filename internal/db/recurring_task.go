@@ -4,11 +4,24 @@ import (
 	"time"
 
 	"jenken827.com/jenken827/money-tracker/proto/gen/native"
+	"gorm.io/gorm"
 )
 
 // RecurringTaskCreate 创建周期性任务
-func RecurringTaskCreate(r *native.RecurringTaskORM) error {
-	return db.Create(r).Error
+func RecurringTaskCreate(r *native.RecurringTaskORM, tagIds []uint32) error {
+	return db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(r).Error; err != nil {
+			return err
+		}
+		if len(tagIds) > 0 {
+			for _, tagId := range tagIds {
+				if err := tx.Create(&RecurringTaskTag{RecurringTaskId: *r.Id, TagId: tagId}).Error; err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	})
 }
 
 // RecurringTaskList 获取周期性任务列表
@@ -38,13 +51,38 @@ func RecurringTaskGetById(id uint32, userId string) (*native.RecurringTaskORM, e
 }
 
 // RecurringTaskUpdate 更新任务
-func RecurringTaskUpdate(r *native.RecurringTaskORM) error {
-	return db.Where("id = ?", r.Id).Updates(r).Error
+func RecurringTaskUpdate(r *native.RecurringTaskORM, tagIds []uint32) error {
+	return db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Where("id = ?", r.Id).Updates(r).Error; err != nil {
+			return err
+		}
+		// 替换标签关联
+		if tagIds != nil {
+			if err := tx.Where("recurring_task_id = ?", *r.Id).Delete(&RecurringTaskTag{}).Error; err != nil {
+				return err
+			}
+			for _, tagId := range tagIds {
+				if err := tx.Create(&RecurringTaskTag{RecurringTaskId: *r.Id, TagId: tagId}).Error; err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	})
 }
 
 // RecurringTaskDelete 删除任务
 func RecurringTaskDelete(id uint32, userId string) error {
-	return db.Where("id = ? AND user_id = ?", id, userId).Delete(&native.RecurringTaskORM{}).Error
+	return db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Where("id = ? AND user_id = ?", id, userId).Delete(&native.RecurringTaskORM{}).Error; err != nil {
+			return err
+		}
+		// 删除标签关联
+		if err := tx.Where("recurring_task_id = ?", id).Delete(&RecurringTaskTag{}).Error; err != nil {
+			return err
+		}
+		return nil
+	})
 }
 
 // RecurringTaskToggle 启用/禁用任务
@@ -67,4 +105,17 @@ func UpdateTaskRunTime(id uint32, lastRun, nextRun time.Time) error {
 		"last_run_at": lastRun,
 		"next_run_at": nextRun,
 	}).Error
+}
+
+// GetRecurringTaskTagIds 获取周期性任务的标签ID列表
+func GetRecurringTaskTagIds(taskId uint32) ([]uint32, error) {
+	var tags []RecurringTaskTag
+	if err := db.Where("recurring_task_id = ?", taskId).Find(&tags).Error; err != nil {
+		return nil, err
+	}
+	ids := make([]uint32, len(tags))
+	for i, t := range tags {
+		ids[i] = t.TagId
+	}
+	return ids, nil
 }
