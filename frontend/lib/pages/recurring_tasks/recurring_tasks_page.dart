@@ -77,9 +77,27 @@ class _RecurringTasksViewState extends State<_RecurringTasksView> {
     int? selectedCategoryId = task?.categoryId.toInt();
     int? selectedAccountId = task?.assetAccountId.toInt();
 
-    // Parse weekly/monthly sub-options from cron expression
+    // Parse weekly/monthly sub-options and time from cron expression
     int selectedWeekday = 1; // 1=Monday ... 7=Sunday
     int selectedMonthDay = 1; // 1-31
+    int selectedHour = 12;
+    int selectedMinute = 0;
+
+    // Parse @HH:MM time suffix
+    final atIndex = selectedCron.indexOf('@');
+    if (atIndex != -1) {
+      final timeStr = selectedCron.substring(atIndex + 1);
+      final timeParts = timeStr.split(':');
+      if (timeParts.isNotEmpty) {
+        selectedHour = int.tryParse(timeParts[0]) ?? 12;
+      }
+      if (timeParts.length > 1) {
+        selectedMinute = int.tryParse(timeParts[1]) ?? 0;
+      }
+      selectedCron = selectedCron.substring(0, atIndex);
+    }
+
+    // Parse weekly/monthly sub-options
     if (selectedCron.startsWith('weekly:')) {
       selectedWeekday = int.tryParse(selectedCron.substring(7)) ?? 1;
       selectedCron = 'weekly';
@@ -89,14 +107,16 @@ class _RecurringTasksViewState extends State<_RecurringTasksView> {
     }
 
     String buildCronExpr() {
+      String base;
       switch (selectedCron) {
         case 'weekly':
-          return 'weekly:$selectedWeekday';
+          base = 'weekly:$selectedWeekday';
         case 'monthly':
-          return 'monthly:$selectedMonthDay';
+          base = 'monthly:$selectedMonthDay';
         default:
-          return selectedCron;
+          base = selectedCron;
       }
+      return '${base}@${selectedHour.toString().padLeft(2, '0')}:${selectedMinute.toString().padLeft(2, '0')}';
     }
 
     const weekdayLabels = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
@@ -147,6 +167,9 @@ class _RecurringTasksViewState extends State<_RecurringTasksView> {
                   selectedCategoryId =
                       filteredCategories.firstOrNull?.id.toInt();
                 }
+
+                final timeLabel =
+                    '${selectedHour.toString().padLeft(2, '0')}:${selectedMinute.toString().padLeft(2, '0')}';
 
                 return AlertDialog(
                   title: Text(isEdit ? '编辑周期性任务' : '新建周期性任务'),
@@ -272,6 +295,28 @@ class _RecurringTasksViewState extends State<_RecurringTasksView> {
                               setDialogState(() => selectedMonthDay = v!);
                             },
                           ),
+                        // 时间选择器
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('执行时间'),
+                          trailing: Text(
+                            timeLabel,
+                            style: Theme.of(ctx).textTheme.titleMedium,
+                          ),
+                          onTap: () async {
+                            final picked = await showTimePicker(
+                              context: ctx,
+                              initialTime:
+                                  TimeOfDay(hour: selectedHour, minute: selectedMinute),
+                            );
+                            if (picked != null) {
+                              setDialogState(() {
+                                selectedHour = picked.hour;
+                                selectedMinute = picked.minute;
+                              });
+                            }
+                          },
+                        ),
                         TextField(
                           controller: noteCtrl,
                           decoration: const InputDecoration(labelText: '备注'),
@@ -344,25 +389,46 @@ class _TaskTile extends StatelessWidget {
 
   static const _weekdayLabels = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
 
-  String _cronLabel(String cron) {
-    switch (cron) {
-      case 'daily':
-        return '每天';
-      case 'weekly':
-        return '每周';
-      case 'monthly':
-        return '每月';
-      default:
-        if (cron.startsWith('weekly:')) {
-          final n = int.tryParse(cron.substring(7)) ?? 1;
-          return '每周${_weekdayLabels[(n - 1).clamp(0, 6)]}';
-        }
-        if (cron.startsWith('monthly:')) {
-          final n = int.tryParse(cron.substring(8)) ?? 1;
-          return '每月${n}号';
-        }
-        return cron;
+  /// 解析 cron 表达式，返回 (cronPart, hour, minute)
+  static (String, int, int) _parseCron(String cron) {
+    var hour = 12, minute = 0;
+    var cronPart = cron;
+    final atIndex = cron.indexOf('@');
+    if (atIndex != -1) {
+      final timeStr = cron.substring(atIndex + 1);
+      final parts = timeStr.split(':');
+      if (parts.isNotEmpty) hour = int.tryParse(parts[0]) ?? 12;
+      if (parts.length > 1) minute = int.tryParse(parts[1]) ?? 0;
+      cronPart = cron.substring(0, atIndex);
     }
+    return (cronPart, hour, minute);
+  }
+
+  String _cronLabel(String cron) {
+    final (cronPart, hour, minute) = _parseCron(cron);
+    final timeStr =
+        '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
+
+    String periodLabel;
+    switch (cronPart) {
+      case 'daily':
+        periodLabel = '每天';
+      case 'weekly':
+        periodLabel = '每周';
+      case 'monthly':
+        periodLabel = '每月';
+      default:
+        if (cronPart.startsWith('weekly:')) {
+          final n = int.tryParse(cronPart.substring(7)) ?? 1;
+          periodLabel = '每周${_weekdayLabels[(n - 1).clamp(0, 6)]}';
+        } else if (cronPart.startsWith('monthly:')) {
+          final n = int.tryParse(cronPart.substring(8)) ?? 1;
+          periodLabel = '每月${n}号';
+        } else {
+          periodLabel = cronPart;
+        }
+    }
+    return '$periodLabel $timeStr';
   }
 
   @override

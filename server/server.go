@@ -1,10 +1,13 @@
 package server
 
 import (
+	"context"
 	"fmt"
 	"net/http"
+	"time"
 
 	"jenken827.com/jenken827/money-tracker/internal/config"
+	"jenken827.com/jenken827/money-tracker/internal/services"
 	"github.com/rs/cors"
 )
 
@@ -31,6 +34,9 @@ func Run() {
 
 	route(mux)
 
+	// 启动周期性任务调度器
+	startRecurringTaskScheduler()
+
 	schema := config.GetConfig().Schema
 	s := http.Server{
 		Addr:      fmt.Sprintf("%s:%d", schema.Addr, schema.Port),
@@ -41,4 +47,21 @@ func Run() {
 	if err := s.ListenAndServe(); err != nil {
 		panic(err)
 	}
+}
+
+// startRecurringTaskScheduler 启动周期性任务定时调度器，每分钟检查一次到期任务
+func startRecurringTaskScheduler() {
+	go func() {
+		ticker := time.NewTicker(1 * time.Minute)
+		defer ticker.Stop()
+
+		// 启动时立即执行一次
+		ctx := context.Background()
+		services.AutoRunRecurringTasks(ctx)
+
+		for range ticker.C {
+			services.AutoRunRecurringTasks(ctx)
+		}
+	}()
+	fmt.Println("Recurring task scheduler started (checking every 1 minute)")
 }

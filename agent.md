@@ -1,8 +1,8 @@
 # 项目开发手册 (Agent 指令版)
 
 ## 1. 核心铁律 (Strict Rules)
-- **命令代理**：**禁止**直接执行 `go`, `flutter`, `buf`, `mockgen` 等原生命令。必须且只能使用 `bash build.sh <command>`。
-- **协议先行**：任何涉及接口、字段、枚举的变更，**必须先修改** `proto/` 目录下的文件，并立即执行 `bash build.sh proto` 同步生成的 Go 和 Dart 代码。
+- **命令代理**：**禁止**直接执行 `go`, `flutter`, `buf`, `mockgen` 等原生命令。必须且只能使用 `bash dev.sh <command>`。
+- **协议先行**：任何涉及接口、字段、枚举的变更，**必须先修改** `proto/` 目录下的文件，并立即执行 `bash dev.sh proto` 同步生成的 Go 和 Dart 代码。
 - **判空规范**：使用 GORM 时，禁止通过 `if record == nil` 判断记录是否存在。**必须**检查 `errors.Is(err, gorm.ErrRecordNotFound)`。
 - **代码限长**：单方法逻辑严禁超过 80 行。若逻辑复杂，必须按职责拆分为私有方法。
 - **文档同步**：代码变更后，必须同步更新 `README.md`（接口/配置）、`设计方案.md`（模型/架构）及本手册（方法索引）。**此项为强制要求，不可遗漏，每次任务完成后必须检查。**
@@ -29,12 +29,12 @@
 
 ### 3.2 接口/字段变更流程
 1. 修改 `.proto` 文件。
-2. 运行 `bash build.sh proto`。
+2. 运行 `bash dev.sh proto`。
 3. 后端：更新 `db` -> `service` -> `api`。
 4. 前端：更新 `ServerRepository` -> `Bloc` -> `UI`。
 
 ### 3.3 提交前自检
-- 是否使用了 `build.sh` 进行编译和测试？
+- 是否使用了 `dev.sh` 进行编译和测试？
 - 所有的 `toProto3Json` 和 `mergeFromProto3Json` 是否已正确处理？
 - 是否有新增的公共方法未记录到“方法索引”？
 
@@ -42,7 +42,7 @@
 - **前端 JSON**: 严禁手写 `toJson/fromJson`，必须使用 Protobuf 提供的 Proto3Json 系列方法。
 - **鉴权**: RPC 默认走 `AuthInterceptor`，敏感接口需确保鉴权开启。
 - **REST 兼容**: 仅在 `.proto` 中声明 `google.api.http` 的方法支持 REST 路径。
-- **构建脚本**: 后端编译使用 `bash build.sh build` (注入 Git 版本)，运行使用 `bash build.sh run`。
+- **构建脚本**: 后端编译使用 `bash dev.sh build` (注入 Git 版本)，运行使用 `bash dev.sh run`。
 
 ## 5. 方法索引与维护
 **此索引为强制维护项，每次任务完成后必须检查是否需要更新。**
