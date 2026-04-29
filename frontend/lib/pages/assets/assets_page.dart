@@ -51,7 +51,7 @@ class _AssetsView extends StatelessWidget {
         onPressed: () => _showAccountDialog(context),
         child: const Icon(Icons.add),
       ),
-      bottomNavigationBar: const _BottomNav(currentIndex: 3),
+      bottomNavigationBar: const _BottomNav(currentIndex: 2),
     );
   }
 
