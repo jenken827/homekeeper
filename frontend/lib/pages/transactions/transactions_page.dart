@@ -178,9 +178,12 @@ class _TransactionTile extends StatelessWidget {
             ListTile(
               leading: const Icon(Icons.edit),
               title: const Text('编辑'),
-              onTap: () {
+              onTap: () async {
                 Navigator.pop(ctx);
-                context.push(TransactionEditRoute(id: tx.id.toInt()).location);
+                await context.push(TransactionEditRoute(id: tx.id.toInt()).location);
+                if (context.mounted) {
+                  context.read<TransactionListCubit>().refresh();
+                }
               },
             ),
             ListTile(
@@ -331,9 +334,14 @@ class _TransactionTile extends StatelessWidget {
             ),
           ],
         ),
-        onTap: () => context.push(
-          TransactionEditRoute(id: transaction.id.toInt()).location,
-        ),
+        onTap: () async {
+          await context.push(
+            TransactionEditRoute(id: transaction.id.toInt()).location,
+          );
+          if (context.mounted) {
+            context.read<TransactionListCubit>().refresh();
+          }
+        },
         onLongPress: () => _showActionMenu(context, transaction),
       ),
     );
