@@ -256,7 +256,7 @@ class _BorrowLendViewState extends State<_BorrowLendView>
                             note: noteCtrl.text.trim().isEmpty
                                 ? null
                                 : noteCtrl.text.trim(),
-                            recordDate: selectedDate.toIso8601String(),
+                            recordDate: DateFormat('yyyy-MM-dd').format(selectedDate),
                           );
                         } else {
                           cubit.create(
@@ -267,7 +267,7 @@ class _BorrowLendViewState extends State<_BorrowLendView>
                             note: noteCtrl.text.trim().isEmpty
                                 ? null
                                 : noteCtrl.text.trim(),
-                            recordDate: selectedDate.toIso8601String(),
+                            recordDate: DateFormat('yyyy-MM-dd').format(selectedDate),
                           );
                         }
                         Navigator.pop(ctx);

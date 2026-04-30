@@ -292,7 +292,7 @@ func buildTransactionItem(ctx context.Context, t *native.TransactionORM) (*nativ
 		Type:           (*native.TransactionType)(t.Type),
 		CategoryId:     t.CategoryId,
 		AssetAccountId: t.AssetAccountId,
-		RecordDate:     func() *string { s := t.RecordDate.Format(time.RFC3339); return &s }(),
+		RecordDate:     func() *string { s := t.RecordDate.Format("2006-01-02"); return &s }(),
 		Note:           t.Note,
 	}
 	if t.CreatedAt != nil {

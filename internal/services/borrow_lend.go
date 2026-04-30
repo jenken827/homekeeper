@@ -465,11 +465,11 @@ func buildBorrowLendItem(t *native.BorrowLendORM) *native.BorrowLendItem {
 	}
 
 	if t.RecordDate != nil {
-		s := t.RecordDate.Format(time.RFC3339)
+		s := t.RecordDate.Format("2006-01-02")
 		item.RecordDate = &s
 	}
 	if t.ReturnDate != nil {
-		s := t.ReturnDate.Format(time.RFC3339)
+		s := t.ReturnDate.Format("2006-01-02")
 		item.ReturnDate = &s
 	}
 

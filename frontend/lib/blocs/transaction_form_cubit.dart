@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:intl/intl.dart';
 import 'package:money_tracker/api/server_repository.dart';
 import 'package:money_tracker/proto/native/asset_account_api.pb.dart';
 import 'package:money_tracker/proto/native/category_api.pb.dart';
@@ -285,7 +286,7 @@ class TransactionFormCubit extends Cubit<TransactionFormState> {
 
     try {
       final tagIds = state.selectedTags.map((t) => t.id.toInt()).toList();
-      final dateStr = state.recordDate.toUtc().toIso8601String();
+      final dateStr = DateFormat('yyyy-MM-dd').format(state.recordDate);
 
       if (transactionId != null) {
         await _repo.transactionUpdate(

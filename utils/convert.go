@@ -46,6 +46,7 @@ func EnumPtr[T ~int32](v T) *int32 {
 }
 
 // ParseFlexibleDate 灵活解析日期字符串，支持多种格式
+// 统一提取日期部分，返回本地时区当天0点，避免UTC时区偏移导致日期错乱
 func ParseFlexibleDate(dateStr string) (time.Time, error) {
 	formats := []string{
 		time.RFC3339,
@@ -55,7 +56,8 @@ func ParseFlexibleDate(dateStr string) (time.Time, error) {
 	}
 	for _, layout := range formats {
 		if t, err := time.Parse(layout, dateStr); err == nil {
-			return t, nil
+			// 提取日期部分，用本地时区重新构造当天0点
+			return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.Local), nil
 		}
 	}
 	return time.Time{}, fmt.Errorf("unable to parse date: %s", dateStr)
