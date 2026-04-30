@@ -24,11 +24,12 @@ message AssetAccount {
   optional string name = 5;
   optional string icon = 6;
   optional string color = 7;
-  optional int64 initial_balance = 8;
-  optional int64 current_balance = 9;
-  optional int32 sort_order = 10;
-  optional string user_id = 11;
-  optional string note = 12;
+  optional int64 current_balance = 8;
+  optional int32 sort_order = 9;
+  optional string user_id = 10;
+  optional string note = 11;
+  optional int64 income = 12;
+  optional int64 expense = 13;
 }
 
 // AssetAccountCreateReq 创建资产账户请求
@@ -36,7 +37,7 @@ message AssetAccountCreateReq {
   optional string name = 1;
   optional string icon = 2;
   optional string color = 3;
-  optional int64 initial_balance = 4;
+  optional int64 current_balance = 4;
   optional string note = 5;
 }
 
@@ -46,7 +47,7 @@ message AssetAccountUpdateReq {
   optional string name = 2;
   optional string icon = 3;
   optional string color = 4;
-  optional int64 initial_balance = 5;
+  optional int64 current_balance = 5;
   optional string note = 6;
 }
 
@@ -80,10 +81,9 @@ message AssetAccountStatItem {
   optional uint32 id = 1;
   optional string name = 2;
   optional string icon = 3;
-  optional int64 initial_balance = 4;
-  optional int64 current_balance = 5;
-  optional int64 income = 6;
-  optional int64 expense = 7;
+  optional int64 current_balance = 4;
+  optional int64 income = 5;
+  optional int64 expense = 6;
 }
 
 service AssetAccountService {

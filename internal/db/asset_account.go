@@ -2,6 +2,7 @@ package db
 
 import (
 	"jenken827.com/jenken827/money-tracker/proto/gen/native"
+	"gorm.io/gorm"
 )
 
 // AssetAccountCreate 创建资产账户
@@ -50,69 +51,66 @@ func AssetAccountDelete(id uint32, userId string) error {
 	return db.Where("id = ? AND user_id = ?", id, userId).Delete(&native.AssetAccountORM{}).Error
 }
 
+// AssetAccountApplyTransaction 应用交易对账户余额的影响
+// txType: 1=支出, 2=收入; amount: 交易金额; isReverse: true=撤销(删除/修改时反向操作)
+func AssetAccountApplyTransaction(tx *gorm.DB, accountId uint32, txType int32, amount int64, isReverse bool) error {
+	if accountId == 0 {
+		return nil
+	}
+	sign := int64(1)
+	if isReverse {
+		sign = -1
+	}
+
+	updates := map[string]interface{}{}
+
+	if txType == int32(native.TransactionType_INCOME) { // type=2 收入
+		updates["current_balance"] = gorm.Expr("current_balance + ?", sign*amount)
+		updates["income"] = gorm.Expr("income + ?", sign*amount)
+	} else if txType == int32(native.TransactionType_EXPENSE) { // type=1 支出
+		updates["current_balance"] = gorm.Expr("current_balance - ?", sign*amount)
+		updates["expense"] = gorm.Expr("expense + ?", sign*amount)
+	}
+
+	if len(updates) > 0 {
+		return tx.Model(&native.AssetAccountORM{}).Where("id = ?", accountId).Updates(updates).Error
+	}
+	return nil
+}
+
 // AssetAccountSummary 资产账户汇总统计（含每个账户的收支明细）
 func AssetAccountSummary(userId string) (totalAssets, totalIncome, totalExpense int64, accounts []*native.AssetAccountStatItem, err error) {
+	// 汇总：直接 SUM 资产表字段
 	var result struct {
 		TotalAssets  int64
 		TotalIncome  int64
 		TotalExpense int64
 	}
-
-	// 总资产 = 所有账户初始余额 + 收入 - 支出
-	err = db.Raw(`
-		SELECT 
-			COALESCE(SUM(a.initial_balance), 0) + 
-			COALESCE(SUM(CASE WHEN t.type = 2 THEN t.amount ELSE 0 END), 0) -
-			COALESCE(SUM(CASE WHEN t.type = 1 THEN t.amount ELSE 0 END), 0) as total_assets,
-			COALESCE(SUM(CASE WHEN t.type = 2 THEN t.amount ELSE 0 END), 0) as total_income,
-			COALESCE(SUM(CASE WHEN t.type = 1 THEN t.amount ELSE 0 END), 0) as total_expense
-		FROM asset_accounts a
-		LEFT JOIN transactions t ON t.asset_account_id = a.id AND t.deleted_at IS NULL
-		WHERE a.user_id = ? AND a.deleted_at IS NULL
-	`, userId).Scan(&result).Error
-
+	err = db.Model(&native.AssetAccountORM{}).
+		Select("COALESCE(SUM(current_balance), 0) as total_assets, COALESCE(SUM(income), 0) as total_income, COALESCE(SUM(expense), 0) as total_expense").
+		Where("user_id = ? AND deleted_at IS NULL", userId).
+		Scan(&result).Error
 	if err != nil {
 		return 0, 0, 0, nil, err
 	}
 
-	// 查询每个账户的收支明细
-	var accountStats []struct {
-		Id             uint32
-		Name           string
-		Icon           string
-		InitialBalance int64
-		Income         int64
-		Expense        int64
-	}
-	err = db.Raw(`
-		SELECT 
-			a.id,
-			a.name,
-			COALESCE(a.icon, '') as icon,
-			COALESCE(a.initial_balance, 0) as initial_balance,
-			COALESCE(SUM(CASE WHEN t.type = 2 THEN t.amount ELSE 0 END), 0) as income,
-			COALESCE(SUM(CASE WHEN t.type = 1 THEN t.amount ELSE 0 END), 0) as expense
-		FROM asset_accounts a
-		LEFT JOIN transactions t ON t.asset_account_id = a.id AND t.deleted_at IS NULL
-		WHERE a.user_id = ? AND a.deleted_at IS NULL
-		GROUP BY a.id, a.name, a.icon, a.initial_balance
-		ORDER BY a.sort_order ASC, a.id ASC
-	`, userId).Scan(&accountStats).Error
-
+	// 各账户明细：直接查资产表
+	var list []*native.AssetAccountORM
+	err = db.Where("user_id = ? AND deleted_at IS NULL", userId).
+		Order("sort_order ASC, id ASC").
+		Find(&list).Error
 	if err != nil {
 		return 0, 0, 0, nil, err
 	}
 
-	for _, s := range accountStats {
-		currentBalance := s.InitialBalance + s.Income - s.Expense
+	for _, a := range list {
 		accounts = append(accounts, &native.AssetAccountStatItem{
-			Id:             &s.Id,
-			Name:           &s.Name,
-			Icon:           &s.Icon,
-			InitialBalance: &s.InitialBalance,
-			CurrentBalance: &currentBalance,
-			Income:         &s.Income,
-			Expense:        &s.Expense,
+			Id:             a.Id,
+			Name:           a.Name,
+			Icon:           a.Icon,
+			CurrentBalance: a.CurrentBalance,
+			Income:         a.Income,
+			Expense:        a.Expense,
 		})
 	}
 

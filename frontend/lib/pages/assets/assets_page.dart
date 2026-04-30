@@ -60,7 +60,7 @@ class _AssetsView extends StatelessWidget {
     final cubit = context.read<AssetAccountCubit>();
     final nameCtrl = TextEditingController(text: isEdit ? editStat.name : '');
     final balanceCtrl = TextEditingController(
-      text: isEdit ? (editStat.initialBalance.toInt() / 100).toStringAsFixed(2) : '',
+      text: isEdit ? (editStat.currentBalance.toInt() / 100).toStringAsFixed(2) : '',
     );
     IconPickerIcon? selectedIcon;
 
@@ -83,7 +83,7 @@ class _AssetsView extends StatelessWidget {
                     controller: balanceCtrl,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
                     decoration: const InputDecoration(
-                      labelText: '初始余额',
+                      labelText: '当前余额',
                       prefixText: '¥ ',
                     ),
                   ),
@@ -127,13 +127,13 @@ class _AssetsView extends StatelessWidget {
                         id: editStat.id.toInt(),
                         name: nameCtrl.text.trim(),
                         icon: iconStr,
-                        initialBalance: balance.round(),
+                        currentBalance: balance.round(),
                       );
                     } else {
                       cubit.createAccount(
                         name: nameCtrl.text.trim(),
                         icon: iconStr,
-                        initialBalance: balance.round(),
+                        currentBalance: balance.round(),
                       );
                     }
                     Navigator.pop(ctx);
@@ -154,9 +154,14 @@ class _SummaryCard extends StatelessWidget {
 
   const _SummaryCard({required this.state});
 
-  String _fmt(int amount) {
+  String _fmtIncome(int amount) {
     final v = amount / 100;
-    return v >= 0 ? '+${v.toStringAsFixed(2)}' : v.toStringAsFixed(2);
+    return '+${v.toStringAsFixed(2)}';
+  }
+
+  String _fmtExpense(int amount) {
+    final v = amount / 100;
+    return '-${v.toStringAsFixed(2)}';
   }
 
   @override
@@ -185,8 +190,8 @@ class _SummaryCard extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
-                _SummaryItem(label: '总收入', value: _fmt(totalIncome), color: Colors.green),
-                _SummaryItem(label: '总支出', value: _fmt(totalExpense), color: Colors.red),
+                _SummaryItem(label: '总收入', value: _fmtIncome(totalIncome), color: Colors.green),
+                _SummaryItem(label: '总支出', value: _fmtExpense(totalExpense), color: Colors.red),
               ],
             ),
           ],
@@ -256,21 +261,15 @@ class _AccountCard extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  Text('初始: ¥${(stat.initialBalance.toInt() / 100).toStringAsFixed(2)}',
-                      style: TextStyle(fontSize: 12, color: Colors.grey[600])),
-                  Row(
-                    children: [
-                      Text('收入 ', style: TextStyle(fontSize: 12, color: Colors.grey[600])),
-                      Text('+¥${income.toStringAsFixed(2)}',
-                          style: const TextStyle(fontSize: 12, color: Colors.green)),
-                      const SizedBox(width: 12),
-                      Text('支出 ', style: TextStyle(fontSize: 12, color: Colors.grey[600])),
-                      Text('-¥${expense.toStringAsFixed(2)}',
-                          style: const TextStyle(fontSize: 12, color: Colors.red)),
-                    ],
-                  ),
+                  Text('收入 ', style: TextStyle(fontSize: 12, color: Colors.grey[600])),
+                  Text('+¥${income.toStringAsFixed(2)}',
+                      style: const TextStyle(fontSize: 12, color: Colors.green)),
+                  const SizedBox(width: 12),
+                  Text('支出 ', style: TextStyle(fontSize: 12, color: Colors.grey[600])),
+                  Text('-¥${expense.toStringAsFixed(2)}',
+                      style: const TextStyle(fontSize: 12, color: Colors.red)),
                 ],
               ),
             ],

@@ -53,13 +53,13 @@ class AssetAccountCubit extends Cubit<AssetAccountState> {
   Future<void> createAccount({
     required String name,
     String? icon,
-    int? initialBalance,
+    int? currentBalance,
   }) async {
     try {
       await _repo.assetAccountCreate(
         name: name,
         icon: icon,
-        initialBalance: initialBalance,
+        currentBalance: currentBalance,
       );
       load();
     } catch (e) {
@@ -71,14 +71,14 @@ class AssetAccountCubit extends Cubit<AssetAccountState> {
     required int id,
     String? name,
     String? icon,
-    int? initialBalance,
+    int? currentBalance,
   }) async {
     try {
       await _repo.assetAccountUpdate(
         id: id,
         name: name,
         icon: icon,
-        initialBalance: initialBalance,
+        currentBalance: currentBalance,
       );
       load();
     } catch (e) {

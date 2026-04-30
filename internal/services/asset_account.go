@@ -19,8 +19,7 @@ func AssetAccountCreate(ctx context.Context, userId string, req *native.AssetAcc
 		Name:           req.Name,
 		Icon:           req.Icon,
 		Color:          req.Color,
-		InitialBalance: req.InitialBalance,
-		CurrentBalance: req.InitialBalance,
+		CurrentBalance: req.CurrentBalance,
 		UserId:         &userId,
 		Note:           req.Note,
 	}
@@ -75,7 +74,7 @@ func AssetAccountUpdate(ctx context.Context, userId string, req *native.AssetAcc
 		Name:           req.Name,
 		Icon:           req.Icon,
 		Color:          req.Color,
-		InitialBalance: req.InitialBalance,
+		CurrentBalance: req.CurrentBalance,
 		Note:           req.Note,
 	}
 	if err := db.AssetAccountUpdate(orm); err != nil {

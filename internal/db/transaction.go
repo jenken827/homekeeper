@@ -13,6 +13,12 @@ func TransactionCreate(t *native.TransactionORM, tagIds []uint32) error {
 		if err := tx.Create(t).Error; err != nil {
 			return err
 		}
+		// 同步更新资产账户余额
+		if t.AssetAccountId != nil && t.Type != nil && t.Amount != nil {
+			if err := AssetAccountApplyTransaction(tx, *t.AssetAccountId, *t.Type, *t.Amount, false); err != nil {
+				return err
+			}
+		}
 		if len(tagIds) > 0 {
 			for _, tagId := range tagIds {
 				if err := tx.Create(&TransactionTag{TransactionId: *t.Id, TagId: tagId}).Error; err != nil {
@@ -80,6 +86,19 @@ func TransactionList(userId string, startDate, endDate *time.Time, transactionTy
 // TransactionUpdate 更新交易记录
 func TransactionUpdate(t *native.TransactionORM, newTagIds []uint32) error {
 	return db.Transaction(func(tx *gorm.DB) error {
+		// 获取旧交易记录（用于撤销资产账户余额影响）
+		var oldTx native.TransactionORM
+		if err := tx.Where("id = ?", *t.Id).First(&oldTx).Error; err != nil {
+			return err
+		}
+
+		// 反向撤销旧交易对账户的影响
+		if oldTx.AssetAccountId != nil && *oldTx.AssetAccountId > 0 && oldTx.Type != nil && oldTx.Amount != nil {
+			if err := AssetAccountApplyTransaction(tx, *oldTx.AssetAccountId, *oldTx.Type, *oldTx.Amount, true); err != nil {
+				return err
+			}
+		}
+
 		// 获取旧标签
 		var oldTags []TransactionTag
 		if err := tx.Where("transaction_id = ?", *t.Id).Find(&oldTags).Error; err != nil {
@@ -89,6 +108,25 @@ func TransactionUpdate(t *native.TransactionORM, newTagIds []uint32) error {
 		// 更新交易
 		if err := tx.Where("id = ?", t.Id).Updates(t).Error; err != nil {
 			return err
+		}
+
+		// 应用新交易对账户的影响
+		newAccountId := t.AssetAccountId
+		newType := t.Type
+		newAmount := t.Amount
+		if newAccountId == nil {
+			newAccountId = oldTx.AssetAccountId
+		}
+		if newType == nil {
+			newType = oldTx.Type
+		}
+		if newAmount == nil {
+			newAmount = oldTx.Amount
+		}
+		if newAccountId != nil && *newAccountId > 0 && newType != nil && newAmount != nil {
+			if err := AssetAccountApplyTransaction(tx, *newAccountId, *newType, *newAmount, false); err != nil {
+				return err
+			}
 		}
 
 		// 删除旧标签关联
@@ -137,10 +175,17 @@ func TransactionDelete(id uint32, userId string) error {
 			return err
 		}
 
-		// 获取交易记录（用于缓存失效）
+		// 获取交易记录（用于缓存失效和撤销账户余额）
 		var txOrm native.TransactionORM
 		if err := tx.Where("id = ? AND user_id = ?", id, userId).First(&txOrm).Error; err != nil {
 			return err
+		}
+
+		// 反向撤销对资产账户的影响
+		if txOrm.AssetAccountId != nil && *txOrm.AssetAccountId > 0 && txOrm.Type != nil && txOrm.Amount != nil {
+			if err := AssetAccountApplyTransaction(tx, *txOrm.AssetAccountId, *txOrm.Type, *txOrm.Amount, true); err != nil {
+				return err
+			}
 		}
 
 		// 软删除交易

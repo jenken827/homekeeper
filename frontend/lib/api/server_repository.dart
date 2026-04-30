@@ -100,7 +100,7 @@ class ServerRepository {
     required String name,
     String? icon,
     String? color,
-    int? initialBalance,
+    int? currentBalance,
     String? note,
   }) async {
     return _post(
@@ -109,7 +109,7 @@ class ServerRepository {
         name: name,
         icon: icon,
         color: color,
-        initialBalance: initialBalance != null ? Int64(initialBalance) : null,
+        currentBalance: currentBalance != null ? Int64(currentBalance) : null,
         note: note,
       ),
       AssetAccountListRespData(),
@@ -121,7 +121,7 @@ class ServerRepository {
     String? name,
     String? icon,
     String? color,
-    int? initialBalance,
+    int? currentBalance,
     String? note,
   }) async {
     return _postVoid(
@@ -131,7 +131,7 @@ class ServerRepository {
         name: name,
         icon: icon,
         color: color,
-        initialBalance: initialBalance != null ? Int64(initialBalance) : null,
+        currentBalance: currentBalance != null ? Int64(currentBalance) : null,
         note: note,
       ),
     );

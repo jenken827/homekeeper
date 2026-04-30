@@ -221,13 +221,13 @@ class TransactionFormCubit extends Cubit<TransactionFormState> {
 
   Future<void> quickAddAccount({
     required String name,
-    int? initialBalance,
+    int? currentBalance,
     String? icon,
   }) async {
     try {
       final res = await _repo.assetAccountCreate(
         name: name,
-        initialBalance: initialBalance,
+        currentBalance: currentBalance,
         icon: icon,
       );
       final newId = res.data?.list.firstOrNull?.id.toInt();

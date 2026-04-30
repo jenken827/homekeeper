@@ -232,7 +232,42 @@ func autoMigrate() error {
 	); err != nil {
 		return err
 	}
+	migrateAssetAccountBalance()
 	return createIndexes()
+}
+
+// migrateAssetAccountBalance 迁移资产账户余额数据
+// 从 transactions 聚合计算 income/expense，修正 current_balance
+func migrateAssetAccountBalance() {
+	// 如果 income 列不存在（旧数据库），说明需要迁移
+	if !db.Migrator().HasColumn(&native.AssetAccountORM{}, "income") {
+		return
+	}
+	// 如果 initial_balance 列存在，说明是从旧版本迁移
+	if !db.Migrator().HasColumn(&native.AssetAccountORM{}, "initial_balance") {
+		return
+	}
+
+	llog.L().Info("migrating asset account balance data...")
+
+	// 从 transactions 聚合计算每个账户的 income 和 expense
+	db.Exec(`
+		UPDATE asset_accounts SET
+			income = COALESCE((SELECT SUM(t.amount) FROM transactions t
+				WHERE t.asset_account_id = asset_accounts.id AND t.type = 2 AND t.deleted_at IS NULL), 0),
+			expense = COALESCE((SELECT SUM(t.amount) FROM transactions t
+				WHERE t.asset_account_id = asset_accounts.id AND t.type = 1 AND t.deleted_at IS NULL), 0)
+		WHERE deleted_at IS NULL
+	`)
+
+	// 修正 current_balance = initial_balance + income - expense
+	db.Exec(`
+		UPDATE asset_accounts SET
+			current_balance = COALESCE(initial_balance, 0) + income - expense
+		WHERE deleted_at IS NULL
+	`)
+
+	llog.L().Info("asset account balance migration completed")
 }
 
 // createIndexes 创建数据库索引

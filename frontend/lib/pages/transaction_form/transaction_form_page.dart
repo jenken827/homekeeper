@@ -254,7 +254,7 @@ class _AccountSelector extends StatelessWidget {
                         : null;
                     cubit.quickAddAccount(
                       name: nameCtrl.text.trim(),
-                      initialBalance: balance.round(),
+                      currentBalance: balance.round(),
                       icon: iconStr,
                     );
                     Navigator.pop(ctx);
