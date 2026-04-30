@@ -267,7 +267,7 @@ func RecurringTaskToggle(ctx context.Context, userId string, req *native.Recurri
 	return nil
 }
 
-// RunRecurringTaskNow 立即执行一次周期性任务
+// RunRecurringTaskNow 立即执行一次周期性任务（事务内）
 func RunRecurringTaskNow(ctx context.Context, userId string, taskId uint32) *models.Err {
 	task, err := db.RecurringTaskGetById(taskId, userId)
 	if err != nil {
@@ -277,29 +277,36 @@ func RunRecurringTaskNow(ctx context.Context, userId string, taskId uint32) *mod
 		return &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
 
-	// 创建交易记录
-	recordDate := time.Now()
-	transaction := &native.TransactionORM{
-		Amount:         task.Amount,
-		Type:           task.Type,
-		CategoryId:     task.CategoryId,
-		AssetAccountId: task.AssetAccountId,
-		UserId:         task.UserId,
-		RecordDate:     &recordDate,
-		Note:           func() *string { s := "【自动】" + *task.Name; return &s }(),
-	}
+	// 事务：创建交易记录 + 更新执行时间
+	err2 := db.GetDB().Transaction(func(tx *gorm.DB) error {
+		recordDate := time.Now()
+		transaction := &native.TransactionORM{
+			Amount:         task.Amount,
+			Type:           task.Type,
+			CategoryId:     task.CategoryId,
+			AssetAccountId: task.AssetAccountId,
+			UserId:         task.UserId,
+			RecordDate:     &recordDate,
+			Note:           func() *string { s := "【自动】" + *task.Name; return &s }(),
+		}
 
-	// 获取任务的标签ID
-	tagIds, _ := db.GetRecurringTaskTagIds(taskId)
+		// 获取任务的标签ID
+		tagIds, _ := db.GetRecurringTaskTagIds(taskId)
 
-	if err := db.TransactionCreate(transaction, tagIds); err != nil {
-		return &models.Err{E: err, C: native.RespCode_DB_ERROR}
-	}
+		if err := db.TransactionCreateTx(tx, transaction, tagIds); err != nil {
+			return err
+		}
 
-	// 更新下次执行时间
-	nextRun := calcNextRun(*task.CronExpr)
-	if err := db.UpdateTaskRunTime(taskId, time.Now(), nextRun); err != nil {
-		return &models.Err{E: err, C: native.RespCode_DB_ERROR}
+		// 更新下次执行时间
+		nextRun := calcNextRun(*task.CronExpr)
+		if err := db.UpdateTaskRunTimeTx(tx, taskId, time.Now(), nextRun); err != nil {
+			return err
+		}
+
+		return nil
+	})
+	if err2 != nil {
+		return &models.Err{E: err2, C: native.RespCode_DB_ERROR}
 	}
 
 	return nil

@@ -10,31 +10,36 @@ import (
 // TransactionCreate 创建交易记录
 func TransactionCreate(t *native.TransactionORM, tagIds []uint32) error {
 	return db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Create(t).Error; err != nil {
+		return TransactionCreateTx(tx, t, tagIds)
+	})
+}
+
+// transactionCreateTx 创建交易记录（使用指定事务）
+func TransactionCreateTx(tx *gorm.DB, t *native.TransactionORM, tagIds []uint32) error {
+	if err := tx.Create(t).Error; err != nil {
+		return err
+	}
+	// 同步更新资产账户余额
+	if t.AssetAccountId != nil && t.Type != nil && t.Amount != nil {
+		if err := AssetAccountApplyTransaction(tx, *t.AssetAccountId, *t.Type, *t.Amount, false); err != nil {
 			return err
 		}
-		// 同步更新资产账户余额
-		if t.AssetAccountId != nil && t.Type != nil && t.Amount != nil {
-			if err := AssetAccountApplyTransaction(tx, *t.AssetAccountId, *t.Type, *t.Amount, false); err != nil {
+	}
+	if len(tagIds) > 0 {
+		for _, tagId := range tagIds {
+			if err := tx.Create(&TransactionTag{TransactionId: *t.Id, TagId: tagId}).Error; err != nil {
 				return err
 			}
 		}
-		if len(tagIds) > 0 {
-			for _, tagId := range tagIds {
-				if err := tx.Create(&TransactionTag{TransactionId: *t.Id, TagId: tagId}).Error; err != nil {
-					return err
-				}
-			}
-			if err := tx.Model(&native.TagORM{}).Where("id IN ?", tagIds).UpdateColumn("usage_count", gorm.Expr("usage_count + 1")).Error; err != nil {
-				return err
-			}
+		if err := tx.Model(&native.TagORM{}).Where("id IN ?", tagIds).UpdateColumn("usage_count", gorm.Expr("usage_count + 1")).Error; err != nil {
+			return err
 		}
-		// 失效统计缓存
-		if t.RecordDate != nil {
-			InvalidateStatsCache(*t.UserId, *t.RecordDate)
-		}
-		return nil
-	})
+	}
+	// 失效统计缓存
+	if t.RecordDate != nil {
+		InvalidateStatsCache(*t.UserId, *t.RecordDate)
+	}
+	return nil
 }
 
 // TransactionGetById 根据ID获取交易记录
@@ -86,136 +91,146 @@ func TransactionList(userId string, startDate, endDate *time.Time, transactionTy
 // TransactionUpdate 更新交易记录
 func TransactionUpdate(t *native.TransactionORM, newTagIds []uint32) error {
 	return db.Transaction(func(tx *gorm.DB) error {
-		// 获取旧交易记录（用于撤销资产账户余额影响）
-		var oldTx native.TransactionORM
-		if err := tx.Where("id = ?", *t.Id).First(&oldTx).Error; err != nil {
-			return err
-		}
-
-		// 反向撤销旧交易对账户的影响
-		if oldTx.AssetAccountId != nil && *oldTx.AssetAccountId > 0 && oldTx.Type != nil && oldTx.Amount != nil {
-			if err := AssetAccountApplyTransaction(tx, *oldTx.AssetAccountId, *oldTx.Type, *oldTx.Amount, true); err != nil {
-				return err
-			}
-		}
-
-		// 获取旧标签
-		var oldTags []TransactionTag
-		if err := tx.Where("transaction_id = ?", *t.Id).Find(&oldTags).Error; err != nil {
-			return err
-		}
-
-		// 更新交易
-		if err := tx.Where("id = ?", t.Id).Updates(t).Error; err != nil {
-			return err
-		}
-
-		// 应用新交易对账户的影响
-		newAccountId := t.AssetAccountId
-		newType := t.Type
-		newAmount := t.Amount
-		if newAccountId == nil {
-			newAccountId = oldTx.AssetAccountId
-		}
-		if newType == nil {
-			newType = oldTx.Type
-		}
-		if newAmount == nil {
-			newAmount = oldTx.Amount
-		}
-		if newAccountId != nil && *newAccountId > 0 && newType != nil && newAmount != nil {
-			if err := AssetAccountApplyTransaction(tx, *newAccountId, *newType, *newAmount, false); err != nil {
-				return err
-			}
-		}
-
-		// 删除旧标签关联
-		if err := tx.Where("transaction_id = ?", *t.Id).Delete(&TransactionTag{}).Error; err != nil {
-			return err
-		}
-
-		// 减少旧标签使用次数
-		if len(oldTags) > 0 {
-			oldTagIds := make([]uint32, len(oldTags))
-			for i, ot := range oldTags {
-				oldTagIds[i] = ot.TagId
-			}
-			if err := tx.Model(&native.TagORM{}).Where("id IN ?", oldTagIds).UpdateColumn("usage_count", gorm.Expr("CASE WHEN usage_count > 0 THEN usage_count - 1 ELSE 0 END")).Error; err != nil {
-				return err
-			}
-		}
-
-		// 创建新标签关联
-		if len(newTagIds) > 0 {
-			for _, tagId := range newTagIds {
-				if err := tx.Create(&TransactionTag{TransactionId: *t.Id, TagId: tagId}).Error; err != nil {
-					return err
-				}
-			}
-			if err := tx.Model(&native.TagORM{}).Where("id IN ?", newTagIds).UpdateColumn("usage_count", gorm.Expr("usage_count + 1")).Error; err != nil {
-				return err
-			}
-		}
-
-		// 失效统计缓存
-		if t.RecordDate != nil && t.UserId != nil {
-			InvalidateStatsCache(*t.UserId, *t.RecordDate)
-		}
-
-		return nil
+		return TransactionUpdateTx(tx, t, newTagIds)
 	})
+}
+
+// TransactionUpdateTx 更新交易记录（使用指定事务）
+func TransactionUpdateTx(tx *gorm.DB, t *native.TransactionORM, newTagIds []uint32) error {
+	// 获取旧交易记录（用于撤销资产账户余额影响）
+	var oldTx native.TransactionORM
+	if err := tx.Where("id = ?", *t.Id).First(&oldTx).Error; err != nil {
+		return err
+	}
+
+	// 反向撤销旧交易对账户的影响
+	if oldTx.AssetAccountId != nil && *oldTx.AssetAccountId > 0 && oldTx.Type != nil && oldTx.Amount != nil {
+		if err := AssetAccountApplyTransaction(tx, *oldTx.AssetAccountId, *oldTx.Type, *oldTx.Amount, true); err != nil {
+			return err
+		}
+	}
+
+	// 获取旧标签
+	var oldTags []TransactionTag
+	if err := tx.Where("transaction_id = ?", *t.Id).Find(&oldTags).Error; err != nil {
+		return err
+	}
+
+	// 更新交易
+	if err := tx.Where("id = ?", t.Id).Updates(t).Error; err != nil {
+		return err
+	}
+
+	// 应用新交易对账户的影响
+	newAccountId := t.AssetAccountId
+	newType := t.Type
+	newAmount := t.Amount
+	if newAccountId == nil {
+		newAccountId = oldTx.AssetAccountId
+	}
+	if newType == nil {
+		newType = oldTx.Type
+	}
+	if newAmount == nil {
+		newAmount = oldTx.Amount
+	}
+	if newAccountId != nil && *newAccountId > 0 && newType != nil && newAmount != nil {
+		if err := AssetAccountApplyTransaction(tx, *newAccountId, *newType, *newAmount, false); err != nil {
+			return err
+		}
+	}
+
+	// 删除旧标签关联
+	if err := tx.Where("transaction_id = ?", *t.Id).Delete(&TransactionTag{}).Error; err != nil {
+		return err
+	}
+
+	// 减少旧标签使用次数
+	if len(oldTags) > 0 {
+		oldTagIds := make([]uint32, len(oldTags))
+		for i, ot := range oldTags {
+			oldTagIds[i] = ot.TagId
+		}
+		if err := tx.Model(&native.TagORM{}).Where("id IN ?", oldTagIds).UpdateColumn("usage_count", gorm.Expr("CASE WHEN usage_count > 0 THEN usage_count - 1 ELSE 0 END")).Error; err != nil {
+			return err
+		}
+	}
+
+	// 创建新标签关联
+	if len(newTagIds) > 0 {
+		for _, tagId := range newTagIds {
+			if err := tx.Create(&TransactionTag{TransactionId: *t.Id, TagId: tagId}).Error; err != nil {
+				return err
+			}
+		}
+		if err := tx.Model(&native.TagORM{}).Where("id IN ?", newTagIds).UpdateColumn("usage_count", gorm.Expr("usage_count + 1")).Error; err != nil {
+			return err
+		}
+	}
+
+	// 失效统计缓存
+	if t.RecordDate != nil && t.UserId != nil {
+		InvalidateStatsCache(*t.UserId, *t.RecordDate)
+	}
+
+	return nil
 }
 
 // TransactionDelete 删除交易记录
 func TransactionDelete(id uint32, userId string) error {
 	return db.Transaction(func(tx *gorm.DB) error {
-		// 获取旧标签
-		var oldTags []TransactionTag
-		if err := tx.Where("transaction_id = ?", id).Find(&oldTags).Error; err != nil {
-			return err
-		}
-
-		// 获取交易记录（用于缓存失效和撤销账户余额）
-		var txOrm native.TransactionORM
-		if err := tx.Where("id = ? AND user_id = ?", id, userId).First(&txOrm).Error; err != nil {
-			return err
-		}
-
-		// 反向撤销对资产账户的影响
-		if txOrm.AssetAccountId != nil && *txOrm.AssetAccountId > 0 && txOrm.Type != nil && txOrm.Amount != nil {
-			if err := AssetAccountApplyTransaction(tx, *txOrm.AssetAccountId, *txOrm.Type, *txOrm.Amount, true); err != nil {
-				return err
-			}
-		}
-
-		// 软删除交易
-		if err := tx.Where("id = ? AND user_id = ?", id, userId).Delete(&native.TransactionORM{}).Error; err != nil {
-			return err
-		}
-
-		// 删除标签关联
-		if err := tx.Where("transaction_id = ?", id).Delete(&TransactionTag{}).Error; err != nil {
-			return err
-		}
-
-		// 减少标签使用次数
-		if len(oldTags) > 0 {
-			oldTagIds := make([]uint32, len(oldTags))
-			for i, ot := range oldTags {
-				oldTagIds[i] = ot.TagId
-			}
-			if err := tx.Model(&native.TagORM{}).Where("id IN ?", oldTagIds).UpdateColumn("usage_count", gorm.Expr("CASE WHEN usage_count > 0 THEN usage_count - 1 ELSE 0 END")).Error; err != nil {
-				return err
-			}
-		}
-
-		// 失效统计缓存
-		if txOrm.RecordDate != nil {
-			InvalidateStatsCache(userId, *txOrm.RecordDate)
-		}
-
-		return nil
+		return TransactionDeleteTx(tx, id, userId)
 	})
+}
+
+// TransactionDeleteTx 删除交易记录（使用指定事务）
+func TransactionDeleteTx(tx *gorm.DB, id uint32, userId string) error {
+	// 获取旧标签
+	var oldTags []TransactionTag
+	if err := tx.Where("transaction_id = ?", id).Find(&oldTags).Error; err != nil {
+		return err
+	}
+
+	// 获取交易记录（用于缓存失效和撤销账户余额）
+	var txOrm native.TransactionORM
+	if err := tx.Where("id = ? AND user_id = ?", id, userId).First(&txOrm).Error; err != nil {
+		return err
+	}
+
+	// 反向撤销对资产账户的影响
+	if txOrm.AssetAccountId != nil && *txOrm.AssetAccountId > 0 && txOrm.Type != nil && txOrm.Amount != nil {
+		if err := AssetAccountApplyTransaction(tx, *txOrm.AssetAccountId, *txOrm.Type, *txOrm.Amount, true); err != nil {
+			return err
+		}
+	}
+
+	// 软删除交易
+	if err := tx.Where("id = ? AND user_id = ?", id, userId).Delete(&native.TransactionORM{}).Error; err != nil {
+		return err
+	}
+
+	// 删除标签关联
+	if err := tx.Where("transaction_id = ?", id).Delete(&TransactionTag{}).Error; err != nil {
+		return err
+	}
+
+	// 减少标签使用次数
+	if len(oldTags) > 0 {
+		oldTagIds := make([]uint32, len(oldTags))
+		for i, ot := range oldTags {
+			oldTagIds[i] = ot.TagId
+		}
+		if err := tx.Model(&native.TagORM{}).Where("id IN ?", oldTagIds).UpdateColumn("usage_count", gorm.Expr("CASE WHEN usage_count > 0 THEN usage_count - 1 ELSE 0 END")).Error; err != nil {
+			return err
+		}
+	}
+
+	// 失效统计缓存
+	if txOrm.RecordDate != nil {
+		InvalidateStatsCache(userId, *txOrm.RecordDate)
+	}
+
+	return nil
 }
 
 // TransactionSummary 月度收支汇总

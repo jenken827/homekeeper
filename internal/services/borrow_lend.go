@@ -13,7 +13,7 @@ import (
 	"gorm.io/gorm"
 )
 
-// BorrowLendCreate 创建借贷记录，同时创建对应交易记录
+// BorrowLendCreate 创建借贷记录，同时创建对应交易记录（事务内）
 func BorrowLendCreate(ctx context.Context, userId string, req *native.BorrowLendCreateReq) (uint32, *models.Err) {
 	if req.Amount == nil || req.GetAmount() <= 0 {
 		return 0, &models.Err{E: errors.New("amount is required"), C: native.RespCode_PARAMS_ERROR}
@@ -55,24 +55,31 @@ func BorrowLendCreate(ctx context.Context, userId string, req *native.BorrowLend
 		RecordDate:     &recordDate,
 	}
 
-	if err := db.BorrowLendCreate(orm); err != nil {
-		return 0, &models.Err{E: err, C: native.RespCode_DB_ERROR}
-	}
-
-	// 创建关联的交易记录
-	transactionId, err := createBorrowLendTransaction(userId, orm, recordDate)
+	// 事务：创建借贷记录 + 创建交易记录 + 关联交易ID
+	err := db.GetDB().Transaction(func(tx *gorm.DB) error {
+		if err := db.BorrowLendCreateTx(tx, orm); err != nil {
+			return err
+		}
+		transactionId, err := createBorrowLendTransactionTx(tx, userId, orm, recordDate)
+		if err != nil {
+			return err
+		}
+		if transactionId > 0 {
+			if err := db.BorrowLendSetTransactionIdTx(tx, *orm.Id, transactionId); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 	if err != nil {
-		// 交易创建失败不影响借贷记录，仅记录日志
-		fmt.Printf("Warning: failed to create transaction for borrow/lend record %d: %v\n", *orm.Id, err)
-	} else if transactionId > 0 {
-		_ = db.BorrowLendSetTransactionId(*orm.Id, transactionId)
+		return 0, &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
 
 	return *orm.Id, nil
 }
 
-// createBorrowLendTransaction 为借贷记录创建对应的交易记录
-func createBorrowLendTransaction(userId string, orm *native.BorrowLendORM, recordDate time.Time) (uint32, error) {
+// createBorrowLendTransactionTx 为借贷记录创建对应的交易记录（使用指定事务）
+func createBorrowLendTransactionTx(tx *gorm.DB, userId string, orm *native.BorrowLendORM, recordDate time.Time) (uint32, error) {
 	// 确定交易类型和分类
 	var txType native.TransactionType
 	var categoryName string
@@ -120,7 +127,7 @@ func createBorrowLendTransaction(userId string, orm *native.BorrowLendORM, recor
 		RecordDate:     &recordDate,
 	}
 
-	if err := db.TransactionCreate(txOrm, nil); err != nil {
+	if err := db.TransactionCreateTx(tx, txOrm, nil); err != nil {
 		return 0, err
 	}
 
@@ -202,7 +209,7 @@ func BorrowLendListWithData(ctx context.Context, userId string, req *native.Borr
 	}, nil
 }
 
-// BorrowLendUpdate 更新借贷记录
+// BorrowLendUpdate 更新借贷记录（事务内）
 func BorrowLendUpdate(ctx context.Context, userId string, req *native.BorrowLendUpdateReq) *models.Err {
 	if req.Id == nil || *req.Id == 0 {
 		return &models.Err{E: errors.New("id is required"), C: native.RespCode_PARAMS_ERROR}
@@ -241,11 +248,7 @@ func BorrowLendUpdate(ctx context.Context, userId string, req *native.BorrowLend
 		}
 	}
 
-	if err := db.BorrowLendUpdate(orm); err != nil {
-		return &models.Err{E: err, C: native.RespCode_DB_ERROR}
-	}
-
-	// 如果金额或类型变更，同步更新关联交易
+	// 判断是否需要重建关联交易
 	needUpdateTx := false
 	if req.Amount != nil && (existing.Amount == nil || *existing.Amount != *req.Amount) {
 		needUpdateTx = true
@@ -254,36 +257,58 @@ func BorrowLendUpdate(ctx context.Context, userId string, req *native.BorrowLend
 		needUpdateTx = true
 	}
 
-	if needUpdateTx && existing.TransactionId != nil && *existing.TransactionId > 0 {
-		// 删除旧交易，创建新交易
-		_ = db.TransactionDelete(*existing.TransactionId, userId)
+	// 事务：更新借贷记录 + 同步关联交易
+	err2 := db.GetDB().Transaction(func(tx *gorm.DB) error {
+		if err := db.BorrowLendUpdateTx(tx, orm); err != nil {
+			return err
+		}
 
-		// 读取更新后的记录
-		updated, err := db.BorrowLendGetById(req.GetId(), userId)
-		if err == nil {
+		if needUpdateTx && existing.TransactionId != nil && *existing.TransactionId > 0 {
+			// 删除旧交易，创建新交易
+			if err := db.TransactionDeleteTx(tx, *existing.TransactionId, userId); err != nil {
+				return err
+			}
+
+			// 读取更新后的记录
+			updated, err := db.BorrowLendGetById(req.GetId(), userId)
+			if err != nil {
+				return err
+			}
 			txDate := time.Now()
 			if updated.RecordDate != nil {
 				txDate = *updated.RecordDate
 			}
-			txId, err := createBorrowLendTransaction(userId, updated, txDate)
-			if err == nil && txId > 0 {
-				_ = db.BorrowLendSetTransactionId(req.GetId(), txId)
+			txId, err := createBorrowLendTransactionTx(tx, userId, updated, txDate)
+			if err != nil {
+				return err
+			}
+			if txId > 0 {
+				if err := db.BorrowLendSetTransactionIdTx(tx, req.GetId(), txId); err != nil {
+					return err
+				}
+			}
+		} else if req.RecordDate != nil && *req.RecordDate != "" && existing.TransactionId != nil && *existing.TransactionId > 0 {
+			// 仅日期变更时，更新关联交易的日期
+			if parsed, err := utils.ParseFlexibleDate(*req.RecordDate); err == nil {
+				if err := db.TransactionUpdateTx(tx, &native.TransactionORM{
+					Id:         existing.TransactionId,
+					RecordDate: &parsed,
+				}, nil); err != nil {
+					return err
+				}
 			}
 		}
-	} else if req.RecordDate != nil && *req.RecordDate != "" && existing.TransactionId != nil && *existing.TransactionId > 0 {
-		// 仅日期变更时，更新关联交易的日期
-		if parsed, err := utils.ParseFlexibleDate(*req.RecordDate); err == nil {
-			_ = db.TransactionUpdate(&native.TransactionORM{
-				Id:         existing.TransactionId,
-				RecordDate: &parsed,
-			}, nil)
-		}
+
+		return nil
+	})
+	if err2 != nil {
+		return &models.Err{E: err2, C: native.RespCode_DB_ERROR}
 	}
 
 	return nil
 }
 
-// BorrowLendDelete 删除借贷记录，同时删除关联交易
+// BorrowLendDelete 删除借贷记录，同时删除关联交易（事务内）
 func BorrowLendDelete(ctx context.Context, userId string, req *native.BorrowLendDeleteReq) *models.Err {
 	if req.Id == nil || *req.Id == 0 {
 		return &models.Err{E: errors.New("id is required"), C: native.RespCode_PARAMS_ERROR}
@@ -297,23 +322,34 @@ func BorrowLendDelete(ctx context.Context, userId string, req *native.BorrowLend
 		return &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
 
-	// 删除原始关联交易
-	if existing.TransactionId != nil && *existing.TransactionId > 0 {
-		_ = db.TransactionDelete(*existing.TransactionId, userId)
-	}
+	// 事务：删除关联交易 + 删除借贷记录
+	err2 := db.GetDB().Transaction(func(tx *gorm.DB) error {
+		// 删除原始关联交易
+		if existing.TransactionId != nil && *existing.TransactionId > 0 {
+			if err := db.TransactionDeleteTx(tx, *existing.TransactionId, userId); err != nil {
+				return err
+			}
+		}
 
-	// 删除归还时的反向交易
-	if existing.ReturnTransactionId != nil && *existing.ReturnTransactionId > 0 {
-		_ = db.TransactionDelete(*existing.ReturnTransactionId, userId)
-	}
+		// 删除归还时的反向交易
+		if existing.ReturnTransactionId != nil && *existing.ReturnTransactionId > 0 {
+			if err := db.TransactionDeleteTx(tx, *existing.ReturnTransactionId, userId); err != nil {
+				return err
+			}
+		}
 
-	if err := db.BorrowLendDelete(req.GetId(), userId); err != nil {
-		return &models.Err{E: err, C: native.RespCode_DB_ERROR}
+		if err := db.BorrowLendDeleteTx(tx, req.GetId(), userId); err != nil {
+			return err
+		}
+		return nil
+	})
+	if err2 != nil {
+		return &models.Err{E: err2, C: native.RespCode_DB_ERROR}
 	}
 	return nil
 }
 
-// BorrowLendReturn 标记归还/撤销归还，同时创建/删除反向交易
+// BorrowLendReturn 标记归还/撤销归还，同时创建/删除反向交易（事务内）
 func BorrowLendReturn(ctx context.Context, userId string, req *native.BorrowLendReturnReq) *models.Err {
 	if req.Id == nil || *req.Id == 0 {
 		return &models.Err{E: errors.New("id is required"), C: native.RespCode_PARAMS_ERROR}
@@ -329,79 +365,87 @@ func BorrowLendReturn(ctx context.Context, userId string, req *native.BorrowLend
 
 	isReturned := req.GetIsReturned()
 
-	if isReturned {
-		// 标记为已归还：创建反向交易
-		// 出借归还 → 收入（钱回来了），借入归还 → 支出（钱还出去了）
-		var reverseType native.TransactionType
-		var categoryName string
+	// 事务：创建/删除反向交易 + 更新归还状态
+	err2 := db.GetDB().Transaction(func(tx *gorm.DB) error {
+		if isReturned {
+			// 标记为已归还：创建反向交易
+			var reverseType native.TransactionType
+			var categoryName string
 
-		switch *existing.Type {
-		case int32(native.BorrowLendType_LEND):
-			reverseType = native.TransactionType_INCOME // 出借归还 = 收入
-			categoryName = "出借"
-		case int32(native.BorrowLendType_BORROW):
-			reverseType = native.TransactionType_EXPENSE // 借入归还 = 支出
-			categoryName = "借入"
-		default:
-			return &models.Err{E: errors.New("invalid borrow/lend type"), C: native.RespCode_PARAMS_ERROR}
-		}
+			switch *existing.Type {
+			case int32(native.BorrowLendType_LEND):
+				reverseType = native.TransactionType_INCOME // 出借归还 = 收入
+				categoryName = "出借"
+			case int32(native.BorrowLendType_BORROW):
+				reverseType = native.TransactionType_EXPENSE // 借入归还 = 支出
+				categoryName = "借入"
+			default:
+				return errors.New("invalid borrow/lend type")
+			}
 
-		// 查找对应系统分类
-		category, err := db.CategoryGetByName(categoryName, reverseType)
-		if err != nil {
-			return &models.Err{E: fmt.Errorf("category '%s' not found for return: %w", categoryName, err), C: native.RespCode_DB_ERROR}
-		}
+			category, err := db.CategoryGetByName(categoryName, reverseType)
+			if err != nil {
+				return fmt.Errorf("category '%s' not found for return: %w", categoryName, err)
+			}
 
-		var categoryId uint32
-		if category.Id != nil {
-			categoryId = *category.Id
-		}
+			var categoryId uint32
+			if category.Id != nil {
+				categoryId = *category.Id
+			}
 
-		label := "出借归还"
-		if *existing.Type == int32(native.BorrowLendType_BORROW) {
-			label = "借入归还"
-		}
-		counterparty := ""
-		if existing.Counterparty != nil {
-			counterparty = *existing.Counterparty
-		}
-		noteStr := fmt.Sprintf("【%s】%s", label, counterparty)
-		now := time.Now()
+			label := "出借归还"
+			if *existing.Type == int32(native.BorrowLendType_BORROW) {
+				label = "借入归还"
+			}
+			counterparty := ""
+			if existing.Counterparty != nil {
+				counterparty = *existing.Counterparty
+			}
+			noteStr := fmt.Sprintf("【%s】%s", label, counterparty)
+			now := time.Now()
 
-		txOrm := &native.TransactionORM{
-			Type:           int32Ptr(int32(reverseType)),
-			Amount:         existing.Amount,
-			CategoryId:     &categoryId,
-			AssetAccountId: existing.AssetAccountId,
-			UserId:         &userId,
-			Note:           &noteStr,
-			RecordDate:     &now,
-		}
+			txOrm := &native.TransactionORM{
+				Type:           int32Ptr(int32(reverseType)),
+				Amount:         existing.Amount,
+				CategoryId:     &categoryId,
+				AssetAccountId: existing.AssetAccountId,
+				UserId:         &userId,
+				Note:           &noteStr,
+				RecordDate:     &now,
+			}
 
-		if err := db.TransactionCreate(txOrm, nil); err != nil {
-			return &models.Err{E: fmt.Errorf("failed to create return transaction: %w", err), C: native.RespCode_DB_ERROR}
-		}
+			if err := db.TransactionCreateTx(tx, txOrm, nil); err != nil {
+				return fmt.Errorf("failed to create return transaction: %w", err)
+			}
 
-		// 保存归还交易ID
-		if txOrm.Id != nil {
-			_ = db.BorrowLendSetReturnTransactionId(req.GetId(), *txOrm.Id)
-		}
+			// 保存归还交易ID
+			if txOrm.Id != nil {
+				if err := db.BorrowLendSetReturnTransactionIdTx(tx, req.GetId(), *txOrm.Id); err != nil {
+					return err
+				}
+			}
 
-		// 设置归还状态和归还日期
-		if err := db.BorrowLendSetReturned(req.GetId(), userId, true); err != nil {
-			return &models.Err{E: err, C: native.RespCode_DB_ERROR}
-		}
-	} else {
-		// 撤销归还：删除反向交易
-		if existing.ReturnTransactionId != nil && *existing.ReturnTransactionId > 0 {
-			if err := db.TransactionDelete(*existing.ReturnTransactionId, userId); err != nil {
-				return &models.Err{E: fmt.Errorf("failed to delete return transaction: %w", err), C: native.RespCode_DB_ERROR}
+			// 设置归还状态
+			if err := db.BorrowLendSetReturnedTx(tx, req.GetId(), userId, true); err != nil {
+				return err
+			}
+		} else {
+			// 撤销归还：删除反向交易
+			if existing.ReturnTransactionId != nil && *existing.ReturnTransactionId > 0 {
+				if err := db.TransactionDeleteTx(tx, *existing.ReturnTransactionId, userId); err != nil {
+					return fmt.Errorf("failed to delete return transaction: %w", err)
+				}
+			}
+
+			if err := db.BorrowLendSetReturnedTx(tx, req.GetId(), userId, false); err != nil {
+				return err
 			}
 		}
 
-		if err := db.BorrowLendSetReturned(req.GetId(), userId, false); err != nil {
-			return &models.Err{E: err, C: native.RespCode_DB_ERROR}
-		}
+		return nil
+	})
+	if err2 != nil {
+		return &models.Err{E: err2, C: native.RespCode_DB_ERROR}
 	}
 
 	return nil

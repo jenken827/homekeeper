@@ -107,6 +107,14 @@ func UpdateTaskRunTime(id uint32, lastRun, nextRun time.Time) error {
 	}).Error
 }
 
+// UpdateTaskRunTimeTx 更新任务执行时间（使用指定事务）
+func UpdateTaskRunTimeTx(tx *gorm.DB, id uint32, lastRun, nextRun time.Time) error {
+	return tx.Model(&native.RecurringTaskORM{}).Where("id = ?", id).Updates(map[string]interface{}{
+		"last_run_at": lastRun,
+		"next_run_at": nextRun,
+	}).Error
+}
+
 // GetRecurringTaskTagIds 获取周期性任务的标签ID列表
 func GetRecurringTaskTagIds(taskId uint32) ([]uint32, error) {
 	var tags []RecurringTaskTag
