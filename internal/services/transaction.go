@@ -214,7 +214,7 @@ func TransactionSummary(ctx context.Context, userId string, req *native.Transact
 		return nil, &models.Err{E: errors.New("year is required"), C: native.RespCode_PARAMS_ERROR}
 	}
 
-	income, expense, err := db.TransactionSummary(userId, int(req.GetYear()), int(req.GetMonth()))
+	income, expense, err := db.TransactionSummary(userId, int(req.GetYear()), int(req.GetMonth()), nil, nil)
 	if err != nil {
 		return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
@@ -234,7 +234,7 @@ func TransactionCategoryStats(ctx context.Context, userId string, req *native.Tr
 		return nil, &models.Err{E: errors.New("type is required"), C: native.RespCode_PARAMS_ERROR}
 	}
 
-	stats, err := db.TransactionCategoryStats(userId, int(req.GetYear()), int(req.GetMonth()), req.GetType())
+	stats, err := db.TransactionCategoryStats(userId, int(req.GetYear()), int(req.GetMonth()), req.GetType(), nil, nil)
 	if err != nil {
 		return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
@@ -246,7 +246,7 @@ func TransactionAssetAccountStats(ctx context.Context, userId string, req *nativ
 		return nil, &models.Err{E: errors.New("year is required"), C: native.RespCode_PARAMS_ERROR}
 	}
 
-	stats, err := db.TransactionAssetAccountStats(userId, int(req.GetYear()), int(req.GetMonth()))
+	stats, err := db.TransactionAssetAccountStats(userId, int(req.GetYear()), int(req.GetMonth()), nil, nil, nil)
 	if err != nil {
 		return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
@@ -258,7 +258,7 @@ func TransactionTagStats(ctx context.Context, userId string, req *native.Transac
 		return nil, &models.Err{E: errors.New("year and month are required"), C: native.RespCode_PARAMS_ERROR}
 	}
 
-	stats, err := db.TransactionTagStats(userId, int(req.GetYear()), int(req.GetMonth()), req.Type)
+	stats, err := db.TransactionTagStats(userId, int(req.GetYear()), int(req.GetMonth()), req.Type, nil, nil)
 	if err != nil {
 		return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
@@ -266,18 +266,33 @@ func TransactionTagStats(ctx context.Context, userId string, req *native.Transac
 }
 
 func TransactionStatsBatch(ctx context.Context, userId string, req *native.TransactionStatsBatchReq) (*native.TransactionStatsBatchRespData, *models.Err) {
-	if req.Year == nil {
-		return nil, &models.Err{E: errors.New("year is required"), C: native.RespCode_PARAMS_ERROR}
+	var customStart, customEnd *time.Time
+	if req.StartDate != nil && req.GetStartDate() != "" {
+		if parsed, err := utils.ParseFlexibleDate(req.GetStartDate()); err == nil {
+			customStart = &parsed
+		}
+	}
+	if req.EndDate != nil && req.GetEndDate() != "" {
+		if parsed, err := utils.ParseFlexibleDate(req.GetEndDate()); err == nil {
+			customEnd = &parsed
+		}
 	}
 
-	month := int(req.GetMonth())
+	// 自定义区间模式不需要 year
+	if customStart == nil || customEnd == nil {
+		if req.Year == nil {
+			return nil, &models.Err{E: errors.New("year is required when start_date/end_date not provided"), C: native.RespCode_PARAMS_ERROR}
+		}
+	}
+
 	year := int(req.GetYear())
+	month := int(req.GetMonth())
 	catStatsType := req.GetCategoryStatsType()
 	if catStatsType == native.TransactionType_TRANSACTION_TYPE_UNSPECIFIED {
 		catStatsType = native.TransactionType_EXPENSE
 	}
 
-	data, err := db.TransactionStatsBatch(userId, year, month, catStatsType)
+	data, err := db.TransactionStatsBatch(userId, year, month, catStatsType, customStart, customEnd)
 	if err != nil {
 		return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}

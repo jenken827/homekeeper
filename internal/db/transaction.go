@@ -234,8 +234,12 @@ func TransactionDeleteTx(tx *gorm.DB, id uint32, userId string) error {
 }
 
 // TransactionSummary 月度收支汇总
-func TransactionSummary(userId string, year, month int) (income, expense int64, err error) {
-	var start, end time.Time
+// statsDateRange 计算统计查询的日期范围
+// 优先使用自定义区间，否则从 year/month 计算
+func statsDateRange(year, month int, customStart, customEnd *time.Time) (start, end time.Time) {
+	if customStart != nil && customEnd != nil {
+		return *customStart, customEnd.AddDate(0, 0, 1) // end 日期 +1 天变为开区间上界
+	}
 	if month == 0 {
 		start = time.Date(year, time.January, 1, 0, 0, 0, 0, time.Local)
 		end = start.AddDate(1, 0, 0)
@@ -243,6 +247,11 @@ func TransactionSummary(userId string, year, month int) (income, expense int64, 
 		start = time.Date(year, time.Month(month), 1, 0, 0, 0, 0, time.Local)
 		end = start.AddDate(0, 1, 0)
 	}
+	return
+}
+
+func TransactionSummary(userId string, year, month int, customStart, customEnd *time.Time) (income, expense int64, err error) {
+	start, end := statsDateRange(year, month, customStart, customEnd)
 
 	var result struct {
 		Income  int64
@@ -258,15 +267,8 @@ func TransactionSummary(userId string, year, month int) (income, expense int64, 
 }
 
 // TransactionCategoryStats 分类统计
-func TransactionCategoryStats(userId string, year, month int, transactionType native.TransactionType) ([]*native.CategoryStat, error) {
-	var start, end time.Time
-	if month == 0 {
-		start = time.Date(year, time.January, 1, 0, 0, 0, 0, time.Local)
-		end = start.AddDate(1, 0, 0)
-	} else {
-		start = time.Date(year, time.Month(month), 1, 0, 0, 0, 0, time.Local)
-		end = start.AddDate(0, 1, 0)
-	}
+func TransactionCategoryStats(userId string, year, month int, transactionType native.TransactionType, customStart, customEnd *time.Time) ([]*native.CategoryStat, error) {
+	start, end := statsDateRange(year, month, customStart, customEnd)
 
 	var stats []*native.CategoryStat
 	err := db.Raw(`
@@ -306,14 +308,12 @@ func TransactionCategoryStats(userId string, year, month int, transactionType na
 }
 
 // TransactionAssetAccountStats 资产账户统计
-func TransactionAssetAccountStats(userId string, year, month int) ([]*native.AssetAccountStat, error) {
-	var start, end time.Time
-	if month == 0 {
-		start = time.Date(year, time.January, 1, 0, 0, 0, 0, time.Local)
-		end = start.AddDate(1, 0, 0)
-	} else {
-		start = time.Date(year, time.Month(month), 1, 0, 0, 0, 0, time.Local)
-		end = start.AddDate(0, 1, 0)
+func TransactionAssetAccountStats(userId string, year, month int, transactionType *native.TransactionType, customStart, customEnd *time.Time) ([]*native.AssetAccountStat, error) {
+	start, end := statsDateRange(year, month, customStart, customEnd)
+
+	txType := native.TransactionType_EXPENSE
+	if transactionType != nil && *transactionType != native.TransactionType_TRANSACTION_TYPE_UNSPECIFIED {
+		txType = *transactionType
 	}
 
 	var stats []*native.AssetAccountStat
@@ -328,7 +328,7 @@ func TransactionAssetAccountStats(userId string, year, month int) ([]*native.Ass
 		GROUP BY a.id, a.name
 		HAVING COALESCE(SUM(t.amount), 0) > 0
 		ORDER BY total_amount DESC
-	`, userId, start, end, native.TransactionType_EXPENSE, userId).Scan(&stats).Error
+	`, userId, start, end, txType, userId).Scan(&stats).Error
 
 	if err != nil {
 		return nil, err
@@ -353,9 +353,8 @@ func TransactionAssetAccountStats(userId string, year, month int) ([]*native.Ass
 }
 
 // TransactionTagStats 标签统计
-func TransactionTagStats(userId string, year, month int, transactionType *native.TransactionType) ([]*native.TagStat, error) {
-	start := time.Date(year, time.Month(month), 1, 0, 0, 0, 0, time.Local)
-	end := start.AddDate(0, 1, 0)
+func TransactionTagStats(userId string, year, month int, transactionType *native.TransactionType, customStart, customEnd *time.Time) ([]*native.TagStat, error) {
+	start, end := statsDateRange(year, month, customStart, customEnd)
 
 	var stats []*native.TagStat
 	query := db.Raw(`
@@ -368,6 +367,7 @@ func TransactionTagStats(userId string, year, month int, transactionType *native
 		LEFT JOIN transaction_tags tt ON tt.tag_id = t.id
 		LEFT JOIN transactions tr ON tr.id = tt.transaction_id AND tr.user_id = ? AND tr.record_date >= ? AND tr.record_date < ? AND tr.deleted_at IS NULL
 		WHERE t.user_id = ?
+		GROUP BY t.id, t.name, t.usage_count
 	`, userId, start, end, userId)
 
 	if transactionType != nil && *transactionType != native.TransactionType_TRANSACTION_TYPE_UNSPECIFIED {
@@ -381,6 +381,7 @@ func TransactionTagStats(userId string, year, month int, transactionType *native
 			LEFT JOIN transaction_tags tt ON tt.tag_id = t.id
 			LEFT JOIN transactions tr ON tr.id = tt.transaction_id AND tr.user_id = ? AND tr.record_date >= ? AND tr.record_date < ? AND tr.type = ? AND tr.deleted_at IS NULL
 			WHERE t.user_id = ?
+			GROUP BY t.id, t.name, t.usage_count
 		`, userId, start, end, *transactionType, userId)
 	}
 

@@ -376,17 +376,19 @@ class ServerRepository {
   }
 
   Future<ApiResult<TransactionStatsBatchRespData>> transactionStatsBatch({
-    required int year,
+    int? year,
     int? month,
     TransactionType categoryStatsType = TransactionType.EXPENSE,
+    String? startDate,
+    String? endDate,
   }) async {
     final req = TransactionStatsBatchReq(
-      year: year,
       categoryStatsType: categoryStatsType,
     );
-    if (month != null && month > 0) {
-      req.month = month;
-    }
+    if (year != null) req.year = year;
+    if (month != null && month > 0) req.month = month;
+    if (startDate != null) req.startDate = startDate;
+    if (endDate != null) req.endDate = endDate;
     return _post(
       'native.TransactionService/TransactionStatsBatch',
       req,

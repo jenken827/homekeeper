@@ -90,7 +90,7 @@ func CachedTransactionSummary(userId string, year, month int) (income, expense i
 		return result.income, result.expense, nil
 	}
 
-	income, expense, err = TransactionSummary(userId, year, month)
+	income, expense, err = TransactionSummary(userId, year, month, nil, nil)
 	if err != nil {
 		return 0, 0, err
 	}
@@ -111,7 +111,7 @@ func CachedTransactionCategoryStats(userId string, year, month int, transactionT
 		return data.([]*native.CategoryStat), nil
 	}
 
-	stats, err := TransactionCategoryStats(userId, year, month, transactionType)
+	stats, err := TransactionCategoryStats(userId, year, month, transactionType, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -121,13 +121,13 @@ func CachedTransactionCategoryStats(userId string, year, month int, transactionT
 }
 
 // CachedTransactionAssetAccountStats 带缓存的资产账户统计
-func CachedTransactionAssetAccountStats(userId string, year, month int) ([]*native.AssetAccountStat, error) {
-	key := cacheKey(userId, "accStats", year, month)
+func CachedTransactionAssetAccountStats(userId string, year, month int, transactionType *native.TransactionType) ([]*native.AssetAccountStat, error) {
+	key := cacheKey(userId, "accStats", year, month, transactionType)
 	if data, ok := getCache(key); ok {
 		return data.([]*native.AssetAccountStat), nil
 	}
 
-	stats, err := TransactionAssetAccountStats(userId, year, month)
+	stats, err := TransactionAssetAccountStats(userId, year, month, transactionType, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -136,24 +136,29 @@ func CachedTransactionAssetAccountStats(userId string, year, month int) ([]*nati
 	return stats, nil
 }
 
-// TransactionStatsBatch 批量查询统计（一次返回 summary + categoryStats + accountStats）
-func TransactionStatsBatch(userId string, year, month int, categoryStatsType native.TransactionType) (*native.TransactionStatsBatchRespData, error) {
-	key := cacheKey(userId, "batch", year, month, categoryStatsType)
+// TransactionStatsBatch 批量查询统计（一次返回 summary + categoryStats + accountStats + tagStats）
+func TransactionStatsBatch(userId string, year, month int, categoryStatsType native.TransactionType, customStart, customEnd *time.Time) (*native.TransactionStatsBatchRespData, error) {
+	key := cacheKey(userId, "batch", year, month, categoryStatsType, customStart, customEnd)
 	if data, ok := getCache(key); ok {
 		return data.(*native.TransactionStatsBatchRespData), nil
 	}
 
-	income, expense, err := TransactionSummary(userId, year, month)
+	income, expense, err := TransactionSummary(userId, year, month, customStart, customEnd)
 	if err != nil {
 		return nil, err
 	}
 
-	catStats, err := TransactionCategoryStats(userId, year, month, categoryStatsType)
+	catStats, err := TransactionCategoryStats(userId, year, month, categoryStatsType, customStart, customEnd)
 	if err != nil {
 		return nil, err
 	}
 
-	accStats, err := TransactionAssetAccountStats(userId, year, month)
+	accStats, err := TransactionAssetAccountStats(userId, year, month, &categoryStatsType, customStart, customEnd)
+	if err != nil {
+		return nil, err
+	}
+
+	tagStats, err := TransactionTagStats(userId, year, month, &categoryStatsType, customStart, customEnd)
 	if err != nil {
 		return nil, err
 	}
@@ -167,6 +172,7 @@ func TransactionStatsBatch(userId string, year, month int, categoryStatsType nat
 		},
 		CategoryStats: catStats,
 		AccountStats:  accStats,
+		TagStats:      tagStats,
 	}
 
 	setCache(key, result)

@@ -175,6 +175,8 @@ message TransactionStatsBatchReq {
   optional int32 year = 1;
   optional int32 month = 2;
   optional TransactionType category_stats_type = 3;
+  optional string start_date = 4;  // 自定义区间起始日期 YYYY-MM-DD，优先于 year/month
+  optional string end_date = 5;    // 自定义区间结束日期 YYYY-MM-DD
 }
 
 // TransactionStatsBatchRespData 统计批量查询响应
@@ -182,6 +184,7 @@ message TransactionStatsBatchRespData {
   optional TransactionSummaryRespData summary = 1;
   repeated CategoryStat category_stats = 2;
   repeated AssetAccountStat account_stats = 3;
+  repeated TagStat tag_stats = 4;  // 标签统计
 }
 
 service TransactionService {

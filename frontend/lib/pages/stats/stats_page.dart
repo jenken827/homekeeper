@@ -38,16 +38,23 @@ class _StatsView extends StatelessWidget {
             children: [
               _PeriodToggle(),
               const SizedBox(height: 8),
-              _MonthSelector(),
+              if (state.periodMode == StatsPeriodMode.monthly)
+                _MonthSelector()
+              else
+                _CustomDateRangeSelector(),
               const SizedBox(height: 16),
               _SummaryCard(
                 income: (state.summary?.totalIncome ?? Int64(0)).toInt(),
                 expense: (state.summary?.totalExpense ?? Int64(0)).toInt(),
               ),
+              const SizedBox(height: 16),
+              _TransactionTypeToggle(),
               const SizedBox(height: 24),
               _CategoryStatsSection(),
               const SizedBox(height: 24),
               _AccountStatsSection(),
+              const SizedBox(height: 24),
+              _TagStatsSection(),
             ],
           );
         },
@@ -88,13 +95,18 @@ class _PeriodToggle extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             ToggleButtons(
-              isSelected: [!state.isYearly, state.isYearly],
+              isSelected: [
+                state.periodMode == StatsPeriodMode.monthly,
+                state.periodMode == StatsPeriodMode.custom,
+              ],
               onPressed: (index) {
-                context.read<StatsCubit>().setYear(index == 1);
+                context.read<StatsCubit>().setPeriodMode(
+                      index == 0 ? StatsPeriodMode.monthly : StatsPeriodMode.custom,
+                    );
               },
               borderRadius: BorderRadius.circular(8),
               constraints: const BoxConstraints(minHeight: 32, minWidth: 56),
-              children: const [Text('按月'), Text('按年')],
+              children: const [Text('按月/年'), Text('自定义区间')],
             ),
           ],
         );
@@ -160,6 +172,79 @@ class _MonthSelector extends StatelessWidget {
             IconButton(
               icon: const Icon(Icons.chevron_right),
               onPressed: () => context.read<StatsCubit>().nextMonth(),
+            ),
+            const SizedBox(width: 8),
+            ToggleButtons(
+              isSelected: [!state.isYearly, state.isYearly],
+              onPressed: (index) {
+                context.read<StatsCubit>().setYear(index == 1);
+              },
+              borderRadius: BorderRadius.circular(8),
+              constraints: const BoxConstraints(minHeight: 28, minWidth: 40),
+              children: const [Text('月', style: TextStyle(fontSize: 13)), Text('年', style: TextStyle(fontSize: 13))],
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _CustomDateRangeSelector extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<StatsCubit, StatsState>(
+      builder: (context, state) {
+        final fmt = DateFormat('yyyy-MM-dd');
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            TextButton.icon(
+              icon: const Icon(Icons.calendar_today, size: 16),
+              label: Text(
+                state.customStartDate != null
+                    ? fmt.format(state.customStartDate!)
+                    : '开始日期',
+                style: TextStyle(
+                  fontSize: 14,
+                  color: state.customStartDate != null ? null : Colors.grey,
+                ),
+              ),
+              onPressed: () async {
+                final picked = await showDatePicker(
+                  context: context,
+                  initialDate: state.customStartDate ?? DateTime.now(),
+                  firstDate: DateTime(2020),
+                  lastDate: DateTime.now(),
+                );
+                if (picked != null && context.mounted) {
+                  context.read<StatsCubit>().setCustomStartDate(picked);
+                }
+              },
+            ),
+            const Text(' — ', style: TextStyle(fontSize: 16)),
+            TextButton.icon(
+              icon: const Icon(Icons.calendar_today, size: 16),
+              label: Text(
+                state.customEndDate != null
+                    ? fmt.format(state.customEndDate!)
+                    : '结束日期',
+                style: TextStyle(
+                  fontSize: 14,
+                  color: state.customEndDate != null ? null : Colors.grey,
+                ),
+              ),
+              onPressed: () async {
+                final picked = await showDatePicker(
+                  context: context,
+                  initialDate: state.customEndDate ?? DateTime.now(),
+                  firstDate: DateTime(2020),
+                  lastDate: DateTime.now(),
+                );
+                if (picked != null && context.mounted) {
+                  context.read<StatsCubit>().setCustomEndDate(picked);
+                }
+              },
             ),
           ],
         );
@@ -235,19 +320,14 @@ class _SummaryItem extends StatelessWidget {
   }
 }
 
-class _CategoryStatsSection extends StatelessWidget {
+class _TransactionTypeToggle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<StatsCubit, StatsState>(
       builder: (context, state) {
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Text(
-              '分类统计',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
             SegmentedButton<TransactionType>(
               segments: const [
                 ButtonSegment(
@@ -262,6 +342,25 @@ class _CategoryStatsSection extends StatelessWidget {
                   context.read<StatsCubit>().setCategoryStatsType(set.first);
                 }
               },
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _CategoryStatsSection extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<StatsCubit, StatsState>(
+      builder: (context, state) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              '分类统计',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
             if (state.categoryStats.isEmpty)
@@ -291,12 +390,13 @@ class _AccountStatsSection extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocBuilder<StatsCubit, StatsState>(
       builder: (context, state) {
+        final isExpense = state.categoryStatsType == TransactionType.EXPENSE;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              '账户支出分布',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            Text(
+              isExpense ? '账户支出分布' : '账户收入分布',
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
             if (state.accountStats.isEmpty)
@@ -312,6 +412,49 @@ class _AccountStatsSection extends StatelessWidget {
                   label: s.assetAccountName,
                   amount: s.totalAmount.toInt(),
                   percentage: s.percentage,
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _TagStatsSection extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<StatsCubit, StatsState>(
+      builder: (context, state) {
+        final total = state.tagStats.fold<int>(
+          0,
+          (sum, s) => sum + s.totalAmount.toInt(),
+        );
+        final isExpense = state.categoryStatsType == TransactionType.EXPENSE;
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              isExpense ? '标签支出统计' : '标签收入统计',
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            if (state.tagStats.isEmpty)
+              const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Text('暂无数据'),
+                ),
+              )
+            else
+              ...state.tagStats.map(
+                (s) => _StatBar(
+                  label: s.tagName,
+                  amount: s.totalAmount.toInt(),
+                  percentage: total > 0
+                      ? s.totalAmount.toInt() / total * 100
+                      : 0,
                 ),
               ),
           ],
