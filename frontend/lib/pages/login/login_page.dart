@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:money_tracker/api/server_repository.dart';
 import 'package:get_it/get_it.dart';
+import 'package:money_tracker/l10n/l10n.dart';
 import '../../models/models.dart';
 import '../../router/router.dart';
 import '../../services/services.dart';
@@ -27,12 +28,10 @@ class _LoginPageState extends State<LoginPage> {
       User? user;
 
       if (isDesktop()) {
-        // 桌面端：使用浏览器登录
         final oauthService = DesktopOAuthService();
         user = await oauthService.login();
         oauthService.dispose();
       } else if (isMobile()) {
-        // 移动端：使用 WebView 登录
         user = await showCasdoorWebViewLogin(context);
       }
 
@@ -41,9 +40,10 @@ class _LoginPageState extends State<LoginPage> {
       }
     } catch (e) {
       if (mounted) {
+        final al = AppLocalizations.of(context)!;
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Login failed: $e')));
+        ).showSnackBar(SnackBar(content: Text('${al.loginFailed}: $e')));
       }
     } finally {
       if (mounted) {
@@ -60,18 +60,18 @@ class _LoginPageState extends State<LoginPage> {
     const CasdoorConfigRoute().push(context);
   }
 
-  /// 显示设置后端api服务器对话框
   Future<void> _showServerConfigDialog() async {
+    final al = AppLocalizations.of(context)!;
     final controller = TextEditingController(text: _ls.serverUrl ?? '');
     await showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('设置后端api服务器'),
+        title: Text(al.serverConfigTitle),
         content: TextField(
           controller: controller,
           decoration: InputDecoration(
-            hintText: '请输入api服务器地址',
+            hintText: al.serverConfigHint,
             prefixIcon: const Icon(Icons.link),
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
             enabledBorder: OutlineInputBorder(
@@ -87,7 +87,7 @@ class _LoginPageState extends State<LoginPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('取消'),
+            child: Text(al.cancel),
           ),
           FilledButton(
             onPressed: () async {
@@ -99,12 +99,12 @@ class _LoginPageState extends State<LoginPage> {
                   Navigator.pop(ctx);
                   ScaffoldMessenger.of(
                     context,
-                  ).showSnackBar(const SnackBar(content: Text('服务器地址已保存')));
-                  setState(() {}); // 刷新界面显示新地址
+                  ).showSnackBar(SnackBar(content: Text(al.serverConfigSaved)));
+                  setState(() {});
                 }
               }
             },
-            child: const Text('保存'),
+            child: Text(al.save),
           ),
         ],
       ),
@@ -114,6 +114,7 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
+    final al = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final screenSize = MediaQuery.of(context).size;
@@ -131,13 +132,11 @@ class _LoginPageState extends State<LoginPage> {
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Logo / Icon
                 Icon(Icons.lock_outline, size: 80, color: colorScheme.primary),
                 const SizedBox(height: 24),
 
-                // Title
                 Text(
-                  'Welcome',
+                  al.loginWelcome,
                   style: theme.textTheme.headlineMedium?.copyWith(
                     fontWeight: FontWeight.bold,
                     color: colorScheme.onSurface,
@@ -146,9 +145,8 @@ class _LoginPageState extends State<LoginPage> {
                 ),
                 const SizedBox(height: 8),
 
-                // Subtitle
                 Text(
-                  'Sign in to continue',
+                  al.loginSubtitle,
                   style: theme.textTheme.bodyLarge?.copyWith(
                     color: colorScheme.onSurfaceVariant,
                   ),
@@ -156,7 +154,6 @@ class _LoginPageState extends State<LoginPage> {
                 ),
                 const SizedBox(height: 48),
 
-                // Login Button
                 FilledButton.icon(
                   onPressed: _ls.isConfigured && !_isLoading
                       ? _handleLogin
@@ -171,18 +168,17 @@ class _LoginPageState extends State<LoginPage> {
                           ),
                         )
                       : const Icon(Icons.login),
-                  label: Text(_isLoading ? 'Signing in...' : 'Login'),
+                  label: Text(_isLoading ? al.loginSigningIn : al.loginButton),
                   style: FilledButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 16),
                   ),
                 ),
                 const SizedBox(height: 16),
 
-                // Config Button (Outlined)
                 OutlinedButton.icon(
                   onPressed: _isLoading ? null : _navigateToConfig,
                   icon: const Icon(Icons.settings),
-                  label: const Text('配置 Casdoor 认证服务'),
+                  label: Text(al.loginConfigCasdoor),
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 16),
                   ),
@@ -190,11 +186,10 @@ class _LoginPageState extends State<LoginPage> {
 
                 const SizedBox(height: 16),
 
-                // Server Config Button (Tonal)
                 OutlinedButton.icon(
                   onPressed: _isLoading ? null : _showServerConfigDialog,
                   icon: const Icon(Icons.dns),
-                  label: Text('API Server: ${_ls.serverUrl ?? "未设置"}'),
+                  label: Text('API Server: ${_ls.serverUrl ?? al.loginServerNotSet}'),
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 16),
                   ),
@@ -218,7 +213,7 @@ class _LoginPageState extends State<LoginPage> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            'Please configure Casdoor auth service and api server first',
+                            al.loginConfigHint,
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: colorScheme.onSurfaceVariant,
                             ),

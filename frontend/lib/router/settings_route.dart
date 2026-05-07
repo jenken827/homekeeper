@@ -4,7 +4,13 @@ import '../pages/pages.dart';
 
 part 'settings_route.g.dart';
 
-@TypedGoRoute<SettingsRoute>(path: '/settings')
+@TypedGoRoute<SettingsRoute>(
+  path: '/settings',
+  routes: [
+    TypedGoRoute<ThemeRoute>(path: 'theme'),
+    TypedGoRoute<LanguageRoute>(path: 'language'),
+  ],
+)
 @immutable
 class SettingsRoute extends GoRouteData with $SettingsRoute {
   const SettingsRoute();
@@ -12,5 +18,25 @@ class SettingsRoute extends GoRouteData with $SettingsRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) {
     return const SettingsPage();
+  }
+}
+
+@immutable
+class ThemeRoute extends GoRouteData with $ThemeRoute {
+  const ThemeRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) {
+    return const ThemePage();
+  }
+}
+
+@immutable
+class LanguageRoute extends GoRouteData with $LanguageRoute {
+  const LanguageRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) {
+    return const LanguagePage();
   }
 }

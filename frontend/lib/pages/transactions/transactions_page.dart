@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:money_tracker/api/server_repository.dart';
 import 'package:money_tracker/blocs/transaction_list_cubit.dart';
+import 'package:money_tracker/l10n/l10n.dart';
 import 'package:money_tracker/proto/native/enum.pbenum.dart';
 import 'package:money_tracker/proto/native/transaction_api.pb.dart';
 import 'package:money_tracker/router/router.dart';
@@ -45,8 +46,10 @@ class _TransactionsView extends StatefulWidget {
 class _TransactionsViewState extends State<_TransactionsView> {
   @override
   Widget build(BuildContext context) {
+    final al = AppLocalizations.of(context)!;
+
     return Scaffold(
-      appBar: AppBar(title: const Text('交易流水')),
+      appBar: AppBar(title: Text(al.transactionTitle)),
       body: Column(
         children: [
           _FilterBar(),
@@ -59,7 +62,7 @@ class _TransactionsViewState extends State<_TransactionsView> {
 
                 final transactions = state.transactions;
                 if (transactions.isEmpty) {
-                  return const Center(child: Text('暂无交易记录'));
+                  return Center(child: Text(al.transactionNoData));
                 }
 
                 return ListView.builder(
@@ -96,7 +99,6 @@ class _TransactionsViewState extends State<_TransactionsView> {
           );
           if (context.mounted) {
             final cubit = context.read<TransactionListCubit>();
-            // 如果记账类型与当前筛选不同，切换到对应类型
             if (result != null && result != cubit.state.filterType) {
               cubit.setTypeFilter(result);
             } else {
@@ -121,12 +123,12 @@ class _TransactionsViewState extends State<_TransactionsView> {
               context.go(SettingsRoute().location);
           }
         },
-        items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.receipt_long), label: '流水'),
-          BottomNavigationBarItem(icon: Icon(Icons.pie_chart), label: '统计'),
-          BottomNavigationBarItem(icon: Icon(Icons.account_balance_wallet), label: '资产'),
-          BottomNavigationBarItem(icon: Icon(Icons.compare_arrows), label: '借贷'),
-          BottomNavigationBarItem(icon: Icon(Icons.settings), label: '设置'),
+        items: [
+          BottomNavigationBarItem(icon: Icon(Icons.receipt_long), label: al.bottomNavTransactions),
+          BottomNavigationBarItem(icon: Icon(Icons.pie_chart), label: al.bottomNavStats),
+          BottomNavigationBarItem(icon: Icon(Icons.account_balance_wallet), label: al.bottomNavAssets),
+          BottomNavigationBarItem(icon: Icon(Icons.compare_arrows), label: al.bottomNavBorrowLend),
+          BottomNavigationBarItem(icon: Icon(Icons.settings), label: al.bottomNavSettings),
         ],
       ),
     );
@@ -136,6 +138,8 @@ class _TransactionsViewState extends State<_TransactionsView> {
 class _FilterBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    final al = AppLocalizations.of(context)!;
+
     return BlocBuilder<TransactionListCubit, TransactionListState>(
       builder: (context, state) {
         return Padding(
@@ -156,7 +160,11 @@ class _FilterBar extends StatelessWidget {
             },
             borderRadius: BorderRadius.circular(8),
             constraints: const BoxConstraints(minHeight: 36, minWidth: 56),
-            children: const [Text('支出'), Text('收入'), Text('转账')],
+            children: [
+              Text(al.transactionTypeExpense),
+              Text(al.transactionTypeIncome),
+              Text(al.transactionTypeTransfer),
+            ],
           ),
         );
       },
@@ -170,6 +178,8 @@ class _TransactionTile extends StatelessWidget {
   const _TransactionTile({required this.transaction});
 
   void _showActionMenu(BuildContext context, TransactionItem tx) {
+    final al = AppLocalizations.of(context)!;
+
     showModalBottomSheet(
       context: context,
       builder: (ctx) => SafeArea(
@@ -178,7 +188,7 @@ class _TransactionTile extends StatelessWidget {
           children: [
             ListTile(
               leading: const Icon(Icons.copy),
-              title: const Text('复制并修改'),
+              title: Text(al.transactionCopyAndEdit),
               onTap: () {
                 Navigator.pop(ctx);
                 _copyTransaction(context, tx);
@@ -186,7 +196,7 @@ class _TransactionTile extends StatelessWidget {
             ),
             ListTile(
               leading: const Icon(Icons.edit),
-              title: const Text('编辑'),
+              title: Text(al.edit),
               onTap: () async {
                 Navigator.pop(ctx);
                 await context.push(TransactionEditRoute(id: tx.id.toInt()).location);
@@ -197,7 +207,7 @@ class _TransactionTile extends StatelessWidget {
             ),
             ListTile(
               leading: const Icon(Icons.delete, color: Colors.red),
-              title: const Text('删除', style: TextStyle(color: Colors.red)),
+              title: Text(al.delete, style: TextStyle(color: Colors.red)),
               onTap: () {
                 Navigator.pop(ctx);
                 _confirmDelete(context, tx);
@@ -232,15 +242,17 @@ class _TransactionTile extends StatelessWidget {
   }
 
   void _confirmDelete(BuildContext context, TransactionItem tx) {
+    final al = AppLocalizations.of(context)!;
+
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('确认删除'),
-        content: const Text('确定要删除这条交易记录吗？'),
+        title: Text(al.transactionDeleteConfirm),
+        content: Text(al.transactionDeleteMessage),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('取消'),
+            child: Text(al.cancel),
           ),
           TextButton(
             onPressed: () {
@@ -249,7 +261,7 @@ class _TransactionTile extends StatelessWidget {
                 tx.id.toInt(),
               );
             },
-            child: const Text('删除', style: TextStyle(color: Colors.red)),
+            child: Text(al.delete, style: TextStyle(color: Colors.red)),
           ),
         ],
       ),
@@ -258,6 +270,7 @@ class _TransactionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final al = AppLocalizations.of(context)!;
     final amount = (transaction.amount.toInt() / 100);
     final isExpense = transaction.type.value == 1;
     final dateStr = DateFormat(
@@ -277,16 +290,16 @@ class _TransactionTile extends StatelessWidget {
         return await showDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(
-            title: const Text('确认删除'),
-            content: const Text('确定要删除这条交易记录吗？'),
+            title: Text(al.transactionDeleteConfirm),
+            content: Text(al.transactionDeleteMessage),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('取消'),
+                child: Text(al.cancel),
               ),
               TextButton(
                 onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('删除'),
+                child: Text(al.delete),
               ),
             ],
           ),
@@ -301,10 +314,10 @@ class _TransactionTile extends StatelessWidget {
         leading: _TxLeading(transaction: transaction),
         title: Text(
           transaction.type == TransactionType.TRANSFER
-              ? '转账'
+              ? al.transactionTransfer
               : transaction.categoryName.isNotEmpty
                   ? transaction.categoryName
-                  : '未分类',
+                  : al.transactionUnspecified,
         ),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

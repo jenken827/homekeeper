@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:money_tracker/api/server_repository.dart';
 import 'package:money_tracker/blocs/borrow_lend_cubit.dart';
+import 'package:money_tracker/l10n/l10n.dart';
 import 'package:money_tracker/proto/native/asset_account_api.pb.dart';
 import 'package:money_tracker/proto/native/borrow_lend_api.pb.dart';
 import 'package:money_tracker/router/router.dart';
@@ -40,7 +41,6 @@ class _BorrowLendViewState extends State<_BorrowLendView>
   }
 
   void _onTabChanged() {
-    // 仅刷新UI，不再重新请求接口
     if (!_tabController.indexIsChanging) {
       setState(() {});
     }
@@ -54,14 +54,16 @@ class _BorrowLendViewState extends State<_BorrowLendView>
 
   @override
   Widget build(BuildContext context) {
+    final al = AppLocalizations.of(context)!;
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('借出借入'),
+        title: Text(al.borrowLendTitle),
         bottom: TabBar(
           controller: _tabController,
-          tabs: const [
-            Tab(text: '全部'),
-            Tab(text: '未归还'),
+          tabs: [
+            Tab(text: al.cancel),
+            Tab(text: al.borrowLendNotReturned),
           ],
         ),
       ),
@@ -98,12 +100,12 @@ class _BorrowLendViewState extends State<_BorrowLendView>
               context.go(SettingsRoute().location);
           }
         },
-        items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.receipt_long), label: '流水'),
-          BottomNavigationBarItem(icon: Icon(Icons.pie_chart), label: '统计'),
-          BottomNavigationBarItem(icon: Icon(Icons.account_balance_wallet), label: '资产'),
-          BottomNavigationBarItem(icon: Icon(Icons.compare_arrows), label: '借贷'),
-          BottomNavigationBarItem(icon: Icon(Icons.settings), label: '设置'),
+        items: [
+          BottomNavigationBarItem(icon: Icon(Icons.receipt_long), label: al.bottomNavTransactions),
+          BottomNavigationBarItem(icon: Icon(Icons.pie_chart), label: al.bottomNavStats),
+          BottomNavigationBarItem(icon: Icon(Icons.account_balance_wallet), label: al.bottomNavAssets),
+          BottomNavigationBarItem(icon: Icon(Icons.compare_arrows), label: al.bottomNavBorrowLend),
+          BottomNavigationBarItem(icon: Icon(Icons.settings), label: al.bottomNavSettings),
         ],
       ),
     );
@@ -118,6 +120,7 @@ class _BorrowLendViewState extends State<_BorrowLendView>
   }
 
   void _showRecordDialog(BuildContext context, {BorrowLendItem? item}) {
+    final al = AppLocalizations.of(context)!;
     final repo = context.read<ServerRepository>();
     final cubit = context.read<BorrowLendCubit>();
     final isEdit = item != null;
@@ -155,22 +158,22 @@ class _BorrowLendViewState extends State<_BorrowLendView>
             return StatefulBuilder(
               builder: (ctx, setDialogState) {
                 return AlertDialog(
-                  title: Text(isEdit ? '编辑借贷记录' : '新建借贷记录'),
+                  title: Text(isEdit ? al.borrowLendEdit : al.borrowLendAdd),
                   content: SingleChildScrollView(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         DropdownButtonFormField<BorrowLendType>(
                           initialValue: selectedType,
-                          decoration: const InputDecoration(labelText: '类型'),
-                          items: const [
+                          decoration: InputDecoration(labelText: al.categoryType),
+                          items: [
                             DropdownMenuItem(
                               value: BorrowLendType.LEND,
-                              child: Text('借出'),
+                              child: Text(al.borrowLendLend),
                             ),
                             DropdownMenuItem(
                               value: BorrowLendType.BORROW,
-                              child: Text('借入'),
+                              child: Text(al.borrowLendBorrow),
                             ),
                           ],
                           onChanged: (v) {
@@ -179,12 +182,12 @@ class _BorrowLendViewState extends State<_BorrowLendView>
                         ),
                         TextField(
                           controller: counterpartyCtrl,
-                          decoration: const InputDecoration(labelText: '对方'),
+                          decoration: InputDecoration(labelText: al.borrowLendCounterparty),
                         ),
                         TextField(
                           controller: amountCtrl,
-                          decoration: const InputDecoration(
-                            labelText: '金额',
+                          decoration: InputDecoration(
+                            labelText: al.borrowLendAmount,
                             prefixText: '¥ ',
                           ),
                           keyboardType: const TextInputType.numberWithOptions(
@@ -196,7 +199,7 @@ class _BorrowLendViewState extends State<_BorrowLendView>
                                   (a) => a.id.toInt() == selectedAccountId)
                               ? selectedAccountId
                               : null,
-                          decoration: const InputDecoration(labelText: '资产账户'),
+                          decoration: InputDecoration(labelText: al.borrowLendAccount),
                           items: accounts
                               .map((a) => DropdownMenuItem<int>(
                                     value: a.id.toInt(),
@@ -209,7 +212,7 @@ class _BorrowLendViewState extends State<_BorrowLendView>
                         ),
                         ListTile(
                           contentPadding: EdgeInsets.zero,
-                          title: const Text('日期'),
+                          title: Text(al.borrowLendDate),
                           trailing: Text(
                             DateFormat('yyyy-MM-dd').format(selectedDate),
                           ),
@@ -227,7 +230,7 @@ class _BorrowLendViewState extends State<_BorrowLendView>
                         ),
                         TextField(
                           controller: noteCtrl,
-                          decoration: const InputDecoration(labelText: '备注'),
+                          decoration: InputDecoration(labelText: al.borrowLendNote),
                         ),
                       ],
                     ),
@@ -235,7 +238,7 @@ class _BorrowLendViewState extends State<_BorrowLendView>
                   actions: [
                     TextButton(
                       onPressed: () => Navigator.pop(ctx),
-                      child: const Text('取消'),
+                      child: Text(al.cancel),
                     ),
                     TextButton(
                       onPressed: () {
@@ -272,7 +275,7 @@ class _BorrowLendViewState extends State<_BorrowLendView>
                         }
                         Navigator.pop(ctx);
                       },
-                      child: const Text('确定'),
+                      child: Text(al.confirm),
                     ),
                   ],
                 );
@@ -290,6 +293,9 @@ class _SummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final al = AppLocalizations.of(context)!;
+    final colorScheme = Theme.of(context).colorScheme;
+
     return BlocBuilder<BorrowLendCubit, BorrowLendState>(
       builder: (context, state) {
         final lendOut = state.totalLendOut / 100;
@@ -303,7 +309,7 @@ class _SummaryCard extends StatelessWidget {
                 Expanded(
                   child: Column(
                     children: [
-                      const Text('别人欠我', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                      Text(al.borrowLendLend, style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant)),
                       const SizedBox(height: 4),
                       Text(
                         '¥${lendOut.toStringAsFixed(2)}',
@@ -316,11 +322,11 @@ class _SummaryCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                Container(width: 1, height: 40, color: Colors.grey[300]),
+                Container(width: 1, height: 40, color: colorScheme.outlineVariant),
                 Expanded(
                   child: Column(
                     children: [
-                      const Text('我欠别人', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                      Text(al.borrowLendBorrow, style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant)),
                       const SizedBox(height: 4),
                       Text(
                         '¥${borrowed.toStringAsFixed(2)}',
@@ -350,6 +356,8 @@ class _RecordList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final al = AppLocalizations.of(context)!;
+
     return BlocBuilder<BorrowLendCubit, BorrowLendState>(
       builder: (context, state) {
         if (state.isLoading) {
@@ -361,7 +369,7 @@ class _RecordList extends StatelessWidget {
             : state.items;
 
         if (items.isEmpty) {
-          return const Center(child: Text('暂无借贷记录'));
+          return Center(child: Text(al.noData));
         }
 
         return ListView.builder(
@@ -392,7 +400,7 @@ class _RecordList extends StatelessWidget {
                     : null,
               ),
               subtitle: Text(
-                '${isLend ? '借出' : '借入'}${isReturned ? ' · 已归还' : ''}'
+                '${isLend ? al.borrowLendLend : al.borrowLendBorrow}${isReturned ? ' · ${al.borrowLendReturned}' : ''}'
                 '${item.assetAccountName.isNotEmpty ? ' · ${item.assetAccountName}' : ''}'
                 '${item.note.isNotEmpty ? ' · ${item.note}' : ''}',
               ),
@@ -414,7 +422,7 @@ class _RecordList extends StatelessWidget {
                       color: isReturned ? Colors.orange : Colors.green,
                       size: 20,
                     ),
-                    tooltip: isReturned ? '撤销归还' : '标记归还',
+                    tooltip: isReturned ? al.borrowLendReturned : al.borrowLendNotReturned,
                     onPressed: () {
                       context
                           .read<BorrowLendCubit>()
@@ -423,12 +431,12 @@ class _RecordList extends StatelessWidget {
                   ),
                   IconButton(
                     icon: const Icon(Icons.edit, color: Colors.blue, size: 20),
-                    tooltip: '编辑',
+                    tooltip: al.edit,
                     onPressed: () => onEdit(item),
                   ),
                   IconButton(
                     icon: const Icon(Icons.delete, color: Colors.red, size: 20),
-                    tooltip: '删除',
+                    tooltip: al.delete,
                     onPressed: () => _confirmDelete(context, item),
                   ),
                 ],
@@ -441,22 +449,24 @@ class _RecordList extends StatelessWidget {
   }
 
   void _confirmDelete(BuildContext context, BorrowLendItem item) {
+    final al = AppLocalizations.of(context)!;
+
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('确认删除'),
-        content: Text('确定要删除与 "${item.counterparty}" 的借贷记录吗？'),
+        title: Text(al.transactionDeleteConfirm),
+        content: Text('${al.delete} "${item.counterparty}"?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('取消'),
+            child: Text(al.cancel),
           ),
           TextButton(
             onPressed: () {
               Navigator.pop(ctx);
               context.read<BorrowLendCubit>().delete(item.id.toInt());
             },
-            child: const Text('删除', style: TextStyle(color: Colors.red)),
+            child: Text(al.delete, style: TextStyle(color: Colors.red)),
           ),
         ],
       ),

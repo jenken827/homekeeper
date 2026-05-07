@@ -1,0 +1,553 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for English (`en`).
+class AppLocalizationsEn extends AppLocalizations {
+  AppLocalizationsEn([String locale = 'en']) : super(locale);
+
+  @override
+  String get appName => 'Money Tracker';
+
+  @override
+  String get cancel => 'Cancel';
+
+  @override
+  String get save => 'Save';
+
+  @override
+  String get delete => 'Delete';
+
+  @override
+  String get edit => 'Edit';
+
+  @override
+  String get confirm => 'Confirm';
+
+  @override
+  String get loading => 'Loading...';
+
+  @override
+  String get noData => 'No data';
+
+  @override
+  String get error => 'Error';
+
+  @override
+  String get bottomNavTransactions => 'Transactions';
+
+  @override
+  String get bottomNavStats => 'Stats';
+
+  @override
+  String get bottomNavAssets => 'Assets';
+
+  @override
+  String get bottomNavBorrowLend => 'Borrow/Lend';
+
+  @override
+  String get bottomNavSettings => 'Settings';
+
+  @override
+  String get settingsTitle => 'Settings';
+
+  @override
+  String get settingsCategory => 'Category Management';
+
+  @override
+  String get settingsTag => 'Tag Management';
+
+  @override
+  String get settingsRecurring => 'Recurring Transactions';
+
+  @override
+  String get settingsTheme => 'Theme';
+
+  @override
+  String get settingsLanguage => 'Language';
+
+  @override
+  String get settingsAbout => 'About';
+
+  @override
+  String get settingsLogout => 'Logout';
+
+  @override
+  String get settingsLogoutConfirm => 'Confirm Logout';
+
+  @override
+  String get settingsLogoutMessage => 'Are you sure you want to logout?';
+
+  @override
+  String get settingsLogoutSuccess => 'Logout';
+
+  @override
+  String get themeTitle => 'Theme';
+
+  @override
+  String get themeMode => 'Theme Mode';
+
+  @override
+  String get themeModeLight => 'Light';
+
+  @override
+  String get themeModeDark => 'Dark';
+
+  @override
+  String get themeModeSystem => 'System';
+
+  @override
+  String get themeColor => 'Theme Color';
+
+  @override
+  String get themeRandom => 'Random';
+
+  @override
+  String get themeRandomDesc =>
+      'A random theme color will be selected on each launch';
+
+  @override
+  String get languageTitle => 'Language';
+
+  @override
+  String get languageCurrent => 'Current Language';
+
+  @override
+  String get languageChinese => '中文';
+
+  @override
+  String get languageEnglish => 'English';
+
+  @override
+  String get aboutTitle => 'About';
+
+  @override
+  String get aboutVersionInfo => 'Version Info';
+
+  @override
+  String get aboutVersion => 'Version';
+
+  @override
+  String get aboutBuildNumber => 'Build Number';
+
+  @override
+  String get aboutAppInfo => 'App Info';
+
+  @override
+  String get aboutAppName => 'App Name';
+
+  @override
+  String get aboutPackageName => 'Package Name';
+
+  @override
+  String get aboutTechStack => 'Tech Stack';
+
+  @override
+  String get aboutFrontend => 'Frontend Framework';
+
+  @override
+  String get aboutBackend => 'Backend Framework';
+
+  @override
+  String get aboutDatabase => 'Database';
+
+  @override
+  String get transactionTitle => 'Transactions';
+
+  @override
+  String get transactionAdd => 'Add Transaction';
+
+  @override
+  String get transactionEdit => 'Edit Transaction';
+
+  @override
+  String get transactionTypeExpense => 'Expense';
+
+  @override
+  String get transactionTypeIncome => 'Income';
+
+  @override
+  String get transactionTypeTransfer => 'Transfer';
+
+  @override
+  String get transactionAmount => 'Amount';
+
+  @override
+  String get transactionAccount => 'Account';
+
+  @override
+  String get transactionFromAccount => 'From Account';
+
+  @override
+  String get transactionToAccount => 'To Account';
+
+  @override
+  String get transactionCategory => 'Category';
+
+  @override
+  String get transactionTag => 'Tag';
+
+  @override
+  String get transactionDate => 'Date';
+
+  @override
+  String get transactionNote => 'Note';
+
+  @override
+  String get transactionNoData => 'No transactions';
+
+  @override
+  String get transactionDeleteConfirm => 'Confirm Delete';
+
+  @override
+  String get transactionDeleteMessage =>
+      'Are you sure you want to delete this transaction?';
+
+  @override
+  String get transactionCopyAndEdit => 'Copy and Edit';
+
+  @override
+  String get transactionSelectCategory => 'Please select a category';
+
+  @override
+  String get transactionSelectAccount => 'Please select an account';
+
+  @override
+  String get transactionSelectTransferAccount =>
+      'Please select a transfer account';
+
+  @override
+  String get transactionSameAccountError =>
+      'From and To accounts cannot be the same';
+
+  @override
+  String get transactionEnterAmount => 'Please enter amount';
+
+  @override
+  String get transactionTransfer => 'Transfer';
+
+  @override
+  String get transactionUnspecified => 'Uncategorized';
+
+  @override
+  String get statsTitle => 'Statistics';
+
+  @override
+  String get statsPeriodMonthly => 'Month/Year';
+
+  @override
+  String get statsPeriodCustom => 'Custom Range';
+
+  @override
+  String get statsMonth => 'Month';
+
+  @override
+  String get statsYear => 'Year';
+
+  @override
+  String get statsIncome => 'Income';
+
+  @override
+  String get statsExpense => 'Expense';
+
+  @override
+  String get statsBalance => 'Balance';
+
+  @override
+  String get statsCategoryStats => 'Category Statistics';
+
+  @override
+  String get statsAccountExpense => 'Account Expense Distribution';
+
+  @override
+  String get statsAccountIncome => 'Account Income Distribution';
+
+  @override
+  String get statsTagExpense => 'Tag Expense Statistics';
+
+  @override
+  String get statsTagIncome => 'Tag Income Statistics';
+
+  @override
+  String get assetTitle => 'Assets';
+
+  @override
+  String get assetTotalAssets => 'Total Assets';
+
+  @override
+  String get assetTotalIncome => 'Total Income';
+
+  @override
+  String get assetTotalExpense => 'Total Expense';
+
+  @override
+  String get assetAdd => 'Add Account';
+
+  @override
+  String get assetEdit => 'Edit Account';
+
+  @override
+  String get assetName => 'Account Name';
+
+  @override
+  String get assetBalance => 'Current Balance';
+
+  @override
+  String get assetNote => 'Note';
+
+  @override
+  String get assetIcon => 'Icon';
+
+  @override
+  String get assetColor => 'Color';
+
+  @override
+  String get borrowLendTitle => 'Borrow/Lend';
+
+  @override
+  String get borrowLendBorrow => 'Borrow';
+
+  @override
+  String get borrowLendLend => 'Lend';
+
+  @override
+  String get borrowLendAdd => 'Add Borrow/Lend';
+
+  @override
+  String get borrowLendEdit => 'Edit Borrow/Lend';
+
+  @override
+  String get borrowLendAmount => 'Amount';
+
+  @override
+  String get borrowLendCounterparty => 'Counterparty';
+
+  @override
+  String get borrowLendAccount => 'Account';
+
+  @override
+  String get borrowLendDate => 'Date';
+
+  @override
+  String get borrowLendNote => 'Note';
+
+  @override
+  String get borrowLendReturned => 'Returned';
+
+  @override
+  String get borrowLendNotReturned => 'Not Returned';
+
+  @override
+  String get categoryTitle => 'Category Management';
+
+  @override
+  String get categoryAdd => 'Add Category';
+
+  @override
+  String get categoryEdit => 'Edit Category';
+
+  @override
+  String get categoryName => 'Category Name';
+
+  @override
+  String get categoryType => 'Category Type';
+
+  @override
+  String get categoryIcon => 'Icon';
+
+  @override
+  String get categoryColor => 'Color';
+
+  @override
+  String get categorySystem => 'System';
+
+  @override
+  String get categoryCustom => 'Custom';
+
+  @override
+  String get tagTitle => 'Tag Management';
+
+  @override
+  String get tagAdd => 'Add Tag';
+
+  @override
+  String get tagEdit => 'Edit Tag';
+
+  @override
+  String get tagName => 'Tag Name';
+
+  @override
+  String get tagColor => 'Color';
+
+  @override
+  String get tagUsageCount => 'Usage Count';
+
+  @override
+  String get recurringTitle => 'Recurring Transactions';
+
+  @override
+  String get recurringAdd => 'Add Recurring';
+
+  @override
+  String get recurringEdit => 'Edit Recurring';
+
+  @override
+  String get recurringName => 'Name';
+
+  @override
+  String get recurringAmount => 'Amount';
+
+  @override
+  String get recurringType => 'Type';
+
+  @override
+  String get recurringCategory => 'Category';
+
+  @override
+  String get recurringAccount => 'Account';
+
+  @override
+  String get recurringCron => 'Schedule';
+
+  @override
+  String get recurringEnabled => 'Enabled';
+
+  @override
+  String get recurringRunNow => 'Run Now';
+
+  @override
+  String get loginTitle => 'Login';
+
+  @override
+  String get loginWelcome => 'Welcome';
+
+  @override
+  String get loginSubtitle => 'Sign in to continue';
+
+  @override
+  String get loginButton => 'Login';
+
+  @override
+  String get loginSigningIn => 'Signing in...';
+
+  @override
+  String loginFailed(String error) {
+    return 'Login failed: $error';
+  }
+
+  @override
+  String get loginConfigCasdoor => 'Configure Casdoor Auth';
+
+  @override
+  String get loginServerNotSet => 'Not set';
+
+  @override
+  String loginServerLabel(String url) {
+    return 'API Server: $url';
+  }
+
+  @override
+  String get loginConfigHint =>
+      'Please configure Casdoor auth service and API server first';
+
+  @override
+  String loginSuccess(String name) {
+    return 'Login success: $name';
+  }
+
+  @override
+  String loginError(String error) {
+    return 'Login error: $error';
+  }
+
+  @override
+  String get serverConfigTitle => 'Set API Server';
+
+  @override
+  String get serverConfigHint => 'Enter API server URL';
+
+  @override
+  String get serverConfigSaved => 'Server URL saved';
+
+  @override
+  String get casdoorConfigTitle => 'Casdoor Configuration';
+
+  @override
+  String get casdoorConfigHeader => 'Configure Casdoor Service';
+
+  @override
+  String get casdoorConfigSubtitle => 'Enter your Casdoor server details';
+
+  @override
+  String get casdoorServerUrl => 'Server URL';
+
+  @override
+  String get casdoorServerUrlHint => 'e.g., casdoor.example.com';
+
+  @override
+  String get casdoorServerUrlEmpty => 'Please enter server URL';
+
+  @override
+  String get casdoorClientId => 'Client ID';
+
+  @override
+  String get casdoorClientIdHint => 'e.g., 74c38b3900f2a528b7c2';
+
+  @override
+  String get casdoorClientIdEmpty => 'Please enter client ID';
+
+  @override
+  String get casdoorOrgName => 'Organization Name';
+
+  @override
+  String get casdoorOrgNameHint => 'e.g., org_jk';
+
+  @override
+  String get casdoorOrgNameEmpty => 'Please enter organization name';
+
+  @override
+  String get casdoorAppName => 'App Name';
+
+  @override
+  String get casdoorAppNameHint => 'e.g., app_fs';
+
+  @override
+  String get casdoorAppNameEmpty => 'Please enter app name';
+
+  @override
+  String get casdoorSaving => 'Saving...';
+
+  @override
+  String get casdoorSaved => 'Configuration saved';
+
+  @override
+  String casdoorSaveFailed(String error) {
+    return 'Save failed: $error';
+  }
+
+  @override
+  String get quickAdd => 'Add';
+
+  @override
+  String get quickAddAccount => 'Quick Add Account';
+
+  @override
+  String get quickAddCategory => 'Quick Add Category';
+
+  @override
+  String get quickAddTag => 'Quick Add Tag';
+
+  @override
+  String get accountName => 'Account Name';
+
+  @override
+  String get accountBalance => 'Current Balance';
+
+  @override
+  String get selectIcon => 'Select Icon';
+
+  @override
+  String get selectColor => 'Select Color';
+}

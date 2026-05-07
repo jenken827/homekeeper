@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:money_tracker/api/server_repository.dart';
 import 'package:money_tracker/blocs/stats_cubit.dart';
+import 'package:money_tracker/l10n/l10n.dart';
 import 'package:money_tracker/proto/native/enum.pbenum.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:money_tracker/router/router.dart';
@@ -25,8 +26,10 @@ class _StatsView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final al = AppLocalizations.of(context)!;
+
     return Scaffold(
-      appBar: AppBar(title: const Text('统计')),
+      appBar: AppBar(title: Text(al.statsTitle)),
       body: BlocBuilder<StatsCubit, StatsState>(
         builder: (context, state) {
           if (state.isLoading) {
@@ -74,12 +77,12 @@ class _StatsView extends StatelessWidget {
               context.go(SettingsRoute().location);
           }
         },
-        items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.receipt_long), label: '流水'),
-          BottomNavigationBarItem(icon: Icon(Icons.pie_chart), label: '统计'),
-          BottomNavigationBarItem(icon: Icon(Icons.account_balance_wallet), label: '资产'),
-          BottomNavigationBarItem(icon: Icon(Icons.compare_arrows), label: '借贷'),
-          BottomNavigationBarItem(icon: Icon(Icons.settings), label: '设置'),
+        items: [
+          BottomNavigationBarItem(icon: Icon(Icons.receipt_long), label: al.bottomNavTransactions),
+          BottomNavigationBarItem(icon: Icon(Icons.pie_chart), label: al.bottomNavStats),
+          BottomNavigationBarItem(icon: Icon(Icons.account_balance_wallet), label: al.bottomNavAssets),
+          BottomNavigationBarItem(icon: Icon(Icons.compare_arrows), label: al.bottomNavBorrowLend),
+          BottomNavigationBarItem(icon: Icon(Icons.settings), label: al.bottomNavSettings),
         ],
       ),
     );
@@ -89,6 +92,8 @@ class _StatsView extends StatelessWidget {
 class _PeriodToggle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    final al = AppLocalizations.of(context)!;
+
     return BlocBuilder<StatsCubit, StatsState>(
       builder: (context, state) {
         return Row(
@@ -106,7 +111,10 @@ class _PeriodToggle extends StatelessWidget {
               },
               borderRadius: BorderRadius.circular(8),
               constraints: const BoxConstraints(minHeight: 32, minWidth: 56),
-              children: const [Text('按月/年'), Text('自定义区间')],
+              children: [
+                Text(al.statsPeriodMonthly),
+                Text(al.statsPeriodCustom),
+              ],
             ),
           ],
         );
@@ -118,6 +126,8 @@ class _PeriodToggle extends StatelessWidget {
 class _MonthSelector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    final al = AppLocalizations.of(context)!;
+
     return BlocBuilder<StatsCubit, StatsState>(
       builder: (context, state) {
         return Row(
@@ -133,12 +143,12 @@ class _MonthSelector extends StatelessWidget {
                   final picked = await showDialog<int>(
                     context: context,
                     builder: (ctx) => SimpleDialog(
-                      title: const Text('选择年份'),
+                      title: Text(al.statsYear),
                       children: List.generate(DateTime.now().year - 2019, (i) {
                         final year = DateTime.now().year - i;
                         return SimpleDialogOption(
                           onPressed: () => Navigator.pop(ctx, year),
-                          child: Text('$year年'),
+                          child: Text('$year'),
                         );
                       }),
                     ),
@@ -161,8 +171,8 @@ class _MonthSelector extends StatelessWidget {
               },
               child: Text(
                 state.isYearly
-                    ? '${state.currentMonth.year}年'
-                    : DateFormat('yyyy年MM月').format(state.currentMonth),
+                    ? '${state.currentMonth.year}'
+                    : DateFormat('yyyy-MM').format(state.currentMonth),
                 style: const TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
@@ -181,7 +191,10 @@ class _MonthSelector extends StatelessWidget {
               },
               borderRadius: BorderRadius.circular(8),
               constraints: const BoxConstraints(minHeight: 28, minWidth: 40),
-              children: const [Text('月', style: TextStyle(fontSize: 13)), Text('年', style: TextStyle(fontSize: 13))],
+              children: [
+                Text(al.statsMonth, style: TextStyle(fontSize: 13)),
+                Text(al.statsYear, style: TextStyle(fontSize: 13)),
+              ],
             ),
           ],
         );
@@ -204,7 +217,7 @@ class _CustomDateRangeSelector extends StatelessWidget {
               label: Text(
                 state.customStartDate != null
                     ? fmt.format(state.customStartDate!)
-                    : '开始日期',
+                    : 'Start Date',
                 style: TextStyle(
                   fontSize: 14,
                   color: state.customStartDate != null ? null : Colors.grey,
@@ -228,7 +241,7 @@ class _CustomDateRangeSelector extends StatelessWidget {
               label: Text(
                 state.customEndDate != null
                     ? fmt.format(state.customEndDate!)
-                    : '结束日期',
+                    : 'End Date',
                 style: TextStyle(
                   fontSize: 14,
                   color: state.customEndDate != null ? null : Colors.grey,
@@ -261,6 +274,7 @@ class _SummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final al = AppLocalizations.of(context)!;
     final balance = income - expense;
     return Card(
       child: Padding(
@@ -269,17 +283,17 @@ class _SummaryCard extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceAround,
           children: [
             _SummaryItem(
-              label: '收入',
+              label: al.statsIncome,
               value: '¥${(income / 100).toStringAsFixed(2)}',
               color: Colors.green,
             ),
             _SummaryItem(
-              label: '支出',
+              label: al.statsExpense,
               value: '¥${(expense / 100).toStringAsFixed(2)}',
               color: Colors.red,
             ),
             _SummaryItem(
-              label: '结余',
+              label: al.statsBalance,
               value: '¥${(balance / 100).toStringAsFixed(2)}',
               color: balance >= 0 ? Colors.green : Colors.red,
             ),
@@ -323,18 +337,23 @@ class _SummaryItem extends StatelessWidget {
 class _TransactionTypeToggle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    final al = AppLocalizations.of(context)!;
+
     return BlocBuilder<StatsCubit, StatsState>(
       builder: (context, state) {
         return Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             SegmentedButton<TransactionType>(
-              segments: const [
+              segments: [
                 ButtonSegment(
                   value: TransactionType.EXPENSE,
-                  label: Text('支出'),
+                  label: Text(al.transactionTypeExpense),
                 ),
-                ButtonSegment(value: TransactionType.INCOME, label: Text('收入')),
+                ButtonSegment(
+                  value: TransactionType.INCOME,
+                  label: Text(al.transactionTypeIncome),
+                ),
               ],
               selected: {state.categoryStatsType},
               onSelectionChanged: (set) {
@@ -353,21 +372,27 @@ class _TransactionTypeToggle extends StatelessWidget {
 class _CategoryStatsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    final al = AppLocalizations.of(context)!;
+
     return BlocBuilder<StatsCubit, StatsState>(
       builder: (context, state) {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              '分类统计',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            Text(
+              al.statsCategoryStats,
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: Theme.of(context).colorScheme.onSurface,
+              ),
             ),
             const SizedBox(height: 8),
             if (state.categoryStats.isEmpty)
-              const Center(
+              Center(
                 child: Padding(
-                  padding: EdgeInsets.all(16),
-                  child: Text('暂无数据'),
+                  padding: const EdgeInsets.all(16),
+                  child: Text(al.noData),
                 ),
               )
             else
@@ -388,6 +413,8 @@ class _CategoryStatsSection extends StatelessWidget {
 class _AccountStatsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    final al = AppLocalizations.of(context)!;
+
     return BlocBuilder<StatsCubit, StatsState>(
       builder: (context, state) {
         final isExpense = state.categoryStatsType == TransactionType.EXPENSE;
@@ -395,15 +422,19 @@ class _AccountStatsSection extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              isExpense ? '账户支出分布' : '账户收入分布',
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              isExpense ? al.statsAccountExpense : al.statsAccountIncome,
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: Theme.of(context).colorScheme.onSurface,
+              ),
             ),
             const SizedBox(height: 8),
             if (state.accountStats.isEmpty)
-              const Center(
+              Center(
                 child: Padding(
-                  padding: EdgeInsets.all(16),
-                  child: Text('暂无数据'),
+                  padding: const EdgeInsets.all(16),
+                  child: Text(al.noData),
                 ),
               )
             else
@@ -424,6 +455,8 @@ class _AccountStatsSection extends StatelessWidget {
 class _TagStatsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    final al = AppLocalizations.of(context)!;
+
     return BlocBuilder<StatsCubit, StatsState>(
       builder: (context, state) {
         final total = state.tagStats.fold<int>(
@@ -436,15 +469,19 @@ class _TagStatsSection extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              isExpense ? '标签支出统计' : '标签收入统计',
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              isExpense ? al.statsTagExpense : al.statsTagIncome,
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: Theme.of(context).colorScheme.onSurface,
+              ),
             ),
             const SizedBox(height: 8),
             if (state.tagStats.isEmpty)
-              const Center(
+              Center(
                 child: Padding(
-                  padding: EdgeInsets.all(16),
-                  child: Text('暂无数据'),
+                  padding: const EdgeInsets.all(16),
+                  child: Text(al.noData),
                 ),
               )
             else

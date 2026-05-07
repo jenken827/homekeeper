@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:money_tracker/api/server_repository.dart';
 import 'package:money_tracker/blocs/tag_cubit.dart';
+import 'package:money_tracker/l10n/l10n.dart';
 import 'package:money_tracker/proto/native/tag_api.pb.dart';
 
 class TagsPage extends StatelessWidget {
@@ -21,8 +22,10 @@ class _TagsView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final al = AppLocalizations.of(context)!;
+
     return Scaffold(
-      appBar: AppBar(title: const Text('标签管理')),
+      appBar: AppBar(title: Text(al.tagTitle)),
       body: BlocBuilder<TagCubit, TagState>(
         builder: (context, state) {
           if (state.isLoading) {
@@ -42,7 +45,7 @@ class _TagsView extends StatelessWidget {
                   radius: 12,
                 ),
                 title: Text(tag.name),
-                subtitle: Text('使用 ${tag.usageCount} 次'),
+                subtitle: Text('${al.tagUsageCount}: ${tag.usageCount}'),
                 trailing: IconButton(
                   icon: const Icon(Icons.delete, color: Colors.red),
                   onPressed: () => _confirmDelete(context, tag),
@@ -60,22 +63,24 @@ class _TagsView extends StatelessWidget {
   }
 
   void _confirmDelete(BuildContext context, Tag tag) {
+    final al = AppLocalizations.of(context)!;
+
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('确认删除'),
-        content: Text('确定要删除标签 "${tag.name}" 吗？'),
+        title: Text(al.transactionDeleteConfirm),
+        content: Text('${al.delete} "${tag.name}"?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('取消'),
+            child: Text(al.cancel),
           ),
           TextButton(
             onPressed: () {
               Navigator.pop(ctx);
               context.read<TagCubit>().deleteTag(tag.id.toInt());
             },
-            child: const Text('删除', style: TextStyle(color: Colors.red)),
+            child: Text(al.delete, style: TextStyle(color: Colors.red)),
           ),
         ],
       ),
@@ -83,20 +88,21 @@ class _TagsView extends StatelessWidget {
   }
 
   void _showAddDialog(BuildContext context) {
+    final al = AppLocalizations.of(context)!;
     final nameCtrl = TextEditingController();
 
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('新增标签'),
+        title: Text(al.tagAdd),
         content: TextField(
           controller: nameCtrl,
-          decoration: const InputDecoration(labelText: '标签名称'),
+          decoration: InputDecoration(labelText: al.tagName),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('取消'),
+            child: Text(al.cancel),
           ),
           TextButton(
             onPressed: () {
@@ -105,7 +111,7 @@ class _TagsView extends StatelessWidget {
                 Navigator.pop(ctx);
               }
             },
-            child: const Text('确定'),
+            child: Text(al.confirm),
           ),
         ],
       ),

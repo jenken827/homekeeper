@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:money_tracker/api/server_repository.dart';
 import 'package:money_tracker/blocs/recurring_task_cubit.dart';
+import 'package:money_tracker/l10n/l10n.dart';
 import 'package:money_tracker/proto/native/asset_account_api.pb.dart';
 import 'package:money_tracker/proto/native/category_api.pb.dart';
 import 'package:money_tracker/proto/native/enum.pbenum.dart';
@@ -31,8 +32,10 @@ class _RecurringTasksView extends StatefulWidget {
 class _RecurringTasksViewState extends State<_RecurringTasksView> {
   @override
   Widget build(BuildContext context) {
+    final al = AppLocalizations.of(context)!;
+
     return Scaffold(
-      appBar: AppBar(title: const Text('周期性记账')),
+      appBar: AppBar(title: Text(al.recurringTitle)),
       body: BlocBuilder<RecurringTaskCubit, RecurringTaskState>(
         builder: (context, state) {
           if (state.isLoading) {
@@ -41,7 +44,7 @@ class _RecurringTasksViewState extends State<_RecurringTasksView> {
 
           final tasks = state.tasks;
           if (tasks.isEmpty) {
-            return const Center(child: Text('暂无周期性任务'));
+            return Center(child: Text(al.noData));
           }
 
           return ListView.builder(
@@ -64,6 +67,7 @@ class _RecurringTasksViewState extends State<_RecurringTasksView> {
   }
 
   void showTaskDialog({RecurringTask? task}) {
+    final al = AppLocalizations.of(context)!;
     final repo = context.read<ServerRepository>();
     final cubit = context.read<RecurringTaskCubit>();
     final isEdit = task != null;
@@ -79,13 +83,11 @@ class _RecurringTasksViewState extends State<_RecurringTasksView> {
     int? selectedAccountId = task?.assetAccountId.toInt();
     List<int> selectedTagIds = task?.tagIds.toList() ?? [];
 
-    // Parse weekly/monthly sub-options and time from cron expression
-    int selectedWeekday = 1; // 1=Monday ... 7=Sunday
-    int selectedMonthDay = 1; // 1-31
+    int selectedWeekday = 1;
+    int selectedMonthDay = 1;
     int selectedHour = 12;
     int selectedMinute = 0;
 
-    // Parse @HH:MM time suffix
     final atIndex = selectedCron.indexOf('@');
     if (atIndex != -1) {
       final timeStr = selectedCron.substring(atIndex + 1);
@@ -99,7 +101,6 @@ class _RecurringTasksViewState extends State<_RecurringTasksView> {
       selectedCron = selectedCron.substring(0, atIndex);
     }
 
-    // Parse weekly/monthly sub-options
     if (selectedCron.startsWith('weekly:')) {
       selectedWeekday = int.tryParse(selectedCron.substring(7)) ?? 1;
       selectedCron = 'weekly';
@@ -120,8 +121,6 @@ class _RecurringTasksViewState extends State<_RecurringTasksView> {
       }
       return '${base}@${selectedHour.toString().padLeft(2, '0')}:${selectedMinute.toString().padLeft(2, '0')}';
     }
-
-    const weekdayLabels = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
 
     showDialog(
       context: context,
@@ -149,7 +148,6 @@ class _RecurringTasksViewState extends State<_RecurringTasksView> {
                 (snapshot.data![1].data as CategoryListRespData?)?.list ?? [];
             final allTags = (snapshot.data![2].data as TagListRespData?)?.list ?? <Tag>[];
 
-            // Default selections if creating
             if (!isEdit) {
               selectedCategoryId ??= categories
                   .where((c) => c.type == selectedType)
@@ -164,7 +162,6 @@ class _RecurringTasksViewState extends State<_RecurringTasksView> {
                 final filteredCategories =
                     categories.where((c) => c.type == selectedType).toList();
 
-                // Ensure selectedCategoryId is valid for current type
                 if (selectedCategoryId != null &&
                     !filteredCategories.any(
                         (c) => c.id.toInt() == selectedCategoryId)) {
@@ -176,20 +173,19 @@ class _RecurringTasksViewState extends State<_RecurringTasksView> {
                     '${selectedHour.toString().padLeft(2, '0')}:${selectedMinute.toString().padLeft(2, '0')}';
 
                 return AlertDialog(
-                  title: Text(isEdit ? '编辑周期性任务' : '新建周期性任务'),
+                  title: Text(isEdit ? al.recurringEdit : al.recurringAdd),
                   content: SingleChildScrollView(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         TextField(
                           controller: nameCtrl,
-                          decoration:
-                              const InputDecoration(labelText: '任务名称'),
+                          decoration: InputDecoration(labelText: al.recurringName),
                         ),
                         TextField(
                           controller: amountCtrl,
-                          decoration: const InputDecoration(
-                            labelText: '金额',
+                          decoration: InputDecoration(
+                            labelText: al.recurringAmount,
                             prefixText: '¥ ',
                           ),
                           keyboardType: const TextInputType.numberWithOptions(
@@ -198,15 +194,15 @@ class _RecurringTasksViewState extends State<_RecurringTasksView> {
                         ),
                         DropdownButtonFormField<TransactionType>(
                           initialValue: selectedType,
-                          decoration: const InputDecoration(labelText: '类型'),
-                          items: const [
+                          decoration: InputDecoration(labelText: al.recurringType),
+                          items: [
                             DropdownMenuItem(
                               value: TransactionType.EXPENSE,
-                              child: Text('支出'),
+                              child: Text(al.transactionTypeExpense),
                             ),
                             DropdownMenuItem(
                               value: TransactionType.INCOME,
-                              child: Text('收入'),
+                              child: Text(al.transactionTypeIncome),
                             ),
                           ],
                           onChanged: (v) {
@@ -225,7 +221,7 @@ class _RecurringTasksViewState extends State<_RecurringTasksView> {
                                   (c) => c.id.toInt() == selectedCategoryId)
                               ? selectedCategoryId
                               : null,
-                          decoration: const InputDecoration(labelText: '分类'),
+                          decoration: InputDecoration(labelText: al.recurringCategory),
                           items: filteredCategories
                               .map((c) => DropdownMenuItem<int>(
                                     value: c.id.toInt(),
@@ -241,7 +237,7 @@ class _RecurringTasksViewState extends State<_RecurringTasksView> {
                                   (a) => a.id.toInt() == selectedAccountId)
                               ? selectedAccountId
                               : null,
-                          decoration: const InputDecoration(labelText: '资产账户'),
+                          decoration: InputDecoration(labelText: al.recurringAccount),
                           items: accounts
                               .map((a) => DropdownMenuItem<int>(
                                     value: a.id.toInt(),
@@ -254,14 +250,11 @@ class _RecurringTasksViewState extends State<_RecurringTasksView> {
                         ),
                         DropdownButtonFormField<String>(
                           initialValue: selectedCron,
-                          decoration: const InputDecoration(labelText: '周期'),
-                          items: const [
-                            DropdownMenuItem(
-                                value: 'daily', child: Text('每天')),
-                            DropdownMenuItem(
-                                value: 'weekly', child: Text('每周')),
-                            DropdownMenuItem(
-                                value: 'monthly', child: Text('每月')),
+                          decoration: InputDecoration(labelText: al.recurringCron),
+                          items: [
+                            DropdownMenuItem(value: 'daily', child: Text('Daily')),
+                            DropdownMenuItem(value: 'weekly', child: Text('Weekly')),
+                            DropdownMenuItem(value: 'monthly', child: Text('Monthly')),
                           ],
                           onChanged: (v) {
                             setDialogState(() => selectedCron = v!);
@@ -270,13 +263,12 @@ class _RecurringTasksViewState extends State<_RecurringTasksView> {
                         if (selectedCron == 'weekly')
                           DropdownButtonFormField<int>(
                             initialValue: selectedWeekday,
-                            decoration:
-                                const InputDecoration(labelText: '星期'),
+                            decoration: InputDecoration(labelText: al.statsMonth),
                             items: List.generate(
                               7,
                               (i) => DropdownMenuItem<int>(
                                 value: i + 1,
-                                child: Text(weekdayLabels[i]),
+                                child: Text('Day ${i + 1}'),
                               ),
                             ),
                             onChanged: (v) {
@@ -286,23 +278,21 @@ class _RecurringTasksViewState extends State<_RecurringTasksView> {
                         if (selectedCron == 'monthly')
                           DropdownButtonFormField<int>(
                             initialValue: selectedMonthDay,
-                            decoration:
-                                const InputDecoration(labelText: '日期'),
+                            decoration: InputDecoration(labelText: al.transactionDate),
                             items: List.generate(
                               31,
                               (i) => DropdownMenuItem<int>(
                                 value: i + 1,
-                                child: Text('${i + 1}号'),
+                                child: Text('${i + 1}'),
                               ),
                             ),
                             onChanged: (v) {
                               setDialogState(() => selectedMonthDay = v!);
                             },
                           ),
-                        // 时间选择器
                         ListTile(
                           contentPadding: EdgeInsets.zero,
-                          title: const Text('执行时间'),
+                          title: Text(al.recurringCron),
                           trailing: Text(
                             timeLabel,
                             style: Theme.of(ctx).textTheme.titleMedium,
@@ -323,10 +313,9 @@ class _RecurringTasksViewState extends State<_RecurringTasksView> {
                         ),
                         TextField(
                           controller: noteCtrl,
-                          decoration: const InputDecoration(labelText: '备注'),
+                          decoration: InputDecoration(labelText: al.transactionNote),
                         ),
                         const SizedBox(height: 12),
-                        // 标签选择
                         Wrap(
                           spacing: 8,
                           runSpacing: 4,
@@ -357,7 +346,7 @@ class _RecurringTasksViewState extends State<_RecurringTasksView> {
                   actions: [
                     TextButton(
                       onPressed: () => Navigator.pop(ctx),
-                      child: const Text('取消'),
+                      child: Text(al.cancel),
                     ),
                     TextButton(
                       onPressed: () {
@@ -400,7 +389,7 @@ class _RecurringTasksViewState extends State<_RecurringTasksView> {
                         }
                         Navigator.pop(ctx);
                       },
-                      child: const Text('确定'),
+                      child: Text(al.confirm),
                     ),
                   ],
                 );
@@ -419,9 +408,33 @@ class _TaskTile extends StatelessWidget {
 
   const _TaskTile({required this.task, required this.onEdit});
 
-  static const _weekdayLabels = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+  String _cronLabel(String cron) {
+    final (cronPart, hour, minute) = _parseCron(cron);
+    final timeStr =
+        '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
 
-  /// 解析 cron 表达式，返回 (cronPart, hour, minute)
+    String periodLabel;
+    switch (cronPart) {
+      case 'daily':
+        periodLabel = 'Daily';
+      case 'weekly':
+        periodLabel = 'Weekly';
+      case 'monthly':
+        periodLabel = 'Monthly';
+      default:
+        if (cronPart.startsWith('weekly:')) {
+          final n = int.tryParse(cronPart.substring(7)) ?? 1;
+          periodLabel = 'Weekly Day $n';
+        } else if (cronPart.startsWith('monthly:')) {
+          final n = int.tryParse(cronPart.substring(8)) ?? 1;
+          periodLabel = 'Monthly $n';
+        } else {
+          periodLabel = cronPart;
+        }
+    }
+    return '$periodLabel $timeStr';
+  }
+
   static (String, int, int) _parseCron(String cron) {
     var hour = 12, minute = 0;
     var cronPart = cron;
@@ -436,35 +449,9 @@ class _TaskTile extends StatelessWidget {
     return (cronPart, hour, minute);
   }
 
-  String _cronLabel(String cron) {
-    final (cronPart, hour, minute) = _parseCron(cron);
-    final timeStr =
-        '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
-
-    String periodLabel;
-    switch (cronPart) {
-      case 'daily':
-        periodLabel = '每天';
-      case 'weekly':
-        periodLabel = '每周';
-      case 'monthly':
-        periodLabel = '每月';
-      default:
-        if (cronPart.startsWith('weekly:')) {
-          final n = int.tryParse(cronPart.substring(7)) ?? 1;
-          periodLabel = '每周${_weekdayLabels[(n - 1).clamp(0, 6)]}';
-        } else if (cronPart.startsWith('monthly:')) {
-          final n = int.tryParse(cronPart.substring(8)) ?? 1;
-          periodLabel = '每月${n}号';
-        } else {
-          periodLabel = cronPart;
-        }
-    }
-    return '$periodLabel $timeStr';
-  }
-
   @override
   Widget build(BuildContext context) {
+    final al = AppLocalizations.of(context)!;
     final amount = (task.amount.toInt() / 100);
     final isExpense = task.type == TransactionType.EXPENSE;
 
@@ -500,13 +487,13 @@ class _TaskTile extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '${_cronLabel(task.cronExpr)} · ${isExpense ? '支出' : '收入'}',
+                '${_cronLabel(task.cronExpr)} · ${isExpense ? al.transactionTypeExpense : al.transactionTypeIncome}',
               ),
               if (task.tagIds.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 2),
                   child: Text(
-                    '标签: ${task.tagIds.length}个',
+                    '${al.transactionTag}: ${task.tagIds.length}',
                     style: TextStyle(fontSize: 12, color: Colors.grey[600]),
                   ),
                 ),
@@ -524,7 +511,7 @@ class _TaskTile extends StatelessWidget {
               ),
               IconButton(
                 icon: playButton,
-                tooltip: '立即执行一次',
+                tooltip: al.recurringRunNow,
                 onPressed: isRunning
                     ? null
                     : () async {
@@ -537,8 +524,8 @@ class _TaskTile extends StatelessWidget {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text(s.lastRunSuccess
-                                  ? '任务 "${task.name}" 执行成功'
-                                  : '任务执行失败: ${s.error ?? "未知错误"}'),
+                                  ? '${task.name} success'
+                                  : '${task.name} failed: ${s.error ?? ""}'),
                               duration: const Duration(seconds: 2),
                             ),
                           );
@@ -548,12 +535,12 @@ class _TaskTile extends StatelessWidget {
               ),
               IconButton(
                 icon: const Icon(Icons.edit, color: Colors.blue),
-                tooltip: '编辑',
+                tooltip: al.edit,
                 onPressed: onEdit,
               ),
               IconButton(
                 icon: const Icon(Icons.delete, color: Colors.red),
-                tooltip: '删除',
+                tooltip: al.delete,
                 onPressed: () => _confirmDelete(context),
               ),
             ],
@@ -564,22 +551,24 @@ class _TaskTile extends StatelessWidget {
   }
 
   void _confirmDelete(BuildContext context) {
+    final al = AppLocalizations.of(context)!;
+
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('确认删除'),
-        content: Text('确定要删除任务 "${task.name}" 吗？'),
+        title: Text(al.transactionDeleteConfirm),
+        content: Text('${al.delete} "${task.name}"?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('取消'),
+            child: Text(al.cancel),
           ),
           TextButton(
             onPressed: () {
               Navigator.pop(ctx);
               context.read<RecurringTaskCubit>().deleteTask(task.id.toInt());
             },
-            child: const Text('删除', style: TextStyle(color: Colors.red)),
+            child: Text(al.delete, style: TextStyle(color: Colors.red)),
           ),
         ],
       ),

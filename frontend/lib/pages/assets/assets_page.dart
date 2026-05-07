@@ -4,6 +4,7 @@ import 'package:flutter_iconpicker/flutter_iconpicker.dart';
 import 'package:flutter_iconpicker/Models/configuration.dart';
 import 'package:money_tracker/api/server_repository.dart';
 import 'package:money_tracker/blocs/asset_account_cubit.dart';
+import 'package:money_tracker/l10n/l10n.dart';
 import 'package:money_tracker/proto/native/asset_account_api.pb.dart';
 import 'package:money_tracker/router/router.dart';
 import 'package:money_tracker/utils/utils.dart';
@@ -26,8 +27,10 @@ class _AssetsView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final al = AppLocalizations.of(context)!;
+
     return Scaffold(
-      appBar: AppBar(title: const Text('资产')),
+      appBar: AppBar(title: Text(al.assetTitle)),
       body: BlocBuilder<AssetAccountCubit, AssetAccountState>(
         builder: (context, state) {
           if (state.isLoading) {
@@ -39,7 +42,7 @@ class _AssetsView extends StatelessWidget {
             children: [
               _SummaryCard(state: state),
               const SizedBox(height: 24),
-              const Text('资产账户', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              Text(al.assetTitle, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
               const SizedBox(height: 8),
               ...(state.summary?.accounts ?? [])
                   .map((stat) => _AccountCard(stat: stat)),
@@ -56,6 +59,7 @@ class _AssetsView extends StatelessWidget {
   }
 
   void _showAccountDialog(BuildContext context, {AssetAccountStatItem? editStat}) async {
+    final al = AppLocalizations.of(context)!;
     final isEdit = editStat != null;
     final cubit = context.read<AssetAccountCubit>();
     final nameCtrl = TextEditingController(text: isEdit ? editStat.name : '');
@@ -69,21 +73,21 @@ class _AssetsView extends StatelessWidget {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) {
           return AlertDialog(
-            title: Text(isEdit ? '编辑资产账户' : '添加资产账户'),
+            title: Text(isEdit ? al.assetEdit : al.assetAdd),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   TextField(
                     controller: nameCtrl,
-                    decoration: const InputDecoration(labelText: '账户名称'),
+                    decoration: InputDecoration(labelText: al.assetName),
                   ),
                   const SizedBox(height: 16),
                   TextField(
                     controller: balanceCtrl,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    decoration: const InputDecoration(
-                      labelText: '当前余额',
+                    decoration: InputDecoration(
+                      labelText: al.assetBalance,
                       prefixText: '¥ ',
                     ),
                   ),
@@ -94,7 +98,7 @@ class _AssetsView extends StatelessWidget {
                         : (isEdit && editStat.icon.isNotEmpty)
                             ? Icon(parseCategoryIcon(editStat.icon))
                             : const Icon(Icons.image),
-                    title: const Text('选择图标'),
+                    title: Text(al.assetIcon),
                     trailing: const Icon(Icons.chevron_right),
                     contentPadding: EdgeInsets.zero,
                     onTap: () async {
@@ -114,7 +118,7 @@ class _AssetsView extends StatelessWidget {
               ),
             ),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('取消')),
+              TextButton(onPressed: () => Navigator.pop(ctx), child: Text(al.cancel)),
               TextButton(
                 onPressed: () {
                   if (nameCtrl.text.trim().isNotEmpty) {
@@ -139,7 +143,7 @@ class _AssetsView extends StatelessWidget {
                     Navigator.pop(ctx);
                   }
                 },
-                child: const Text('确定'),
+                child: Text(al.confirm),
               ),
             ],
           );
@@ -166,32 +170,37 @@ class _SummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final al = AppLocalizations.of(context)!;
     final summary = state.summary;
     final totalAssets = summary != null ? summary.totalAssets.toInt() : 0;
     final totalIncome = summary != null ? summary.totalIncome.toInt() : 0;
     final totalExpense = summary != null ? summary.totalExpense.toInt() : 0;
+    final colorScheme = Theme.of(context).colorScheme;
 
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           children: [
-            Text('总资产', style: TextStyle(fontSize: 14, color: Colors.grey[600])),
+            Text(
+              al.assetTotalAssets,
+              style: TextStyle(fontSize: 14, color: colorScheme.onSurfaceVariant),
+            ),
             const SizedBox(height: 8),
             Text(
               '¥${(totalAssets / 100).toStringAsFixed(2)}',
               style: TextStyle(
                 fontSize: 32,
                 fontWeight: FontWeight.bold,
-                color: totalAssets >= 0 ? Colors.green : Colors.red,
+                color: totalAssets >= 0 ? colorScheme.primary : colorScheme.error,
               ),
             ),
             const SizedBox(height: 16),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
-                _SummaryItem(label: '总收入', value: _fmtIncome(totalIncome), color: Colors.green),
-                _SummaryItem(label: '总支出', value: _fmtExpense(totalExpense), color: Colors.red),
+                _SummaryItem(label: al.assetTotalIncome, value: _fmtIncome(totalIncome), color: Colors.green),
+                _SummaryItem(label: al.assetTotalExpense, value: _fmtExpense(totalExpense), color: Colors.red),
               ],
             ),
           ],
@@ -227,9 +236,11 @@ class _AccountCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final al = AppLocalizations.of(context)!;
     final balance = stat.currentBalance.toInt() / 100;
     final income = stat.income.toInt() / 100;
     final expense = stat.expense.toInt() / 100;
+    final colorScheme = Theme.of(context).colorScheme;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
@@ -242,9 +253,16 @@ class _AccountCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  stat.icon.isNotEmpty
-                      ? Icon(parseCategoryIcon(stat.icon))
-                      : const Icon(Icons.account_balance_wallet),
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: colorScheme.primaryContainer,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: stat.icon.isNotEmpty
+                        ? Icon(parseCategoryIcon(stat.icon), color: colorScheme.onPrimaryContainer)
+                        : Icon(Icons.account_balance_wallet, color: colorScheme.onPrimaryContainer),
+                  ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(stat.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
@@ -254,7 +272,7 @@ class _AccountCard extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
-                      color: balance >= 0 ? Colors.green : Colors.red,
+                      color: balance >= 0 ? colorScheme.primary : colorScheme.error,
                     ),
                   ),
                 ],
@@ -263,11 +281,11 @@ class _AccountCard extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  Text('收入 ', style: TextStyle(fontSize: 12, color: Colors.grey[600])),
+                  Text('${al.statsIncome} ', style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant)),
                   Text('+¥${income.toStringAsFixed(2)}',
                       style: const TextStyle(fontSize: 12, color: Colors.green)),
                   const SizedBox(width: 12),
-                  Text('支出 ', style: TextStyle(fontSize: 12, color: Colors.grey[600])),
+                  Text('${al.statsExpense} ', style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant)),
                   Text('-¥${expense.toStringAsFixed(2)}',
                       style: const TextStyle(fontSize: 12, color: Colors.red)),
                 ],
@@ -280,6 +298,8 @@ class _AccountCard extends StatelessWidget {
   }
 
   void _showAccountActions(BuildContext context) {
+    final al = AppLocalizations.of(context)!;
+
     showModalBottomSheet(
       context: context,
       builder: (ctx) => SafeArea(
@@ -288,7 +308,7 @@ class _AccountCard extends StatelessWidget {
           children: [
             ListTile(
               leading: const Icon(Icons.edit),
-              title: const Text('编辑'),
+              title: Text(al.edit),
               onTap: () {
                 Navigator.pop(ctx);
                 _AssetsView()._showAccountDialog(context, editStat: stat);
@@ -296,7 +316,7 @@ class _AccountCard extends StatelessWidget {
             ),
             ListTile(
               leading: const Icon(Icons.delete, color: Colors.red),
-              title: const Text('删除', style: TextStyle(color: Colors.red)),
+              title: Text(al.delete, style: TextStyle(color: Colors.red)),
               onTap: () {
                 Navigator.pop(ctx);
                 _confirmDelete(context, stat);
@@ -309,19 +329,21 @@ class _AccountCard extends StatelessWidget {
   }
 
   void _confirmDelete(BuildContext context, AssetAccountStatItem stat) {
+    final al = AppLocalizations.of(context)!;
+
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('确认删除'),
-        content: Text('确定要删除账户 "${stat.name}" 吗？'),
+        title: Text(al.transactionDeleteConfirm),
+        content: Text('${al.delete} "${stat.name}"?'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('取消')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(al.cancel)),
           TextButton(
             onPressed: () {
               Navigator.pop(ctx);
               context.read<AssetAccountCubit>().deleteAccount(stat.id.toInt());
             },
-            child: const Text('删除', style: TextStyle(color: Colors.red)),
+            child: Text(al.delete, style: TextStyle(color: Colors.red)),
           ),
         ],
       ),
@@ -336,6 +358,8 @@ class _BottomNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final al = AppLocalizations.of(context)!;
+
     return BottomNavigationBar(
       currentIndex: currentIndex,
       type: BottomNavigationBarType.fixed,
@@ -351,12 +375,12 @@ class _BottomNav extends StatelessWidget {
             context.go(SettingsRoute().location);
         }
       },
-      items: const [
-        BottomNavigationBarItem(icon: Icon(Icons.receipt_long), label: '流水'),
-        BottomNavigationBarItem(icon: Icon(Icons.pie_chart), label: '统计'),
-        BottomNavigationBarItem(icon: Icon(Icons.account_balance_wallet), label: '资产'),
-        BottomNavigationBarItem(icon: Icon(Icons.compare_arrows), label: '借贷'),
-        BottomNavigationBarItem(icon: Icon(Icons.settings), label: '设置'),
+      items: [
+        BottomNavigationBarItem(icon: Icon(Icons.receipt_long), label: al.bottomNavTransactions),
+        BottomNavigationBarItem(icon: Icon(Icons.pie_chart), label: al.bottomNavStats),
+        BottomNavigationBarItem(icon: Icon(Icons.account_balance_wallet), label: al.bottomNavAssets),
+        BottomNavigationBarItem(icon: Icon(Icons.compare_arrows), label: al.bottomNavBorrowLend),
+        BottomNavigationBarItem(icon: Icon(Icons.settings), label: al.bottomNavSettings),
       ],
     );
   }

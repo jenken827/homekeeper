@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/intl.dart' as intl;
 
+import 'app_localizations_en.dart';
 import 'app_localizations_zh.dart';
 
 // ignore_for_file: type=lint
@@ -92,13 +93,1066 @@ abstract class AppLocalizations {
       ];
 
   /// A list of this localizations delegate's supported locales.
-  static const List<Locale> supportedLocales = <Locale>[Locale('zh')];
+  static const List<Locale> supportedLocales = <Locale>[
+    Locale('en'),
+    Locale('zh'),
+  ];
 
-  /// 主页标签
+  /// No description provided for @appName.
   ///
   /// In zh, this message translates to:
-  /// **'主页'**
-  String get home;
+  /// **'记账本'**
+  String get appName;
+
+  /// No description provided for @cancel.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消'**
+  String get cancel;
+
+  /// No description provided for @save.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存'**
+  String get save;
+
+  /// No description provided for @delete.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除'**
+  String get delete;
+
+  /// No description provided for @edit.
+  ///
+  /// In zh, this message translates to:
+  /// **'编辑'**
+  String get edit;
+
+  /// No description provided for @confirm.
+  ///
+  /// In zh, this message translates to:
+  /// **'确定'**
+  String get confirm;
+
+  /// No description provided for @loading.
+  ///
+  /// In zh, this message translates to:
+  /// **'加载中...'**
+  String get loading;
+
+  /// No description provided for @noData.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂无数据'**
+  String get noData;
+
+  /// No description provided for @error.
+  ///
+  /// In zh, this message translates to:
+  /// **'错误'**
+  String get error;
+
+  /// No description provided for @bottomNavTransactions.
+  ///
+  /// In zh, this message translates to:
+  /// **'流水'**
+  String get bottomNavTransactions;
+
+  /// No description provided for @bottomNavStats.
+  ///
+  /// In zh, this message translates to:
+  /// **'统计'**
+  String get bottomNavStats;
+
+  /// No description provided for @bottomNavAssets.
+  ///
+  /// In zh, this message translates to:
+  /// **'资产'**
+  String get bottomNavAssets;
+
+  /// No description provided for @bottomNavBorrowLend.
+  ///
+  /// In zh, this message translates to:
+  /// **'借贷'**
+  String get bottomNavBorrowLend;
+
+  /// No description provided for @bottomNavSettings.
+  ///
+  /// In zh, this message translates to:
+  /// **'设置'**
+  String get bottomNavSettings;
+
+  /// No description provided for @settingsTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'设置'**
+  String get settingsTitle;
+
+  /// No description provided for @settingsCategory.
+  ///
+  /// In zh, this message translates to:
+  /// **'分类管理'**
+  String get settingsCategory;
+
+  /// No description provided for @settingsTag.
+  ///
+  /// In zh, this message translates to:
+  /// **'标签管理'**
+  String get settingsTag;
+
+  /// No description provided for @settingsRecurring.
+  ///
+  /// In zh, this message translates to:
+  /// **'周期性记账'**
+  String get settingsRecurring;
+
+  /// No description provided for @settingsTheme.
+  ///
+  /// In zh, this message translates to:
+  /// **'主题'**
+  String get settingsTheme;
+
+  /// No description provided for @settingsLanguage.
+  ///
+  /// In zh, this message translates to:
+  /// **'语言'**
+  String get settingsLanguage;
+
+  /// No description provided for @settingsAbout.
+  ///
+  /// In zh, this message translates to:
+  /// **'关于'**
+  String get settingsAbout;
+
+  /// No description provided for @settingsLogout.
+  ///
+  /// In zh, this message translates to:
+  /// **'退出登录'**
+  String get settingsLogout;
+
+  /// No description provided for @settingsLogoutConfirm.
+  ///
+  /// In zh, this message translates to:
+  /// **'确认退出'**
+  String get settingsLogoutConfirm;
+
+  /// No description provided for @settingsLogoutMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'确定要退出登录吗？'**
+  String get settingsLogoutMessage;
+
+  /// No description provided for @settingsLogoutSuccess.
+  ///
+  /// In zh, this message translates to:
+  /// **'退出'**
+  String get settingsLogoutSuccess;
+
+  /// No description provided for @themeTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'主题'**
+  String get themeTitle;
+
+  /// No description provided for @themeMode.
+  ///
+  /// In zh, this message translates to:
+  /// **'主题模式'**
+  String get themeMode;
+
+  /// No description provided for @themeModeLight.
+  ///
+  /// In zh, this message translates to:
+  /// **'浅色'**
+  String get themeModeLight;
+
+  /// No description provided for @themeModeDark.
+  ///
+  /// In zh, this message translates to:
+  /// **'深色'**
+  String get themeModeDark;
+
+  /// No description provided for @themeModeSystem.
+  ///
+  /// In zh, this message translates to:
+  /// **'跟随系统'**
+  String get themeModeSystem;
+
+  /// No description provided for @themeColor.
+  ///
+  /// In zh, this message translates to:
+  /// **'主题颜色'**
+  String get themeColor;
+
+  /// No description provided for @themeRandom.
+  ///
+  /// In zh, this message translates to:
+  /// **'随机'**
+  String get themeRandom;
+
+  /// No description provided for @themeRandomDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'每次启动将随机选择主题颜色'**
+  String get themeRandomDesc;
+
+  /// No description provided for @languageTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'语言'**
+  String get languageTitle;
+
+  /// No description provided for @languageCurrent.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前语言'**
+  String get languageCurrent;
+
+  /// No description provided for @languageChinese.
+  ///
+  /// In zh, this message translates to:
+  /// **'中文'**
+  String get languageChinese;
+
+  /// No description provided for @languageEnglish.
+  ///
+  /// In zh, this message translates to:
+  /// **'English'**
+  String get languageEnglish;
+
+  /// No description provided for @aboutTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'关于'**
+  String get aboutTitle;
+
+  /// No description provided for @aboutVersionInfo.
+  ///
+  /// In zh, this message translates to:
+  /// **'版本信息'**
+  String get aboutVersionInfo;
+
+  /// No description provided for @aboutVersion.
+  ///
+  /// In zh, this message translates to:
+  /// **'版本号'**
+  String get aboutVersion;
+
+  /// No description provided for @aboutBuildNumber.
+  ///
+  /// In zh, this message translates to:
+  /// **'构建号'**
+  String get aboutBuildNumber;
+
+  /// No description provided for @aboutAppInfo.
+  ///
+  /// In zh, this message translates to:
+  /// **'应用信息'**
+  String get aboutAppInfo;
+
+  /// No description provided for @aboutAppName.
+  ///
+  /// In zh, this message translates to:
+  /// **'应用名称'**
+  String get aboutAppName;
+
+  /// No description provided for @aboutPackageName.
+  ///
+  /// In zh, this message translates to:
+  /// **'包名'**
+  String get aboutPackageName;
+
+  /// No description provided for @aboutTechStack.
+  ///
+  /// In zh, this message translates to:
+  /// **'技术栈'**
+  String get aboutTechStack;
+
+  /// No description provided for @aboutFrontend.
+  ///
+  /// In zh, this message translates to:
+  /// **'前端框架'**
+  String get aboutFrontend;
+
+  /// No description provided for @aboutBackend.
+  ///
+  /// In zh, this message translates to:
+  /// **'后端框架'**
+  String get aboutBackend;
+
+  /// No description provided for @aboutDatabase.
+  ///
+  /// In zh, this message translates to:
+  /// **'数据库'**
+  String get aboutDatabase;
+
+  /// No description provided for @transactionTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'交易流水'**
+  String get transactionTitle;
+
+  /// No description provided for @transactionAdd.
+  ///
+  /// In zh, this message translates to:
+  /// **'记一笔'**
+  String get transactionAdd;
+
+  /// No description provided for @transactionEdit.
+  ///
+  /// In zh, this message translates to:
+  /// **'编辑交易'**
+  String get transactionEdit;
+
+  /// No description provided for @transactionTypeExpense.
+  ///
+  /// In zh, this message translates to:
+  /// **'支出'**
+  String get transactionTypeExpense;
+
+  /// No description provided for @transactionTypeIncome.
+  ///
+  /// In zh, this message translates to:
+  /// **'收入'**
+  String get transactionTypeIncome;
+
+  /// No description provided for @transactionTypeTransfer.
+  ///
+  /// In zh, this message translates to:
+  /// **'转账'**
+  String get transactionTypeTransfer;
+
+  /// No description provided for @transactionAmount.
+  ///
+  /// In zh, this message translates to:
+  /// **'金额'**
+  String get transactionAmount;
+
+  /// No description provided for @transactionAccount.
+  ///
+  /// In zh, this message translates to:
+  /// **'资产账户'**
+  String get transactionAccount;
+
+  /// No description provided for @transactionFromAccount.
+  ///
+  /// In zh, this message translates to:
+  /// **'转出账户'**
+  String get transactionFromAccount;
+
+  /// No description provided for @transactionToAccount.
+  ///
+  /// In zh, this message translates to:
+  /// **'转入账户'**
+  String get transactionToAccount;
+
+  /// No description provided for @transactionCategory.
+  ///
+  /// In zh, this message translates to:
+  /// **'分类'**
+  String get transactionCategory;
+
+  /// No description provided for @transactionTag.
+  ///
+  /// In zh, this message translates to:
+  /// **'标签'**
+  String get transactionTag;
+
+  /// No description provided for @transactionDate.
+  ///
+  /// In zh, this message translates to:
+  /// **'日期'**
+  String get transactionDate;
+
+  /// No description provided for @transactionNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'备注'**
+  String get transactionNote;
+
+  /// No description provided for @transactionNoData.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂无交易记录'**
+  String get transactionNoData;
+
+  /// No description provided for @transactionDeleteConfirm.
+  ///
+  /// In zh, this message translates to:
+  /// **'确认删除'**
+  String get transactionDeleteConfirm;
+
+  /// No description provided for @transactionDeleteMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'确定要删除这条交易记录吗？'**
+  String get transactionDeleteMessage;
+
+  /// No description provided for @transactionCopyAndEdit.
+  ///
+  /// In zh, this message translates to:
+  /// **'复制并修改'**
+  String get transactionCopyAndEdit;
+
+  /// No description provided for @transactionSelectCategory.
+  ///
+  /// In zh, this message translates to:
+  /// **'请选择分类'**
+  String get transactionSelectCategory;
+
+  /// No description provided for @transactionSelectAccount.
+  ///
+  /// In zh, this message translates to:
+  /// **'请选择资产账户'**
+  String get transactionSelectAccount;
+
+  /// No description provided for @transactionSelectTransferAccount.
+  ///
+  /// In zh, this message translates to:
+  /// **'请选择转入账户'**
+  String get transactionSelectTransferAccount;
+
+  /// No description provided for @transactionSameAccountError.
+  ///
+  /// In zh, this message translates to:
+  /// **'转出和转入账户不能相同'**
+  String get transactionSameAccountError;
+
+  /// No description provided for @transactionEnterAmount.
+  ///
+  /// In zh, this message translates to:
+  /// **'请输入金额'**
+  String get transactionEnterAmount;
+
+  /// No description provided for @transactionTransfer.
+  ///
+  /// In zh, this message translates to:
+  /// **'转账'**
+  String get transactionTransfer;
+
+  /// No description provided for @transactionUnspecified.
+  ///
+  /// In zh, this message translates to:
+  /// **'未分类'**
+  String get transactionUnspecified;
+
+  /// No description provided for @statsTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'统计'**
+  String get statsTitle;
+
+  /// No description provided for @statsPeriodMonthly.
+  ///
+  /// In zh, this message translates to:
+  /// **'按月/年'**
+  String get statsPeriodMonthly;
+
+  /// No description provided for @statsPeriodCustom.
+  ///
+  /// In zh, this message translates to:
+  /// **'自定义区间'**
+  String get statsPeriodCustom;
+
+  /// No description provided for @statsMonth.
+  ///
+  /// In zh, this message translates to:
+  /// **'月'**
+  String get statsMonth;
+
+  /// No description provided for @statsYear.
+  ///
+  /// In zh, this message translates to:
+  /// **'年'**
+  String get statsYear;
+
+  /// No description provided for @statsIncome.
+  ///
+  /// In zh, this message translates to:
+  /// **'收入'**
+  String get statsIncome;
+
+  /// No description provided for @statsExpense.
+  ///
+  /// In zh, this message translates to:
+  /// **'支出'**
+  String get statsExpense;
+
+  /// No description provided for @statsBalance.
+  ///
+  /// In zh, this message translates to:
+  /// **'结余'**
+  String get statsBalance;
+
+  /// No description provided for @statsCategoryStats.
+  ///
+  /// In zh, this message translates to:
+  /// **'分类统计'**
+  String get statsCategoryStats;
+
+  /// No description provided for @statsAccountExpense.
+  ///
+  /// In zh, this message translates to:
+  /// **'账户支出分布'**
+  String get statsAccountExpense;
+
+  /// No description provided for @statsAccountIncome.
+  ///
+  /// In zh, this message translates to:
+  /// **'账户收入分布'**
+  String get statsAccountIncome;
+
+  /// No description provided for @statsTagExpense.
+  ///
+  /// In zh, this message translates to:
+  /// **'标签支出统计'**
+  String get statsTagExpense;
+
+  /// No description provided for @statsTagIncome.
+  ///
+  /// In zh, this message translates to:
+  /// **'标签收入统计'**
+  String get statsTagIncome;
+
+  /// No description provided for @assetTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'资产'**
+  String get assetTitle;
+
+  /// No description provided for @assetTotalAssets.
+  ///
+  /// In zh, this message translates to:
+  /// **'总资产'**
+  String get assetTotalAssets;
+
+  /// No description provided for @assetTotalIncome.
+  ///
+  /// In zh, this message translates to:
+  /// **'总收入'**
+  String get assetTotalIncome;
+
+  /// No description provided for @assetTotalExpense.
+  ///
+  /// In zh, this message translates to:
+  /// **'总支出'**
+  String get assetTotalExpense;
+
+  /// No description provided for @assetAdd.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加账户'**
+  String get assetAdd;
+
+  /// No description provided for @assetEdit.
+  ///
+  /// In zh, this message translates to:
+  /// **'编辑账户'**
+  String get assetEdit;
+
+  /// No description provided for @assetName.
+  ///
+  /// In zh, this message translates to:
+  /// **'账户名称'**
+  String get assetName;
+
+  /// No description provided for @assetBalance.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前余额'**
+  String get assetBalance;
+
+  /// No description provided for @assetNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'备注'**
+  String get assetNote;
+
+  /// No description provided for @assetIcon.
+  ///
+  /// In zh, this message translates to:
+  /// **'图标'**
+  String get assetIcon;
+
+  /// No description provided for @assetColor.
+  ///
+  /// In zh, this message translates to:
+  /// **'颜色'**
+  String get assetColor;
+
+  /// No description provided for @borrowLendTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'借贷'**
+  String get borrowLendTitle;
+
+  /// No description provided for @borrowLendBorrow.
+  ///
+  /// In zh, this message translates to:
+  /// **'借入'**
+  String get borrowLendBorrow;
+
+  /// No description provided for @borrowLendLend.
+  ///
+  /// In zh, this message translates to:
+  /// **'借出'**
+  String get borrowLendLend;
+
+  /// No description provided for @borrowLendAdd.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加借贷'**
+  String get borrowLendAdd;
+
+  /// No description provided for @borrowLendEdit.
+  ///
+  /// In zh, this message translates to:
+  /// **'编辑借贷'**
+  String get borrowLendEdit;
+
+  /// No description provided for @borrowLendAmount.
+  ///
+  /// In zh, this message translates to:
+  /// **'金额'**
+  String get borrowLendAmount;
+
+  /// No description provided for @borrowLendCounterparty.
+  ///
+  /// In zh, this message translates to:
+  /// **'对方'**
+  String get borrowLendCounterparty;
+
+  /// No description provided for @borrowLendAccount.
+  ///
+  /// In zh, this message translates to:
+  /// **'资产账户'**
+  String get borrowLendAccount;
+
+  /// No description provided for @borrowLendDate.
+  ///
+  /// In zh, this message translates to:
+  /// **'日期'**
+  String get borrowLendDate;
+
+  /// No description provided for @borrowLendNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'备注'**
+  String get borrowLendNote;
+
+  /// No description provided for @borrowLendReturned.
+  ///
+  /// In zh, this message translates to:
+  /// **'已还清'**
+  String get borrowLendReturned;
+
+  /// No description provided for @borrowLendNotReturned.
+  ///
+  /// In zh, this message translates to:
+  /// **'未还清'**
+  String get borrowLendNotReturned;
+
+  /// No description provided for @categoryTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'分类管理'**
+  String get categoryTitle;
+
+  /// No description provided for @categoryAdd.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加分类'**
+  String get categoryAdd;
+
+  /// No description provided for @categoryEdit.
+  ///
+  /// In zh, this message translates to:
+  /// **'编辑分类'**
+  String get categoryEdit;
+
+  /// No description provided for @categoryName.
+  ///
+  /// In zh, this message translates to:
+  /// **'分类名称'**
+  String get categoryName;
+
+  /// No description provided for @categoryType.
+  ///
+  /// In zh, this message translates to:
+  /// **'分类类型'**
+  String get categoryType;
+
+  /// No description provided for @categoryIcon.
+  ///
+  /// In zh, this message translates to:
+  /// **'图标'**
+  String get categoryIcon;
+
+  /// No description provided for @categoryColor.
+  ///
+  /// In zh, this message translates to:
+  /// **'颜色'**
+  String get categoryColor;
+
+  /// No description provided for @categorySystem.
+  ///
+  /// In zh, this message translates to:
+  /// **'系统预设'**
+  String get categorySystem;
+
+  /// No description provided for @categoryCustom.
+  ///
+  /// In zh, this message translates to:
+  /// **'自定义'**
+  String get categoryCustom;
+
+  /// No description provided for @tagTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'标签管理'**
+  String get tagTitle;
+
+  /// No description provided for @tagAdd.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加标签'**
+  String get tagAdd;
+
+  /// No description provided for @tagEdit.
+  ///
+  /// In zh, this message translates to:
+  /// **'编辑标签'**
+  String get tagEdit;
+
+  /// No description provided for @tagName.
+  ///
+  /// In zh, this message translates to:
+  /// **'标签名称'**
+  String get tagName;
+
+  /// No description provided for @tagColor.
+  ///
+  /// In zh, this message translates to:
+  /// **'颜色'**
+  String get tagColor;
+
+  /// No description provided for @tagUsageCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'使用次数'**
+  String get tagUsageCount;
+
+  /// No description provided for @recurringTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'周期性记账'**
+  String get recurringTitle;
+
+  /// No description provided for @recurringAdd.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加周期性记账'**
+  String get recurringAdd;
+
+  /// No description provided for @recurringEdit.
+  ///
+  /// In zh, this message translates to:
+  /// **'编辑周期性记账'**
+  String get recurringEdit;
+
+  /// No description provided for @recurringName.
+  ///
+  /// In zh, this message translates to:
+  /// **'名称'**
+  String get recurringName;
+
+  /// No description provided for @recurringAmount.
+  ///
+  /// In zh, this message translates to:
+  /// **'金额'**
+  String get recurringAmount;
+
+  /// No description provided for @recurringType.
+  ///
+  /// In zh, this message translates to:
+  /// **'类型'**
+  String get recurringType;
+
+  /// No description provided for @recurringCategory.
+  ///
+  /// In zh, this message translates to:
+  /// **'分类'**
+  String get recurringCategory;
+
+  /// No description provided for @recurringAccount.
+  ///
+  /// In zh, this message translates to:
+  /// **'资产账户'**
+  String get recurringAccount;
+
+  /// No description provided for @recurringCron.
+  ///
+  /// In zh, this message translates to:
+  /// **'执行周期'**
+  String get recurringCron;
+
+  /// No description provided for @recurringEnabled.
+  ///
+  /// In zh, this message translates to:
+  /// **'启用'**
+  String get recurringEnabled;
+
+  /// No description provided for @recurringRunNow.
+  ///
+  /// In zh, this message translates to:
+  /// **'立即执行'**
+  String get recurringRunNow;
+
+  /// No description provided for @loginTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'登录'**
+  String get loginTitle;
+
+  /// No description provided for @loginWelcome.
+  ///
+  /// In zh, this message translates to:
+  /// **'欢迎'**
+  String get loginWelcome;
+
+  /// No description provided for @loginSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'登录以继续'**
+  String get loginSubtitle;
+
+  /// No description provided for @loginButton.
+  ///
+  /// In zh, this message translates to:
+  /// **'登录'**
+  String get loginButton;
+
+  /// No description provided for @loginSigningIn.
+  ///
+  /// In zh, this message translates to:
+  /// **'登录中...'**
+  String get loginSigningIn;
+
+  /// No description provided for @loginFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'登录失败: {error}'**
+  String loginFailed(String error);
+
+  /// No description provided for @loginConfigCasdoor.
+  ///
+  /// In zh, this message translates to:
+  /// **'配置 Casdoor 认证服务'**
+  String get loginConfigCasdoor;
+
+  /// No description provided for @loginServerNotSet.
+  ///
+  /// In zh, this message translates to:
+  /// **'未设置'**
+  String get loginServerNotSet;
+
+  /// No description provided for @loginServerLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'API Server: {url}'**
+  String loginServerLabel(String url);
+
+  /// No description provided for @loginConfigHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'请先配置 Casdoor 认证服务和 API 服务器'**
+  String get loginConfigHint;
+
+  /// No description provided for @loginSuccess.
+  ///
+  /// In zh, this message translates to:
+  /// **'登录成功: {name}'**
+  String loginSuccess(String name);
+
+  /// No description provided for @loginError.
+  ///
+  /// In zh, this message translates to:
+  /// **'登录错误: {error}'**
+  String loginError(String error);
+
+  /// No description provided for @serverConfigTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'设置后端 API 服务器'**
+  String get serverConfigTitle;
+
+  /// No description provided for @serverConfigHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'请输入 API 服务器地址'**
+  String get serverConfigHint;
+
+  /// No description provided for @serverConfigSaved.
+  ///
+  /// In zh, this message translates to:
+  /// **'服务器地址已保存'**
+  String get serverConfigSaved;
+
+  /// No description provided for @casdoorConfigTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'Casdoor 配置'**
+  String get casdoorConfigTitle;
+
+  /// No description provided for @casdoorConfigHeader.
+  ///
+  /// In zh, this message translates to:
+  /// **'配置 Casdoor 服务'**
+  String get casdoorConfigHeader;
+
+  /// No description provided for @casdoorConfigSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'请输入 Casdoor 服务器信息'**
+  String get casdoorConfigSubtitle;
+
+  /// No description provided for @casdoorServerUrl.
+  ///
+  /// In zh, this message translates to:
+  /// **'服务器地址'**
+  String get casdoorServerUrl;
+
+  /// No description provided for @casdoorServerUrlHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'例如 casdoor.example.com'**
+  String get casdoorServerUrlHint;
+
+  /// No description provided for @casdoorServerUrlEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'请输入服务器地址'**
+  String get casdoorServerUrlEmpty;
+
+  /// No description provided for @casdoorClientId.
+  ///
+  /// In zh, this message translates to:
+  /// **'客户端 ID'**
+  String get casdoorClientId;
+
+  /// No description provided for @casdoorClientIdHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'例如 74c38b3900f2a528b7c2'**
+  String get casdoorClientIdHint;
+
+  /// No description provided for @casdoorClientIdEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'请输入客户端 ID'**
+  String get casdoorClientIdEmpty;
+
+  /// No description provided for @casdoorOrgName.
+  ///
+  /// In zh, this message translates to:
+  /// **'组织名称'**
+  String get casdoorOrgName;
+
+  /// No description provided for @casdoorOrgNameHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'例如 org_jk'**
+  String get casdoorOrgNameHint;
+
+  /// No description provided for @casdoorOrgNameEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'请输入组织名称'**
+  String get casdoorOrgNameEmpty;
+
+  /// No description provided for @casdoorAppName.
+  ///
+  /// In zh, this message translates to:
+  /// **'应用名称'**
+  String get casdoorAppName;
+
+  /// No description provided for @casdoorAppNameHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'例如 app_fs'**
+  String get casdoorAppNameHint;
+
+  /// No description provided for @casdoorAppNameEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'请输入应用名称'**
+  String get casdoorAppNameEmpty;
+
+  /// No description provided for @casdoorSaving.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存中...'**
+  String get casdoorSaving;
+
+  /// No description provided for @casdoorSaved.
+  ///
+  /// In zh, this message translates to:
+  /// **'配置已保存'**
+  String get casdoorSaved;
+
+  /// No description provided for @casdoorSaveFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存失败: {error}'**
+  String casdoorSaveFailed(String error);
+
+  /// No description provided for @quickAdd.
+  ///
+  /// In zh, this message translates to:
+  /// **'新增'**
+  String get quickAdd;
+
+  /// No description provided for @quickAddAccount.
+  ///
+  /// In zh, this message translates to:
+  /// **'快速添加账户'**
+  String get quickAddAccount;
+
+  /// No description provided for @quickAddCategory.
+  ///
+  /// In zh, this message translates to:
+  /// **'快速添加分类'**
+  String get quickAddCategory;
+
+  /// No description provided for @quickAddTag.
+  ///
+  /// In zh, this message translates to:
+  /// **'快速添加标签'**
+  String get quickAddTag;
+
+  /// No description provided for @accountName.
+  ///
+  /// In zh, this message translates to:
+  /// **'账户名称'**
+  String get accountName;
+
+  /// No description provided for @accountBalance.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前余额'**
+  String get accountBalance;
+
+  /// No description provided for @selectIcon.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择图标'**
+  String get selectIcon;
+
+  /// No description provided for @selectColor.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择颜色'**
+  String get selectColor;
 }
 
 class _AppLocalizationsDelegate
@@ -112,7 +1166,7 @@ class _AppLocalizationsDelegate
 
   @override
   bool isSupported(Locale locale) =>
-      <String>['zh'].contains(locale.languageCode);
+      <String>['en', 'zh'].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;
@@ -121,6 +1175,8 @@ class _AppLocalizationsDelegate
 AppLocalizations lookupAppLocalizations(Locale locale) {
   // Lookup logic when only language code is specified.
   switch (locale.languageCode) {
+    case 'en':
+      return AppLocalizationsEn();
     case 'zh':
       return AppLocalizationsZh();
   }

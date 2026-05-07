@@ -3,6 +3,8 @@ export 'transactions/transactions_page.dart';
 export 'stats/stats_page.dart';
 export 'settings/settings_page.dart';
 export 'settings/about_page.dart';
+export 'settings/theme_page.dart';
+export 'settings/language_page.dart';
 export 'assets/assets_page.dart';
 export 'transaction_form/transaction_form_page.dart';
 export 'asset_accounts/asset_accounts_page.dart';

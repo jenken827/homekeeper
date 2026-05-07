@@ -4,6 +4,7 @@ import 'package:flutter_iconpicker/flutter_iconpicker.dart';
 import 'package:flutter_iconpicker/Models/configuration.dart';
 import 'package:money_tracker/api/server_repository.dart';
 import 'package:money_tracker/blocs/category_cubit.dart';
+import 'package:money_tracker/l10n/l10n.dart';
 import 'package:money_tracker/proto/native/category_api.pb.dart';
 import 'package:money_tracker/proto/native/enum.pbenum.dart';
 import 'package:money_tracker/utils/utils.dart';
@@ -25,15 +26,17 @@ class _CategoriesView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final al = AppLocalizations.of(context)!;
+
     return DefaultTabController(
       length: 2,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('分类管理'),
-          bottom: const TabBar(
+          title: Text(al.categoryTitle),
+          bottom: TabBar(
             tabs: [
-              Tab(text: '支出'),
-              Tab(text: '收入'),
+              Tab(text: al.transactionTypeExpense),
+              Tab(text: al.transactionTypeIncome),
             ],
           ),
         ),
@@ -69,6 +72,7 @@ class _CategoriesView extends StatelessWidget {
   void _showAddDialog(BuildContext context) => _showFormDialog(context);
 
   void _showFormDialog(BuildContext context, {Category? category}) {
+    final al = AppLocalizations.of(context)!;
     final isEdit = category != null;
     final nameCtrl = TextEditingController(text: category?.name ?? '');
     final selectedType = category?.type ?? TransactionType.EXPENSE;
@@ -78,26 +82,26 @@ class _CategoriesView extends StatelessWidget {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setState) => AlertDialog(
-          title: Text(isEdit ? '编辑分类' : '新增分类'),
+          title: Text(isEdit ? al.categoryEdit : al.categoryAdd),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
                 controller: nameCtrl,
-                decoration: const InputDecoration(labelText: '分类名称'),
+                decoration: InputDecoration(labelText: al.categoryName),
               ),
               const SizedBox(height: 16),
               DropdownButtonFormField<TransactionType>(
                 initialValue: selectedType,
-                decoration: const InputDecoration(labelText: '类型'),
-                items: const [
+                decoration: InputDecoration(labelText: al.categoryType),
+                items: [
                   DropdownMenuItem(
                     value: TransactionType.EXPENSE,
-                    child: Text('支出'),
+                    child: Text(al.transactionTypeExpense),
                   ),
                   DropdownMenuItem(
                     value: TransactionType.INCOME,
-                    child: Text('收入'),
+                    child: Text(al.transactionTypeIncome),
                   ),
                 ],
                 onChanged: isEdit ? null : (v) {},
@@ -109,7 +113,7 @@ class _CategoriesView extends StatelessWidget {
                     : category != null && category.icon.isNotEmpty
                         ? Icon(parseCategoryIcon(category.icon))
                         : const Icon(Icons.image),
-                title: const Text('选择图标'),
+                title: Text(al.selectIcon),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () async {
                   final icon = await showIconPicker(
@@ -129,7 +133,7 @@ class _CategoriesView extends StatelessWidget {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('取消'),
+              child: Text(al.cancel),
             ),
             TextButton(
               onPressed: () {
@@ -153,7 +157,7 @@ class _CategoriesView extends StatelessWidget {
                   Navigator.pop(ctx);
                 }
               },
-              child: const Text('确定'),
+              child: Text(al.confirm),
             ),
           ],
         ),
@@ -169,6 +173,8 @@ class _CategoryList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final al = AppLocalizations.of(context)!;
+
     return ListView.builder(
       itemCount: categories.length,
       itemBuilder: (context, index) {
@@ -179,8 +185,8 @@ class _CategoryList extends StatelessWidget {
               : const Icon(Icons.label),
           title: Text(cat.name),
           trailing: cat.isSystem
-              ? const Chip(
-                  label: Text('系统'),
+              ? Chip(
+                  label: Text(al.categorySystem),
                   labelStyle: TextStyle(fontSize: 10),
                 )
               : Row(
@@ -203,7 +209,7 @@ class _CategoryList extends StatelessWidget {
   }
 
   void _showEditDialog(BuildContext context, Category category) {
-    // 通过 _CategoriesView 的 context 查找 cubit
+    final al = AppLocalizations.of(context)!;
     final cubit = context.read<CategoryCubit>();
     final nameCtrl = TextEditingController(text: category.name);
     IconPickerIcon? selectedIcon;
@@ -212,26 +218,26 @@ class _CategoryList extends StatelessWidget {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setState) => AlertDialog(
-          title: const Text('编辑分类'),
+          title: Text(al.categoryEdit),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
                 controller: nameCtrl,
-                decoration: const InputDecoration(labelText: '分类名称'),
+                decoration: InputDecoration(labelText: al.categoryName),
               ),
               const SizedBox(height: 16),
               DropdownButtonFormField<TransactionType>(
                 initialValue: category.type,
-                decoration: const InputDecoration(labelText: '类型'),
-                items: const [
+                decoration: InputDecoration(labelText: al.categoryType),
+                items: [
                   DropdownMenuItem(
                     value: TransactionType.EXPENSE,
-                    child: Text('支出'),
+                    child: Text(al.transactionTypeExpense),
                   ),
                   DropdownMenuItem(
                     value: TransactionType.INCOME,
-                    child: Text('收入'),
+                    child: Text(al.transactionTypeIncome),
                   ),
                 ],
                 onChanged: null,
@@ -243,7 +249,7 @@ class _CategoryList extends StatelessWidget {
                     : category.icon.isNotEmpty
                         ? Icon(parseCategoryIcon(category.icon))
                         : const Icon(Icons.image),
-                title: const Text('选择图标'),
+                title: Text(al.selectIcon),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () async {
                   final icon = await showIconPicker(
@@ -263,7 +269,7 @@ class _CategoryList extends StatelessWidget {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('取消'),
+              child: Text(al.cancel),
             ),
             TextButton(
               onPressed: () {
@@ -279,7 +285,7 @@ class _CategoryList extends StatelessWidget {
                   Navigator.pop(ctx);
                 }
               },
-              child: const Text('确定'),
+              child: Text(al.confirm),
             ),
           ],
         ),
@@ -288,27 +294,27 @@ class _CategoryList extends StatelessWidget {
   }
 
   void _confirmDelete(BuildContext context, Category cat) {
+    final al = AppLocalizations.of(context)!;
+
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('确认删除'),
-        content: Text('确定要删除分类 "${cat.name}" 吗？'),
+        title: Text(al.transactionDeleteConfirm),
+        content: Text('${al.delete} "${cat.name}"?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('取消'),
+            child: Text(al.cancel),
           ),
           TextButton(
             onPressed: () {
               Navigator.pop(ctx);
               context.read<CategoryCubit>().deleteCategory(cat.id.toInt());
             },
-            child: const Text('删除', style: TextStyle(color: Colors.red)),
+            child: Text(al.delete, style: TextStyle(color: Colors.red)),
           ),
         ],
       ),
     );
   }
 }
-
-

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
+import 'package:money_tracker/l10n/l10n.dart';
 import 'package:money_tracker/router/router.dart';
 import 'package:money_tracker/services/services.dart';
 import 'package:go_router/go_router.dart';
@@ -9,42 +10,59 @@ class SettingsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final al = AppLocalizations.of(context)!;
+    final colorScheme = Theme.of(context).colorScheme;
+
     return Scaffold(
-      appBar: AppBar(title: const Text('设置')),
+      appBar: AppBar(title: Text(al.settingsTitle)),
       body: ListView(
         children: [
           ListTile(
-            leading: const Icon(Icons.category),
-            title: const Text('分类管理'),
-            trailing: const Icon(Icons.chevron_right),
+            leading: Icon(Icons.palette, color: colorScheme.primary),
+            title: Text(al.settingsTheme),
+            trailing: Icon(Icons.chevron_right, color: colorScheme.onSurfaceVariant),
+            onTap: () => context.push(ThemeRoute().location),
+          ),
+          const Divider(),
+          ListTile(
+            leading: Icon(Icons.language, color: colorScheme.primary),
+            title: Text(al.settingsLanguage),
+            trailing: Icon(Icons.chevron_right, color: colorScheme.onSurfaceVariant),
+            onTap: () => context.push(LanguageRoute().location),
+          ),
+          const Divider(),
+          ListTile(
+            leading: Icon(Icons.category, color: colorScheme.primary),
+            title: Text(al.settingsCategory),
+            trailing: Icon(Icons.chevron_right, color: colorScheme.onSurfaceVariant),
             onTap: () => context.push(CategoriesRoute().location),
           ),
           const Divider(),
           ListTile(
-            leading: const Icon(Icons.label),
-            title: const Text('标签管理'),
-            trailing: const Icon(Icons.chevron_right),
+            leading: Icon(Icons.label, color: colorScheme.primary),
+            title: Text(al.settingsTag),
+            trailing: Icon(Icons.chevron_right, color: colorScheme.onSurfaceVariant),
             onTap: () => context.push(TagsRoute().location),
           ),
           const Divider(),
           ListTile(
-            leading: const Icon(Icons.repeat),
-            title: const Text('周期性记账'),
-            trailing: const Icon(Icons.chevron_right),
+            leading: Icon(Icons.repeat, color: colorScheme.primary),
+            title: Text(al.settingsRecurring),
+            trailing: Icon(Icons.chevron_right, color: colorScheme.onSurfaceVariant),
             onTap: () => context.push(RecurringTasksRoute().location),
           ),
           const Divider(),
           ListTile(
-            leading: const Icon(Icons.info),
-            title: const Text('关于'),
-            trailing: const Icon(Icons.chevron_right),
+            leading: Icon(Icons.info, color: colorScheme.primary),
+            title: Text(al.settingsAbout),
+            trailing: Icon(Icons.chevron_right, color: colorScheme.onSurfaceVariant),
             onTap: () => context.push(AboutRoute().location),
           ),
           const Divider(),
           ListTile(
-            leading: const Icon(Icons.logout, color: Colors.red),
-            title: const Text('退出登录', style: TextStyle(color: Colors.red)),
-            onTap: () => _confirmLogout(context),
+            leading: Icon(Icons.logout, color: colorScheme.error),
+            title: Text(al.settingsLogout, style: TextStyle(color: colorScheme.error)),
+            onTap: () => _confirmLogout(context, al),
           ),
         ],
       ),
@@ -63,27 +81,27 @@ class SettingsPage extends StatelessWidget {
               context.go(BorrowLendRoute().location);
           }
         },
-        items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.receipt_long), label: '流水'),
-          BottomNavigationBarItem(icon: Icon(Icons.pie_chart), label: '统计'),
-          BottomNavigationBarItem(icon: Icon(Icons.account_balance_wallet), label: '资产'),
-          BottomNavigationBarItem(icon: Icon(Icons.compare_arrows), label: '借贷'),
-          BottomNavigationBarItem(icon: Icon(Icons.settings), label: '设置'),
+        items: [
+          BottomNavigationBarItem(icon: Icon(Icons.receipt_long), label: al.bottomNavTransactions),
+          BottomNavigationBarItem(icon: Icon(Icons.pie_chart), label: al.bottomNavStats),
+          BottomNavigationBarItem(icon: Icon(Icons.account_balance_wallet), label: al.bottomNavAssets),
+          BottomNavigationBarItem(icon: Icon(Icons.compare_arrows), label: al.bottomNavBorrowLend),
+          BottomNavigationBarItem(icon: Icon(Icons.settings), label: al.bottomNavSettings),
         ],
       ),
     );
   }
 
-  void _confirmLogout(BuildContext context) {
+  void _confirmLogout(BuildContext context, AppLocalizations al) {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('确认退出'),
-        content: const Text('确定要退出登录吗？'),
+        title: Text(al.settingsLogoutConfirm),
+        content: Text(al.settingsLogoutMessage),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('取消'),
+            child: Text(al.cancel),
           ),
           TextButton(
             onPressed: () async {
@@ -94,7 +112,7 @@ class SettingsPage extends StatelessWidget {
                 context.go(LoginRoute().location);
               }
             },
-            child: const Text('退出', style: TextStyle(color: Colors.red)),
+            child: Text(al.settingsLogoutSuccess, style: TextStyle(color: Colors.red)),
           ),
         ],
       ),

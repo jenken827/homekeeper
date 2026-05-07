@@ -18,6 +18,7 @@ class App extends StatelessWidget {
       stream: ls.settingsBox.watch(),
       builder: (context, snapshot) {
         final tl = ls.themeLanguage;
+        final appTheme = AppTheme(themeName: tl.themeName);
         getLogger().info(
           'current theme: ${tl.themeName},current locale: ${tl.locale}',
         );
@@ -26,17 +27,8 @@ class App extends StatelessWidget {
           value: serverRepository,
           child: MaterialApp.router(
             debugShowCheckedModeBanner: false,
-            theme: ThemeData(
-              colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
-              useMaterial3: true,
-            ),
-            darkTheme: ThemeData(
-              colorScheme: ColorScheme.fromSeed(
-                seedColor: Colors.blue,
-                brightness: Brightness.dark,
-              ),
-              useMaterial3: true,
-            ),
+            theme: appTheme.light(),
+            darkTheme: appTheme.dark(),
             themeMode: tl.themeMode,
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,

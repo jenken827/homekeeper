@@ -5,6 +5,7 @@ import 'package:flutter_iconpicker/flutter_iconpicker.dart';
 import 'package:flutter_iconpicker/Models/configuration.dart';
 import 'package:money_tracker/api/server_repository.dart';
 import 'package:money_tracker/blocs/transaction_form_cubit.dart';
+import 'package:money_tracker/l10n/l10n.dart';
 import 'package:money_tracker/proto/native/enum.pbenum.dart';
 import 'package:money_tracker/utils/utils.dart';
 import 'package:go_router/go_router.dart';
@@ -34,11 +35,12 @@ class _TransactionFormView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final al = AppLocalizations.of(context)!;
+
     return BlocConsumer<TransactionFormCubit, TransactionFormState>(
       listenWhen: (prev, curr) => curr.isSaved || curr.error != null,
       listener: (context, state) {
         if (state.isSaved) {
-          // 返回时携带交易类型，让流水页可以同步切换
           context.pop(state.type);
         } else if (state.error != null) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -49,7 +51,7 @@ class _TransactionFormView extends StatelessWidget {
       builder: (context, state) {
         return Scaffold(
           appBar: AppBar(
-            title: Text(state.transactionId == null ? '记一笔' : '编辑交易'),
+            title: Text(state.transactionId == null ? al.transactionAdd : al.transactionEdit),
           ),
           body: state.isLoading
               ? const Center(child: CircularProgressIndicator())
@@ -92,7 +94,7 @@ class _TransactionFormView extends StatelessWidget {
                                   strokeWidth: 2,
                                 ),
                               )
-                            : const Text('保存', style: TextStyle(fontSize: 16)),
+                            : Text(al.save, style: TextStyle(fontSize: 16)),
                       ),
                     ],
                   ),
@@ -106,13 +108,15 @@ class _TransactionFormView extends StatelessWidget {
 class _TypeSelector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    final al = AppLocalizations.of(context)!;
+
     return BlocBuilder<TransactionFormCubit, TransactionFormState>(
       builder: (context, state) {
         return SegmentedButton<TransactionType>(
-          segments: const [
-            ButtonSegment(value: TransactionType.EXPENSE, label: Text('支出')),
-            ButtonSegment(value: TransactionType.INCOME, label: Text('收入')),
-            ButtonSegment(value: TransactionType.TRANSFER, label: Text('转账')),
+          segments: [
+            ButtonSegment(value: TransactionType.EXPENSE, label: Text(al.transactionTypeExpense)),
+            ButtonSegment(value: TransactionType.INCOME, label: Text(al.transactionTypeIncome)),
+            ButtonSegment(value: TransactionType.TRANSFER, label: Text(al.transactionTypeTransfer)),
           ],
           selected: {state.type},
           onSelectionChanged: (set) {
@@ -129,6 +133,8 @@ class _TypeSelector extends StatelessWidget {
 class _AmountInput extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    final al = AppLocalizations.of(context)!;
+
     return BlocBuilder<TransactionFormCubit, TransactionFormState>(
       builder: (context, state) {
         return TextFormField(
@@ -139,10 +145,10 @@ class _AmountInput extends StatelessWidget {
           inputFormatters: [
             FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
           ],
-          decoration: const InputDecoration(
-            labelText: '金额',
+          decoration: InputDecoration(
+            labelText: al.transactionAmount,
             prefixText: '¥ ',
-            border: OutlineInputBorder(),
+            border: const OutlineInputBorder(),
           ),
           style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
           onChanged: (v) {
@@ -158,12 +164,14 @@ class _AmountInput extends StatelessWidget {
 class _AccountSelector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    final al = AppLocalizations.of(context)!;
+
     return BlocBuilder<TransactionFormCubit, TransactionFormState>(
       builder: (context, state) {
         final isTransfer = state.type == TransactionType.TRANSFER;
         return InputDecorator(
           decoration: InputDecoration(
-            labelText: isTransfer ? '转出账户' : '资产账户',
+            labelText: isTransfer ? al.transactionFromAccount : al.transactionAccount,
             border: const OutlineInputBorder(),
           ),
           child: Wrap(
@@ -184,7 +192,7 @@ class _AccountSelector extends StatelessWidget {
               }),
               ActionChip(
                 avatar: const Icon(Icons.add, size: 18),
-                label: const Text('新增'),
+                label: Text(al.quickAdd),
                 onPressed: () => _showQuickAddAccount(context),
               ),
             ],
@@ -195,6 +203,7 @@ class _AccountSelector extends StatelessWidget {
   }
 
   void _showQuickAddAccount(BuildContext context) async {
+    final al = AppLocalizations.of(context)!;
     final cubit = context.read<TransactionFormCubit>();
     final nameCtrl = TextEditingController();
     final balanceCtrl = TextEditingController();
@@ -205,21 +214,21 @@ class _AccountSelector extends StatelessWidget {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) {
           return AlertDialog(
-            title: const Text('快速添加资产账户'),
+            title: Text(al.quickAddAccount),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   TextField(
                     controller: nameCtrl,
-                    decoration: const InputDecoration(labelText: '账户名称'),
+                    decoration: InputDecoration(labelText: al.accountName),
                   ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: balanceCtrl,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    decoration: const InputDecoration(
-                      labelText: '初始余额',
+                    decoration: InputDecoration(
+                      labelText: al.accountBalance,
                       prefixText: '¥ ',
                     ),
                   ),
@@ -228,7 +237,7 @@ class _AccountSelector extends StatelessWidget {
                     leading: selectedIcon?.data != null
                         ? Icon(selectedIcon!.data)
                         : const Icon(Icons.image),
-                    title: const Text('选择图标'),
+                    title: Text(al.selectIcon),
                     trailing: const Icon(Icons.chevron_right),
                     contentPadding: EdgeInsets.zero,
                     onTap: () async {
@@ -250,7 +259,7 @@ class _AccountSelector extends StatelessWidget {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx),
-                child: const Text('取消'),
+                child: Text(al.cancel),
               ),
               TextButton(
                 onPressed: () {
@@ -267,7 +276,7 @@ class _AccountSelector extends StatelessWidget {
                     Navigator.pop(ctx);
                   }
                 },
-                child: const Text('确定'),
+                child: Text(al.confirm),
               ),
             ],
           );
@@ -280,16 +289,17 @@ class _AccountSelector extends StatelessWidget {
 class _TransferAccountSelector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    final al = AppLocalizations.of(context)!;
+
     return BlocBuilder<TransactionFormCubit, TransactionFormState>(
       builder: (context, state) {
-        // 过滤掉已选择的转出账户
         final availableAccounts = state.accounts
             .where((acc) => acc.id.toInt() != state.selectedAccountId)
             .toList();
         return InputDecorator(
-          decoration: const InputDecoration(
-            labelText: '转入账户',
-            border: OutlineInputBorder(),
+          decoration: InputDecoration(
+            labelText: al.transactionToAccount,
+            border: const OutlineInputBorder(),
           ),
           child: Wrap(
             spacing: 8,
@@ -316,15 +326,17 @@ class _TransferAccountSelector extends StatelessWidget {
 class _CategorySelector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    final al = AppLocalizations.of(context)!;
+
     return BlocBuilder<TransactionFormCubit, TransactionFormState>(
       builder: (context, state) {
         final categories = state.categories
             .where((c) => c.type == state.type)
             .toList();
         return InputDecorator(
-          decoration: const InputDecoration(
-            labelText: '分类',
-            border: OutlineInputBorder(),
+          decoration: InputDecoration(
+            labelText: al.transactionCategory,
+            border: const OutlineInputBorder(),
           ),
           child: Wrap(
             spacing: 8,
@@ -345,7 +357,7 @@ class _CategorySelector extends StatelessWidget {
               }),
               ActionChip(
                 avatar: const Icon(Icons.add, size: 18),
-                label: const Text('新增'),
+                label: Text(al.quickAdd),
                 onPressed: () => _showQuickAddCategory(context, state.type),
               ),
             ],
@@ -356,6 +368,7 @@ class _CategorySelector extends StatelessWidget {
   }
 
   void _showQuickAddCategory(BuildContext context, TransactionType type) async {
+    final al = AppLocalizations.of(context)!;
     final cubit = context.read<TransactionFormCubit>();
     final nameCtrl = TextEditingController();
     IconPickerIcon? selectedIcon;
@@ -365,21 +378,21 @@ class _CategorySelector extends StatelessWidget {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) {
           return AlertDialog(
-            title: const Text('快速添加分类'),
+            title: Text(al.quickAddCategory),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   TextField(
                     controller: nameCtrl,
-                    decoration: const InputDecoration(labelText: '分类名称'),
+                    decoration: InputDecoration(labelText: al.categoryName),
                   ),
                   const SizedBox(height: 12),
                   ListTile(
                     leading: selectedIcon?.data != null
                         ? Icon(selectedIcon!.data)
                         : const Icon(Icons.image),
-                    title: const Text('选择图标'),
+                    title: Text(al.selectIcon),
                     trailing: const Icon(Icons.chevron_right),
                     contentPadding: EdgeInsets.zero,
                     onTap: () async {
@@ -401,7 +414,7 @@ class _CategorySelector extends StatelessWidget {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx),
-                child: const Text('取消'),
+                child: Text(al.cancel),
               ),
               TextButton(
                 onPressed: () {
@@ -417,7 +430,7 @@ class _CategorySelector extends StatelessWidget {
                     Navigator.pop(ctx);
                   }
                 },
-                child: const Text('确定'),
+                child: Text(al.confirm),
               ),
             ],
           );
@@ -447,16 +460,16 @@ class _TagInputState extends State<_TagInput> {
     if (value.trim().isNotEmpty) {
       context.read<TransactionFormCubit>().createAndAddTags(value.trim());
       _controller.clear();
-      // 保持焦点
       _focusNode.requestFocus();
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final al = AppLocalizations.of(context)!;
+
     return BlocBuilder<TransactionFormCubit, TransactionFormState>(
       builder: (context, state) {
-        // 常用标签：使用次数最多的前 10 个未选中标签
         final frequentTags =
             state.allTags
                 .where((t) => !state.selectedTags.any((st) => st.id == t.id))
@@ -467,12 +480,11 @@ class _TagInputState extends State<_TagInput> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              '标签',
+            Text(
+              al.transactionTag,
               style: TextStyle(fontSize: 12, color: Colors.grey),
             ),
             const SizedBox(height: 4),
-            // 已选标签
             Wrap(
               spacing: 8,
               children: state.selectedTags
@@ -486,21 +498,19 @@ class _TagInputState extends State<_TagInput> {
                   .toList(),
             ),
             const SizedBox(height: 8),
-            // 标签输入框
             TextField(
               controller: _controller,
               focusNode: _focusNode,
-              decoration: const InputDecoration(
-                hintText: '输入标签，空格或逗号分隔，回车添加',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                hintText: al.transactionTag,
+                border: const OutlineInputBorder(),
               ),
               onSubmitted: _submit,
             ),
-            // 常用标签
             if (topTags.isNotEmpty) ...[
               const SizedBox(height: 8),
-              const Text(
-                '常用标签',
+              Text(
+                al.transactionTag,
                 style: TextStyle(fontSize: 12, color: Colors.grey),
               ),
               const SizedBox(height: 4),
@@ -527,6 +537,8 @@ class _TagInputState extends State<_TagInput> {
 class _DatePicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    final al = AppLocalizations.of(context)!;
+
     return BlocBuilder<TransactionFormCubit, TransactionFormState>(
       builder: (context, state) {
         return ListTile(
@@ -557,13 +569,15 @@ class _DatePicker extends StatelessWidget {
 class _NoteInput extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    final al = AppLocalizations.of(context)!;
+
     return BlocBuilder<TransactionFormCubit, TransactionFormState>(
       builder: (context, state) {
         return TextFormField(
           initialValue: state.note,
-          decoration: const InputDecoration(
-            labelText: '备注',
-            border: OutlineInputBorder(),
+          decoration: InputDecoration(
+            labelText: al.transactionNote,
+            border: const OutlineInputBorder(),
           ),
           onChanged: (v) => context.read<TransactionFormCubit>().setNote(v),
         );

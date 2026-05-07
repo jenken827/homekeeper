@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:money_tracker/l10n/l10n.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 class AboutPage extends StatefulWidget {
@@ -28,61 +29,59 @@ class _AboutPageState extends State<AboutPage> {
 
   @override
   Widget build(BuildContext context) {
+    final al = AppLocalizations.of(context)!;
+
     return Scaffold(
-      appBar: AppBar(title: const Text('关于'), centerTitle: true),
+      appBar: AppBar(title: Text(al.aboutTitle), centerTitle: true),
       body: ListView(
         children: [
           _buildAppHeader(),
           const SizedBox(height: 24),
 
-          // 版本信息
-          _buildSectionHeader('版本信息'),
+          _buildSectionHeader(al.aboutVersionInfo),
           _buildInfoTile(
             icon: Icons.info_outline,
-            title: '版本号',
-            subtitle: _packageInfo?.version ?? '加载中...',
+            title: al.aboutVersion,
+            subtitle: _packageInfo?.version ?? al.loading,
           ),
           const Divider(height: 1),
           _buildInfoTile(
             icon: Icons.build_outlined,
-            title: '构建号',
+            title: al.aboutBuildNumber,
             subtitle: '${_packageInfo?.buildNumber}-{{commit-hash}}',
           ),
           const SizedBox(height: 24),
 
-          // 应用信息
-          _buildSectionHeader('应用信息'),
+          _buildSectionHeader(al.aboutAppInfo),
           _buildInfoTile(
             icon: Icons.description_outlined,
-            title: '应用名称',
+            title: al.aboutAppName,
             subtitle: _packageInfo?.appName ?? 'Money Tracker',
           ),
           const Divider(height: 1),
           _buildInfoTile(
             icon: Icons.inventory_2_outlined,
-            title: '包名',
-            subtitle: _packageInfo?.packageName ?? '加载中...',
+            title: al.aboutPackageName,
+            subtitle: _packageInfo?.packageName ?? al.loading,
           ),
           const SizedBox(height: 24),
 
-          // 技术信息
-          _buildSectionHeader('技术栈'),
+          _buildSectionHeader(al.aboutTechStack),
           _buildInfoTile(
             icon: Icons.phone_android,
-            title: '前端框架',
+            title: al.aboutFrontend,
             subtitle: 'Flutter',
           ),
           const Divider(height: 1),
           _buildInfoTile(
             icon: Icons.storage,
-            title: '后端框架',
+            title: al.aboutBackend,
             subtitle: 'Go + ConnectRPC',
           ),
           const Divider(height: 1),
-          _buildInfoTile(icon: Icons.dataset, title: '数据库', subtitle: 'SQLite'),
+          _buildInfoTile(icon: Icons.dataset, title: al.aboutDatabase, subtitle: 'SQLite'),
           const SizedBox(height: 24),
 
-          // 版权信息
           _buildCopyright(),
         ],
       ),
@@ -90,6 +89,8 @@ class _AboutPageState extends State<AboutPage> {
   }
 
   Widget _buildAppHeader() {
+    final al = AppLocalizations.of(context)!;
+
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 32),
       child: Column(
@@ -116,7 +117,7 @@ class _AboutPageState extends State<AboutPage> {
           ),
           const SizedBox(height: 4),
           Text(
-            '个人记账助手',
+            al.appName,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
@@ -163,13 +164,6 @@ class _AboutPageState extends State<AboutPage> {
         children: [
           Text(
             '© 2026 Money Tracker',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            '轻松记账，掌控财务',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),

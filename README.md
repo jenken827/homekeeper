@@ -24,13 +24,17 @@
 |------|------|
 | 认证 | Casdoor 登录 / 登出 |
 | 资产账户 | 资金载体管理，支持自定义图标和当前余额，可编辑/删除 |
-| 分类 | 收支分类管理（系统预设 + 用户自定义），支持图标选择 |
+| 分类 | 支出/收入分类管理（系统预设 + 用户自定义），支持图标选择 |
 | 标签 | 自由标签，用于细化分类 |
-| 记账 | 新增 / 编辑 / 删除交易记录，支持快捷创建分类和账户 |
-| 流水 | 交易列表，支持按类型筛选，展示分类图标 |
-| 统计 | 月度/年度收支汇总、分类占比、账户支出分布 |
+| 记账 | 新增 / 编辑 / 删除交易记录，支持支出/收入/转账三种类型 |
+| 流水 | 交易列表，支持按类型（支出/收入/转账）筛选 |
+| 统计 | 月度/年度收支汇总、分类占比、账户分布、标签分布，支持按类型切换 |
+| 内部转账 | 账户间转账，自动更新余额 |
+| 借贷 | 借入/借出管理，支持标记归还 |
 | 周期性记账 | 固定收支自动记账 |
-| 设置 | 分类/标签/周期性记账管理入口、退出登录 |
+| 主题 | 浅色/深色/跟随系统，支持多种主题颜色 |
+| 语言 | 中文/英文切换 |
+| 设置 | 分类/标签/周期性记账管理、主题/语言设置、关于、退出登录 |
 
 ## 项目结构
 
@@ -47,20 +51,47 @@ money-tracker/
 ├── config.example.yaml     # 配置文件示例
 ├── globals/                # 全局变量
 ├── internal/               # 内部包（config、db、models 等）
+│   ├── db/                 # 数据访问层
+│   │   ├── asset_account.go
+│   │   ├── category.go
+│   │   ├── db.go
+│   │   ├── recurring_task.go
+│   │   ├── stats_cache.go  # 统计缓存
+│   │   ├── tag.go
+│   │   └── transaction.go
+│   ├── models/
+│   └── services/           # 业务逻辑层
+│       ├── asset_account.go
+│       ├── category.go
+│       ├── recurring_task.go
+│       ├── tag.go
+│       └── transaction.go
 ├── proto/wsp/native/       # Protobuf 接口定义
+│   ├── enum.proto          # 枚举定义
+│   ├── transaction_api.proto
+│   └── ...
 ├── server/                 # HTTP 服务器与路由注册
 ├── utils/                  # 工具函数
 ├── frontend/               # Flutter 前端项目
 │   ├── lib/
 │   │   ├── api/            # 网络请求仓库
 │   │   ├── blocs/          # 状态管理（Cubit）
-│   │   ├── hive/           # Hive 适配器
-│   │   ├── l10n/           # 国际化
+│   │   ├── l10n/           # 国际化（中文/英文）
 │   │   ├── models/         # 数据模型
 │   │   ├── pages/          # 页面
+│   │   │   ├── assets/     # 资产页
+│   │   │   ├── borrow_lend/ # 借贷页
+│   │   │   ├── categories/ # 分类管理页
+│   │   │   ├── login/      # 登录页
+│   │   │   ├── recurring_tasks/ # 周期性记账页
+│   │   │   ├── settings/   # 设置页（含主题、语言、关于）
+│   │   │   ├── stats/      # 统计页
+│   │   │   ├── tags/       # 标签管理页
+│   │   │   ├── transaction_form/ # 交易表单页
+│   │   │   └── transactions/ # 交易流水页
 │   │   ├── proto/          # 生成的 Protobuf Dart 代码
 │   │   ├── router/         # 路由定义
-│   │   ├── services/       # 服务层（存储、认证等）
+│   │   ├── services/       # 服务层（存储、认证、主题等）
 │   │   └── utils/          # 工具函数
 │   └── pubspec.yaml
 └── main.go                 # 后端入口
