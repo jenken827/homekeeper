@@ -86,7 +86,11 @@ class _TransactionsViewState extends State<_TransactionsView> {
       floatingActionButton: FloatingActionButton(
         onPressed: () async {
           final currentType = context.read<TransactionListCubit>().state.filterType;
-          final typeStr = currentType == TransactionType.INCOME ? 'INCOME' : 'EXPENSE';
+          final typeStr = currentType == TransactionType.INCOME
+              ? 'INCOME'
+              : currentType == TransactionType.TRANSFER
+                  ? 'TRANSFER'
+                  : 'EXPENSE';
           final result = await context.push<TransactionType>(
             TransactionAddRoute(initialType: typeStr).location,
           );
@@ -140,16 +144,19 @@ class _FilterBar extends StatelessWidget {
             isSelected: [
               state.filterType == TransactionType.EXPENSE,
               state.filterType == TransactionType.INCOME,
+              state.filterType == TransactionType.TRANSFER,
             ],
             onPressed: (index) {
               final type = index == 0
                   ? TransactionType.EXPENSE
-                  : TransactionType.INCOME;
+                  : index == 1
+                      ? TransactionType.INCOME
+                      : TransactionType.TRANSFER;
               context.read<TransactionListCubit>().setTypeFilter(type);
             },
             borderRadius: BorderRadius.circular(8),
-            constraints: const BoxConstraints(minHeight: 36, minWidth: 64),
-            children: const [Text('支出'), Text('收入')],
+            constraints: const BoxConstraints(minHeight: 36, minWidth: 56),
+            children: const [Text('支出'), Text('收入'), Text('转账')],
           ),
         );
       },
@@ -291,16 +298,22 @@ class _TransactionTile extends StatelessWidget {
         );
       },
       child: ListTile(
-        leading: _TxLeading(transaction: transaction, isExpense: isExpense),
+        leading: _TxLeading(transaction: transaction),
         title: Text(
-          transaction.categoryName.isNotEmpty
-              ? transaction.categoryName
-              : '未分类',
+          transaction.type == TransactionType.TRANSFER
+              ? '转账'
+              : transaction.categoryName.isNotEmpty
+                  ? transaction.categoryName
+                  : '未分类',
         ),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('${transaction.assetAccountName} ${transaction.note}'),
+            Text(
+              transaction.type == TransactionType.TRANSFER
+                  ? '${transaction.assetAccountName} → ${transaction.transferAccountName}'
+                  : '${transaction.assetAccountName} ${transaction.note}',
+            ),
             if (transaction.tags.isNotEmpty)
               Wrap(
                 spacing: 4,
@@ -324,10 +337,16 @@ class _TransactionTile extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             Text(
-              '${isExpense ? '-' : '+'}¥${amount.toStringAsFixed(2)}',
+              transaction.type == TransactionType.TRANSFER
+                  ? '¥${amount.toStringAsFixed(2)}'
+                  : '${isExpense ? '-' : '+'}¥${amount.toStringAsFixed(2)}',
               style: TextStyle(
                 fontWeight: FontWeight.bold,
-                color: isExpense ? Colors.red : Colors.green,
+                color: transaction.type == TransactionType.TRANSFER
+                    ? Colors.blue
+                    : isExpense
+                        ? Colors.red
+                        : Colors.green,
               ),
             ),
             Text(
@@ -352,25 +371,36 @@ class _TransactionTile extends StatelessWidget {
 
 class _TxLeading extends StatelessWidget {
   final TransactionItem transaction;
-  final bool isExpense;
 
-  const _TxLeading({required this.transaction, required this.isExpense});
+  const _TxLeading({required this.transaction});
 
   @override
   Widget build(BuildContext context) {
+    final isTransfer = transaction.type == TransactionType.TRANSFER;
+    final isExpense = transaction.type.value == 1;
     final category = context
         .read<TransactionListCubit>()
         .state
         .categoryMap[transaction.categoryId.toInt()];
-    final iconData = category != null && category.icon.isNotEmpty
-        ? parseCategoryIcon(category.icon)
-        : (isExpense ? Icons.arrow_downward : Icons.arrow_upward);
+    final iconData = isTransfer
+        ? Icons.swap_horiz
+        : category != null && category.icon.isNotEmpty
+            ? parseCategoryIcon(category.icon)
+            : (isExpense ? Icons.arrow_downward : Icons.arrow_upward);
 
     return CircleAvatar(
-      backgroundColor: isExpense ? Colors.red[50] : Colors.green[50],
+      backgroundColor: isTransfer
+          ? Colors.blue[50]
+          : isExpense
+              ? Colors.red[50]
+              : Colors.green[50],
       child: Icon(
         iconData,
-        color: isExpense ? Colors.red : Colors.green,
+        color: isTransfer
+            ? Colors.blue
+            : isExpense
+                ? Colors.red
+                : Colors.green,
       ),
     );
   }

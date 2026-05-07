@@ -64,8 +64,13 @@ class _TransactionFormView extends StatelessWidget {
                       const SizedBox(height: 16),
                       _AccountSelector(),
                       const SizedBox(height: 16),
-                      _CategorySelector(),
-                      const SizedBox(height: 16),
+                      if (state.type == TransactionType.TRANSFER) ...[
+                        _TransferAccountSelector(),
+                        const SizedBox(height: 16),
+                      ] else ...[
+                        _CategorySelector(),
+                        const SizedBox(height: 16),
+                      ],
                       _TagInput(),
                       const SizedBox(height: 16),
                       _DatePicker(),
@@ -107,6 +112,7 @@ class _TypeSelector extends StatelessWidget {
           segments: const [
             ButtonSegment(value: TransactionType.EXPENSE, label: Text('支出')),
             ButtonSegment(value: TransactionType.INCOME, label: Text('收入')),
+            ButtonSegment(value: TransactionType.TRANSFER, label: Text('转账')),
           ],
           selected: {state.type},
           onSelectionChanged: (set) {
@@ -154,10 +160,11 @@ class _AccountSelector extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocBuilder<TransactionFormCubit, TransactionFormState>(
       builder: (context, state) {
+        final isTransfer = state.type == TransactionType.TRANSFER;
         return InputDecorator(
-          decoration: const InputDecoration(
-            labelText: '资产账户',
-            border: OutlineInputBorder(),
+          decoration: InputDecoration(
+            labelText: isTransfer ? '转出账户' : '资产账户',
+            border: const OutlineInputBorder(),
           ),
           child: Wrap(
             spacing: 8,
@@ -266,6 +273,42 @@ class _AccountSelector extends StatelessWidget {
           );
         },
       ),
+    );
+  }
+}
+
+class _TransferAccountSelector extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<TransactionFormCubit, TransactionFormState>(
+      builder: (context, state) {
+        // 过滤掉已选择的转出账户
+        final availableAccounts = state.accounts
+            .where((acc) => acc.id.toInt() != state.selectedAccountId)
+            .toList();
+        return InputDecorator(
+          decoration: const InputDecoration(
+            labelText: '转入账户',
+            border: OutlineInputBorder(),
+          ),
+          child: Wrap(
+            spacing: 8,
+            children: availableAccounts.map((acc) {
+              final isSelected = state.selectedTransferAccountId == acc.id.toInt();
+              return ChoiceChip(
+                avatar: acc.icon.isNotEmpty
+                    ? Icon(parseCategoryIcon(acc.icon), size: 18)
+                    : null,
+                label: Text(acc.name),
+                selected: isSelected,
+                onSelected: (_) => context
+                    .read<TransactionFormCubit>()
+                    .selectTransferAccount(acc.id.toInt()),
+              );
+            }).toList(),
+          ),
+        );
+      },
     );
   }
 }

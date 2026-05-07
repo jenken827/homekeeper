@@ -21,8 +21,16 @@ func TransactionCreateTx(tx *gorm.DB, t *native.TransactionORM, tagIds []uint32)
 	}
 	// 同步更新资产账户余额
 	if t.AssetAccountId != nil && t.Type != nil && t.Amount != nil {
-		if err := AssetAccountApplyTransaction(tx, *t.AssetAccountId, *t.Type, *t.Amount, false); err != nil {
-			return err
+		if *t.Type == int32(native.TransactionType_TRANSFER) && t.TransferAccountId != nil && *t.TransferAccountId > 0 {
+			// 转账逻辑：转出账户减少，转入账户增加
+			if err := AssetAccountApplyTransfer(tx, *t.AssetAccountId, *t.TransferAccountId, *t.Amount, false); err != nil {
+				return err
+			}
+		} else {
+			// 收支逻辑
+			if err := AssetAccountApplyTransaction(tx, *t.AssetAccountId, *t.Type, *t.Amount, false); err != nil {
+				return err
+			}
 		}
 	}
 	if len(tagIds) > 0 {
@@ -105,8 +113,16 @@ func TransactionUpdateTx(tx *gorm.DB, t *native.TransactionORM, newTagIds []uint
 
 	// 反向撤销旧交易对账户的影响
 	if oldTx.AssetAccountId != nil && *oldTx.AssetAccountId > 0 && oldTx.Type != nil && oldTx.Amount != nil {
-		if err := AssetAccountApplyTransaction(tx, *oldTx.AssetAccountId, *oldTx.Type, *oldTx.Amount, true); err != nil {
-			return err
+		if *oldTx.Type == int32(native.TransactionType_TRANSFER) && oldTx.TransferAccountId != nil && *oldTx.TransferAccountId > 0 {
+			// 撤销转账
+			if err := AssetAccountApplyTransfer(tx, *oldTx.AssetAccountId, *oldTx.TransferAccountId, *oldTx.Amount, true); err != nil {
+				return err
+			}
+		} else {
+			// 撤销收支
+			if err := AssetAccountApplyTransaction(tx, *oldTx.AssetAccountId, *oldTx.Type, *oldTx.Amount, true); err != nil {
+				return err
+			}
 		}
 	}
 
@@ -125,6 +141,7 @@ func TransactionUpdateTx(tx *gorm.DB, t *native.TransactionORM, newTagIds []uint
 	newAccountId := t.AssetAccountId
 	newType := t.Type
 	newAmount := t.Amount
+	newTransferAccountId := t.TransferAccountId
 	if newAccountId == nil {
 		newAccountId = oldTx.AssetAccountId
 	}
@@ -134,9 +151,20 @@ func TransactionUpdateTx(tx *gorm.DB, t *native.TransactionORM, newTagIds []uint
 	if newAmount == nil {
 		newAmount = oldTx.Amount
 	}
+	if newTransferAccountId == nil {
+		newTransferAccountId = oldTx.TransferAccountId
+	}
 	if newAccountId != nil && *newAccountId > 0 && newType != nil && newAmount != nil {
-		if err := AssetAccountApplyTransaction(tx, *newAccountId, *newType, *newAmount, false); err != nil {
-			return err
+		if *newType == int32(native.TransactionType_TRANSFER) && newTransferAccountId != nil && *newTransferAccountId > 0 {
+			// 应用转账
+			if err := AssetAccountApplyTransfer(tx, *newAccountId, *newTransferAccountId, *newAmount, false); err != nil {
+				return err
+			}
+		} else {
+			// 应用收支
+			if err := AssetAccountApplyTransaction(tx, *newAccountId, *newType, *newAmount, false); err != nil {
+				return err
+			}
 		}
 	}
 
@@ -199,8 +227,16 @@ func TransactionDeleteTx(tx *gorm.DB, id uint32, userId string) error {
 
 	// 反向撤销对资产账户的影响
 	if txOrm.AssetAccountId != nil && *txOrm.AssetAccountId > 0 && txOrm.Type != nil && txOrm.Amount != nil {
-		if err := AssetAccountApplyTransaction(tx, *txOrm.AssetAccountId, *txOrm.Type, *txOrm.Amount, true); err != nil {
-			return err
+		if *txOrm.Type == int32(native.TransactionType_TRANSFER) && txOrm.TransferAccountId != nil && *txOrm.TransferAccountId > 0 {
+			// 撤销转账
+			if err := AssetAccountApplyTransfer(tx, *txOrm.AssetAccountId, *txOrm.TransferAccountId, *txOrm.Amount, true); err != nil {
+				return err
+			}
+		} else {
+			// 撤销收支
+			if err := AssetAccountApplyTransaction(tx, *txOrm.AssetAccountId, *txOrm.Type, *txOrm.Amount, true); err != nil {
+				return err
+			}
 		}
 	}
 

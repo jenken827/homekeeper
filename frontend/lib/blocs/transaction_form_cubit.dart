@@ -14,6 +14,7 @@ class TransactionFormState {
   final TransactionType type;
   final int amount;
   final int? selectedAccountId;
+  final int? selectedTransferAccountId;  // 新增：转账对方账户
   final int? selectedCategoryId;
   final List<Tag> selectedTags;
   final DateTime recordDate;
@@ -31,6 +32,7 @@ class TransactionFormState {
     this.type = TransactionType.EXPENSE,
     this.amount = 0,
     this.selectedAccountId,
+    this.selectedTransferAccountId,
     this.selectedCategoryId,
     this.selectedTags = const [],
     DateTime? recordDate,
@@ -48,6 +50,7 @@ class TransactionFormState {
     TransactionType? type,
     int? amount,
     int? selectedAccountId,
+    int? selectedTransferAccountId,
     int? selectedCategoryId,
     List<Tag>? selectedTags,
     DateTime? recordDate,
@@ -65,6 +68,7 @@ class TransactionFormState {
       type: type ?? this.type,
       amount: amount ?? this.amount,
       selectedAccountId: selectedAccountId ?? this.selectedAccountId,
+      selectedTransferAccountId: selectedTransferAccountId ?? this.selectedTransferAccountId,
       selectedCategoryId: selectedCategoryId ?? this.selectedCategoryId,
       selectedTags: selectedTags ?? this.selectedTags,
       recordDate: recordDate ?? this.recordDate,
@@ -96,6 +100,7 @@ class TransactionFormCubit extends Cubit<TransactionFormState> {
       final allTags = tagsRes.data?.list ?? [];
 
       int? selectedAccountId = state.selectedAccountId;
+      int? selectedTransferAccountId = state.selectedTransferAccountId;
       int? selectedCategoryId = state.selectedCategoryId;
       int amount = state.amount;
       TransactionType type = state.type;
@@ -108,7 +113,8 @@ class TransactionFormCubit extends Cubit<TransactionFormState> {
         final tx = txRes.data;
         if (tx != null) {
           selectedAccountId = tx.assetAccountId.toInt();
-          selectedCategoryId = tx.categoryId.toInt();
+          selectedTransferAccountId = tx.hasTransferAccountId() ? tx.transferAccountId.toInt() : null;
+          selectedCategoryId = tx.hasCategoryId() ? tx.categoryId.toInt() : null;
           amount = tx.amount.toInt();
           type = tx.type;
           recordDate = DateTime.parse(tx.recordDate);
@@ -127,6 +133,7 @@ class TransactionFormCubit extends Cubit<TransactionFormState> {
           selectedAccountId:
               selectedAccountId ??
               (accounts.isNotEmpty ? accounts.first.id.toInt() : null),
+          selectedTransferAccountId: selectedTransferAccountId,
           selectedCategoryId:
               selectedCategoryId ??
               (categories.where((c) => c.type == type).isNotEmpty
@@ -154,6 +161,10 @@ class TransactionFormCubit extends Cubit<TransactionFormState> {
 
   void selectAccount(int id) {
     emit(state.copyWith(selectedAccountId: id));
+  }
+
+  void selectTransferAccount(int id) {
+    emit(state.copyWith(selectedTransferAccountId: id));
   }
 
   void selectCategory(int id) {
@@ -277,9 +288,22 @@ class TransactionFormCubit extends Cubit<TransactionFormState> {
       emit(state.copyWith(error: '请选择资产账户'));
       return;
     }
-    if (state.selectedCategoryId == null) {
-      emit(state.copyWith(error: '请选择分类'));
-      return;
+    // 转账需要选择转入账户
+    if (state.type == TransactionType.TRANSFER) {
+      if (state.selectedTransferAccountId == null) {
+        emit(state.copyWith(error: '请选择转入账户'));
+        return;
+      }
+      if (state.selectedAccountId == state.selectedTransferAccountId) {
+        emit(state.copyWith(error: '转出和转入账户不能相同'));
+        return;
+      }
+    } else {
+      // 收支需要选择分类
+      if (state.selectedCategoryId == null) {
+        emit(state.copyWith(error: '请选择分类'));
+        return;
+      }
     }
 
     emit(state.copyWith(isSaving: true, error: null));
@@ -293,8 +317,9 @@ class TransactionFormCubit extends Cubit<TransactionFormState> {
           id: transactionId!,
           amount: state.amount,
           type: state.type,
-          categoryId: state.selectedCategoryId!,
+          categoryId: state.type == TransactionType.TRANSFER ? null : state.selectedCategoryId,
           assetAccountId: state.selectedAccountId!,
+          transferAccountId: state.type == TransactionType.TRANSFER ? state.selectedTransferAccountId : null,
           recordDate: dateStr,
           note: state.note,
           tagIds: tagIds,
@@ -303,8 +328,9 @@ class TransactionFormCubit extends Cubit<TransactionFormState> {
         await _repo.transactionCreate(
           amount: state.amount,
           type: state.type,
-          categoryId: state.selectedCategoryId!,
+          categoryId: state.type == TransactionType.TRANSFER ? null : state.selectedCategoryId,
           assetAccountId: state.selectedAccountId!,
+          transferAccountId: state.type == TransactionType.TRANSFER ? state.selectedTransferAccountId : null,
           recordDate: dateStr,
           note: state.note,
           tagIds: tagIds,

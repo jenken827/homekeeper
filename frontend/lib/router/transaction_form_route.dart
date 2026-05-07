@@ -19,6 +19,8 @@ class TransactionAddRoute extends GoRouteData with $TransactionAddRoute {
       type = TransactionType.INCOME;
     } else if (initialType == 'EXPENSE') {
       type = TransactionType.EXPENSE;
+    } else if (initialType == 'TRANSFER') {
+      type = TransactionType.TRANSFER;
     }
     return TransactionFormPage(initialType: type);
   }

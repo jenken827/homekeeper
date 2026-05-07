@@ -20,21 +20,37 @@ func TransactionCreate(ctx context.Context, userId string, req *native.Transacti
 	if req.Type == nil || *req.Type == native.TransactionType_TRANSACTION_TYPE_UNSPECIFIED {
 		return 0, &models.Err{E: errors.New("type is required"), C: native.RespCode_PARAMS_ERROR}
 	}
-	if req.CategoryId == nil || *req.CategoryId == 0 {
-		return 0, &models.Err{E: errors.New("category_id is required"), C: native.RespCode_PARAMS_ERROR}
-	}
 	if req.AssetAccountId == nil || *req.AssetAccountId == 0 {
 		return 0, &models.Err{E: errors.New("asset_account_id is required"), C: native.RespCode_PARAMS_ERROR}
 	}
 
-	// 验证分类存在
-	_, err := db.CategoryGetById(req.GetCategoryId(), userId)
-	if err != nil {
-		return 0, &models.Err{E: errors.New("category not found"), C: native.RespCode_NOT_FOUND}
+	// 转账验证
+	if req.GetType() == native.TransactionType_TRANSFER {
+		if req.TransferAccountId == nil || *req.TransferAccountId == 0 {
+			return 0, &models.Err{E: errors.New("transfer_account_id is required for transfer"), C: native.RespCode_PARAMS_ERROR}
+		}
+		if req.GetAssetAccountId() == req.GetTransferAccountId() {
+			return 0, &models.Err{E: errors.New("cannot transfer to same account"), C: native.RespCode_PARAMS_ERROR}
+		}
+		// 验证转入账户存在
+		_, err := db.AssetAccountGetById(req.GetTransferAccountId(), userId)
+		if err != nil {
+			return 0, &models.Err{E: errors.New("transfer account not found"), C: native.RespCode_NOT_FOUND}
+		}
+	} else {
+		// 收支类型需要分类
+		if req.CategoryId == nil || *req.CategoryId == 0 {
+			return 0, &models.Err{E: errors.New("category_id is required"), C: native.RespCode_PARAMS_ERROR}
+		}
+		// 验证分类存在
+		_, err := db.CategoryGetById(req.GetCategoryId(), userId)
+		if err != nil {
+			return 0, &models.Err{E: errors.New("category not found"), C: native.RespCode_NOT_FOUND}
+		}
 	}
 
 	// 验证账户存在
-	_, err = db.AssetAccountGetById(req.GetAssetAccountId(), userId)
+	_, err := db.AssetAccountGetById(req.GetAssetAccountId(), userId)
 	if err != nil {
 		return 0, &models.Err{E: errors.New("asset account not found"), C: native.RespCode_NOT_FOUND}
 	}
@@ -47,13 +63,14 @@ func TransactionCreate(ctx context.Context, userId string, req *native.Transacti
 	}
 
 	orm := &native.TransactionORM{
-		Amount:         req.Amount,
-		Type:           (*int32)(req.Type),
-		CategoryId:     req.CategoryId,
-		AssetAccountId: req.AssetAccountId,
-		UserId:         &userId,
-		RecordDate:     &recordDate,
-		Note:           req.Note,
+		Amount:             req.Amount,
+		Type:               (*int32)(req.Type),
+		CategoryId:         req.CategoryId,
+		AssetAccountId:     req.AssetAccountId,
+		UserId:             &userId,
+		RecordDate:         &recordDate,
+		Note:               req.Note,
+		TransferAccountId:  req.TransferAccountId,
 	}
 
 	var tagIds []uint32
@@ -92,6 +109,44 @@ func TransactionUpdate(ctx context.Context, userId string, req *native.Transacti
 			return &models.Err{E: errors.New("asset account not found"), C: native.RespCode_NOT_FOUND}
 		}
 	}
+	if req.TransferAccountId != nil && *req.TransferAccountId > 0 {
+		_, err := db.AssetAccountGetById(req.GetTransferAccountId(), userId)
+		if err != nil {
+			return &models.Err{E: errors.New("transfer account not found"), C: native.RespCode_NOT_FOUND}
+		}
+	}
+
+	// 确定最终的交易类型
+	txType := native.TransactionType_EXPENSE
+	if existing.Type != nil {
+		txType = native.TransactionType(*existing.Type)
+	}
+	if req.Type != nil {
+		txType = req.GetType()
+	}
+	// 转账验证
+	if txType == native.TransactionType_TRANSFER {
+		transferAccountId := uint32(0)
+		if existing.TransferAccountId != nil {
+			transferAccountId = *existing.TransferAccountId
+		}
+		if req.TransferAccountId != nil {
+			transferAccountId = req.GetTransferAccountId()
+		}
+		assetAccountId := uint32(0)
+		if existing.AssetAccountId != nil {
+			assetAccountId = *existing.AssetAccountId
+		}
+		if req.AssetAccountId != nil {
+			assetAccountId = req.GetAssetAccountId()
+		}
+		if transferAccountId == 0 {
+			return &models.Err{E: errors.New("transfer_account_id is required for transfer"), C: native.RespCode_PARAMS_ERROR}
+		}
+		if assetAccountId == transferAccountId {
+			return &models.Err{E: errors.New("cannot transfer to same account"), C: native.RespCode_PARAMS_ERROR}
+		}
+	}
 
 	orm := &native.TransactionORM{
 		Id: existing.Id,
@@ -107,6 +162,9 @@ func TransactionUpdate(ctx context.Context, userId string, req *native.Transacti
 	}
 	if req.AssetAccountId != nil {
 		orm.AssetAccountId = req.AssetAccountId
+	}
+	if req.TransferAccountId != nil {
+		orm.TransferAccountId = req.TransferAccountId
 	}
 	if req.RecordDate != nil && req.GetRecordDate() != "" {
 		if parsed, err := utils.ParseFlexibleDate(req.GetRecordDate()); err == nil {
@@ -302,13 +360,14 @@ func TransactionStatsBatch(ctx context.Context, userId string, req *native.Trans
 // buildTransactionItem 构建交易列表项（含关联信息）
 func buildTransactionItem(ctx context.Context, t *native.TransactionORM) (*native.TransactionItem, error) {
 	item := &native.TransactionItem{
-		Id:             t.Id,
-		Amount:         t.Amount,
-		Type:           (*native.TransactionType)(t.Type),
-		CategoryId:     t.CategoryId,
-		AssetAccountId: t.AssetAccountId,
-		RecordDate:     func() *string { s := t.RecordDate.Format("2006-01-02"); return &s }(),
-		Note:           t.Note,
+		Id:                 t.Id,
+		Amount:             t.Amount,
+		Type:               (*native.TransactionType)(t.Type),
+		CategoryId:         t.CategoryId,
+		AssetAccountId:     t.AssetAccountId,
+		RecordDate:         func() *string { s := t.RecordDate.Format("2006-01-02"); return &s }(),
+		Note:               t.Note,
+		TransferAccountId:  t.TransferAccountId,
 	}
 	if t.CreatedAt != nil {
 		item.CreatedAt = timestamppb.New(*t.CreatedAt)
@@ -333,6 +392,14 @@ func buildTransactionItem(ctx context.Context, t *native.TransactionORM) (*nativ
 		acc, err := db.AssetAccountGetById(*t.AssetAccountId, userId)
 		if err == nil && acc.Name != nil {
 			item.AssetAccountName = acc.Name
+		}
+	}
+
+	// 获取转账对方账户名称
+	if t.TransferAccountId != nil && *t.TransferAccountId > 0 {
+		acc, err := db.AssetAccountGetById(*t.TransferAccountId, userId)
+		if err == nil && acc.Name != nil {
+			item.TransferAccountName = acc.Name
 		}
 	}
 

@@ -24,6 +24,7 @@ enum TransactionType {
   TRANSACTION_TYPE_UNSPECIFIED = 0;
   EXPENSE = 1; // 支出
   INCOME = 2; // 收入
+  TRANSFER = 3; // 内部转账
 }
 
 

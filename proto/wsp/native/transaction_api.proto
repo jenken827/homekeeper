@@ -23,12 +23,13 @@ message Transaction {
   optional google.protobuf.Timestamp deleted_at = 4 [(gorm.field).tag = {type: "deleted_at"}];
 
   optional int64 amount = 5;                         // 金额，单位为分
-  optional TransactionType type = 6;                 // 交易类型：支出/收入
+  optional TransactionType type = 6;                 // 交易类型：支出/收入/转账
   optional uint32 category_id = 7;                   // 关联分类ID
-  optional uint32 asset_account_id = 8;              // 关联资产账户ID
+  optional uint32 asset_account_id = 8;              // 关联资产账户ID（转账时为转出账户）
   optional string user_id = 9;                       // 所属用户ID
   optional google.protobuf.Timestamp record_date = 10; // 交易日期
   optional string note = 11;                         // 备注
+  optional uint32 transfer_account_id = 12;          // 转账对方账户ID（仅转账类型使用）
 }
 
 // TransactionCreateReq 创建交易请求
@@ -40,6 +41,7 @@ message TransactionCreateReq {
   optional string record_date = 5;  // ISO 8601 格式日期字符串
   optional string note = 6;
   repeated uint32 tag_ids = 7;
+  optional uint32 transfer_account_id = 8;  // 转账对方账户ID
 }
 
 // TransactionUpdateReq 更新交易请求
@@ -52,6 +54,7 @@ message TransactionUpdateReq {
   optional string record_date = 6;
   optional string note = 7;
   repeated uint32 tag_ids = 8;
+  optional uint32 transfer_account_id = 9;  // 转账对方账户ID
 }
 
 // TransactionDeleteReq 删除交易请求
@@ -90,6 +93,8 @@ message TransactionItem {
   repeated Tag tags = 10;
   optional google.protobuf.Timestamp created_at = 11;
   optional string category_icon = 12;  // 分类图标（JSON序列化的IconData）
+  optional uint32 transfer_account_id = 13;  // 转账对方账户ID
+  optional string transfer_account_name = 14; // 转账对方账户名称
 }
 
 // TransactionListRespData 交易列表响应数据

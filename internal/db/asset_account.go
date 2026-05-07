@@ -78,6 +78,33 @@ func AssetAccountApplyTransaction(tx *gorm.DB, accountId uint32, txType int32, a
 	return nil
 }
 
+// AssetAccountApplyTransfer 应用转账对账户余额的影响
+// fromAccountId: 转出账户, toAccountId: 转入账户, amount: 金额, isReverse: true=撤销
+func AssetAccountApplyTransfer(tx *gorm.DB, fromAccountId, toAccountId uint32, amount int64, isReverse bool) error {
+	sign := int64(1)
+	if isReverse {
+		sign = -1
+	}
+
+	// 转出账户减少余额
+	err := tx.Model(&native.AssetAccountORM{}).
+		Where("id = ?", fromAccountId).
+		Update("current_balance", gorm.Expr("current_balance - ?", sign*amount)).Error
+	if err != nil {
+		return err
+	}
+
+	// 转入账户增加余额
+	err = tx.Model(&native.AssetAccountORM{}).
+		Where("id = ?", toAccountId).
+		Update("current_balance", gorm.Expr("current_balance + ?", sign*amount)).Error
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
 // AssetAccountSummary 资产账户汇总统计（含每个账户的收支明细）
 func AssetAccountSummary(userId string) (totalAssets, totalIncome, totalExpense int64, accounts []*native.AssetAccountStatItem, err error) {
 	// 汇总：直接 SUM 资产表字段
