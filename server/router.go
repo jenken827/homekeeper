@@ -14,6 +14,7 @@ import (
 var vanguardServices []*vanguard.Service = make([]*vanguard.Service, 0)
 
 func route(mux *http.ServeMux) {
+	healthRoute(mux)
 	assetAccountRoute(mux)
 	categoryRoute(mux)
 	tagRoute(mux)
@@ -30,6 +31,14 @@ func route(mux *http.ServeMux) {
 	mux.Handle("/", transcoder)
 }
 
+// healthRoute 健康检查路由
+func healthRoute(mux *http.ServeMux) {
+	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte(`{"status":"ok"}`))
+	})
+}
 func newInterceptors() connect.Option {
 	return connect.WithInterceptors(
 		middleware.GInterceptor(),
