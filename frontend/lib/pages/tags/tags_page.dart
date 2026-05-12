@@ -34,6 +34,7 @@ class _TagsView extends StatelessWidget {
 
           final tags = state.tags;
           return ListView.builder(
+            padding: const EdgeInsets.only(bottom: 80),
             itemCount: tags.length,
             itemBuilder: (context, index) {
               final tag = tags[index];

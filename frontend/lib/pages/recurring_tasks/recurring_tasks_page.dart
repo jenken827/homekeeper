@@ -48,6 +48,7 @@ class _RecurringTasksViewState extends State<_RecurringTasksView> {
           }
 
           return ListView.builder(
+            padding: const EdgeInsets.only(bottom: 80),
             itemCount: tasks.length,
             itemBuilder: (context, index) {
               final task = tasks[index];

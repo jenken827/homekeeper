@@ -176,6 +176,7 @@ class _CategoryList extends StatelessWidget {
     final al = AppLocalizations.of(context)!;
 
     return ListView.builder(
+      padding: const EdgeInsets.only(bottom: 80),
       itemCount: categories.length,
       itemBuilder: (context, index) {
         final cat = categories[index];
