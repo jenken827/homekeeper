@@ -448,6 +448,7 @@ class _TagInput extends StatefulWidget {
 class _TagInputState extends State<_TagInput> {
   final _controller = TextEditingController();
   final _focusNode = FocusNode();
+  String _searchQuery = '';
 
   @override
   void dispose() {
@@ -460,6 +461,7 @@ class _TagInputState extends State<_TagInput> {
     if (value.trim().isNotEmpty) {
       context.read<TransactionFormCubit>().createAndAddTags(value.trim());
       _controller.clear();
+      setState(() => _searchQuery = '');
       _focusNode.requestFocus();
     }
   }
@@ -470,12 +472,25 @@ class _TagInputState extends State<_TagInput> {
 
     return BlocBuilder<TransactionFormCubit, TransactionFormState>(
       builder: (context, state) {
-        final frequentTags =
-            state.allTags
-                .where((t) => !state.selectedTags.any((st) => st.id == t.id))
+        final unselectedTags = state.allTags
+            .where((t) => !state.selectedTags.any((st) => st.id == t.id))
+            .toList();
+
+        // 搜索匹配的标签
+        final searchResults = _searchQuery.isNotEmpty
+            ? unselectedTags
+                .where((t) =>
+                    t.name.toLowerCase().contains(_searchQuery.toLowerCase()))
                 .toList()
-              ..sort((a, b) => b.usageCount.compareTo(a.usageCount));
-        final topTags = frequentTags.take(10).toList();
+            : <dynamic>[];
+
+        // 常用标签（未搜索时显示）
+        final frequentTags = _searchQuery.isEmpty
+            ? (unselectedTags.toList()
+              ..sort((a, b) => b.usageCount.compareTo(a.usageCount)))
+                .take(10)
+                .toList()
+            : <dynamic>[];
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -485,6 +500,7 @@ class _TagInputState extends State<_TagInput> {
               style: TextStyle(fontSize: 12, color: Colors.grey),
             ),
             const SizedBox(height: 4),
+            // 已选标签
             Wrap(
               spacing: 8,
               children: state.selectedTags
@@ -498,16 +514,79 @@ class _TagInputState extends State<_TagInput> {
                   .toList(),
             ),
             const SizedBox(height: 8),
+            // 搜索输入框
             TextField(
               controller: _controller,
               focusNode: _focusNode,
               decoration: InputDecoration(
                 hintText: al.transactionTag,
                 border: const OutlineInputBorder(),
+                prefixIcon: const Icon(Icons.search, size: 20),
+                suffixIcon: _searchQuery.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.clear, size: 20),
+                        onPressed: () {
+                          _controller.clear();
+                          setState(() => _searchQuery = '');
+                        },
+                      )
+                    : null,
               ),
+              onChanged: (v) => setState(() => _searchQuery = v),
               onSubmitted: _submit,
             ),
-            if (topTags.isNotEmpty) ...[
+            // 搜索结果
+            if (_searchQuery.isNotEmpty && searchResults.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Container(
+                constraints: const BoxConstraints(maxHeight: 200),
+                decoration: BoxDecoration(
+                  border: Border.all(color: Colors.grey[300]!),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: searchResults.length,
+                  itemBuilder: (context, index) {
+                    final tag = searchResults[index];
+                    return ListTile(
+                      dense: true,
+                      leading: Icon(Icons.label, size: 18, color: Colors.grey[600]),
+                      title: Text(tag.name),
+                      trailing: Text(
+                        '${tag.usageCount}',
+                        style: TextStyle(fontSize: 12, color: Colors.grey),
+                      ),
+                      onTap: () {
+                        context.read<TransactionFormCubit>().addTag(tag);
+                        _controller.clear();
+                        setState(() => _searchQuery = '');
+                        _focusNode.requestFocus();
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
+            // 无搜索结果时提示创建新标签
+            if (_searchQuery.isNotEmpty && searchResults.isEmpty) ...[
+              const SizedBox(height: 8),
+              ListTile(
+                dense: true,
+                leading: const Icon(Icons.add, size: 18),
+                title: Text('${al.quickAdd} "$_searchQuery"'),
+                onTap: () {
+                  context
+                      .read<TransactionFormCubit>()
+                      .createAndAddTags(_searchQuery.trim());
+                  _controller.clear();
+                  setState(() => _searchQuery = '');
+                  _focusNode.requestFocus();
+                },
+              ),
+            ],
+            // 常用标签（未搜索时显示）
+            if (_searchQuery.isEmpty && frequentTags.isNotEmpty) ...[
               const SizedBox(height: 8),
               Text(
                 al.transactionTag,
@@ -516,7 +595,7 @@ class _TagInputState extends State<_TagInput> {
               const SizedBox(height: 4),
               Wrap(
                 spacing: 8,
-                children: topTags
+                children: frequentTags
                     .map(
                       (tag) => ActionChip(
                         label: Text(tag.name),
