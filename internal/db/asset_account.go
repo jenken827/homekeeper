@@ -86,18 +86,24 @@ func AssetAccountApplyTransfer(tx *gorm.DB, fromAccountId, toAccountId uint32, a
 		sign = -1
 	}
 
-	// 转出账户减少余额
+	// 转出账户减少余额，记录支出
 	err := tx.Model(&native.AssetAccountORM{}).
 		Where("id = ?", fromAccountId).
-		Update("current_balance", gorm.Expr("current_balance - ?", sign*amount)).Error
+		Updates(map[string]interface{}{
+			"current_balance": gorm.Expr("current_balance - ?", sign*amount),
+			"expense":         gorm.Expr("expense + ?", sign*amount),
+		}).Error
 	if err != nil {
 		return err
 	}
 
-	// 转入账户增加余额
+	// 转入账户增加余额，记录收入
 	err = tx.Model(&native.AssetAccountORM{}).
 		Where("id = ?", toAccountId).
-		Update("current_balance", gorm.Expr("current_balance + ?", sign*amount)).Error
+		Updates(map[string]interface{}{
+			"current_balance": gorm.Expr("current_balance + ?", sign*amount),
+			"income":          gorm.Expr("income + ?", sign*amount),
+		}).Error
 	if err != nil {
 		return err
 	}
