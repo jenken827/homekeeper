@@ -2,6 +2,7 @@
     "@@locale": "en",
 
     "appName": "Money Tracker",
+    "all": "All",
     "cancel": "Cancel",
     "save": "Save",
     "delete": "Delete",

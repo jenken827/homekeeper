@@ -12,6 +12,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appName => '记账本';
 
   @override
+  String get all => '全部';
+
+  @override
   String get cancel => '取消';
 
   @override

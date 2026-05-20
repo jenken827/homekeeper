@@ -62,7 +62,7 @@ class _BorrowLendViewState extends State<_BorrowLendView>
         bottom: TabBar(
           controller: _tabController,
           tabs: [
-            Tab(text: al.cancel),
+            Tab(text: al.all),
             Tab(text: al.borrowLendNotReturned),
           ],
         ),

@@ -104,6 +104,12 @@ abstract class AppLocalizations {
   /// **'记账本'**
   String get appName;
 
+  /// No description provided for @all.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部'**
+  String get all;
+
   /// No description provided for @cancel.
   ///
   /// In zh, this message translates to:

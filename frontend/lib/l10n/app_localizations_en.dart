@@ -12,6 +12,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appName => 'Money Tracker';
 
   @override
+  String get all => 'All';
+
+  @override
   String get cancel => 'Cancel';
 
   @override

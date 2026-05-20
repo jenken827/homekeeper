@@ -2,6 +2,7 @@
     "@@locale": "zh",
 
     "appName": "记账本",
+    "all": "全部",
     "cancel": "取消",
     "save": "保存",
     "delete": "删除",
