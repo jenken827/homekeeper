@@ -30,7 +30,16 @@ class _AssetsView extends StatelessWidget {
     final al = AppLocalizations.of(context)!;
 
     return Scaffold(
-      appBar: AppBar(title: Text(al.assetTitle)),
+      appBar: AppBar(
+        title: Text(al.assetTitle),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            tooltip: 'Recalculate',
+            onPressed: () => _recalculateBalance(context),
+          ),
+        ],
+      ),
       body: BlocBuilder<AssetAccountCubit, AssetAccountState>(
         builder: (context, state) {
           if (state.isLoading) {
@@ -56,6 +65,40 @@ class _AssetsView extends StatelessWidget {
       ),
       bottomNavigationBar: const _BottomNav(currentIndex: 2),
     );
+  }
+
+  void _recalculateBalance(BuildContext context) async {
+    final al = AppLocalizations.of(context)!;
+    final repo = context.read<ServerRepository>();
+    
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => const AlertDialog(
+        content: Row(
+          children: [
+            CircularProgressIndicator(),
+            SizedBox(width: 16),
+            Text('Recalculating...'),
+          ],
+        ),
+      ),
+    );
+
+    final result = await repo.assetAccountRecalculateBalance();
+    if (context.mounted) {
+      Navigator.pop(context); // Close loading dialog
+      if (result.success) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Recalculated successfully')),
+        );
+        context.read<AssetAccountCubit>().load();
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error: ${result.message}'), backgroundColor: Colors.red),
+        );
+      }
+    }
   }
 
   void _showAccountDialog(BuildContext context, {AssetAccountStatItem? editStat}) async {

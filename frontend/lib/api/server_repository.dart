@@ -152,6 +152,13 @@ class ServerRepository {
     );
   }
 
+  Future<ApiResult<void>> assetAccountRecalculateBalance() async {
+    return _postVoid(
+      'native.AssetAccountService/AssetAccountRecalculateBalance',
+      AssetAccountListReq(),
+    );
+  }
+
   // ========== Category API ==========
 
   Future<ApiResult<CategoryListRespData>> categoryList({

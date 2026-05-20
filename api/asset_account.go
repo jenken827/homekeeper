@@ -80,3 +80,14 @@ func (s *AssetAccountServer) AssetAccountSummary(ctx context.Context, req *conne
 	}
 	return response.SuccessResp(data)
 }
+
+func (s *AssetAccountServer) AssetAccountRecalculateBalance(ctx context.Context, req *connect.Request[native.AssetAccountListReq]) (*connect.Response[native.BaseResp], error) {
+	userId := getUserId(ctx)
+	if userId == "" {
+		return response.ErrResp(&models.Err{E: errors.New("no user"), C: native.RespCode_TOKEN_INVALID})
+	}
+	if err := services.AssetAccountRecalculateBalance(ctx, userId); err != nil {
+		return response.ErrResp(err)
+	}
+	return response.SuccessResp(nil)
+}

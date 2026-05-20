@@ -251,12 +251,23 @@ func migrateAssetAccountBalance() {
 	llog.L().Info("migrating asset account balance data...")
 
 	// 从 transactions 聚合计算每个账户的 income 和 expense
+	// 包括：收入交易(type=2)、支出交易(type=1)、转入交易(作为收入)、转出交易(作为支出)
 	db.Exec(`
 		UPDATE asset_accounts SET
-			income = COALESCE((SELECT SUM(t.amount) FROM transactions t
-				WHERE t.asset_account_id = asset_accounts.id AND t.type = 2 AND t.deleted_at IS NULL), 0),
-			expense = COALESCE((SELECT SUM(t.amount) FROM transactions t
-				WHERE t.asset_account_id = asset_accounts.id AND t.type = 1 AND t.deleted_at IS NULL), 0)
+			income = COALESCE((
+				SELECT SUM(t.amount) FROM transactions t
+				WHERE t.asset_account_id = asset_accounts.id AND t.type = 2 AND t.deleted_at IS NULL
+			), 0) + COALESCE((
+				SELECT SUM(t.amount) FROM transactions t
+				WHERE t.transfer_account_id = asset_accounts.id AND t.type = 3 AND t.deleted_at IS NULL
+			), 0),
+			expense = COALESCE((
+				SELECT SUM(t.amount) FROM transactions t
+				WHERE t.asset_account_id = asset_accounts.id AND t.type = 1 AND t.deleted_at IS NULL
+			), 0) + COALESCE((
+				SELECT SUM(t.amount) FROM transactions t
+				WHERE t.asset_account_id = asset_accounts.id AND t.type = 3 AND t.deleted_at IS NULL
+			), 0)
 		WHERE deleted_at IS NULL
 	`)
 
@@ -268,6 +279,78 @@ func migrateAssetAccountBalance() {
 	`)
 
 	llog.L().Info("asset account balance migration completed")
+}
+
+// RecalculateAssetAccountBalance 重新计算所有账户的 income/expense
+// 用于修复数据不一致的情况
+func RecalculateAssetAccountBalance(userId string) error {
+	llog.L().Info("recalculating asset account balance for user: ", userId)
+
+	// 先将所有账户的 income 和 expense 清零
+	err := db.Model(&native.AssetAccountORM{}).
+		Where("user_id = ? AND deleted_at IS NULL", userId).
+		Updates(map[string]interface{}{
+			"income":  0,
+			"expense": 0,
+		}).Error
+	if err != nil {
+		return err
+	}
+
+	// 计算收入交易(type=2)的 income
+	err = db.Exec(`
+		UPDATE asset_accounts SET
+			income = COALESCE((
+				SELECT SUM(t.amount) FROM transactions t
+				WHERE t.asset_account_id = asset_accounts.id AND t.type = 2 AND t.deleted_at IS NULL
+			), 0)
+		WHERE user_id = ? AND deleted_at IS NULL
+	`, userId).Error
+	if err != nil {
+		return err
+	}
+
+	// 计算支出交易(type=1)的 expense
+	err = db.Exec(`
+		UPDATE asset_accounts SET
+			expense = COALESCE((
+				SELECT SUM(t.amount) FROM transactions t
+				WHERE t.asset_account_id = asset_accounts.id AND t.type = 1 AND t.deleted_at IS NULL
+			), 0)
+		WHERE user_id = ? AND deleted_at IS NULL
+	`, userId).Error
+	if err != nil {
+		return err
+	}
+
+	// 计算转账转出(type=3)的 expense
+	err = db.Exec(`
+		UPDATE asset_accounts SET
+			expense = expense + COALESCE((
+				SELECT SUM(t.amount) FROM transactions t
+				WHERE t.asset_account_id = asset_accounts.id AND t.type = 3 AND t.deleted_at IS NULL
+			), 0)
+		WHERE user_id = ? AND deleted_at IS NULL
+	`, userId).Error
+	if err != nil {
+		return err
+	}
+
+	// 计算转账转入(type=3)的 income
+	err = db.Exec(`
+		UPDATE asset_accounts SET
+			income = income + COALESCE((
+				SELECT SUM(t.amount) FROM transactions t
+				WHERE t.transfer_account_id = asset_accounts.id AND t.type = 3 AND t.deleted_at IS NULL
+			), 0)
+		WHERE user_id = ? AND deleted_at IS NULL
+	`, userId).Error
+	if err != nil {
+		return err
+	}
+
+	llog.L().Info("asset account balance recalculation completed")
+	return nil
 }
 
 // createIndexes 创建数据库索引

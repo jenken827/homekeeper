@@ -92,4 +92,5 @@ service AssetAccountService {
   rpc AssetAccountUpdate(AssetAccountUpdateReq) returns (BaseResp);
   rpc AssetAccountDelete(AssetAccountDeleteReq) returns (BaseResp);
   rpc AssetAccountSummary(AssetAccountListReq) returns (BaseResp);
+  rpc AssetAccountRecalculateBalance(AssetAccountListReq) returns (BaseResp);
 }

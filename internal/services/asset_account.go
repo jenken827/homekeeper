@@ -114,3 +114,10 @@ func AssetAccountSummary(ctx context.Context, userId string) (*native.AssetAccou
 		Accounts:     accounts,
 	}, nil
 }
+
+func AssetAccountRecalculateBalance(ctx context.Context, userId string) *models.Err {
+	if err := db.RecalculateAssetAccountBalance(userId); err != nil {
+		return &models.Err{E: err, C: native.RespCode_DB_ERROR}
+	}
+	return nil
+}
