@@ -2,7 +2,7 @@ name: money_tracker
 description: "A new Flutter project."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
-publish_to: 'none' # Remove this line if you wish to publish to pub.dev
+publish_to: "none" # Remove this line if you wish to publish to pub.dev
 
 # The following defines the version and build number for your application.
 # A version number is three numbers separated by dots, like 1.2.43
@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.0.2+1
+version: 1.0.3+1
 
 environment:
   sdk: ^3.10.4
@@ -79,7 +79,6 @@ dev_dependencies:
 
 # The following section is specific to Flutter packages.
 flutter:
-
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in
   # the material Icons class.
@@ -128,10 +127,10 @@ flutter_launcher_icons:
     icon_size: 48 # min:48, max:256, default: 48
 
 flutter_native_splash:
-  color: "#ffffff"  # 背景颜色
-  image: "assets/images/logo.png"  # 启动图片路径
+  color: "#ffffff" # 背景颜色
+  image: "assets/images/logo.png" # 启动图片路径
   android: true
-  android_gravity: center  # 图片居中显示
+  android_gravity: center # 图片居中显示
   color_dark: "#042a49"
   android_12:
     image: "assets/images/splash_screen.png"

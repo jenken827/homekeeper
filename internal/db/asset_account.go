@@ -62,19 +62,24 @@ func AssetAccountApplyTransaction(tx *gorm.DB, accountId uint32, txType int32, a
 		sign = -1
 	}
 
-	updates := map[string]interface{}{}
-
 	if txType == int32(native.TransactionType_INCOME) { // type=2 收入
-		updates["current_balance"] = gorm.Expr("current_balance + ?", sign*amount)
-		updates["income"] = gorm.Expr("income + ?", sign*amount)
+		// 使用单独的 Update 调用确保每个字段都被正确更新
+		if err := tx.Model(&native.AssetAccountORM{}).Where("id = ?", accountId).Update("current_balance", gorm.Expr("current_balance + ?", sign*amount)).Error; err != nil {
+			return err
+		}
+		if err := tx.Model(&native.AssetAccountORM{}).Where("id = ?", accountId).Update("income", gorm.Expr("income + ?", sign*amount)).Error; err != nil {
+			return err
+		}
 	} else if txType == int32(native.TransactionType_EXPENSE) { // type=1 支出
-		updates["current_balance"] = gorm.Expr("current_balance - ?", sign*amount)
-		updates["expense"] = gorm.Expr("expense + ?", sign*amount)
+		// 使用单独的 Update 调用确保每个字段都被正确更新
+		if err := tx.Model(&native.AssetAccountORM{}).Where("id = ?", accountId).Update("current_balance", gorm.Expr("current_balance - ?", sign*amount)).Error; err != nil {
+			return err
+		}
+		if err := tx.Model(&native.AssetAccountORM{}).Where("id = ?", accountId).Update("expense", gorm.Expr("expense + ?", sign*amount)).Error; err != nil {
+			return err
+		}
 	}
 
-	if len(updates) > 0 {
-		return tx.Model(&native.AssetAccountORM{}).Where("id = ?", accountId).Updates(updates).Error
-	}
 	return nil
 }
 
@@ -87,24 +92,18 @@ func AssetAccountApplyTransfer(tx *gorm.DB, fromAccountId, toAccountId uint32, a
 	}
 
 	// 转出账户减少余额，记录支出
-	err := tx.Model(&native.AssetAccountORM{}).
-		Where("id = ?", fromAccountId).
-		Updates(map[string]interface{}{
-			"current_balance": gorm.Expr("current_balance - ?", sign*amount),
-			"expense":         gorm.Expr("expense + ?", sign*amount),
-		}).Error
-	if err != nil {
+	if err := tx.Model(&native.AssetAccountORM{}).Where("id = ?", fromAccountId).Update("current_balance", gorm.Expr("current_balance - ?", sign*amount)).Error; err != nil {
+		return err
+	}
+	if err := tx.Model(&native.AssetAccountORM{}).Where("id = ?", fromAccountId).Update("expense", gorm.Expr("expense + ?", sign*amount)).Error; err != nil {
 		return err
 	}
 
 	// 转入账户增加余额，记录收入
-	err = tx.Model(&native.AssetAccountORM{}).
-		Where("id = ?", toAccountId).
-		Updates(map[string]interface{}{
-			"current_balance": gorm.Expr("current_balance + ?", sign*amount),
-			"income":          gorm.Expr("income + ?", sign*amount),
-		}).Error
-	if err != nil {
+	if err := tx.Model(&native.AssetAccountORM{}).Where("id = ?", toAccountId).Update("current_balance", gorm.Expr("current_balance + ?", sign*amount)).Error; err != nil {
+		return err
+	}
+	if err := tx.Model(&native.AssetAccountORM{}).Where("id = ?", toAccountId).Update("income", gorm.Expr("income + ?", sign*amount)).Error; err != nil {
 		return err
 	}
 
