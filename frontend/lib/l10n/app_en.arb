@@ -71,6 +71,7 @@
     "transactionDate": "Date",
     "transactionNote": "Note",
     "transactionNoData": "No transactions",
+    "transactionRetry": "Retry",
     "transactionDeleteConfirm": "Confirm Delete",
     "transactionDeleteMessage": "Are you sure you want to delete this transaction?",
     "transactionCopyAndEdit": "Copy and Edit",

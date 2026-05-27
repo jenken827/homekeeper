@@ -201,6 +201,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get transactionNoData => '暂无交易记录';
 
   @override
+  String get transactionRetry => '重试';
+
+  @override
   String get transactionDeleteConfirm => '确认删除';
 
   @override

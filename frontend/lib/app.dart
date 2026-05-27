@@ -26,6 +26,7 @@ class App extends StatelessWidget {
         return RepositoryProvider.value(
           value: serverRepository,
           child: MaterialApp.router(
+            key: navigatorKey,
             debugShowCheckedModeBanner: false,
             theme: appTheme.light(),
             darkTheme: appTheme.dark(),

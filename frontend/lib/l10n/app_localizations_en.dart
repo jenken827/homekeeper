@@ -202,6 +202,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get transactionNoData => 'No transactions';
 
   @override
+  String get transactionRetry => 'Retry';
+
+  @override
   String get transactionDeleteConfirm => 'Confirm Delete';
 
   @override

@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
 import 'package:money_tracker/proto/native/common.pb.dart';
 import 'package:get_it/get_it.dart';
+import 'package:go_router/go_router.dart';
 import 'package:protobuf/protobuf.dart';
 import 'package:talker_flutter/talker_flutter.dart';
 
@@ -26,6 +28,9 @@ class ApiResult<T> {
 
   ApiResult({this.data, this.message, required this.success});
 }
+
+/// 全局 Navigator Key 用于在拦截器中导航
+final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
 class ServerRepository {
   late final Dio _dio;
@@ -69,10 +74,21 @@ class ServerRepository {
           );
           return handler.next(response);
         },
-        onError: (error, handler) {
+        onError: (error, handler) async {
           _logger.error(
             'API Error: ${error.message} ${error.requestOptions.path}',
           );
+          
+          // 处理 401 错误（token 过期）
+          if (error.response?.statusCode == 401) {
+            _logger.info('Token expired, clearing login info');
+            await _ls.clearLoginInfo();
+            // 跳转到登录页
+            if (navigatorKey.currentContext != null) {
+              navigatorKey.currentContext!.go('/login');
+            }
+          }
+          
           return handler.next(error);
         },
       ),

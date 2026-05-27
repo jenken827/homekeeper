@@ -71,6 +71,7 @@
     "transactionDate": "日期",
     "transactionNote": "备注",
     "transactionNoData": "暂无交易记录",
+    "transactionRetry": "重试",
     "transactionDeleteConfirm": "确认删除",
     "transactionDeleteMessage": "确定要删除这条交易记录吗？",
     "transactionCopyAndEdit": "复制并修改",
