@@ -525,10 +525,10 @@ class ServerRepository {
 
       final data = response.data as Map<String, dynamic>;
       
-      // 先检查是否 token 失效
-      final br = BaseResp();
-      br.mergeFromProto3Json(data);
-      if (br.code == RespCode.TOKEN_INVALID) {
+      // 先从 JSON 直接检查 code 字段，判断是否 token 失效
+      // RespCode.TOKEN_INVALID = 2
+      final code = data['code'];
+      if (code is int && code == 2) {
         await _handleTokenInvalid();
         return ApiResult(success: false, message: 'Token expired');
       }
@@ -631,12 +631,17 @@ class ServerRepository {
       );
 
       final data = response.data as Map<String, dynamic>;
-      final br = BaseResp();
-      br.mergeFromProto3Json(data);
-      if (br.code == RespCode.TOKEN_INVALID) {
+      
+      // 先从 JSON 直接检查 code 字段，判断是否 token 失效
+      // RespCode.TOKEN_INVALID = 2
+      final code = data['code'];
+      if (code is int && code == 2) {
         await _handleTokenInvalid();
         return ApiResult(success: false, message: 'Token expired');
       }
+      
+      final br = BaseResp();
+      br.mergeFromProto3Json(data);
       if (br.code != RespCode.SUCCESS) {
         return ApiResult(success: false, message: br.message);
       }
