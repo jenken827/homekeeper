@@ -80,6 +80,16 @@ class TransactionListCubit extends Cubit<TransactionListState> {
         pageSize: 20,
         type: state.filterType,
       );
+      
+      // 检查 API 调用是否成功
+      if (!txRes.success) {
+        emit(state.copyWith(
+          isLoading: false,
+          error: txRes.message ?? 'Failed to load transactions',
+        ));
+        return;
+      }
+      
       final catRes = await _repo.categoryList();
 
       final newList = txRes.data?.list ?? [];

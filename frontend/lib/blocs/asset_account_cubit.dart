@@ -39,7 +39,23 @@ class AssetAccountCubit extends Cubit<AssetAccountState> {
     emit(state.copyWith(isLoading: true, error: null));
     try {
       final accRes = await _repo.assetAccountList();
+      if (!accRes.success) {
+        emit(state.copyWith(
+          isLoading: false,
+          error: accRes.message ?? 'Failed to load accounts',
+        ));
+        return;
+      }
+      
       final sumRes = await _repo.assetAccountSummary();
+      if (!sumRes.success) {
+        emit(state.copyWith(
+          isLoading: false,
+          error: sumRes.message ?? 'Failed to load summary',
+        ));
+        return;
+      }
+      
       emit(state.copyWith(
         isLoading: false,
         accounts: accRes.data?.list ?? [],

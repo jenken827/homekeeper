@@ -36,6 +36,13 @@ class CategoryCubit extends Cubit<CategoryState> {
     emit(state.copyWith(isLoading: true, error: null));
     try {
       final res = await _repo.categoryList();
+      if (!res.success) {
+        emit(state.copyWith(
+          isLoading: false,
+          error: res.message ?? 'Failed to load categories',
+        ));
+        return;
+      }
       emit(state.copyWith(isLoading: false, categories: res.data?.list ?? []));
     } catch (e) {
       emit(state.copyWith(isLoading: false, error: e.toString()));

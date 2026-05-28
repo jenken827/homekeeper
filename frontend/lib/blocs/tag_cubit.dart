@@ -27,6 +27,13 @@ class TagCubit extends Cubit<TagState> {
     emit(state.copyWith(isLoading: true, error: null));
     try {
       final res = await _repo.tagList();
+      if (!res.success) {
+        emit(state.copyWith(
+          isLoading: false,
+          error: res.message ?? 'Failed to load tags',
+        ));
+        return;
+      }
       emit(state.copyWith(isLoading: false, tags: res.data?.list ?? []));
     } catch (e) {
       emit(state.copyWith(isLoading: false, error: e.toString()));

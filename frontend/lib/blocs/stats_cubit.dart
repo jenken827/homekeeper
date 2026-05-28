@@ -101,6 +101,15 @@ class StatsCubit extends Cubit<StatsState> {
           endDate: endDate,
           categoryStatsType: state.categoryStatsType,
         );
+        
+        if (!batchRes.success) {
+          emit(state.copyWith(
+            isLoading: false,
+            error: batchRes.message ?? 'Failed to load stats',
+          ));
+          return;
+        }
+        
         final batchData = batchRes.data;
         emit(state.copyWith(
           isLoading: false,
@@ -118,6 +127,15 @@ class StatsCubit extends Cubit<StatsState> {
           month: month,
           categoryStatsType: state.categoryStatsType,
         );
+        
+        if (!batchRes.success) {
+          emit(state.copyWith(
+            isLoading: false,
+            error: batchRes.message ?? 'Failed to load stats',
+          ));
+          return;
+        }
+        
         final batchData = batchRes.data;
         emit(state.copyWith(
           isLoading: false,
