@@ -108,8 +108,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get themeRandom => 'Random';
 
   @override
-  String get themeRandomDesc =>
-      'A random theme color will be selected on each launch';
+  String get themeRandomDesc => 'A random theme color will be selected on each launch';
 
   @override
   String get languageTitle => 'Language';
@@ -208,8 +207,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get transactionDeleteConfirm => 'Confirm Delete';
 
   @override
-  String get transactionDeleteMessage =>
-      'Are you sure you want to delete this transaction?';
+  String get transactionDeleteMessage => 'Are you sure you want to delete this transaction?';
 
   @override
   String get transactionCopyAndEdit => 'Copy and Edit';
@@ -221,12 +219,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get transactionSelectAccount => 'Please select an account';
 
   @override
-  String get transactionSelectTransferAccount =>
-      'Please select a transfer account';
+  String get transactionSelectTransferAccount => 'Please select a transfer account';
 
   @override
-  String get transactionSameAccountError =>
-      'From and To accounts cannot be the same';
+  String get transactionSameAccountError => 'From and To accounts cannot be the same';
 
   @override
   String get transactionEnterAmount => 'Please enter amount';
@@ -455,8 +451,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get loginConfigHint =>
-      'Please configure Casdoor auth service and API server first';
+  String get loginConfigHint => 'Please configure Casdoor auth service and API server first';
 
   @override
   String loginSuccess(String name) {

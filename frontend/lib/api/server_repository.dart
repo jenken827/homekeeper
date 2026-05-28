@@ -74,21 +74,10 @@ class ServerRepository {
           );
           return handler.next(response);
         },
-        onError: (error, handler) async {
+        onError: (error, handler) {
           _logger.error(
             'API Error: ${error.message} ${error.requestOptions.path}',
           );
-          
-          // 处理 401 错误（token 过期）
-          if (error.response?.statusCode == 401) {
-            _logger.info('Token expired, clearing login info');
-            await _ls.clearLoginInfo();
-            // 跳转到登录页
-            if (navigatorKey.currentContext != null) {
-              navigatorKey.currentContext!.go('/login');
-            }
-          }
-          
           return handler.next(error);
         },
       ),
@@ -514,6 +503,15 @@ class ServerRepository {
 
   // ========== Generic HTTP Helper ==========
 
+  /// 处理 token 失效
+  Future<void> _handleTokenInvalid() async {
+    _logger.info('Token invalid, clearing login info');
+    await _ls.clearLoginInfo();
+    if (navigatorKey.currentContext != null) {
+      navigatorKey.currentContext!.go('/login');
+    }
+  }
+
   Future<ApiResult<T>> _post<T extends GeneratedMessage>(
     String path,
     GeneratedMessage req,
@@ -526,6 +524,15 @@ class ServerRepository {
       );
 
       final data = response.data as Map<String, dynamic>;
+      
+      // 先检查是否 token 失效
+      final br = BaseResp();
+      br.mergeFromProto3Json(data);
+      if (br.code == RespCode.TOKEN_INVALID) {
+        await _handleTokenInvalid();
+        return ApiResult(success: false, message: 'Token expired');
+      }
+      
       final respData = extractRespData<T>(data, respMessage);
       return ApiResult(success: true, data: respData);
     } on DioException catch (e) {
@@ -626,6 +633,10 @@ class ServerRepository {
       final data = response.data as Map<String, dynamic>;
       final br = BaseResp();
       br.mergeFromProto3Json(data);
+      if (br.code == RespCode.TOKEN_INVALID) {
+        await _handleTokenInvalid();
+        return ApiResult(success: false, message: 'Token expired');
+      }
       if (br.code != RespCode.SUCCESS) {
         return ApiResult(success: false, message: br.message);
       }
