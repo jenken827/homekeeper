@@ -29,6 +29,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
       create: (_) {
         final cubit = TransactionListCubit(context.read<ServerRepository>());
         cubit.setTypeFilter(widget.initialFilterType);
+        cubit.loadFilterData();
         return cubit;
       },
       child: const _TransactionsView(),
@@ -45,6 +46,8 @@ class _TransactionsView extends StatefulWidget {
 
 class _TransactionsViewState extends State<_TransactionsView> {
   final ScrollController _scrollController = ScrollController();
+  bool _isSearchMode = false;
+  final TextEditingController _searchController = TextEditingController();
 
   @override
   void initState() {
@@ -56,13 +59,13 @@ class _TransactionsViewState extends State<_TransactionsView> {
   void dispose() {
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
+    _searchController.dispose();
     super.dispose();
   }
 
   void _onScroll() {
     if (_scrollController.hasClients) {
       final cubit = context.read<TransactionListCubit>();
-      // 不在刷新期间才保存，避免覆盖已保存的位置
       if (!cubit.state.isLoading && !cubit.state.needsScrollRestore) {
         cubit.saveScrollOffset(_scrollController.offset);
       }
@@ -74,10 +77,12 @@ class _TransactionsViewState extends State<_TransactionsView> {
     final al = AppLocalizations.of(context)!;
 
     return Scaffold(
-      appBar: AppBar(title: Text(al.transactionTitle)),
+      appBar: _isSearchMode ? _buildSearchBar(al) : _buildNormalAppBar(al),
       body: Column(
         children: [
+          _MonthSelector(),
           _FilterBar(),
+          _ActiveFilterChips(),
           Expanded(
             child: BlocBuilder<TransactionListCubit, TransactionListState>(
               builder: (context, state) {
@@ -85,22 +90,25 @@ class _TransactionsViewState extends State<_TransactionsView> {
                   return const Center(child: CircularProgressIndicator());
                 }
 
-                // 显示错误信息
                 if (state.error != null && state.transactions.isEmpty) {
                   return Center(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.error_outline, size: 48, color: Theme.of(context).colorScheme.error),
+                        Icon(Icons.error_outline,
+                            size: 48,
+                            color: Theme.of(context).colorScheme.error),
                         const SizedBox(height: 16),
                         Text(
                           state.error!,
                           textAlign: TextAlign.center,
-                          style: TextStyle(color: Theme.of(context).colorScheme.error),
+                          style: TextStyle(
+                              color: Theme.of(context).colorScheme.error),
                         ),
                         const SizedBox(height: 16),
                         ElevatedButton(
-                          onPressed: () => context.read<TransactionListCubit>().load(),
+                          onPressed: () =>
+                              context.read<TransactionListCubit>().load(),
                           child: Text(al.transactionRetry),
                         ),
                       ],
@@ -113,7 +121,8 @@ class _TransactionsViewState extends State<_TransactionsView> {
                   return Center(child: Text(al.transactionNoData));
                 }
 
-                return BlocListener<TransactionListCubit, TransactionListState>(
+                return BlocListener<TransactionListCubit,
+                    TransactionListState>(
                   listenWhen: (prev, curr) =>
                       curr.needsScrollRestore &&
                       !curr.isLoading &&
@@ -137,7 +146,9 @@ class _TransactionsViewState extends State<_TransactionsView> {
                     itemCount: transactions.length + (state.hasMore ? 1 : 0),
                     itemBuilder: (context, index) {
                       if (index >= transactions.length) {
-                        context.read<TransactionListCubit>().loadMore();
+                        context
+                            .read<TransactionListCubit>()
+                            .loadMore();
                         return const Center(
                           child: Padding(
                             padding: EdgeInsets.all(16),
@@ -145,7 +156,8 @@ class _TransactionsViewState extends State<_TransactionsView> {
                           ),
                         );
                       }
-                      return _TransactionTile(transaction: transactions[index]);
+                      return _TransactionTile(
+                          transaction: transactions[index]);
                     },
                   ),
                 );
@@ -156,7 +168,8 @@ class _TransactionsViewState extends State<_TransactionsView> {
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () async {
-          final currentType = context.read<TransactionListCubit>().state.filterType;
+          final currentType =
+              context.read<TransactionListCubit>().state.filterType;
           final typeStr = currentType == TransactionType.INCOME
               ? 'INCOME'
               : currentType == TransactionType.TRANSFER
@@ -192,26 +205,325 @@ class _TransactionsViewState extends State<_TransactionsView> {
           }
         },
         items: [
-          BottomNavigationBarItem(icon: Icon(Icons.receipt_long), label: al.bottomNavTransactions),
-          BottomNavigationBarItem(icon: Icon(Icons.pie_chart), label: al.bottomNavStats),
-          BottomNavigationBarItem(icon: Icon(Icons.account_balance_wallet), label: al.bottomNavAssets),
-          BottomNavigationBarItem(icon: Icon(Icons.compare_arrows), label: al.bottomNavBorrowLend),
-          BottomNavigationBarItem(icon: Icon(Icons.settings), label: al.bottomNavSettings),
+          BottomNavigationBarItem(
+              icon: Icon(Icons.receipt_long),
+              label: al.bottomNavTransactions),
+          BottomNavigationBarItem(
+              icon: Icon(Icons.pie_chart), label: al.bottomNavStats),
+          BottomNavigationBarItem(
+              icon: Icon(Icons.account_balance_wallet),
+              label: al.bottomNavAssets),
+          BottomNavigationBarItem(
+              icon: Icon(Icons.compare_arrows),
+              label: al.bottomNavBorrowLend),
+          BottomNavigationBarItem(
+              icon: Icon(Icons.settings),
+              label: al.bottomNavSettings),
         ],
       ),
     );
   }
+
+  PreferredSizeWidget _buildNormalAppBar(AppLocalizations al) {
+    return AppBar(
+      title: Text(al.transactionTitle),
+      actions: [
+        IconButton(
+          icon: const Icon(Icons.search),
+          onPressed: () {
+            setState(() => _isSearchMode = true);
+          },
+        ),
+        IconButton(
+          icon: const Icon(Icons.filter_list),
+          onPressed: () => _showFilterSheet(context),
+        ),
+      ],
+    );
+  }
+
+  PreferredSizeWidget _buildSearchBar(AppLocalizations al) {
+    return AppBar(
+      leading: IconButton(
+        icon: const Icon(Icons.arrow_back),
+        onPressed: () {
+          setState(() => _isSearchMode = false);
+          _searchController.clear();
+          context.read<TransactionListCubit>().setKeyword('');
+        },
+      ),
+      title: TextField(
+        controller: _searchController,
+        autofocus: true,
+        decoration: InputDecoration(
+          hintText: '${al.transactionTitle}...',
+          border: InputBorder.none,
+        ),
+        onChanged: (value) {
+          context.read<TransactionListCubit>().setKeyword(value);
+        },
+      ),
+      actions: [
+        IconButton(
+          icon: const Icon(Icons.clear),
+          onPressed: () {
+            _searchController.clear();
+            context.read<TransactionListCubit>().setKeyword('');
+          },
+        ),
+      ],
+    );
+  }
+
+  void _showFilterSheet(BuildContext context) {
+    final cubit = context.read<TransactionListCubit>();
+    final state = cubit.state;
+    final al = AppLocalizations.of(context)!;
+
+    // 临时状态
+    int? tempCategoryId = state.selectedCategoryId;
+    int? tempAccountId = state.selectedAccountId;
+    List<int> tempTagIds = List.from(state.selectedTagIds);
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          return DraggableScrollableSheet(
+            initialChildSize: 0.6,
+            minChildSize: 0.3,
+            maxChildSize: 0.85,
+            expand: false,
+            builder: (ctx, scrollController) {
+              return Column(
+                children: [
+                  // 拖拽指示条
+                  Container(
+                    margin: const EdgeInsets.only(top: 8),
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: Colors.grey[300],
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Row(
+                      children: [
+                        Text(al.transactionTitle,
+                            style: Theme.of(context).textTheme.titleLarge),
+                        const Spacer(),
+                        TextButton(
+                          onPressed: () {
+                            setSheetState(() {
+                              tempCategoryId = null;
+                              tempAccountId = null;
+                              tempTagIds = [];
+                            });
+                          },
+                          child: Text('重置'),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: ListView(
+                      controller: scrollController,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      children: [
+                        // 分类筛选
+                        _buildSectionTitle('分类'),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          children: [
+                            FilterChip(
+                              label: Text('全部'),
+                              selected: tempCategoryId == null,
+                              onSelected: (_) {
+                                setSheetState(() => tempCategoryId = null);
+                              },
+                            ),
+                            ...state.categoryMap.values
+                                .where((c) =>
+                                    c.type == state.filterType ||
+                                    state.filterType ==
+                                        TransactionType.TRANSFER)
+                                .map((c) => FilterChip(
+                                      label: Text(c.name),
+                                      selected:
+                                          tempCategoryId == c.id.toInt(),
+                                      onSelected: (_) {
+                                        setSheetState(() =>
+                                            tempCategoryId =
+                                                tempCategoryId == c.id.toInt()
+                                                    ? null
+                                                    : c.id.toInt());
+                                      },
+                                    )),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+
+                        // 账户筛选
+                        _buildSectionTitle('账户'),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          children: [
+                            FilterChip(
+                              label: Text('全部'),
+                              selected: tempAccountId == null,
+                              onSelected: (_) {
+                                setSheetState(() => tempAccountId = null);
+                              },
+                            ),
+                            ...state.accounts.map((a) => FilterChip(
+                                  label: Text(a.name),
+                                  selected:
+                                      tempAccountId == a.id.toInt(),
+                                  onSelected: (_) {
+                                    setSheetState(() =>
+                                        tempAccountId =
+                                            tempAccountId == a.id.toInt()
+                                                ? null
+                                                : a.id.toInt());
+                                  },
+                                )),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+
+                        // 标签筛选
+                        _buildSectionTitle('标签'),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          children: state.tags.map((t) {
+                            final id = t.id.toInt();
+                            return FilterChip(
+                              label: Text(t.name),
+                              selected: tempTagIds.contains(id),
+                              onSelected: (selected) {
+                                setSheetState(() {
+                                  if (selected) {
+                                    tempTagIds.add(id);
+                                  } else {
+                                    tempTagIds.remove(id);
+                                  }
+                                });
+                              },
+                            );
+                          }).toList(),
+                        ),
+                        const SizedBox(height: 24),
+                      ],
+                    ),
+                  ),
+                  // 应用按钮
+                  SafeArea(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton(
+                          onPressed: () {
+                            cubit.setCategoryFilter(tempCategoryId);
+                            cubit.setAccountFilter(tempAccountId);
+                            cubit.setTagFilter(tempTagIds);
+                            Navigator.pop(ctx);
+                          },
+                          child: Text('应用筛选'),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildSectionTitle(String title) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Text(title,
+          style: const TextStyle(
+              fontWeight: FontWeight.bold, fontSize: 14)),
+    );
+  }
 }
 
+/// 月份选择器
+class _MonthSelector extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<TransactionListCubit, TransactionListState>(
+      buildWhen: (prev, curr) =>
+          prev.selectedYear != curr.selectedYear ||
+          prev.selectedMonth != curr.selectedMonth,
+      builder: (context, state) {
+        final label = '${state.selectedYear}年${state.selectedMonth.toString().padLeft(2, '0')}月';
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              IconButton(
+                icon: const Icon(Icons.chevron_left),
+                onPressed: () =>
+                    context.read<TransactionListCubit>().previousMonth(),
+              ),
+              GestureDetector(
+                onTap: () async {
+                  final picked = await showDatePicker(
+                    context: context,
+                    initialDate:
+                        DateTime(state.selectedYear, state.selectedMonth),
+                    firstDate: DateTime(2020),
+                    lastDate: DateTime.now(),
+                  );
+                  if (picked != null && context.mounted) {
+                    context
+                        .read<TransactionListCubit>()
+                        .setMonth(picked.year, picked.month);
+                  }
+                },
+                child: Text(
+                  label,
+                  style: const TextStyle(
+                      fontSize: 16, fontWeight: FontWeight.w600),
+                ),
+              ),
+              IconButton(
+                icon: const Icon(Icons.chevron_right),
+                onPressed: () =>
+                    context.read<TransactionListCubit>().nextMonth(),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// 类型切换 + 搜索/筛选按钮
 class _FilterBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final al = AppLocalizations.of(context)!;
 
     return BlocBuilder<TransactionListCubit, TransactionListState>(
+      buildWhen: (prev, curr) => prev.filterType != curr.filterType,
       builder: (context, state) {
         return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
           child: ToggleButtons(
             isSelected: [
               state.filterType == TransactionType.EXPENSE,
@@ -227,11 +539,100 @@ class _FilterBar extends StatelessWidget {
               context.read<TransactionListCubit>().setTypeFilter(type);
             },
             borderRadius: BorderRadius.circular(8),
-            constraints: const BoxConstraints(minHeight: 36, minWidth: 56),
+            constraints:
+                const BoxConstraints(minHeight: 36, minWidth: 56),
             children: [
               Text(al.transactionTypeExpense),
               Text(al.transactionTypeIncome),
               Text(al.transactionTypeTransfer),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// 已选筛选条件 Chip 展示
+class _ActiveFilterChips extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<TransactionListCubit, TransactionListState>(
+      buildWhen: (prev, curr) =>
+          prev.selectedCategoryId != curr.selectedCategoryId ||
+          prev.selectedAccountId != curr.selectedAccountId ||
+          prev.selectedTagIds != curr.selectedTagIds ||
+          prev.keyword != curr.keyword,
+      builder: (context, state) {
+        if (!state.hasActiveFilters) return const SizedBox.shrink();
+
+        final cubit = context.read<TransactionListCubit>();
+        final chips = <Widget>[];
+
+        if (state.selectedCategoryId != null) {
+          final cat =
+              state.categoryMap[state.selectedCategoryId];
+          chips.add(Chip(
+            label: Text('分类: ${cat?.name ?? "?"}'),
+            onDeleted: () => cubit.setCategoryFilter(null),
+            visualDensity: VisualDensity.compact,
+          ));
+        }
+
+        if (state.selectedAccountId != null) {
+          final acc = state.accounts
+              .where((a) => a.id.toInt() == state.selectedAccountId)
+              .firstOrNull;
+          chips.add(Chip(
+            label: Text('账户: ${acc?.name ?? "?"}'),
+            onDeleted: () => cubit.setAccountFilter(null),
+            visualDensity: VisualDensity.compact,
+          ));
+        }
+
+        for (final tagId in state.selectedTagIds) {
+          final tag = state.tags
+              .where((t) => t.id.toInt() == tagId)
+              .firstOrNull;
+          if (tag != null) {
+            chips.add(Chip(
+              label: Text('标签: ${tag.name}'),
+              onDeleted: () {
+                final updated =
+                    List<int>.from(state.selectedTagIds)..remove(tagId);
+                cubit.setTagFilter(updated);
+              },
+              visualDensity: VisualDensity.compact,
+            ));
+          }
+        }
+
+        if (state.keyword.isNotEmpty) {
+          chips.add(Chip(
+            label: Text('搜索: ${state.keyword}'),
+            onDeleted: () => cubit.setKeyword(''),
+            visualDensity: VisualDensity.compact,
+          ));
+        }
+
+        if (chips.isEmpty) return const SizedBox.shrink();
+
+        return Container(
+          width: double.infinity,
+          padding:
+              const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          child: Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              ...chips,
+              if (chips.length > 1)
+                ActionChip(
+                  label: const Text('清除全部',
+                      style: TextStyle(fontSize: 12)),
+                  onPressed: () => cubit.clearAllFilters(),
+                  visualDensity: VisualDensity.compact,
+                ),
             ],
           ),
         );
@@ -267,15 +668,19 @@ class _TransactionTile extends StatelessWidget {
               title: Text(al.edit),
               onTap: () async {
                 Navigator.pop(ctx);
-                await context.push(TransactionEditRoute(id: tx.id.toInt()).location);
+                await context.push(
+                    TransactionEditRoute(id: tx.id.toInt()).location);
                 if (context.mounted) {
-                  context.read<TransactionListCubit>().refreshPreservingScroll();
+                  context
+                      .read<TransactionListCubit>()
+                      .refreshPreservingScroll();
                 }
               },
             ),
             ListTile(
               leading: const Icon(Icons.delete, color: Colors.red),
-              title: Text(al.delete, style: TextStyle(color: Colors.red)),
+              title: Text(al.delete,
+                  style: TextStyle(color: Colors.red)),
               onTap: () {
                 Navigator.pop(ctx);
                 _confirmDelete(context, tx);
@@ -287,7 +692,8 @@ class _TransactionTile extends StatelessWidget {
     );
   }
 
-  void _copyTransaction(BuildContext context, TransactionItem tx) async {
+  void _copyTransaction(
+      BuildContext context, TransactionItem tx) async {
     final repo = context.read<ServerRepository>();
     final result = await repo.transactionCreate(
       amount: tx.amount.toInt(),
@@ -302,14 +708,18 @@ class _TransactionTile extends StatelessWidget {
         result.data!.list.isNotEmpty &&
         context.mounted) {
       final newId = result.data!.list.first.id.toInt();
-      await context.push(TransactionEditRoute(id: newId).location);
+      await context
+          .push(TransactionEditRoute(id: newId).location);
       if (context.mounted) {
-        context.read<TransactionListCubit>().refreshPreservingScroll();
+        context
+            .read<TransactionListCubit>()
+            .refreshPreservingScroll();
       }
     }
   }
 
-  void _confirmDelete(BuildContext context, TransactionItem tx) {
+  void _confirmDelete(
+      BuildContext context, TransactionItem tx) {
     final al = AppLocalizations.of(context)!;
 
     showDialog(
@@ -325,11 +735,12 @@ class _TransactionTile extends StatelessWidget {
           TextButton(
             onPressed: () {
               Navigator.pop(ctx);
-              context.read<TransactionListCubit>().deleteTransaction(
-                tx.id.toInt(),
-              );
+              context
+                  .read<TransactionListCubit>()
+                  .deleteTransaction(tx.id.toInt());
             },
-            child: Text(al.delete, style: TextStyle(color: Colors.red)),
+            child: Text(al.delete,
+                style: TextStyle(color: Colors.red)),
           ),
         ],
       ),
@@ -341,9 +752,8 @@ class _TransactionTile extends StatelessWidget {
     final al = AppLocalizations.of(context)!;
     final amount = (transaction.amount.toInt() / 100);
     final isExpense = transaction.type.value == 1;
-    final dateStr = DateFormat(
-      'yyyy-MM-dd',
-    ).format(DateTime.parse(transaction.recordDate));
+    final dateStr = DateFormat('yyyy-MM-dd')
+        .format(DateTime.parse(transaction.recordDate));
 
     return Dismissible(
       key: Key('tx_${transaction.id}'),
@@ -352,7 +762,8 @@ class _TransactionTile extends StatelessWidget {
         color: Colors.red,
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: 16),
-        child: const Icon(Icons.delete, color: Colors.white),
+        child:
+            const Icon(Icons.delete, color: Colors.white),
       ),
       confirmDismiss: (_) async {
         return await showDialog<bool>(
@@ -374,9 +785,9 @@ class _TransactionTile extends StatelessWidget {
         );
       },
       onDismissed: (_) {
-        context.read<TransactionListCubit>().deleteTransaction(
-          transaction.id.toInt(),
-        );
+        context
+            .read<TransactionListCubit>()
+            .deleteTransaction(transaction.id.toInt());
       },
       child: ListTile(
         leading: _TxLeading(transaction: transaction),
@@ -401,12 +812,12 @@ class _TransactionTile extends StatelessWidget {
                 children: transaction.tags
                     .map(
                       (t) => Chip(
-                        label: Text(
-                          t.name,
-                          style: const TextStyle(fontSize: 10),
-                        ),
+                        label: Text(t.name,
+                            style:
+                                const TextStyle(fontSize: 10)),
                         padding: EdgeInsets.zero,
-                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        materialTapTargetSize:
+                            MaterialTapTargetSize.shrinkWrap,
                       ),
                     )
                     .toList(),
@@ -423,7 +834,8 @@ class _TransactionTile extends StatelessWidget {
                   : '${isExpense ? '-' : '+'}¥${amount.toStringAsFixed(2)}',
               style: TextStyle(
                 fontWeight: FontWeight.bold,
-                color: transaction.type == TransactionType.TRANSFER
+                color: transaction.type ==
+                        TransactionType.TRANSFER
                     ? Colors.blue
                     : isExpense
                         ? Colors.red
@@ -432,19 +844,25 @@ class _TransactionTile extends StatelessWidget {
             ),
             Text(
               dateStr,
-              style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+              style: TextStyle(
+                  fontSize: 12, color: Colors.grey[600]),
             ),
           ],
         ),
         onTap: () async {
           await context.push(
-            TransactionEditRoute(id: transaction.id.toInt()).location,
+            TransactionEditRoute(
+                    id: transaction.id.toInt())
+                .location,
           );
           if (context.mounted) {
-            context.read<TransactionListCubit>().refreshPreservingScroll();
+            context
+                .read<TransactionListCubit>()
+                .refreshPreservingScroll();
           }
         },
-        onLongPress: () => _showActionMenu(context, transaction),
+        onLongPress: () =>
+            _showActionMenu(context, transaction),
       ),
     );
   }
@@ -457,7 +875,8 @@ class _TxLeading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isTransfer = transaction.type == TransactionType.TRANSFER;
+    final isTransfer =
+        transaction.type == TransactionType.TRANSFER;
     final isExpense = transaction.type.value == 1;
     final category = context
         .read<TransactionListCubit>()
@@ -467,7 +886,9 @@ class _TxLeading extends StatelessWidget {
         ? Icons.swap_horiz
         : category != null && category.icon.isNotEmpty
             ? parseCategoryIcon(category.icon)
-            : (isExpense ? Icons.arrow_downward : Icons.arrow_upward);
+            : (isExpense
+                ? Icons.arrow_downward
+                : Icons.arrow_upward);
 
     return CircleAvatar(
       backgroundColor: isTransfer

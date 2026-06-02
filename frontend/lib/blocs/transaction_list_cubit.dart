@@ -1,7 +1,9 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:money_tracker/api/server_repository.dart';
+import 'package:money_tracker/proto/native/asset_account_api.pb.dart';
 import 'package:money_tracker/proto/native/category_api.pb.dart';
 import 'package:money_tracker/proto/native/enum.pbenum.dart';
+import 'package:money_tracker/proto/native/tag_api.pb.dart';
 import 'package:money_tracker/proto/native/transaction_api.pb.dart';
 
 class TransactionListState {
@@ -11,10 +13,26 @@ class TransactionListState {
   final bool hasMore;
   final int page;
   final String? error;
-  final int refreshToken; // 用于触发刷新
+  final int refreshToken;
+  final double scrollOffset;
+  final bool needsScrollRestore;
+
+  // 月份筛选
+  final int selectedYear;
+  final int selectedMonth;
+
+  // 多维筛选
+  final int? selectedCategoryId;
+  final int? selectedAccountId;
+  final List<int> selectedTagIds;
+
+  // 搜索
+  final String keyword;
+
+  // 筛选用的数据源
   final Map<int, Category> categoryMap;
-  final double scrollOffset; // 保存滚动位置
-  final bool needsScrollRestore; // 刷新后需要恢复滚动位置
+  final List<AssetAccount> accounts;
+  final List<Tag> tags;
 
   TransactionListState({
     this.isLoading = false,
@@ -24,10 +42,19 @@ class TransactionListState {
     this.page = 1,
     this.error,
     this.refreshToken = 0,
-    this.categoryMap = const {},
     this.scrollOffset = 0.0,
     this.needsScrollRestore = false,
-  });
+    int? selectedYear,
+    int? selectedMonth,
+    this.selectedCategoryId,
+    this.selectedAccountId,
+    this.selectedTagIds = const [],
+    this.keyword = '',
+    this.categoryMap = const {},
+    this.accounts = const [],
+    this.tags = const [],
+  })  : selectedYear = selectedYear ?? DateTime.now().year,
+        selectedMonth = selectedMonth ?? DateTime.now().month;
 
   TransactionListState copyWith({
     bool? isLoading,
@@ -37,9 +64,19 @@ class TransactionListState {
     int? page,
     String? error,
     int? refreshToken,
-    Map<int, Category>? categoryMap,
     double? scrollOffset,
     bool? needsScrollRestore,
+    int? selectedYear,
+    int? selectedMonth,
+    int? selectedCategoryId,
+    bool clearCategoryId = false,
+    int? selectedAccountId,
+    bool clearAccountId = false,
+    List<int>? selectedTagIds,
+    String? keyword,
+    Map<int, Category>? categoryMap,
+    List<AssetAccount>? accounts,
+    List<Tag>? tags,
   }) {
     return TransactionListState(
       isLoading: isLoading ?? this.isLoading,
@@ -49,11 +86,37 @@ class TransactionListState {
       page: page ?? this.page,
       error: error,
       refreshToken: refreshToken ?? this.refreshToken,
-      categoryMap: categoryMap ?? this.categoryMap,
       scrollOffset: scrollOffset ?? this.scrollOffset,
       needsScrollRestore: needsScrollRestore ?? this.needsScrollRestore,
+      selectedYear: selectedYear ?? this.selectedYear,
+      selectedMonth: selectedMonth ?? this.selectedMonth,
+      selectedCategoryId:
+          clearCategoryId ? null : (selectedCategoryId ?? this.selectedCategoryId),
+      selectedAccountId:
+          clearAccountId ? null : (selectedAccountId ?? this.selectedAccountId),
+      selectedTagIds: selectedTagIds ?? this.selectedTagIds,
+      keyword: keyword ?? this.keyword,
+      categoryMap: categoryMap ?? this.categoryMap,
+      accounts: accounts ?? this.accounts,
+      tags: tags ?? this.tags,
     );
   }
+
+  /// 当前月份的起止日期字符串
+  String get startDate =>
+      '$selectedYear-${selectedMonth.toString().padLeft(2, '0')}-01';
+  String get endDate {
+    final lastDay =
+        DateTime(selectedYear, selectedMonth + 1, 0).day;
+    return '$selectedYear-${selectedMonth.toString().padLeft(2, '0')}-${lastDay.toString().padLeft(2, '0')}';
+  }
+
+  /// 是否有任何额外筛选条件
+  bool get hasActiveFilters =>
+      selectedCategoryId != null ||
+      selectedAccountId != null ||
+      selectedTagIds.isNotEmpty ||
+      keyword.isNotEmpty;
 }
 
 class TransactionListCubit extends Cubit<TransactionListState> {
@@ -62,15 +125,13 @@ class TransactionListCubit extends Cubit<TransactionListState> {
   TransactionListCubit(this._repo) : super(TransactionListState());
 
   Future<void> load() async {
-    emit(
-      state.copyWith(
-        isLoading: true,
-        error: null,
-        page: 1,
-        transactions: [],
-        hasMore: true,
-      ),
-    );
+    emit(state.copyWith(
+      isLoading: true,
+      error: null,
+      page: 1,
+      transactions: [],
+      hasMore: true,
+    ));
     await _fetch(page: 1);
   }
 
@@ -87,9 +148,13 @@ class TransactionListCubit extends Cubit<TransactionListState> {
         page: page,
         pageSize: 20,
         type: state.filterType,
+        startDate: state.startDate,
+        endDate: state.endDate,
+        categoryId: state.selectedCategoryId,
+        assetAccountId: state.selectedAccountId,
+        tagIds: state.selectedTagIds,
       );
-      
-      // 检查 API 调用是否成功
+
       if (!txRes.success) {
         emit(state.copyWith(
           isLoading: false,
@@ -97,38 +162,152 @@ class TransactionListCubit extends Cubit<TransactionListState> {
         ));
         return;
       }
-      
-      final catRes = await _repo.categoryList();
 
-      final newList = txRes.data?.list ?? [];
+      // 按关键词前端过滤
+      var newList = txRes.data?.list ?? <TransactionItem>[];
+      if (state.keyword.isNotEmpty) {
+        final kw = state.keyword.toLowerCase();
+        newList = newList.where((tx) {
+          final noteMatch = tx.note.toLowerCase().contains(kw);
+          final catMatch = tx.categoryName.toLowerCase().contains(kw);
+          final accountMatch =
+              tx.assetAccountName.toLowerCase().contains(kw);
+          return noteMatch || catMatch || accountMatch;
+        }).toList();
+      }
+
       final allList = append ? [...state.transactions, ...newList] : newList;
-      final catMap = <int, Category>{
-        for (var c in (catRes.data?.list ?? <Category>[])) c.id.toInt(): c,
-      };
 
-      emit(
-        state.copyWith(
-          isLoading: false,
-          transactions: List<TransactionItem>.from(allList),
-          hasMore: newList.length >= 20,
-          categoryMap: catMap,
-        ),
-      );
+      emit(state.copyWith(
+        isLoading: false,
+        transactions: List<TransactionItem>.from(allList),
+        hasMore: newList.length >= 20,
+      ));
     } catch (e) {
       emit(state.copyWith(isLoading: false, error: e.toString()));
     }
   }
 
+  /// 加载筛选所需数据（分类、账户、标签）
+  Future<void> loadFilterData() async {
+    try {
+      final results = await Future.wait([
+        _repo.categoryList(),
+        _repo.assetAccountList(),
+        _repo.tagList(),
+      ]);
+
+      final catRes = results[0] as dynamic;
+      final accRes = results[1] as dynamic;
+      final tagRes = results[2] as dynamic;
+
+      emit(state.copyWith(
+        categoryMap: {
+          for (var c in (catRes.data?.list ?? <Category>[]))
+            c.id.toInt(): c,
+        },
+        accounts: accRes.data?.list ?? <AssetAccount>[],
+        tags: tagRes.data?.list ?? <Tag>[],
+      ));
+    } catch (_) {
+      // 筛选数据加载失败不影响主列表
+    }
+  }
+
   void setTypeFilter(TransactionType type) {
-    emit(
-      state.copyWith(
-        filterType: type,
-        page: 1,
-        transactions: [],
-        hasMore: true,
-        refreshToken: state.refreshToken + 1,
-      ),
-    );
+    emit(state.copyWith(
+      filterType: type,
+      page: 1,
+      transactions: [],
+      hasMore: true,
+      refreshToken: state.refreshToken + 1,
+    ));
+    load();
+  }
+
+  void setMonth(int year, int month) {
+    emit(state.copyWith(
+      selectedYear: year,
+      selectedMonth: month,
+      page: 1,
+      transactions: [],
+      hasMore: true,
+      refreshToken: state.refreshToken + 1,
+    ));
+    load();
+  }
+
+  void previousMonth() {
+    final y = state.selectedYear;
+    final m = state.selectedMonth;
+    setMonth(m == 1 ? y - 1 : y, m == 1 ? 12 : m - 1);
+  }
+
+  void nextMonth() {
+    final y = state.selectedYear;
+    final m = state.selectedMonth;
+    setMonth(m == 12 ? y + 1 : y, m == 12 ? 1 : m + 1);
+  }
+
+  void setCategoryFilter(int? categoryId) {
+    emit(state.copyWith(
+      selectedCategoryId: categoryId,
+      clearCategoryId: categoryId == null,
+      page: 1,
+      transactions: [],
+      hasMore: true,
+      refreshToken: state.refreshToken + 1,
+    ));
+    load();
+  }
+
+  void setAccountFilter(int? accountId) {
+    emit(state.copyWith(
+      selectedAccountId: accountId,
+      clearAccountId: accountId == null,
+      page: 1,
+      transactions: [],
+      hasMore: true,
+      refreshToken: state.refreshToken + 1,
+    ));
+    load();
+  }
+
+  void setTagFilter(List<int> tagIds) {
+    emit(state.copyWith(
+      selectedTagIds: tagIds,
+      page: 1,
+      transactions: [],
+      hasMore: true,
+      refreshToken: state.refreshToken + 1,
+    ));
+    load();
+  }
+
+  void setKeyword(String keyword) {
+    emit(state.copyWith(
+      keyword: keyword,
+      page: 1,
+      transactions: [],
+      hasMore: true,
+      refreshToken: state.refreshToken + 1,
+    ));
+    load();
+  }
+
+  void clearAllFilters() {
+    emit(state.copyWith(
+      selectedCategoryId: null,
+      clearCategoryId: true,
+      selectedAccountId: null,
+      clearAccountId: true,
+      selectedTagIds: [],
+      keyword: '',
+      page: 1,
+      transactions: [],
+      hasMore: true,
+      refreshToken: state.refreshToken + 1,
+    ));
     load();
   }
 
