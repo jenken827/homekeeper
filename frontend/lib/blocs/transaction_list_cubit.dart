@@ -13,6 +13,8 @@ class TransactionListState {
   final String? error;
   final int refreshToken; // 用于触发刷新
   final Map<int, Category> categoryMap;
+  final double scrollOffset; // 保存滚动位置
+  final bool needsScrollRestore; // 刷新后需要恢复滚动位置
 
   TransactionListState({
     this.isLoading = false,
@@ -23,6 +25,8 @@ class TransactionListState {
     this.error,
     this.refreshToken = 0,
     this.categoryMap = const {},
+    this.scrollOffset = 0.0,
+    this.needsScrollRestore = false,
   });
 
   TransactionListState copyWith({
@@ -34,6 +38,8 @@ class TransactionListState {
     String? error,
     int? refreshToken,
     Map<int, Category>? categoryMap,
+    double? scrollOffset,
+    bool? needsScrollRestore,
   }) {
     return TransactionListState(
       isLoading: isLoading ?? this.isLoading,
@@ -44,6 +50,8 @@ class TransactionListState {
       error: error,
       refreshToken: refreshToken ?? this.refreshToken,
       categoryMap: categoryMap ?? this.categoryMap,
+      scrollOffset: scrollOffset ?? this.scrollOffset,
+      needsScrollRestore: needsScrollRestore ?? this.needsScrollRestore,
     );
   }
 }
@@ -122,6 +130,23 @@ class TransactionListCubit extends Cubit<TransactionListState> {
       ),
     );
     load();
+  }
+
+  void saveScrollOffset(double offset) {
+    emit(state.copyWith(scrollOffset: offset));
+  }
+
+  void clearScrollRestoreFlag() {
+    emit(state.copyWith(needsScrollRestore: false));
+  }
+
+  /// 刷新列表但不清空数据，保持滚动位置
+  Future<void> refreshPreservingScroll() async {
+    emit(state.copyWith(
+      refreshToken: state.refreshToken + 1,
+      needsScrollRestore: true,
+    ));
+    await _fetch(page: 1);
   }
 
   void refresh() {

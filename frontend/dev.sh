@@ -2,6 +2,23 @@
 
 set -e
 
+# ============================================================
+# 代理配置（如需代理，取消注释并修改）
+# ============================================================
+
+# HTTP 代理
+export HTTP_PROXY=http://127.0.0.1:10809
+export HTTPS_PROXY=http://127.0.0.1:10809
+export ALL_PROXY=socks5://127.0.0.1:10809
+
+# 如果环境变量中已设置代理，则使用之
+if [ -n "$HTTP_PROXY" ]; then
+    echo "📌 使用 HTTP 代理: $HTTP_PROXY"
+fi
+if [ -n "$HTTPS_PROXY" ]; then
+    echo "📌 使用 HTTPS 代理: $HTTPS_PROXY"
+fi
+
 # 显示帮助信息
 show_help() {
     cat << EOF
@@ -284,45 +301,96 @@ run_flutter_build() {
     esac
 }
 
+# 临时注入 Gradle 代理配置
+# 用法: _inject_gradle_proxy
+# 在调用方函数中设置 trap EXIT 调用 _restore_gradle_proxy
+GRADLE_PROPS="android/gradle.properties"
+GRADLE_PROPS_BACKUP="android/gradle.properties.bak"
+_inject_gradle_proxy() {
+    cp "$GRADLE_PROPS" "$GRADLE_PROPS_BACKUP"
+
+    # 从脚本顶部的 HTTP_PROXY 解析 host 和 port
+    local PROXY_HOST PROXY_PORT
+    if [ -n "$HTTP_PROXY" ]; then
+        PROXY_HOST=$(echo "$HTTP_PROXY" | sed -E 's|https?://||' | cut -d: -f1)
+        PROXY_PORT=$(echo "$HTTP_PROXY" | sed -E 's|https?://||' | cut -d: -f2)
+    fi
+
+    if [ -n "$PROXY_HOST" ] && [ -n "$PROXY_PORT" ]; then
+        cat >> "$GRADLE_PROPS" << PROXY_EOF
+
+# 由 dev.sh 临时注入的代理配置（构建后自动恢复）
+systemProp.http.proxyHost=$PROXY_HOST
+systemProp.http.proxyPort=$PROXY_PORT
+systemProp.https.proxyHost=$PROXY_HOST
+systemProp.https.proxyPort=$PROXY_PORT
+systemProp.http.nonProxyHosts=localhost|127.0.0.1
+PROXY_EOF
+        echo "📌 已临时注入 Gradle 代理: $PROXY_HOST:$PROXY_PORT"
+    fi
+}
+
+# 恢复 Gradle 配置文件
+_restore_gradle_proxy() {
+    if [ -f "$GRADLE_PROPS_BACKUP" ]; then
+        cp "$GRADLE_PROPS_BACKUP" "$GRADLE_PROPS"
+        rm -f "$GRADLE_PROPS_BACKUP"
+        echo "🔄 已恢复 gradle.properties"
+    fi
+}
+
 # 构建 Android APK
 build_android_apk() {
     local APP_NAME="$1"
     local VERSION="$2"
     local BUILD_NUMBER="$3"
     
-    # 构建输出文件名
-    local OUTPUT_NAME="${APP_NAME}_${VERSION}_${BUILD_NUMBER}.apk"
-    
     echo "📦 构建 Android APK..."
-    echo "目标输出文件名: $OUTPUT_NAME"
+    echo "版本信息: ${VERSION}_${BUILD_NUMBER}"
     
-    # 执行构建
-    puro flutter build apk --release --no-tree-shake-icons
+    # 设置代理环境变量（确保 Dart hook 进程能继承）
+    export http_proxy="$HTTP_PROXY"
+    export https_proxy="$HTTPS_PROXY"
+    export HTTP_PROXY="$HTTP_PROXY"
+    export HTTPS_PROXY="$HTTPS_PROXY"
+
+    # 临时注入 Gradle 代理配置（构建完成后自动恢复）
+    _inject_gradle_proxy
+
+    # 执行构建（使用 ABI 拆分减小体积）
+    puro flutter build apk --release --split-per-abi --no-tree-shake-icons
     
-    # 查找生成的APK文件
-    local DEFAULT_APK="build/app/outputs/flutter-apk/app-release.apk"
+    # 查找所有生成的APK文件（split-per-abi 会生成多个）
+    local APK_DIR="build/app/outputs/flutter-apk"
+    local found=0
     
-    if [[ -n "$DEFAULT_APK" && -f "$DEFAULT_APK" ]]; then
-        echo "✅ Flutter构建完成，找到默认输出文件: $(basename "$DEFAULT_APK")"
+    for apk in "$APK_DIR"/app-*-release.apk; do
+        [ -f "$apk" ] || continue
+        found=1
         
-        # 重命名文件
-        local OUTPUT_PATH="build/app/outputs/flutter-apk/$OUTPUT_NAME"
-        cp "$DEFAULT_APK" "$OUTPUT_PATH"
+        # 提取 ABI 后缀，如 arm64-v8a, armeabi-v7a, x86_64
+        local basename=$(basename "$apk")
+        local abi=$(echo "$basename" | sed -E 's/app-(.+)-release\.apk/\1/')
         
-        if [[ -f "$OUTPUT_PATH" ]]; then
-            echo "✅ 文件已重命名为: $OUTPUT_NAME"
-            echo "📁 文件位置: $OUTPUT_PATH"
-            echo "📊 文件大小: $(du -h "$OUTPUT_PATH" | cut -f1)"
-        else
-            echo "❌ 文件重命名失败"
-            echo "📁 原始文件位置: $DEFAULT_APK"
+        # 构建新文件名
+        local new_name="${APP_NAME}_${VERSION}_${BUILD_NUMBER}_${abi}.apk"
+        local new_path="$APK_DIR/$new_name"
+        
+        cp "$apk" "$new_path"
+        
+        if [[ -f "$new_path" ]]; then
+            echo "✅ $new_name ($(du -h "$new_path" | cut -f1))"
         fi
-    else
+    done
+    
+    if [[ $found -eq 0 ]]; then
         echo "❌ Flutter构建失败，未找到输出文件"
         echo "🔍 搜索其他可能的输出位置..."
         find build/ -name "*.apk" 2>/dev/null | head -5
         exit 1
     fi
+    
+    echo "📁 文件位置: $APK_DIR"
 }
 
 # 构建 Android App Bundle
@@ -522,6 +590,13 @@ case "$ACTION" in
         fi
         ;;
 
+    clean)
+        check_flutter_commands
+        echo "🧹 清理 Flutter 构建缓存..."
+        puro flutter clean
+        echo "✅ Flutter 缓存清理完成"
+        ;;
+
     icon)
         check_flutter_commands
         puro flutter pub get
@@ -545,9 +620,13 @@ case "$ACTION" in
         update_build_number
         replace_commit_hash_in_about
         puro flutter pub get
+        # 构建失败也要恢复文件，用 trap 确保清理
+        trap 'restore_build_number; restore_commit_hash_in_about; _restore_gradle_proxy' EXIT
         run_flutter_build "$PLATFORM"
         restore_build_number
         restore_commit_hash_in_about
+        _restore_gradle_proxy
+        trap - EXIT
         ;;
 
     all|"")
@@ -558,9 +637,13 @@ case "$ACTION" in
         generate_icons
         generate_splash
         run_build_runner
+        # 构建失败也要恢复文件，用 trap 确保清理
+        trap 'restore_build_number; restore_commit_hash_in_about; _restore_gradle_proxy' EXIT
         run_flutter_build "$PLATFORM"
         restore_build_number
         restore_commit_hash_in_about
+        _restore_gradle_proxy
+        trap - EXIT
         echo "✅ 所有构建任务已完成！"
         ;;
 

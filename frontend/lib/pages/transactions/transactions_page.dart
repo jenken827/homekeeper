@@ -44,6 +44,31 @@ class _TransactionsView extends StatefulWidget {
 }
 
 class _TransactionsViewState extends State<_TransactionsView> {
+  final ScrollController _scrollController = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_onScroll);
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    if (_scrollController.hasClients) {
+      final cubit = context.read<TransactionListCubit>();
+      // 不在刷新期间才保存，避免覆盖已保存的位置
+      if (!cubit.state.isLoading && !cubit.state.needsScrollRestore) {
+        cubit.saveScrollOffset(_scrollController.offset);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final al = AppLocalizations.of(context)!;
@@ -88,21 +113,41 @@ class _TransactionsViewState extends State<_TransactionsView> {
                   return Center(child: Text(al.transactionNoData));
                 }
 
-                return ListView.builder(
-                  padding: const EdgeInsets.only(bottom: 80),
-                  itemCount: transactions.length + (state.hasMore ? 1 : 0),
-                  itemBuilder: (context, index) {
-                    if (index >= transactions.length) {
-                      context.read<TransactionListCubit>().loadMore();
-                      return const Center(
-                        child: Padding(
-                          padding: EdgeInsets.all(16),
-                          child: CircularProgressIndicator(),
-                        ),
-                      );
-                    }
-                    return _TransactionTile(transaction: transactions[index]);
+                return BlocListener<TransactionListCubit, TransactionListState>(
+                  listenWhen: (prev, curr) =>
+                      curr.needsScrollRestore &&
+                      !curr.isLoading &&
+                      curr.transactions.isNotEmpty,
+                  listener: (context, state) {
+                    final cubit = context.read<TransactionListCubit>();
+                    cubit.clearScrollRestoreFlag();
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (!_scrollController.hasClients) return;
+                      final offset = cubit.state.scrollOffset;
+                      if (offset > 0 &&
+                          offset <=
+                              _scrollController.position.maxScrollExtent) {
+                        _scrollController.jumpTo(offset);
+                      }
+                    });
                   },
+                  child: ListView.builder(
+                    controller: _scrollController,
+                    padding: const EdgeInsets.only(bottom: 80),
+                    itemCount: transactions.length + (state.hasMore ? 1 : 0),
+                    itemBuilder: (context, index) {
+                      if (index >= transactions.length) {
+                        context.read<TransactionListCubit>().loadMore();
+                        return const Center(
+                          child: Padding(
+                            padding: EdgeInsets.all(16),
+                            child: CircularProgressIndicator(),
+                          ),
+                        );
+                      }
+                      return _TransactionTile(transaction: transactions[index]);
+                    },
+                  ),
                 );
               },
             ),
@@ -224,7 +269,7 @@ class _TransactionTile extends StatelessWidget {
                 Navigator.pop(ctx);
                 await context.push(TransactionEditRoute(id: tx.id.toInt()).location);
                 if (context.mounted) {
-                  context.read<TransactionListCubit>().refresh();
+                  context.read<TransactionListCubit>().refreshPreservingScroll();
                 }
               },
             ),
@@ -259,7 +304,7 @@ class _TransactionTile extends StatelessWidget {
       final newId = result.data!.list.first.id.toInt();
       await context.push(TransactionEditRoute(id: newId).location);
       if (context.mounted) {
-        context.read<TransactionListCubit>().refresh();
+        context.read<TransactionListCubit>().refreshPreservingScroll();
       }
     }
   }
@@ -396,7 +441,7 @@ class _TransactionTile extends StatelessWidget {
             TransactionEditRoute(id: transaction.id.toInt()).location,
           );
           if (context.mounted) {
-            context.read<TransactionListCubit>().refresh();
+            context.read<TransactionListCubit>().refreshPreservingScroll();
           }
         },
         onLongPress: () => _showActionMenu(context, transaction),
