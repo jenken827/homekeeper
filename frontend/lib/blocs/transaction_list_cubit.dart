@@ -319,11 +319,16 @@ class TransactionListCubit extends Cubit<TransactionListState> {
     emit(state.copyWith(needsScrollRestore: false));
   }
 
-  /// 刷新列表但不清空数据，保持滚动位置
+  /// 刷新列表并尝试保持滚动位置
   Future<void> refreshPreservingScroll() async {
+    final savedOffset = state.scrollOffset;
     emit(state.copyWith(
       refreshToken: state.refreshToken + 1,
+      page: 1,
+      transactions: [],
+      hasMore: true,
       needsScrollRestore: true,
+      scrollOffset: savedOffset,
     ));
     await _fetch(page: 1);
   }

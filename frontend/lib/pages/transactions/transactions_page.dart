@@ -133,10 +133,11 @@ class _TransactionsViewState extends State<_TransactionsView> {
                     WidgetsBinding.instance.addPostFrameCallback((_) {
                       if (!_scrollController.hasClients) return;
                       final offset = cubit.state.scrollOffset;
-                      if (offset > 0 &&
-                          offset <=
-                              _scrollController.position.maxScrollExtent) {
-                        _scrollController.jumpTo(offset);
+                      if (offset > 0) {
+                        final maxExtent =
+                            _scrollController.position.maxScrollExtent;
+                        _scrollController.jumpTo(
+                            offset <= maxExtent ? offset : maxExtent);
                       }
                     });
                   },
