@@ -617,11 +617,11 @@ case "$ACTION" in
 
     build)
         check_flutter_commands
+        # 在第一次修改文件之前就设置 trap，确保任何阶段失败都能恢复
+        trap 'restore_build_number; restore_commit_hash_in_about; _restore_gradle_proxy' EXIT
         update_build_number
         replace_commit_hash_in_about
         puro flutter pub get
-        # 构建失败也要恢复文件，用 trap 确保清理
-        trap 'restore_build_number; restore_commit_hash_in_about; _restore_gradle_proxy' EXIT
         run_flutter_build "$PLATFORM"
         restore_build_number
         restore_commit_hash_in_about
@@ -631,14 +631,14 @@ case "$ACTION" in
 
     all|"")
         check_flutter_commands
+        # 在第一次修改文件之前就设置 trap，确保任何阶段失败都能恢复
+        trap 'restore_build_number; restore_commit_hash_in_about; _restore_gradle_proxy' EXIT
         update_build_number
         replace_commit_hash_in_about
         puro flutter pub get
         generate_icons
         generate_splash
         run_build_runner
-        # 构建失败也要恢复文件，用 trap 确保清理
-        trap 'restore_build_number; restore_commit_hash_in_about; _restore_gradle_proxy' EXIT
         run_flutter_build "$PLATFORM"
         restore_build_number
         restore_commit_hash_in_about
