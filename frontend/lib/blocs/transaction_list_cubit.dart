@@ -284,6 +284,22 @@ class TransactionListCubit extends Cubit<TransactionListState> {
     load();
   }
 
+  /// 一次性应用多个筛选条件，避免多次 emit+load 导致状态互相覆盖
+  void applyFilters({int? categoryId, int? accountId, required List<int> tagIds}) {
+    emit(state.copyWith(
+      selectedCategoryId: categoryId,
+      clearCategoryId: categoryId == null,
+      selectedAccountId: accountId,
+      clearAccountId: accountId == null,
+      selectedTagIds: tagIds,
+      page: 1,
+      transactions: [],
+      hasMore: true,
+      refreshToken: state.refreshToken + 1,
+    ));
+    load();
+  }
+
   void setKeyword(String keyword) {
     emit(state.copyWith(
       keyword: keyword,

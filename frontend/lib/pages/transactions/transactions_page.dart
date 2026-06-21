@@ -431,9 +431,11 @@ class _TransactionsViewState extends State<_TransactionsView> {
                         width: double.infinity,
                         child: ElevatedButton(
                           onPressed: () {
-                            cubit.setCategoryFilter(tempCategoryId);
-                            cubit.setAccountFilter(tempAccountId);
-                            cubit.setTagFilter(tempTagIds);
+                            cubit.applyFilters(
+                              categoryId: tempCategoryId,
+                              accountId: tempAccountId,
+                              tagIds: tempTagIds,
+                            );
                             Navigator.pop(ctx);
                           },
                           child: Text('应用筛选'),
