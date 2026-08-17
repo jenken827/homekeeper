@@ -8,6 +8,13 @@ class BorrowLendState {
   final int totalLendOut;
   final int totalBorrowed;
   final String? error;
+  // 归还列表相关
+  final List<BorrowLendRepaymentItem> repayments;
+  final int repayBorrowLendId;
+  final bool repayLoading;
+  final int repaidAmount;
+  final int remainingAmount;
+  final bool isSettled;
 
   BorrowLendState({
     this.isLoading = false,
@@ -15,6 +22,12 @@ class BorrowLendState {
     this.totalLendOut = 0,
     this.totalBorrowed = 0,
     this.error,
+    this.repayments = const [],
+    this.repayBorrowLendId = 0,
+    this.repayLoading = false,
+    this.repaidAmount = 0,
+    this.remainingAmount = 0,
+    this.isSettled = false,
   });
 
   BorrowLendState copyWith({
@@ -23,6 +36,12 @@ class BorrowLendState {
     int? totalLendOut,
     int? totalBorrowed,
     String? error,
+    List<BorrowLendRepaymentItem>? repayments,
+    int? repayBorrowLendId,
+    bool? repayLoading,
+    int? repaidAmount,
+    int? remainingAmount,
+    bool? isSettled,
   }) {
     return BorrowLendState(
       isLoading: isLoading ?? this.isLoading,
@@ -30,6 +49,12 @@ class BorrowLendState {
       totalLendOut: totalLendOut ?? this.totalLendOut,
       totalBorrowed: totalBorrowed ?? this.totalBorrowed,
       error: error,
+      repayments: repayments ?? this.repayments,
+      repayBorrowLendId: repayBorrowLendId ?? this.repayBorrowLendId,
+      repayLoading: repayLoading ?? this.repayLoading,
+      repaidAmount: repaidAmount ?? this.repaidAmount,
+      remainingAmount: remainingAmount ?? this.remainingAmount,
+      isSettled: isSettled ?? this.isSettled,
     );
   }
 }
@@ -52,22 +77,12 @@ class BorrowLendCubit extends Cubit<BorrowLendState> {
       }
       final data = res.data;
       final allItems = data?.list ?? <BorrowLendItem>[];
-      // 汇总仅统计未归还的
-      int lendOut = 0, borrowed = 0;
-      for (final item in allItems) {
-        if (!item.isReturned) {
-          if (item.type == BorrowLendType.LEND) {
-            lendOut += item.amount.toInt();
-          } else {
-            borrowed += item.amount.toInt();
-          }
-        }
-      }
       emit(state.copyWith(
         isLoading: false,
         items: allItems,
-        totalLendOut: lendOut,
-        totalBorrowed: borrowed,
+        // 汇总由后端按剩余金额计算（扣除已归还部分）
+        totalLendOut: data?.totalLendOut.toInt() ?? 0,
+        totalBorrowed: data?.totalBorrowed.toInt() ?? 0,
       ));
     } catch (e) {
       emit(state.copyWith(isLoading: false, error: e.toString()));
@@ -150,6 +165,77 @@ class BorrowLendCubit extends Cubit<BorrowLendState> {
         emit(state.copyWith(error: res.message ?? '更新状态失败'));
         return;
       }
+      load();
+    } catch (e) {
+      emit(state.copyWith(error: e.toString()));
+    }
+  }
+
+  /// 加载指定借贷条目的归还记录列表
+  Future<void> loadRepayments(int borrowLendId) async {
+    emit(state.copyWith(
+      repayLoading: true,
+      repayBorrowLendId: borrowLendId,
+      error: null,
+    ));
+    try {
+      final res = await _repo.borrowLendRepaymentList(borrowLendId);
+      if (!res.success) {
+        emit(state.copyWith(
+          repayLoading: false,
+          error: res.message ?? '加载归还记录失败',
+        ));
+        return;
+      }
+      final data = res.data;
+      emit(state.copyWith(
+        repayLoading: false,
+        repayments: data?.list ?? const [],
+        repaidAmount: data?.repaidAmount.toInt() ?? 0,
+        remainingAmount: data?.remainingAmount.toInt() ?? 0,
+        isSettled: data?.isSettled ?? false,
+      ));
+    } catch (e) {
+      emit(state.copyWith(repayLoading: false, error: e.toString()));
+    }
+  }
+
+  /// 添加归还记录（成功后刷新归还列表与主列表）
+  Future<void> addRepayment({
+    required int borrowLendId,
+    required int amount,
+    required int assetAccountId,
+    String? note,
+    String? recordDate,
+  }) async {
+    try {
+      final res = await _repo.borrowLendRepaymentCreate(
+        borrowLendId: borrowLendId,
+        amount: amount,
+        assetAccountId: assetAccountId,
+        note: note,
+        recordDate: recordDate,
+      );
+      if (!res.success) {
+        emit(state.copyWith(error: res.message ?? '添加归还失败'));
+        return;
+      }
+      await loadRepayments(borrowLendId);
+      load();
+    } catch (e) {
+      emit(state.copyWith(error: e.toString()));
+    }
+  }
+
+  /// 删除归还记录（成功后刷新归还列表与主列表）
+  Future<void> deleteRepayment(int id, int borrowLendId) async {
+    try {
+      final res = await _repo.borrowLendRepaymentDelete(id);
+      if (!res.success) {
+        emit(state.copyWith(error: res.message ?? '删除归还失败'));
+        return;
+      }
+      await loadRepayments(borrowLendId);
       load();
     } catch (e) {
       emit(state.copyWith(error: e.toString()));

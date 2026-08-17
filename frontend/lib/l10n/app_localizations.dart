@@ -179,7 +179,7 @@ abstract class AppLocalizations {
   /// No description provided for @bottomNavBorrowLend.
   ///
   /// In zh, this message translates to:
-  /// **'借贷'**
+  /// **'借还'**
   String get bottomNavBorrowLend;
 
   /// No description provided for @bottomNavSettings.
@@ -695,7 +695,7 @@ abstract class AppLocalizations {
   /// No description provided for @borrowLendTitle.
   ///
   /// In zh, this message translates to:
-  /// **'借贷'**
+  /// **'借还'**
   String get borrowLendTitle;
 
   /// No description provided for @borrowLendBorrow.
@@ -713,13 +713,13 @@ abstract class AppLocalizations {
   /// No description provided for @borrowLendAdd.
   ///
   /// In zh, this message translates to:
-  /// **'添加借贷'**
+  /// **'添加借还'**
   String get borrowLendAdd;
 
   /// No description provided for @borrowLendEdit.
   ///
   /// In zh, this message translates to:
-  /// **'编辑借贷'**
+  /// **'编辑借还'**
   String get borrowLendEdit;
 
   /// No description provided for @borrowLendAmount.
@@ -763,6 +763,42 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'未还清'**
   String get borrowLendNotReturned;
+
+  /// No description provided for @borrowLendRepaymentTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'归还记录'**
+  String get borrowLendRepaymentTitle;
+
+  /// No description provided for @borrowLendAddRepayment.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加归还'**
+  String get borrowLendAddRepayment;
+
+  /// No description provided for @borrowLendRepaid.
+  ///
+  /// In zh, this message translates to:
+  /// **'已还'**
+  String get borrowLendRepaid;
+
+  /// No description provided for @borrowLendRemaining.
+  ///
+  /// In zh, this message translates to:
+  /// **'剩余'**
+  String get borrowLendRemaining;
+
+  /// No description provided for @borrowLendSettled.
+  ///
+  /// In zh, this message translates to:
+  /// **'已还清'**
+  String get borrowLendSettled;
+
+  /// No description provided for @borrowLendNotSettled.
+  ///
+  /// In zh, this message translates to:
+  /// **'未还清'**
+  String get borrowLendNotSettled;
 
   /// No description provided for @categoryTitle.
   ///

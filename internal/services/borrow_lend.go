@@ -161,9 +161,14 @@ func BorrowLendList(ctx context.Context, userId string, req *native.BorrowLendLi
 		return nil, 0, &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
 
+	repaidMap, err := db.BorrowLendRepaymentSumMap(userId, borrowLendIds(list))
+	if err != nil {
+		return nil, 0, &models.Err{E: err, C: native.RespCode_DB_ERROR}
+	}
+
 	result := make([]*native.BorrowLendItem, len(list))
 	for i, item := range list {
-		result[i] = buildBorrowLendItem(item)
+		result[i] = buildBorrowLendItem(item, repaidMap[*item.Id])
 	}
 
 	return result, total, nil
@@ -196,9 +201,14 @@ func BorrowLendListWithData(ctx context.Context, userId string, req *native.Borr
 	lendOut, borrowed, _ := db.BorrowLendSummary(userId)
 	total32 := int32(total)
 
+	repaidMap, err := db.BorrowLendRepaymentSumMap(userId, borrowLendIds(list))
+	if err != nil {
+		return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
+	}
+
 	result := make([]*native.BorrowLendItem, len(list))
 	for i, item := range list {
-		result[i] = buildBorrowLendItem(item)
+		result[i] = buildBorrowLendItem(item, repaidMap[*item.Id])
 	}
 
 	return &native.BorrowLendListRespData{
@@ -207,6 +217,17 @@ func BorrowLendListWithData(ctx context.Context, userId string, req *native.Borr
 		TotalLendOut:  &lendOut,
 		TotalBorrowed: &borrowed,
 	}, nil
+}
+
+// borrowLendIds 提取借贷记录ID列表
+func borrowLendIds(list []*native.BorrowLendORM) []uint32 {
+	ids := make([]uint32, 0, len(list))
+	for _, item := range list {
+		if item.Id != nil {
+			ids = append(ids, *item.Id)
+		}
+	}
+	return ids
 }
 
 // BorrowLendUpdate 更新借贷记录（事务内）
@@ -451,7 +472,7 @@ func BorrowLendReturn(ctx context.Context, userId string, req *native.BorrowLend
 	return nil
 }
 
-func buildBorrowLendItem(t *native.BorrowLendORM) *native.BorrowLendItem {
+func buildBorrowLendItem(t *native.BorrowLendORM, repaid int64) *native.BorrowLendItem {
 	item := &native.BorrowLendItem{
 		Id:                  t.Id,
 		Type:                (*native.BorrowLendType)(t.Type),
@@ -462,7 +483,25 @@ func buildBorrowLendItem(t *native.BorrowLendORM) *native.BorrowLendItem {
 		IsReturned:          t.IsReturned,
 		TransactionId:       t.TransactionId,
 		ReturnTransactionId: t.ReturnTransactionId,
+		RepaidAmount:        &repaid,
 	}
+
+	// 剩余金额与还清状态（兼容旧数据：is_returned=true 且无归还记录视为已还清）
+	amount := int64(0)
+	if t.Amount != nil {
+		amount = *t.Amount
+	}
+	remaining := amount - repaid
+	if remaining < 0 {
+		remaining = 0
+	}
+	isSettled := repaid >= amount
+	if t.IsReturned != nil && *t.IsReturned && repaid == 0 {
+		remaining = 0
+		isSettled = true
+	}
+	item.RemainingAmount = &remaining
+	item.IsSettled = &isSettled
 
 	if t.RecordDate != nil {
 		s := t.RecordDate.Format("2006-01-02")
@@ -480,6 +519,291 @@ func buildBorrowLendItem(t *native.BorrowLendORM) *native.BorrowLendItem {
 			userId = *t.UserId
 		}
 		acc, err := db.AssetAccountGetById(*t.AssetAccountId, userId)
+		if err == nil && acc.Name != nil {
+			item.AssetAccountName = acc.Name
+		}
+	}
+
+	return item
+}
+
+// BorrowLendRepaymentList 获取归还记录列表（含汇总）
+func BorrowLendRepaymentList(ctx context.Context, userId string, req *native.BorrowLendRepaymentListReq) (*native.BorrowLendRepaymentListRespData, *models.Err) {
+	if req.BorrowLendId == nil || req.GetBorrowLendId() == 0 {
+		return nil, &models.Err{E: errors.New("borrow_lend_id is required"), C: native.RespCode_PARAMS_ERROR}
+	}
+
+	existing, err := db.BorrowLendGetById(req.GetBorrowLendId(), userId)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, &models.Err{E: errors.New("borrow/lend record not found"), C: native.RespCode_NOT_FOUND}
+		}
+		return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
+	}
+
+	list, err := db.BorrowLendRepaymentListByBorrowLendId(req.GetBorrowLendId(), userId)
+	if err != nil {
+		return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
+	}
+
+	result := make([]*native.BorrowLendRepaymentItem, len(list))
+	for i, r := range list {
+		result[i] = buildBorrowLendRepaymentItem(r)
+	}
+
+	total32 := int32(len(result))
+	repaid := int64(0)
+	for _, r := range list {
+		if r.Amount != nil {
+			repaid += *r.Amount
+		}
+	}
+	amount := int64(0)
+	if existing.Amount != nil {
+		amount = *existing.Amount
+	}
+	remaining := amount - repaid
+	if remaining < 0 {
+		remaining = 0
+	}
+	isSettled := repaid >= amount
+	if existing.IsReturned != nil && *existing.IsReturned && repaid == 0 {
+		remaining = 0
+		isSettled = true
+	}
+
+	return &native.BorrowLendRepaymentListRespData{
+		List:            result,
+		Total:           &total32,
+		RepaidAmount:    &repaid,
+		RemainingAmount: &remaining,
+		IsSettled:       &isSettled,
+	}, nil
+}
+
+// BorrowLendRepaymentCreate 添加归还记录（事务：归还记录 + 反向交易 + 更新还清状态）
+func BorrowLendRepaymentCreate(ctx context.Context, userId string, req *native.BorrowLendRepaymentCreateReq) *models.Err {
+	if req.BorrowLendId == nil || req.GetBorrowLendId() == 0 {
+		return &models.Err{E: errors.New("borrow_lend_id is required"), C: native.RespCode_PARAMS_ERROR}
+	}
+	if req.Amount == nil || req.GetAmount() <= 0 {
+		return &models.Err{E: errors.New("amount is required"), C: native.RespCode_PARAMS_ERROR}
+	}
+	if req.AssetAccountId == nil || *req.AssetAccountId == 0 {
+		return &models.Err{E: errors.New("asset_account_id is required"), C: native.RespCode_PARAMS_ERROR}
+	}
+	if _, err := db.AssetAccountGetById(req.GetAssetAccountId(), userId); err != nil {
+		return &models.Err{E: errors.New("asset account not found"), C: native.RespCode_NOT_FOUND}
+	}
+
+	existing, err := db.BorrowLendGetById(req.GetBorrowLendId(), userId)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return &models.Err{E: errors.New("borrow/lend record not found"), C: native.RespCode_NOT_FOUND}
+		}
+		return &models.Err{E: err, C: native.RespCode_DB_ERROR}
+	}
+
+	repaid, err := db.BorrowLendRepaymentSum(req.GetBorrowLendId(), userId)
+	if err != nil {
+		return &models.Err{E: err, C: native.RespCode_DB_ERROR}
+	}
+
+	amount := int64(0)
+	if existing.Amount != nil {
+		amount = *existing.Amount
+	}
+	alreadyReturned := existing.IsReturned != nil && *existing.IsReturned
+	if repaid >= amount || (alreadyReturned && repaid == 0) {
+		return &models.Err{E: errors.New("already settled, cannot add repayment"), C: native.RespCode_PARAMS_ERROR}
+	}
+	if req.GetAmount() > amount-repaid {
+		return &models.Err{E: errors.New("repayment exceeds remaining amount"), C: native.RespCode_PARAMS_ERROR}
+	}
+
+	var recordDate time.Time
+	if req.GetRecordDate() != "" {
+		if parsed, err := utils.ParseFlexibleDate(req.GetRecordDate()); err == nil {
+			recordDate = parsed
+		}
+	}
+	if recordDate.IsZero() {
+		recordDate = time.Now()
+	}
+
+	orm := &native.BorrowLendRepaymentORM{
+		BorrowLendId:   req.BorrowLendId,
+		Amount:         req.Amount,
+		AssetAccountId: req.AssetAccountId,
+		UserId:         &userId,
+		Note:           req.Note,
+		RecordDate:     &recordDate,
+	}
+
+	err = db.GetDB().Transaction(func(tx *gorm.DB) error {
+		if err := db.BorrowLendRepaymentCreateTx(tx, orm); err != nil {
+			return err
+		}
+
+		// 创建反向交易（出借归还=收入 / 借入归还=支出）
+		txId, err := createRepaymentTransactionTx(tx, userId, existing, req.GetAmount(), req.GetAssetAccountId(), recordDate)
+		if err != nil {
+			return err
+		}
+		if txId > 0 && orm.Id != nil {
+			if err := tx.Model(&native.BorrowLendRepaymentORM{}).
+				Where("id = ?", *orm.Id).Update("transaction_id", txId).Error; err != nil {
+				return err
+			}
+		}
+
+		// 累计归还达到金额时更新还清状态
+		if repaid+req.GetAmount() >= amount {
+			if err := db.BorrowLendSetReturnedTx(tx, req.GetBorrowLendId(), userId, true); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return &models.Err{E: err, C: native.RespCode_DB_ERROR}
+	}
+	return nil
+}
+
+// createRepaymentTransactionTx 为单次归还创建反向交易记录（使用指定事务）
+func createRepaymentTransactionTx(tx *gorm.DB, userId string, orm *native.BorrowLendORM, amount int64, accountId uint32, recordDate time.Time) (uint32, error) {
+	var reverseType native.TransactionType
+	var categoryName string
+
+	switch *orm.Type {
+	case int32(native.BorrowLendType_LEND):
+		reverseType = native.TransactionType_INCOME // 出借归还 = 收入
+		categoryName = "出借"
+	case int32(native.BorrowLendType_BORROW):
+		reverseType = native.TransactionType_EXPENSE // 借入归还 = 支出
+		categoryName = "借入"
+	default:
+		return 0, errors.New("invalid borrow/lend type")
+	}
+
+	category, err := db.CategoryGetByName(categoryName, reverseType)
+	if err != nil {
+		return 0, fmt.Errorf("category '%s' not found for return: %w", categoryName, err)
+	}
+
+	var categoryId uint32
+	if category.Id != nil {
+		categoryId = *category.Id
+	}
+
+	label := "出借归还"
+	if *orm.Type == int32(native.BorrowLendType_BORROW) {
+		label = "借入归还"
+	}
+	counterparty := ""
+	if orm.Counterparty != nil {
+		counterparty = *orm.Counterparty
+	}
+	noteStr := fmt.Sprintf("【%s】%s", label, counterparty)
+
+	txOrm := &native.TransactionORM{
+		Type:           int32Ptr(int32(reverseType)),
+		Amount:         &amount,
+		CategoryId:     &categoryId,
+		AssetAccountId: &accountId,
+		UserId:         &userId,
+		Note:           &noteStr,
+		RecordDate:     &recordDate,
+	}
+
+	if err := db.TransactionCreateTx(tx, txOrm, nil); err != nil {
+		return 0, fmt.Errorf("failed to create repayment transaction: %w", err)
+	}
+
+	if txOrm.Id != nil {
+		return *txOrm.Id, nil
+	}
+	return 0, nil
+}
+
+// BorrowLendRepaymentDelete 删除归还记录（事务：删除反向交易 + 归还记录 + 重算还清状态）
+func BorrowLendRepaymentDelete(ctx context.Context, userId string, req *native.BorrowLendRepaymentDeleteReq) *models.Err {
+	if req.Id == nil || *req.Id == 0 {
+		return &models.Err{E: errors.New("id is required"), C: native.RespCode_PARAMS_ERROR}
+	}
+
+	existing, err := db.BorrowLendRepaymentGetById(req.GetId(), userId)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return &models.Err{E: errors.New("repayment not found"), C: native.RespCode_NOT_FOUND}
+		}
+		return &models.Err{E: err, C: native.RespCode_DB_ERROR}
+	}
+
+	err2 := db.GetDB().Transaction(func(tx *gorm.DB) error {
+		// 删除归还关联的反向交易
+		if existing.TransactionId != nil && *existing.TransactionId > 0 {
+			if err := db.TransactionDeleteTx(tx, *existing.TransactionId, userId); err != nil {
+				return err
+			}
+		}
+
+		if err := db.BorrowLendRepaymentDeleteTx(tx, req.GetId(), userId); err != nil {
+			return err
+		}
+
+		// 重算还清状态
+		repaid, err := db.BorrowLendRepaymentSumTx(tx, *existing.BorrowLendId, userId)
+		if err != nil {
+			return err
+		}
+		bl, err := db.BorrowLendGetById(*existing.BorrowLendId, userId)
+		if err != nil {
+			return err
+		}
+		amount := int64(0)
+		if bl.Amount != nil {
+			amount = *bl.Amount
+		}
+		if repaid >= amount {
+			if err := db.BorrowLendSetReturnedTx(tx, *existing.BorrowLendId, userId, true); err != nil {
+				return err
+			}
+		} else {
+			if err := db.BorrowLendSetReturnedTx(tx, *existing.BorrowLendId, userId, false); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err2 != nil {
+		return &models.Err{E: err2, C: native.RespCode_DB_ERROR}
+	}
+	return nil
+}
+
+func buildBorrowLendRepaymentItem(r *native.BorrowLendRepaymentORM) *native.BorrowLendRepaymentItem {
+	item := &native.BorrowLendRepaymentItem{
+		Id:             r.Id,
+		BorrowLendId:   r.BorrowLendId,
+		Amount:         r.Amount,
+		AssetAccountId: r.AssetAccountId,
+		Note:           r.Note,
+		TransactionId:  r.TransactionId,
+	}
+
+	if r.RecordDate != nil {
+		s := r.RecordDate.Format("2006-01-02")
+		item.RecordDate = &s
+	}
+
+	if r.AssetAccountId != nil && *r.AssetAccountId > 0 {
+		userId := ""
+		if r.UserId != nil {
+			userId = *r.UserId
+		}
+		acc, err := db.AssetAccountGetById(*r.AssetAccountId, userId)
 		if err == nil && acc.Name != nil {
 			item.AssetAccountName = acc.Name
 		}

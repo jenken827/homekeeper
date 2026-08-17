@@ -75,3 +75,37 @@ func (s *BorrowLendServer) BorrowLendReturn(ctx context.Context, req *connect.Re
 	}
 	return response.SuccessResp(nil)
 }
+
+func (s *BorrowLendServer) BorrowLendRepaymentList(ctx context.Context, req *connect.Request[native.BorrowLendRepaymentListReq]) (*connect.Response[native.BaseResp], error) {
+	userId := getUserId(ctx)
+	if userId == "" {
+		return response.ErrResp(&models.Err{E: errors.New("no user"), C: native.RespCode_TOKEN_INVALID})
+	}
+	data, err := services.BorrowLendRepaymentList(ctx, userId, req.Msg)
+	if err != nil {
+		return response.ErrResp(err)
+	}
+	return response.SuccessResp(data)
+}
+
+func (s *BorrowLendServer) BorrowLendRepaymentCreate(ctx context.Context, req *connect.Request[native.BorrowLendRepaymentCreateReq]) (*connect.Response[native.BaseResp], error) {
+	userId := getUserId(ctx)
+	if userId == "" {
+		return response.ErrResp(&models.Err{E: errors.New("no user"), C: native.RespCode_TOKEN_INVALID})
+	}
+	if err := services.BorrowLendRepaymentCreate(ctx, userId, req.Msg); err != nil {
+		return response.ErrResp(err)
+	}
+	return response.SuccessResp(nil)
+}
+
+func (s *BorrowLendServer) BorrowLendRepaymentDelete(ctx context.Context, req *connect.Request[native.BorrowLendRepaymentDeleteReq]) (*connect.Response[native.BaseResp], error) {
+	userId := getUserId(ctx)
+	if userId == "" {
+		return response.ErrResp(&models.Err{E: errors.New("no user"), C: native.RespCode_TOKEN_INVALID})
+	}
+	if err := services.BorrowLendRepaymentDelete(ctx, userId, req.Msg); err != nil {
+		return response.ErrResp(err)
+	}
+	return response.SuccessResp(nil)
+}

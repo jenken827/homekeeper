@@ -227,6 +227,7 @@ func autoMigrate() error {
 		&native.TransactionORM{},
 		&native.RecurringTaskORM{},
 		&native.BorrowLendORM{},
+		&native.BorrowLendRepaymentORM{},
 		&TransactionTag{},
 		&RecurringTaskTag{},
 	); err != nil {

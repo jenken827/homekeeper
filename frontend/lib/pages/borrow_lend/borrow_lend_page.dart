@@ -84,8 +84,16 @@ class _BorrowLendViewState extends State<_BorrowLendView>
               child: TabBarView(
                 controller: _tabController,
                 children: [
-                  _RecordList(onEdit: _showEditDialog, filterUnreturned: false),
-                  _RecordList(onEdit: _showEditDialog, filterUnreturned: true),
+                  _RecordList(
+                    onEdit: _showEditDialog,
+                    onRepay: _showRepaymentDialog,
+                    filterUnreturned: false,
+                  ),
+                  _RecordList(
+                    onEdit: _showEditDialog,
+                    onRepay: _showRepaymentDialog,
+                    filterUnreturned: true,
+                  ),
                 ],
               ),
             ),
@@ -128,6 +136,247 @@ class _BorrowLendViewState extends State<_BorrowLendView>
 
   void _showEditDialog(BorrowLendItem item) {
     _showRecordDialog(context, item: item);
+  }
+
+  /// 展示归还记录列表（含添加/删除归还）
+  void _showRepaymentDialog(BorrowLendItem item) {
+    final al = AppLocalizations.of(context)!;
+    final cubit = context.read<BorrowLendCubit>();
+    final borrowLendId = item.id.toInt();
+    cubit.loadRepayments(borrowLendId);
+
+    showDialog(
+      context: context,
+      builder: (ctx) => BlocBuilder<BorrowLendCubit, BorrowLendState>(
+        builder: (context, state) {
+          final isSettled =
+              state.repayBorrowLendId == borrowLendId && state.isSettled;
+          return AlertDialog(
+            title: Text(
+              '${al.borrowLendRepaymentTitle} · ${item.counterparty}',
+              style: const TextStyle(fontSize: 18),
+            ),
+            content: SizedBox(
+              width: double.maxFinite,
+              height: 380,
+              child: state.repayLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Row(
+                          children: [
+                            Text(
+                              '${al.borrowLendRepaid}: '
+                              '¥${(state.repaidAmount / 100).toStringAsFixed(2)}',
+                            ),
+                            const SizedBox(width: 16),
+                            Text(
+                              isSettled
+                                  ? al.borrowLendSettled
+                                  : '${al.borrowLendRemaining}: '
+                                      '¥${(state.remainingAmount / 100).toStringAsFixed(2)}',
+                              style: TextStyle(
+                                color: isSettled
+                                    ? Colors.green
+                                    : Colors.orange,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const Divider(),
+                        Expanded(
+                          child: state.repayments.isEmpty
+                              ? Center(child: Text(al.noData))
+                              : ListView.builder(
+                                  itemCount: state.repayments.length,
+                                  itemBuilder: (context, index) {
+                                    final r = state.repayments[index];
+                                    return ListTile(
+                                      dense: true,
+                                      leading: const Icon(
+                                        Icons.currency_exchange,
+                                        size: 20,
+                                      ),
+                                      title: Text(
+                                        '¥${(r.amount.toInt() / 100).toStringAsFixed(2)}',
+                                      ),
+                                      subtitle: Text(
+                                        '${r.recordDate.isNotEmpty ? r.recordDate : ''}'
+                                        '${r.assetAccountName.isNotEmpty ? ' · ${r.assetAccountName}' : ''}'
+                                        '${r.note.isNotEmpty ? ' · ${r.note}' : ''}',
+                                      ),
+                                      trailing: IconButton(
+                                        icon: const Icon(
+                                          Icons.delete_outline,
+                                          color: Colors.red,
+                                          size: 20,
+                                        ),
+                                        tooltip: al.delete,
+                                        onPressed: () => cubit
+                                            .deleteRepayment(
+                                          r.id.toInt(),
+                                          borrowLendId,
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
+                        ),
+                      ],
+                    ),
+            ),
+            actions: [
+              if (!isSettled)
+                TextButton.icon(
+                  icon: const Icon(Icons.add),
+                  label: Text(al.borrowLendAddRepayment),
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    _showAddRepaymentDialog(context, item);
+                  },
+                ),
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text(al.cancel),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  /// 添加归还记录（每次归还可选账户，已还清时入口被禁用）
+  void _showAddRepaymentDialog(BuildContext context, BorrowLendItem item) {
+    final al = AppLocalizations.of(context)!;
+    final repo = context.read<ServerRepository>();
+    final cubit = context.read<BorrowLendCubit>();
+    final borrowLendId = item.id.toInt();
+
+    final amountCtrl = TextEditingController();
+    final noteCtrl = TextEditingController();
+    int? selectedAccountId;
+    DateTime selectedDate = DateTime.now();
+
+    showDialog(
+      context: context,
+      builder: (ctx) {
+        return FutureBuilder(
+          future: repo.assetAccountList(),
+          builder: (ctx, snapshot) {
+            if (!snapshot.hasData) {
+              return const AlertDialog(
+                content: SizedBox(
+                  height: 80,
+                  child: Center(child: CircularProgressIndicator()),
+                ),
+              );
+            }
+
+            final accounts = snapshot.data!.data?.list ?? [];
+
+            return StatefulBuilder(
+              builder: (ctx, setDialogState) {
+                return AlertDialog(
+                  title: Text(al.borrowLendAddRepayment),
+                  content: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        TextField(
+                          controller: amountCtrl,
+                          decoration: InputDecoration(
+                            labelText: al.borrowLendAmount,
+                            prefixText: '¥ ',
+                          ),
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                        ),
+                        DropdownButtonFormField<int>(
+                          initialValue: selectedAccountId,
+                          decoration: InputDecoration(
+                            labelText: al.borrowLendAccount,
+                          ),
+                          items: accounts
+                              .map(
+                                (a) => DropdownMenuItem<int>(
+                                  value: a.id.toInt(),
+                                  child: Text(a.name),
+                                ),
+                              )
+                              .toList(),
+                          onChanged: (v) {
+                            setDialogState(() => selectedAccountId = v);
+                          },
+                        ),
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(al.borrowLendDate),
+                          trailing: Text(
+                            DateFormat('yyyy-MM-dd').format(selectedDate),
+                          ),
+                          onTap: () async {
+                            final picked = await showDatePicker(
+                              context: ctx,
+                              initialDate: selectedDate,
+                              firstDate: DateTime(2000),
+                              lastDate: DateTime(2100),
+                            );
+                            if (picked != null) {
+                              setDialogState(() => selectedDate = picked);
+                            }
+                          },
+                        ),
+                        TextField(
+                          controller: noteCtrl,
+                          decoration: InputDecoration(
+                            labelText: al.borrowLendNote,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      child: Text(al.cancel),
+                    ),
+                    TextButton(
+                      onPressed: () {
+                        if (amountCtrl.text.isEmpty ||
+                            selectedAccountId == null) {
+                          return;
+                        }
+                        final amount =
+                            (double.tryParse(amountCtrl.text) ?? 0) * 100;
+                        if (amount <= 0) {
+                          return;
+                        }
+                        cubit.addRepayment(
+                          borrowLendId: borrowLendId,
+                          amount: amount.round(),
+                          assetAccountId: selectedAccountId!,
+                          note: noteCtrl.text.trim().isEmpty
+                              ? null
+                              : noteCtrl.text.trim(),
+                          recordDate: DateFormat('yyyy-MM-dd')
+                              .format(selectedDate),
+                        );
+                        Navigator.pop(ctx);
+                      },
+                      child: Text(al.confirm),
+                    ),
+                  ],
+                );
+              },
+            );
+          },
+        );
+      },
+    );
   }
 
   void _showRecordDialog(BuildContext context, {BorrowLendItem? item}) {
@@ -360,9 +609,14 @@ class _SummaryCard extends StatelessWidget {
 
 class _RecordList extends StatelessWidget {
   final void Function(BorrowLendItem) onEdit;
+  final void Function(BorrowLendItem) onRepay;
   final bool filterUnreturned;
 
-  const _RecordList({required this.onEdit, this.filterUnreturned = false});
+  const _RecordList({
+    required this.onEdit,
+    required this.onRepay,
+    this.filterUnreturned = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -375,7 +629,9 @@ class _RecordList extends StatelessWidget {
         }
 
         final items = filterUnreturned
-            ? state.items.where((i) => !i.isReturned).toList()
+            ? state.items
+                .where((i) => !(i.isSettled || i.isReturned))
+                .toList()
             : state.items;
 
         if (items.isEmpty) {
@@ -389,28 +645,31 @@ class _RecordList extends StatelessWidget {
             final item = items[index];
             final isLend = item.type == BorrowLendType.LEND;
             final amount = item.amount.toInt() / 100;
-            final isReturned = item.isReturned;
+            final isSettled = item.isSettled || item.isReturned;
+            final remaining = item.remainingAmount.toInt() / 100;
 
             return ListTile(
+              onTap: () => onRepay(item),
               leading: CircleAvatar(
-                backgroundColor: isReturned
+                backgroundColor: isSettled
                     ? Colors.grey[300]
                     : (isLend ? Colors.green[50] : Colors.red[50]),
                 child: Icon(
                   isLend ? Icons.arrow_upward : Icons.arrow_downward,
-                  color: isReturned
+                  color: isSettled
                       ? Colors.grey
                       : (isLend ? Colors.green : Colors.red),
                 ),
               ),
               title: Text(
                 item.counterparty,
-                style: isReturned
+                style: isSettled
                     ? const TextStyle(decoration: TextDecoration.lineThrough)
                     : null,
               ),
               subtitle: Text(
-                '${isLend ? al.borrowLendLend : al.borrowLendBorrow}${isReturned ? ' · ${al.borrowLendReturned}' : ''}'
+                '${isLend ? al.borrowLendLend : al.borrowLendBorrow}'
+                '${isSettled ? ' · ${al.borrowLendSettled}' : ' · ${al.borrowLendRemaining} ¥${remaining.toStringAsFixed(2)}'}'
                 '${item.assetAccountName.isNotEmpty ? ' · ${item.assetAccountName}' : ''}'
                 '${item.note.isNotEmpty ? ' · ${item.note}' : ''}',
               ),
@@ -421,23 +680,19 @@ class _RecordList extends StatelessWidget {
                     '${isLend ? '+' : '-'}¥${amount.toStringAsFixed(2)}',
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
-                      color: isReturned
+                      color: isSettled
                           ? Colors.grey
                           : (isLend ? Colors.green : Colors.red),
                     ),
                   ),
                   IconButton(
-                    icon: Icon(
-                      isReturned ? Icons.undo : Icons.check,
-                      color: isReturned ? Colors.orange : Colors.green,
+                    icon: const Icon(
+                      Icons.currency_exchange,
+                      color: Colors.teal,
                       size: 20,
                     ),
-                    tooltip: isReturned ? al.borrowLendReturned : al.borrowLendNotReturned,
-                    onPressed: () {
-                      context
-                          .read<BorrowLendCubit>()
-                          .setReturned(item.id.toInt(), !isReturned);
-                    },
+                    tooltip: al.borrowLendRepaymentTitle,
+                    onPressed: () => onRepay(item),
                   ),
                   IconButton(
                     icon: const Icon(Icons.edit, color: Colors.blue, size: 20),

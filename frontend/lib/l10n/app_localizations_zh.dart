@@ -48,7 +48,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get bottomNavAssets => '资产';
 
   @override
-  String get bottomNavBorrowLend => '借贷';
+  String get bottomNavBorrowLend => '借还';
 
   @override
   String get bottomNavSettings => '设置';
@@ -306,7 +306,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get assetColor => '颜色';
 
   @override
-  String get borrowLendTitle => '借贷';
+  String get borrowLendTitle => '借还';
 
   @override
   String get borrowLendBorrow => '借入';
@@ -315,10 +315,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get borrowLendLend => '借出';
 
   @override
-  String get borrowLendAdd => '添加借贷';
+  String get borrowLendAdd => '添加借还';
 
   @override
-  String get borrowLendEdit => '编辑借贷';
+  String get borrowLendEdit => '编辑借还';
 
   @override
   String get borrowLendAmount => '金额';
@@ -340,6 +340,24 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get borrowLendNotReturned => '未还清';
+
+  @override
+  String get borrowLendRepaymentTitle => '归还记录';
+
+  @override
+  String get borrowLendAddRepayment => '添加归还';
+
+  @override
+  String get borrowLendRepaid => '已还';
+
+  @override
+  String get borrowLendRemaining => '剩余';
+
+  @override
+  String get borrowLendSettled => '已还清';
+
+  @override
+  String get borrowLendNotSettled => '未还清';
 
   @override
   String get categoryTitle => '分类管理';

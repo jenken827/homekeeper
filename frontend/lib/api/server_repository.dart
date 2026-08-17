@@ -627,6 +627,42 @@ class ServerRepository {
     );
   }
 
+  Future<ApiResult<BorrowLendRepaymentListRespData>> borrowLendRepaymentList(
+    int borrowLendId,
+  ) async {
+    return _post(
+      'native.BorrowLendService/BorrowLendRepaymentList',
+      BorrowLendRepaymentListReq(borrowLendId: borrowLendId),
+      BorrowLendRepaymentListRespData(),
+    );
+  }
+
+  Future<ApiResult<void>> borrowLendRepaymentCreate({
+    required int borrowLendId,
+    required int amount,
+    required int assetAccountId,
+    String? note,
+    String? recordDate,
+  }) async {
+    return _postVoid(
+      'native.BorrowLendService/BorrowLendRepaymentCreate',
+      BorrowLendRepaymentCreateReq(
+        borrowLendId: borrowLendId,
+        amount: Int64(amount),
+        assetAccountId: assetAccountId,
+        note: note,
+        recordDate: recordDate,
+      ),
+    );
+  }
+
+  Future<ApiResult<void>> borrowLendRepaymentDelete(int id) async {
+    return _postVoid(
+      'native.BorrowLendService/BorrowLendRepaymentDelete',
+      BorrowLendRepaymentDeleteReq(id: id),
+    );
+  }
+
   Future<ApiResult<void>> _postVoid(String path, GeneratedMessage req) async {
     try {
       final response = await _dio.post(

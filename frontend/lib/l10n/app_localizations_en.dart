@@ -48,7 +48,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bottomNavAssets => 'Assets';
 
   @override
-  String get bottomNavBorrowLend => 'Borrow/Lend';
+  String get bottomNavBorrowLend => 'Borrow/Repay';
 
   @override
   String get bottomNavSettings => 'Settings';
@@ -310,7 +310,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get assetColor => 'Color';
 
   @override
-  String get borrowLendTitle => 'Borrow/Lend';
+  String get borrowLendTitle => 'Borrow/Repay';
 
   @override
   String get borrowLendBorrow => 'Borrow';
@@ -319,10 +319,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get borrowLendLend => 'Lend';
 
   @override
-  String get borrowLendAdd => 'Add Borrow/Lend';
+  String get borrowLendAdd => 'Add Borrow/Repay';
 
   @override
-  String get borrowLendEdit => 'Edit Borrow/Lend';
+  String get borrowLendEdit => 'Edit Borrow/Repay';
 
   @override
   String get borrowLendAmount => 'Amount';
@@ -344,6 +344,24 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get borrowLendNotReturned => 'Not Returned';
+
+  @override
+  String get borrowLendRepaymentTitle => 'Repayments';
+
+  @override
+  String get borrowLendAddRepayment => 'Add Repayment';
+
+  @override
+  String get borrowLendRepaid => 'Repaid';
+
+  @override
+  String get borrowLendRemaining => 'Remaining';
+
+  @override
+  String get borrowLendSettled => 'Settled';
+
+  @override
+  String get borrowLendNotSettled => 'Not Settled';
 
   @override
   String get categoryTitle => 'Category Management';

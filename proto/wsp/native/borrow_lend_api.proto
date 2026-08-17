@@ -89,6 +89,9 @@ message BorrowLendItem {
   optional string record_date = 10;
   optional uint32 transaction_id = 11;        // 关联的交易记录ID
   optional uint32 return_transaction_id = 12; // 归还时创建的反向交易记录ID
+  optional int64 repaid_amount = 13;   // 已归还总额（分），由归还记录汇总
+  optional int64 remaining_amount = 14; // 剩余未还金额（分），amount - repaid
+  optional bool is_settled = 15;        // 是否已还清（累计归还 >= 金额）
 }
 
 // BorrowLendListRespData 借贷记录列表响应数据
@@ -105,10 +108,74 @@ message BorrowLendReturnReq {
   optional bool is_returned = 2;
 }
 
+// BorrowLendRepayment 归还记录表（一笔借贷可多次归还）
+message BorrowLendRepayment {
+  option (gorm.opts).ormable = true;
+
+  optional uint32 id = 1 [(gorm.field).tag = {
+    primary_key: true
+    auto_increment: true
+  }];
+  optional google.protobuf.Timestamp created_at = 2 [(gorm.field).tag = {auto_create_time: true}];
+  optional google.protobuf.Timestamp updated_at = 3 [(gorm.field).tag = {auto_update_time: true}];
+  optional google.protobuf.Timestamp deleted_at = 4 [(gorm.field).tag = {type: "deleted_at"}];
+
+  optional uint32 borrow_lend_id = 5;   // 关联借贷条目ID
+  optional int64 amount = 6;            // 归还金额（分）
+  optional uint32 asset_account_id = 7; // 归还账户（每次归还可选）
+  optional string user_id = 8;          // 所属用户
+  optional string note = 9;             // 备注
+  optional google.protobuf.Timestamp record_date = 10; // 归还日期
+  optional uint32 transaction_id = 11;  // 归还时创建的反向交易记录ID
+}
+
+// BorrowLendRepaymentItem 归还记录列表项
+message BorrowLendRepaymentItem {
+  optional uint32 id = 1;
+  optional uint32 borrow_lend_id = 2;
+  optional int64 amount = 3;
+  optional uint32 asset_account_id = 4;
+  optional string asset_account_name = 5;
+  optional string note = 6;
+  optional string record_date = 7;
+  optional uint32 transaction_id = 8;
+}
+
+// BorrowLendRepaymentListReq 获取归还记录列表请求
+message BorrowLendRepaymentListReq {
+  optional uint32 borrow_lend_id = 1;
+}
+
+// BorrowLendRepaymentListRespData 归还记录列表响应
+message BorrowLendRepaymentListRespData {
+  repeated BorrowLendRepaymentItem list = 1;
+  optional int32 total = 2;
+  optional int64 repaid_amount = 3;   // 已归还总额
+  optional int64 remaining_amount = 4; // 剩余未还
+  optional bool is_settled = 5;       // 是否已还清
+}
+
+// BorrowLendRepaymentCreateReq 添加归还记录请求
+message BorrowLendRepaymentCreateReq {
+  optional uint32 borrow_lend_id = 1;
+  optional int64 amount = 2;
+  optional uint32 asset_account_id = 3;
+  optional string note = 4;
+  optional string record_date = 5; // ISO 8601
+}
+
+// BorrowLendRepaymentDeleteReq 删除归还记录请求
+message BorrowLendRepaymentDeleteReq {
+  optional uint32 id = 1;
+}
+
 service BorrowLendService {
   rpc BorrowLendCreate(BorrowLendCreateReq) returns (BaseResp);
   rpc BorrowLendList(BorrowLendListReq) returns (BaseResp);
   rpc BorrowLendUpdate(BorrowLendUpdateReq) returns (BaseResp);
   rpc BorrowLendDelete(BorrowLendDeleteReq) returns (BaseResp);
   rpc BorrowLendReturn(BorrowLendReturnReq) returns (BaseResp);
+  rpc BorrowLendRepaymentList(BorrowLendRepaymentListReq) returns (BaseResp);
+  rpc BorrowLendRepaymentCreate(BorrowLendRepaymentCreateReq) returns (BaseResp);
+  rpc BorrowLendRepaymentDelete(BorrowLendRepaymentDeleteReq) returns (BaseResp);
 }
