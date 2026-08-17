@@ -183,23 +183,27 @@ replace_commit_hash_in_about() {
 
     # 获取当前commit hash的前8位
     COMMIT_HASH=$(git rev-parse --short=8 HEAD)
+    # 获取构建日期(YYYYMMDD),注入 about 页面构建号
+    BUILD_DATE=$(date +%Y%m%d)
 
     # 备份about页面文件
     cp "$ABOUT_FILE" "$ABOUT_FILE.backup"
     echo "✅ 已备份about页面文件"
 
-    # 替换{{commit-hash}}占位符
+    # 替换{{commit-hash}}和{{build-number}}占位符
+    # 注:不直接用 PackageInfo.buildNumber --split-per-abi 会把它 override 为
+    # abiIndex*1000+base(如 20262817),日期语义丢失,故构建时注入真实日期
     if [[ "$OSTYPE" == "darwin"* ]]; then
         if command -v gsed &> /dev/null; then
-            gsed -i "s/{{commit-hash}}/$COMMIT_HASH/g" "$ABOUT_FILE"
+            gsed -i -e "s/{{commit-hash}}/$COMMIT_HASH/g" -e "s/{{build-number}}/$BUILD_DATE/g" "$ABOUT_FILE"
         else
-            sed -i '' "s/{{commit-hash}}/$COMMIT_HASH/g" "$ABOUT_FILE"
+            sed -i '' -e "s/{{commit-hash}}/$COMMIT_HASH/g" -e "s/{{build-number}}/$BUILD_DATE/g" "$ABOUT_FILE"
         fi
     else
-        sed -i "s/{{commit-hash}}/$COMMIT_HASH/g" "$ABOUT_FILE"
+        sed -i -e "s/{{commit-hash}}/$COMMIT_HASH/g" -e "s/{{build-number}}/$BUILD_DATE/g" "$ABOUT_FILE"
     fi
 
-    echo "✅ About页面中的commit hash已替换为: $COMMIT_HASH"
+    echo "✅ About页面中的commit hash已替换为: $COMMIT_HASH, 构建日期: $BUILD_DATE"
 }
 
 # 恢复about页面中的commit hash占位符

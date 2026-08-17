@@ -48,7 +48,10 @@ class _AboutPageState extends State<AboutPage> {
           _buildInfoTile(
             icon: Icons.build_outlined,
             title: al.aboutBuildNumber,
-            subtitle: '${_packageInfo?.buildNumber}-{{commit-hash}}',
+            // 不直接显示 PackageInfo.buildNumber:--split-per-abi 会把它
+            // override 为 abiIndex*1000+base(如 20262817),日期语义丢失。
+            // 改为构建时由 dev.sh 注入真实日期 {{build-number}}。
+            subtitle: '{{build-number}}-{{commit-hash}}',
           ),
           const SizedBox(height: 24),
 
