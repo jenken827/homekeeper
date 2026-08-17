@@ -147,11 +147,15 @@ class _BorrowLendViewState extends State<_BorrowLendView>
 
     showDialog(
       context: context,
-      builder: (ctx) => BlocBuilder<BorrowLendCubit, BorrowLendState>(
-        builder: (context, state) {
-          final isSettled =
-              state.repayBorrowLendId == borrowLendId && state.isSettled;
-          return AlertDialog(
+      // dialog 的 context 在 Navigator overlay 下,不在页面 BlocProvider 子树内,
+      // 必须用 BlocProvider.value 显式注入,否则 BlocBuilder 查找 cubit 抛异常(灰屏)
+      builder: (ctx) => BlocProvider.value(
+        value: cubit,
+        child: BlocBuilder<BorrowLendCubit, BorrowLendState>(
+          builder: (context, state) {
+            final isSettled =
+                state.repayBorrowLendId == borrowLendId && state.isSettled;
+            return AlertDialog(
             title: Text(
               '${al.borrowLendRepaymentTitle} · ${item.counterparty}',
               style: const TextStyle(fontSize: 18),
@@ -245,6 +249,7 @@ class _BorrowLendViewState extends State<_BorrowLendView>
           );
         },
       ),
+      ),
     );
   }
 
@@ -295,6 +300,7 @@ class _BorrowLendViewState extends State<_BorrowLendView>
                             decimal: true,
                           ),
                         ),
+                        const SizedBox(height: 12),
                         DropdownButtonFormField<int>(
                           initialValue: selectedAccountId,
                           decoration: InputDecoration(
@@ -312,6 +318,7 @@ class _BorrowLendViewState extends State<_BorrowLendView>
                             setDialogState(() => selectedAccountId = v);
                           },
                         ),
+                        const SizedBox(height: 12),
                         ListTile(
                           contentPadding: EdgeInsets.zero,
                           title: Text(al.borrowLendDate),
@@ -330,6 +337,7 @@ class _BorrowLendViewState extends State<_BorrowLendView>
                             }
                           },
                         ),
+                        const SizedBox(height: 12),
                         TextField(
                           controller: noteCtrl,
                           decoration: InputDecoration(
@@ -439,10 +447,12 @@ class _BorrowLendViewState extends State<_BorrowLendView>
                             setDialogState(() => selectedType = v!);
                           },
                         ),
+                        const SizedBox(height: 12),
                         TextField(
                           controller: counterpartyCtrl,
                           decoration: InputDecoration(labelText: al.borrowLendCounterparty),
                         ),
+                        const SizedBox(height: 12),
                         TextField(
                           controller: amountCtrl,
                           decoration: InputDecoration(
@@ -453,6 +463,7 @@ class _BorrowLendViewState extends State<_BorrowLendView>
                             decimal: true,
                           ),
                         ),
+                        const SizedBox(height: 12),
                         DropdownButtonFormField<int>(
                           initialValue: accounts.any(
                                   (a) => a.id.toInt() == selectedAccountId)
@@ -469,6 +480,7 @@ class _BorrowLendViewState extends State<_BorrowLendView>
                             setDialogState(() => selectedAccountId = v);
                           },
                         ),
+                        const SizedBox(height: 12),
                         ListTile(
                           contentPadding: EdgeInsets.zero,
                           title: Text(al.borrowLendDate),
@@ -487,6 +499,7 @@ class _BorrowLendViewState extends State<_BorrowLendView>
                             }
                           },
                         ),
+                        const SizedBox(height: 12),
                         TextField(
                           controller: noteCtrl,
                           decoration: InputDecoration(labelText: al.borrowLendNote),
