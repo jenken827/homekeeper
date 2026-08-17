@@ -103,12 +103,14 @@ class TransactionListState {
   }
 
   /// 当前月份的起止日期字符串
+  /// startDate: 本月1号
+  /// endDate: 下月1号（查询时用 < 而非 <=，避免漏掉月末有时间分量的记录）
   String get startDate =>
       '$selectedYear-${selectedMonth.toString().padLeft(2, '0')}-01';
   String get endDate {
-    final lastDay =
-        DateTime(selectedYear, selectedMonth + 1, 0).day;
-    return '$selectedYear-${selectedMonth.toString().padLeft(2, '0')}-${lastDay.toString().padLeft(2, '0')}';
+    final nextMonth = selectedMonth == 12 ? 1 : selectedMonth + 1;
+    final nextYear = selectedMonth == 12 ? selectedYear + 1 : selectedYear;
+    return '$nextYear-${nextMonth.toString().padLeft(2, '0')}-01';
   }
 
   /// 是否有任何额外筛选条件

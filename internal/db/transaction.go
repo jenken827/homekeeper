@@ -70,7 +70,7 @@ func TransactionList(userId string, startDate, endDate *time.Time, transactionTy
 		query = query.Where("record_date >= ?", *startDate)
 	}
 	if endDate != nil {
-		query = query.Where("record_date <= ?", *endDate)
+		query = query.Where("record_date < ?", *endDate)
 	}
 	if transactionType != nil && *transactionType != native.TransactionType_TRANSACTION_TYPE_UNSPECIFIED {
 		query = query.Where("type = ?", *transactionType)
