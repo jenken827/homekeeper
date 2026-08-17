@@ -664,32 +664,33 @@ class _RecordList extends StatelessWidget {
             return ListTile(
               onTap: () => onRepay(item),
               leading: CircleAvatar(
+                radius: 18,
                 backgroundColor: isSettled
                     ? Colors.grey[300]
                     : (isLend ? Colors.green[50] : Colors.red[50]),
                 child: Icon(
                   isLend ? Icons.arrow_upward : Icons.arrow_downward,
+                  size: 18,
                   color: isSettled
                       ? Colors.grey
                       : (isLend ? Colors.green : Colors.red),
                 ),
               ),
-              title: Text(
-                item.counterparty,
-                style: isSettled
-                    ? const TextStyle(decoration: TextDecoration.lineThrough)
-                    : null,
-              ),
-              subtitle: Text(
-                '${item.recordDate.isNotEmpty ? '${item.recordDate} · ' : ''}'
-                '${isLend ? al.borrowLendLend : al.borrowLendBorrow}'
-                '${isSettled ? ' · ${al.borrowLendSettled}' : ' · ${al.borrowLendRemaining} ¥${remaining.toStringAsFixed(2)}'}'
-                '${item.assetAccountName.isNotEmpty ? ' · ${item.assetAccountName}' : ''}'
-                '${item.note.isNotEmpty ? ' · ${item.note}' : ''}',
-              ),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
+              title: Row(
                 children: [
+                  Expanded(
+                    child: Text(
+                      item.counterparty,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: isSettled
+                          ? const TextStyle(
+                              decoration: TextDecoration.lineThrough,
+                            )
+                          : null,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
                   Text(
                     '${isLend ? '+' : '-'}¥${amount.toStringAsFixed(2)}',
                     style: TextStyle(
@@ -699,33 +700,71 @@ class _RecordList extends StatelessWidget {
                           : (isLend ? Colors.green : Colors.red),
                     ),
                   ),
-                  PopupMenuButton<String>(
-                    icon: const Icon(Icons.more_vert),
-                    tooltip: al.more,
-                    onSelected: (value) {
-                      switch (value) {
-                        case 'repay':
-                          onRepay(item);
-                        case 'edit':
-                          onEdit(item);
-                        case 'delete':
-                          _confirmDelete(context, item);
-                      }
-                    },
-                    itemBuilder: (context) => [
-                      PopupMenuItem(
-                        value: 'repay',
-                        child: Text(al.borrowLendRepaymentTitle),
+                ],
+              ),
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    '${item.recordDate.isNotEmpty ? '${item.recordDate} · ' : ''}'
+                    '${isLend ? al.borrowLendLend : al.borrowLendBorrow}',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    isSettled
+                        ? al.borrowLendSettled
+                        : '${al.borrowLendRemaining} ¥${remaining.toStringAsFixed(2)}',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: isSettled ? Colors.grey : Colors.orange,
+                    ),
+                  ),
+                  if (item.assetAccountName.isNotEmpty ||
+                      item.note.isNotEmpty)
+                    Text(
+                      '${item.assetAccountName.isNotEmpty ? item.assetAccountName : ''}'
+                      '${item.assetAccountName.isNotEmpty && item.note.isNotEmpty ? ' · ' : ''}'
+                      '${item.note.isNotEmpty ? item.note : ''}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
-                      PopupMenuItem(value: 'edit', child: Text(al.edit)),
-                      PopupMenuItem(
-                        value: 'delete',
-                        child: Text(
-                          al.delete,
-                          style: const TextStyle(color: Colors.red),
-                        ),
-                      ),
-                    ],
+                    ),
+                ],
+              ),
+              trailing: PopupMenuButton<String>(
+                icon: const Icon(Icons.more_vert),
+                tooltip: al.more,
+                onSelected: (value) {
+                  switch (value) {
+                    case 'repay':
+                      onRepay(item);
+                    case 'edit':
+                      onEdit(item);
+                    case 'delete':
+                      _confirmDelete(context, item);
+                  }
+                },
+                itemBuilder: (context) => [
+                  PopupMenuItem(
+                    value: 'repay',
+                    child: Text(al.borrowLendRepaymentTitle),
+                  ),
+                  PopupMenuItem(value: 'edit', child: Text(al.edit)),
+                  PopupMenuItem(
+                    value: 'delete',
+                    child: Text(
+                      al.delete,
+                      style: const TextStyle(color: Colors.red),
+                    ),
                   ),
                 ],
               ),
