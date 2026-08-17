@@ -360,6 +360,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get borrowLendNotSettled => '未还清';
 
   @override
+  String get more => '更多';
+
+  @override
   String get categoryTitle => '分类管理';
 
   @override

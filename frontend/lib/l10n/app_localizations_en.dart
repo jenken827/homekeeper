@@ -364,6 +364,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get borrowLendNotSettled => 'Not Settled';
 
   @override
+  String get more => 'More';
+
+  @override
   String get categoryTitle => 'Category Management';
 
   @override

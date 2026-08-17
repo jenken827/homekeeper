@@ -800,6 +800,12 @@ abstract class AppLocalizations {
   /// **'未还清'**
   String get borrowLendNotSettled;
 
+  /// No description provided for @more.
+  ///
+  /// In zh, this message translates to:
+  /// **'更多'**
+  String get more;
+
   /// No description provided for @categoryTitle.
   ///
   /// In zh, this message translates to:

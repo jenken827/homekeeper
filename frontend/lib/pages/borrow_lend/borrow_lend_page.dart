@@ -668,6 +668,7 @@ class _RecordList extends StatelessWidget {
                     : null,
               ),
               subtitle: Text(
+                '${item.recordDate.isNotEmpty ? '${item.recordDate} · ' : ''}'
                 '${isLend ? al.borrowLendLend : al.borrowLendBorrow}'
                 '${isSettled ? ' · ${al.borrowLendSettled}' : ' · ${al.borrowLendRemaining} ¥${remaining.toStringAsFixed(2)}'}'
                 '${item.assetAccountName.isNotEmpty ? ' · ${item.assetAccountName}' : ''}'
@@ -685,24 +686,33 @@ class _RecordList extends StatelessWidget {
                           : (isLend ? Colors.green : Colors.red),
                     ),
                   ),
-                  IconButton(
-                    icon: const Icon(
-                      Icons.currency_exchange,
-                      color: Colors.teal,
-                      size: 20,
-                    ),
-                    tooltip: al.borrowLendRepaymentTitle,
-                    onPressed: () => onRepay(item),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.edit, color: Colors.blue, size: 20),
-                    tooltip: al.edit,
-                    onPressed: () => onEdit(item),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.delete, color: Colors.red, size: 20),
-                    tooltip: al.delete,
-                    onPressed: () => _confirmDelete(context, item),
+                  PopupMenuButton<String>(
+                    icon: const Icon(Icons.more_vert),
+                    tooltip: al.more,
+                    onSelected: (value) {
+                      switch (value) {
+                        case 'repay':
+                          onRepay(item);
+                        case 'edit':
+                          onEdit(item);
+                        case 'delete':
+                          _confirmDelete(context, item);
+                      }
+                    },
+                    itemBuilder: (context) => [
+                      PopupMenuItem(
+                        value: 'repay',
+                        child: Text(al.borrowLendRepaymentTitle),
+                      ),
+                      PopupMenuItem(value: 'edit', child: Text(al.edit)),
+                      PopupMenuItem(
+                        value: 'delete',
+                        child: Text(
+                          al.delete,
+                          style: const TextStyle(color: Colors.red),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),

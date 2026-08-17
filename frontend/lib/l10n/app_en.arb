@@ -127,6 +127,7 @@
     "borrowLendRemaining": "Remaining",
     "borrowLendSettled": "Settled",
     "borrowLendNotSettled": "Not Settled",
+    "more": "More",
 
     "categoryTitle": "Category Management",
     "categoryAdd": "Add Category",
