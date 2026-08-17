@@ -114,14 +114,14 @@ update_build_number() {
     fi
 
     # 获取当前版本信息
-    if ! CURRENT_VERSION_LINE=$(grep -E '^version: [0-9]+\.[0-9]+\.[0-9]+(\+[0-9a-zA-Z_\.+-]+)?$' pubspec.yaml); then
+    if ! CURRENT_VERSION_LINE=$(grep -E '^version: [0-9]+\.[0-9]+\.[0-9]+(\+[0-9a-zA-Z_.+-]+)?$' pubspec.yaml); then
         echo "❌ 错误: 无法从pubspec.yaml中读取版本号"
         exit 1
     fi
 
     # 提取主版本号和构建号
     CURRENT_VERSION=$(echo "$CURRENT_VERSION_LINE" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')
-    CURRENT_BUILD=$(echo "$CURRENT_VERSION_LINE" | grep -oE '\+[0-9a-zA-Z_\.+-]+' | sed 's/\+//' || echo "")
+    CURRENT_BUILD=$(echo "$CURRENT_VERSION_LINE" | grep -oE '\+[0-9a-zA-Z_.+-]+' | sed 's/\+//' || echo "")
 
     # 获取当前日期，格式为YYYYMMDD
     CURRENT_DATE=$(date +%Y%m%d)
@@ -141,14 +141,15 @@ update_build_number() {
     NEW_VERSION="$CURRENT_VERSION+$CURRENT_DATE"
 
     # 使用适当的sed命令进行替换
+    # 用 -E (ERE) 标准量词,避免 BRE 的 \( 后跟 \+ 在部分 sed 实现上行为未定义
     if [[ "$OSTYPE" == "darwin"* ]]; then
         if [[ "$SED_CMD" == "gsed" ]]; then
-            $SED_CMD -i "s/version: $CURRENT_VERSION\(\+[0-9a-zA-Z_\.+-]*\)\?/version: $NEW_VERSION/" pubspec.yaml
+            $SED_CMD -i -E "s/^version: [0-9]+\.[0-9]+\.[0-9]+(\+[0-9a-zA-Z_.+-]+)?$/version: $NEW_VERSION/" pubspec.yaml
         else
-            $SED_CMD -i '' "s/version: $CURRENT_VERSION\(\+[0-9a-zA-Z_\.+-]*\)\?/version: $NEW_VERSION/" pubspec.yaml
+            $SED_CMD -i '' -E "s/^version: [0-9]+\.[0-9]+\.[0-9]+(\+[0-9a-zA-Z_.+-]+)?$/version: $NEW_VERSION/" pubspec.yaml
         fi
     else
-        $SED_CMD -i "s/version: $CURRENT_VERSION\(\+[0-9a-zA-Z_\.+-]*\)\?/version: $NEW_VERSION/" pubspec.yaml
+        $SED_CMD -i -E "s/^version: [0-9]+\.[0-9]+\.[0-9]+(\+[0-9a-zA-Z_.+-]+)?$/version: $NEW_VERSION/" pubspec.yaml
     fi
 
     # 验证更新是否成功
@@ -241,7 +242,7 @@ run_flutter_build() {
 
     # 获取应用名称、版本号和构建号
     APP_NAME=$(grep -E '^name: ' pubspec.yaml | sed 's/name: //' | tr -d ' ')
-    VERSION_INFO=$(grep -E '^version: ' pubspec.yaml | sed 's/version: //')
+    VERSION_INFO=$(grep -E '^version: ' pubspec.yaml | sed 's/version: //' | tr -d '\r')
     VERSION=$(echo "$VERSION_INFO" | cut -d'+' -f1)
     BUILD_NUMBER_DATE=$(echo "$VERSION_INFO" | cut -d'+' -f2)
 
