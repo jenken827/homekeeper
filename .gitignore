@@ -5,3 +5,4 @@
 proto/gen/
 data/
 keystore/
+.hermes/memory/*.lock
