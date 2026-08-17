@@ -19,6 +19,7 @@ class TransactionFormState {
   final List<Tag> selectedTags;
   final DateTime recordDate;
   final String note;
+  final String location;
   final List<AssetAccount> accounts;
   final List<Category> categories;
   final List<Tag> allTags;
@@ -37,6 +38,7 @@ class TransactionFormState {
     this.selectedTags = const [],
     DateTime? recordDate,
     this.note = '',
+    this.location = '',
     this.accounts = const [],
     this.categories = const [],
     this.allTags = const [],
@@ -55,6 +57,7 @@ class TransactionFormState {
     List<Tag>? selectedTags,
     DateTime? recordDate,
     String? note,
+    String? location,
     List<AssetAccount>? accounts,
     List<Category>? categories,
     List<Tag>? allTags,
@@ -73,6 +76,7 @@ class TransactionFormState {
       selectedTags: selectedTags ?? this.selectedTags,
       recordDate: recordDate ?? this.recordDate,
       note: note ?? this.note,
+      location: location ?? this.location,
       accounts: accounts ?? this.accounts,
       categories: categories ?? this.categories,
       allTags: allTags ?? this.allTags,
@@ -127,6 +131,7 @@ class TransactionFormCubit extends Cubit<TransactionFormState> {
       TransactionType type = state.type;
       DateTime recordDate = state.recordDate;
       String note = state.note;
+      String location = state.location;
       List<Tag> selectedTags = [];
 
       if (transactionId != null) {
@@ -148,6 +153,7 @@ class TransactionFormCubit extends Cubit<TransactionFormState> {
           recordDate = DateTime.parse(tx.recordDate);
 
           note = tx.note;
+          location = tx.location;
           selectedTags = tx.tags;
         }
       }
@@ -171,6 +177,7 @@ class TransactionFormCubit extends Cubit<TransactionFormState> {
           type: type,
           recordDate: recordDate,
           note: note,
+          location: location,
           selectedTags: List<Tag>.from(selectedTags),
         ),
       );
@@ -261,6 +268,10 @@ class TransactionFormCubit extends Cubit<TransactionFormState> {
 
   void setNote(String note) {
     emit(state.copyWith(note: note));
+  }
+
+  void setLocation(String location) {
+    emit(state.copyWith(location: location));
   }
 
   Future<void> quickAddAccount({
@@ -362,6 +373,7 @@ class TransactionFormCubit extends Cubit<TransactionFormState> {
               transferAccountId: state.type == TransactionType.TRANSFER ? state.selectedTransferAccountId : null,
               recordDate: dateStr,
               note: state.note,
+              location: state.location.isEmpty ? null : state.location,
               tagIds: tagIds,
             )
           : await _repo.transactionCreate(
@@ -372,6 +384,7 @@ class TransactionFormCubit extends Cubit<TransactionFormState> {
               transferAccountId: state.type == TransactionType.TRANSFER ? state.selectedTransferAccountId : null,
               recordDate: dateStr,
               note: state.note,
+              location: state.location.isEmpty ? null : state.location,
               tagIds: tagIds,
             );
       if (!res.success) {

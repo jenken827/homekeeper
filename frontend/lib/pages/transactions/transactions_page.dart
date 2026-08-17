@@ -823,6 +823,11 @@ class _TransactionTile extends StatelessWidget {
                   ? '${transaction.assetAccountName} → ${transaction.transferAccountName}'
                   : '${transaction.assetAccountName} ${transaction.note}',
             ),
+            if (transaction.location.isNotEmpty)
+              Text(
+                '📍 ${transaction.location}',
+                style: const TextStyle(fontSize: 12, color: Colors.grey),
+              ),
             if (transaction.tags.isNotEmpty)
               Wrap(
                 spacing: 4,

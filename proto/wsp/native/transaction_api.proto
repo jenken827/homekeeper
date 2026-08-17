@@ -30,6 +30,7 @@ message Transaction {
   optional google.protobuf.Timestamp record_date = 10; // 交易日期
   optional string note = 11;                         // 备注
   optional uint32 transfer_account_id = 12;          // 转账对方账户ID（仅转账类型使用）
+  optional string location = 13;                     // 位置描述（用户输入文本）
 }
 
 // TransactionCreateReq 创建交易请求
@@ -42,6 +43,7 @@ message TransactionCreateReq {
   optional string note = 6;
   repeated uint32 tag_ids = 7;
   optional uint32 transfer_account_id = 8;  // 转账对方账户ID
+  optional string location = 9;   // 位置描述（用户输入文本）
 }
 
 // TransactionUpdateReq 更新交易请求
@@ -55,6 +57,7 @@ message TransactionUpdateReq {
   optional string note = 7;
   repeated uint32 tag_ids = 8;
   optional uint32 transfer_account_id = 9;  // 转账对方账户ID
+  optional string location = 10;  // 位置描述（用户输入文本）
 }
 
 // TransactionDeleteReq 删除交易请求
@@ -95,6 +98,7 @@ message TransactionItem {
   optional string category_icon = 12;  // 分类图标（JSON序列化的IconData）
   optional uint32 transfer_account_id = 13;  // 转账对方账户ID
   optional string transfer_account_name = 14; // 转账对方账户名称
+  optional string location = 15;  // 位置描述（用户输入文本）
 }
 
 // TransactionListRespData 交易列表响应数据

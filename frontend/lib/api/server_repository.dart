@@ -249,6 +249,7 @@ class ServerRepository {
     int? transferAccountId,
     String? recordDate,
     String? note,
+    String? location,
     List<int> tagIds = const [],
   }) async {
     return _post(
@@ -261,6 +262,7 @@ class ServerRepository {
         transferAccountId: transferAccountId,
         recordDate: recordDate,
         note: note,
+        location: location,
         tagIds: tagIds,
       ),
       TransactionListRespData(),
@@ -276,6 +278,7 @@ class ServerRepository {
     int? transferAccountId,
     String? recordDate,
     String? note,
+    String? location,
     List<int> tagIds = const [],
   }) async {
     return _postVoid(
@@ -289,6 +292,7 @@ class ServerRepository {
         transferAccountId: transferAccountId,
         recordDate: recordDate,
         note: note,
+        location: location,
         tagIds: tagIds,
       ),
     );

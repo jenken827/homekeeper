@@ -78,6 +78,8 @@ class _TransactionFormView extends StatelessWidget {
                       _DatePicker(),
                       const SizedBox(height: 16),
                       _NoteInput(),
+                      const SizedBox(height: 16),
+                      _LocationInput(),
                       const SizedBox(height: 32),
                       ElevatedButton(
                         onPressed: state.isSaving
@@ -657,6 +659,26 @@ class _NoteInput extends StatelessWidget {
             border: const OutlineInputBorder(),
           ),
           onChanged: (v) => context.read<TransactionFormCubit>().setNote(v),
+        );
+      },
+    );
+  }
+}
+
+class _LocationInput extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<TransactionFormCubit, TransactionFormState>(
+      builder: (context, state) {
+        return TextFormField(
+          initialValue: state.location,
+          decoration: const InputDecoration(
+            labelText: '位置',
+            prefixIcon: Icon(Icons.place_outlined),
+            border: OutlineInputBorder(),
+          ),
+          onChanged: (v) =>
+              context.read<TransactionFormCubit>().setLocation(v),
         );
       },
     );

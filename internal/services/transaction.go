@@ -63,14 +63,15 @@ func TransactionCreate(ctx context.Context, userId string, req *native.Transacti
 	}
 
 	orm := &native.TransactionORM{
-		Amount:             req.Amount,
-		Type:               (*int32)(req.Type),
-		CategoryId:         req.CategoryId,
-		AssetAccountId:     req.AssetAccountId,
-		UserId:             &userId,
-		RecordDate:         &recordDate,
-		Note:               req.Note,
-		TransferAccountId:  req.TransferAccountId,
+		Amount:            req.Amount,
+		Type:              (*int32)(req.Type),
+		CategoryId:        req.CategoryId,
+		AssetAccountId:    req.AssetAccountId,
+		UserId:            &userId,
+		RecordDate:        &recordDate,
+		Note:              req.Note,
+		TransferAccountId: req.TransferAccountId,
+		Location:          req.Location,
 	}
 
 	var tagIds []uint32
@@ -173,6 +174,9 @@ func TransactionUpdate(ctx context.Context, userId string, req *native.Transacti
 	}
 	if req.Note != nil {
 		orm.Note = req.Note
+	}
+	if req.Location != nil {
+		orm.Location = req.Location
 	}
 
 	var tagIds []uint32
@@ -360,14 +364,15 @@ func TransactionStatsBatch(ctx context.Context, userId string, req *native.Trans
 // buildTransactionItem 构建交易列表项（含关联信息）
 func buildTransactionItem(ctx context.Context, t *native.TransactionORM) (*native.TransactionItem, error) {
 	item := &native.TransactionItem{
-		Id:                 t.Id,
-		Amount:             t.Amount,
-		Type:               (*native.TransactionType)(t.Type),
-		CategoryId:         t.CategoryId,
-		AssetAccountId:     t.AssetAccountId,
-		RecordDate:         func() *string { s := t.RecordDate.Format("2006-01-02"); return &s }(),
-		Note:               t.Note,
-		TransferAccountId:  t.TransferAccountId,
+		Id:                t.Id,
+		Amount:            t.Amount,
+		Type:              (*native.TransactionType)(t.Type),
+		CategoryId:        t.CategoryId,
+		AssetAccountId:    t.AssetAccountId,
+		RecordDate:        func() *string { s := t.RecordDate.Format("2006-01-02"); return &s }(),
+		Note:              t.Note,
+		TransferAccountId: t.TransferAccountId,
+		Location:          t.Location,
 	}
 	if t.CreatedAt != nil {
 		item.CreatedAt = timestamppb.New(*t.CreatedAt)
