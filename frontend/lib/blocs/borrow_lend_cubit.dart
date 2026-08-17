@@ -43,6 +43,13 @@ class BorrowLendCubit extends Cubit<BorrowLendState> {
     emit(state.copyWith(isLoading: true, error: null));
     try {
       final res = await _repo.borrowLendList();
+      if (!res.success) {
+        emit(state.copyWith(
+          isLoading: false,
+          error: res.message ?? 'Failed to load borrow/lend records',
+        ));
+        return;
+      }
       final data = res.data;
       final allItems = data?.list ?? <BorrowLendItem>[];
       // 汇总仅统计未归还的
@@ -50,9 +57,9 @@ class BorrowLendCubit extends Cubit<BorrowLendState> {
       for (final item in allItems) {
         if (!item.isReturned) {
           if (item.type == BorrowLendType.LEND) {
-            lendOut += item.amount.toInt() as int;
+            lendOut += item.amount.toInt();
           } else {
-            borrowed += item.amount.toInt() as int;
+            borrowed += item.amount.toInt();
           }
         }
       }
@@ -76,7 +83,7 @@ class BorrowLendCubit extends Cubit<BorrowLendState> {
     String? recordDate,
   }) async {
     try {
-      await _repo.borrowLendCreate(
+      final res = await _repo.borrowLendCreate(
         type: type,
         amount: amount,
         counterparty: counterparty,
@@ -84,6 +91,10 @@ class BorrowLendCubit extends Cubit<BorrowLendState> {
         note: note,
         recordDate: recordDate,
       );
+      if (!res.success) {
+        emit(state.copyWith(error: res.message ?? '创建失败'));
+        return;
+      }
       load();
     } catch (e) {
       emit(state.copyWith(error: e.toString()));
@@ -100,7 +111,7 @@ class BorrowLendCubit extends Cubit<BorrowLendState> {
     String? recordDate,
   }) async {
     try {
-      await _repo.borrowLendUpdate(
+      final res = await _repo.borrowLendUpdate(
         id: id,
         type: type,
         amount: amount,
@@ -109,6 +120,10 @@ class BorrowLendCubit extends Cubit<BorrowLendState> {
         note: note,
         recordDate: recordDate,
       );
+      if (!res.success) {
+        emit(state.copyWith(error: res.message ?? '更新失败'));
+        return;
+      }
       load();
     } catch (e) {
       emit(state.copyWith(error: e.toString()));
@@ -117,7 +132,11 @@ class BorrowLendCubit extends Cubit<BorrowLendState> {
 
   Future<void> delete(int id) async {
     try {
-      await _repo.borrowLendDelete(id);
+      final res = await _repo.borrowLendDelete(id);
+      if (!res.success) {
+        emit(state.copyWith(error: res.message ?? '删除失败'));
+        return;
+      }
       load();
     } catch (e) {
       emit(state.copyWith(error: e.toString()));
@@ -126,7 +145,11 @@ class BorrowLendCubit extends Cubit<BorrowLendState> {
 
   Future<void> setReturned(int id, bool isReturned) async {
     try {
-      await _repo.borrowLendReturn(id, isReturned);
+      final res = await _repo.borrowLendReturn(id, isReturned);
+      if (!res.success) {
+        emit(state.copyWith(error: res.message ?? '更新状态失败'));
+        return;
+      }
       load();
     } catch (e) {
       emit(state.copyWith(error: e.toString()));

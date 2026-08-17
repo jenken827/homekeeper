@@ -13,6 +13,7 @@ IconData parseCategoryIcon(String iconStr) {
   if (iconStr.startsWith('{')) {
     try {
       final m = jsonDecode(iconStr) as Map<String, dynamic>;
+      // ignore: non_const_argument_for_const_parameter
       return IconData(m['c'] as int, fontFamily: m['f'] as String);
     } catch (_) {
       return Icons.label;

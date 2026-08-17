@@ -23,33 +23,45 @@ class _AssetAccountsView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('资产账户')),
-      body: BlocBuilder<AssetAccountCubit, AssetAccountState>(
-        builder: (context, state) {
-          if (state.isLoading) {
-            return const Center(child: CircularProgressIndicator());
-          }
-
-          final accounts = state.accounts;
-          return ListView.builder(
-            itemCount: accounts.length,
-            itemBuilder: (context, index) {
-              final acc = accounts[index];
-              return ListTile(
-                leading: acc.icon.isNotEmpty
-                    ? Icon(parseCategoryIcon(acc.icon))
-                    : const Icon(Icons.account_balance_wallet),
-                title: Text(acc.name),
-                subtitle: Text('¥${(acc.currentBalance.toInt() / 100).toStringAsFixed(2)}'),
-                trailing: IconButton(
-                  icon: const Icon(Icons.delete, color: Colors.red),
-                  onPressed: () => _confirmDelete(context, acc),
-                ),
-              );
-            },
-          );
-        },
+    return BlocListener<AssetAccountCubit, AssetAccountState>(
+      listenWhen: (prev, curr) =>
+          curr.error != null && prev.error != curr.error,
+      listener: (context, state) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(state.error!),
+            backgroundColor: Colors.red,
+          ),
+        );
+      },
+      child: Scaffold(
+        appBar: AppBar(title: const Text('资产账户')),
+        body: BlocBuilder<AssetAccountCubit, AssetAccountState>(
+          builder: (context, state) {
+            if (state.isLoading) {
+              return const Center(child: CircularProgressIndicator());
+            }
+  
+            final accounts = state.accounts;
+            return ListView.builder(
+              itemCount: accounts.length,
+              itemBuilder: (context, index) {
+                final acc = accounts[index];
+                return ListTile(
+                  leading: acc.icon.isNotEmpty
+                      ? Icon(parseCategoryIcon(acc.icon))
+                      : const Icon(Icons.account_balance_wallet),
+                  title: Text(acc.name),
+                  subtitle: Text('¥${(acc.currentBalance.toInt() / 100).toStringAsFixed(2)}'),
+                  trailing: IconButton(
+                    icon: const Icon(Icons.delete, color: Colors.red),
+                    onPressed: () => _confirmDelete(context, acc),
+                  ),
+                );
+              },
+            );
+          },
+        ),
       ),
     );
   }

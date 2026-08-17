@@ -92,8 +92,29 @@ class TransactionFormCubit extends Cubit<TransactionFormState> {
     emit(state.copyWith(isLoading: true, error: null));
     try {
       final accountsRes = await _repo.assetAccountList();
+      if (!accountsRes.success) {
+        emit(state.copyWith(
+          isLoading: false,
+          error: accountsRes.message ?? 'Failed to load accounts',
+        ));
+        return;
+      }
       final categoriesRes = await _repo.categoryList();
+      if (!categoriesRes.success) {
+        emit(state.copyWith(
+          isLoading: false,
+          error: categoriesRes.message ?? 'Failed to load categories',
+        ));
+        return;
+      }
       final tagsRes = await _repo.tagList();
+      if (!tagsRes.success) {
+        emit(state.copyWith(
+          isLoading: false,
+          error: tagsRes.message ?? 'Failed to load tags',
+        ));
+        return;
+      }
 
       final accounts = accountsRes.data?.list ?? [];
       final categories = categoriesRes.data?.list ?? [];
@@ -110,6 +131,13 @@ class TransactionFormCubit extends Cubit<TransactionFormState> {
 
       if (transactionId != null) {
         final txRes = await _repo.transactionGet(transactionId!);
+        if (!txRes.success) {
+          emit(state.copyWith(
+            isLoading: false,
+            error: txRes.message ?? 'Failed to load transaction',
+          ));
+          return;
+        }
         final tx = txRes.data;
         if (tx != null) {
           selectedAccountId = tx.assetAccountId.toInt();
@@ -212,6 +240,10 @@ class TransactionFormCubit extends Cubit<TransactionFormState> {
 
       try {
         final res = await _repo.tagCreate(name: trimmed);
+        if (!res.success) {
+          emit(state.copyWith(error: res.message ?? '创建标签失败'));
+          return;
+        }
         if (res.data != null) {
           addTag(res.data!);
           // 更新 allTags 缓存
@@ -242,6 +274,10 @@ class TransactionFormCubit extends Cubit<TransactionFormState> {
         currentBalance: currentBalance,
         icon: icon,
       );
+      if (!res.success) {
+        emit(state.copyWith(error: res.message ?? '创建账户失败'));
+        return;
+      }
       final newId = res.data?.list.firstOrNull?.id.toInt();
       if (newId != null) {
         // 重新加载账户列表
@@ -264,6 +300,10 @@ class TransactionFormCubit extends Cubit<TransactionFormState> {
   }) async {
     try {
       final res = await _repo.categoryCreate(name: name, type: type, icon: icon);
+      if (!res.success) {
+        emit(state.copyWith(error: res.message ?? '创建分类失败'));
+        return;
+      }
       final newId = res.data?.list.firstOrNull?.id.toInt();
       if (newId != null) {
         // 重新加载分类列表
@@ -312,29 +352,31 @@ class TransactionFormCubit extends Cubit<TransactionFormState> {
       final tagIds = state.selectedTags.map((t) => t.id.toInt()).toList();
       final dateStr = DateFormat('yyyy-MM-dd').format(state.recordDate);
 
-      if (transactionId != null) {
-        await _repo.transactionUpdate(
-          id: transactionId!,
-          amount: state.amount,
-          type: state.type,
-          categoryId: state.type == TransactionType.TRANSFER ? null : state.selectedCategoryId,
-          assetAccountId: state.selectedAccountId!,
-          transferAccountId: state.type == TransactionType.TRANSFER ? state.selectedTransferAccountId : null,
-          recordDate: dateStr,
-          note: state.note,
-          tagIds: tagIds,
-        );
-      } else {
-        await _repo.transactionCreate(
-          amount: state.amount,
-          type: state.type,
-          categoryId: state.type == TransactionType.TRANSFER ? null : state.selectedCategoryId,
-          assetAccountId: state.selectedAccountId!,
-          transferAccountId: state.type == TransactionType.TRANSFER ? state.selectedTransferAccountId : null,
-          recordDate: dateStr,
-          note: state.note,
-          tagIds: tagIds,
-        );
+      final res = transactionId != null
+          ? await _repo.transactionUpdate(
+              id: transactionId!,
+              amount: state.amount,
+              type: state.type,
+              categoryId: state.type == TransactionType.TRANSFER ? null : state.selectedCategoryId,
+              assetAccountId: state.selectedAccountId!,
+              transferAccountId: state.type == TransactionType.TRANSFER ? state.selectedTransferAccountId : null,
+              recordDate: dateStr,
+              note: state.note,
+              tagIds: tagIds,
+            )
+          : await _repo.transactionCreate(
+              amount: state.amount,
+              type: state.type,
+              categoryId: state.type == TransactionType.TRANSFER ? null : state.selectedCategoryId,
+              assetAccountId: state.selectedAccountId!,
+              transferAccountId: state.type == TransactionType.TRANSFER ? state.selectedTransferAccountId : null,
+              recordDate: dateStr,
+              note: state.note,
+              tagIds: tagIds,
+            );
+      if (!res.success) {
+        emit(state.copyWith(isSaving: false, error: res.message ?? '保存失败'));
+        return;
       }
 
       emit(state.copyWith(isSaving: false, isSaved: true));

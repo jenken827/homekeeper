@@ -5,8 +5,6 @@ import 'package:get_it/get_it.dart';
 import 'package:money_tracker/services/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import 'casdoor_auth_service.dart';
-import 'local_storage.dart';
 import '../models/models.dart';
 
 class DesktopOAuthService {

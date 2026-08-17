@@ -48,6 +48,13 @@ class RecurringTaskCubit extends Cubit<RecurringTaskState> {
     emit(state.copyWith(isLoading: true, error: null));
     try {
       final res = await _repo.recurringTaskList();
+      if (!res.success) {
+        emit(state.copyWith(
+          isLoading: false,
+          error: res.message ?? 'Failed to load recurring tasks',
+        ));
+        return;
+      }
       emit(state.copyWith(isLoading: false, tasks: res.data?.list ?? []));
     } catch (e) {
       emit(state.copyWith(isLoading: false, error: e.toString()));
@@ -65,7 +72,7 @@ class RecurringTaskCubit extends Cubit<RecurringTaskState> {
     List<int>? tagIds,
   }) async {
     try {
-      await _repo.recurringTaskCreate(
+      final res = await _repo.recurringTaskCreate(
         name: name,
         amount: amount,
         type: type,
@@ -75,6 +82,10 @@ class RecurringTaskCubit extends Cubit<RecurringTaskState> {
         cronExpr: cronExpr,
         tagIds: tagIds,
       );
+      if (!res.success) {
+        emit(state.copyWith(error: res.message ?? '创建任务失败'));
+        return;
+      }
       load();
     } catch (e) {
       emit(state.copyWith(error: e.toString()));
@@ -93,7 +104,7 @@ class RecurringTaskCubit extends Cubit<RecurringTaskState> {
     List<int>? tagIds,
   }) async {
     try {
-      await _repo.recurringTaskUpdate(
+      final res = await _repo.recurringTaskUpdate(
         id: id,
         name: name,
         amount: amount,
@@ -104,6 +115,10 @@ class RecurringTaskCubit extends Cubit<RecurringTaskState> {
         cronExpr: cronExpr,
         tagIds: tagIds,
       );
+      if (!res.success) {
+        emit(state.copyWith(error: res.message ?? '更新任务失败'));
+        return;
+      }
       load();
     } catch (e) {
       emit(state.copyWith(error: e.toString()));
@@ -112,7 +127,11 @@ class RecurringTaskCubit extends Cubit<RecurringTaskState> {
 
   Future<void> toggleTask(int id, bool enabled) async {
     try {
-      await _repo.recurringTaskToggle(id, enabled);
+      final res = await _repo.recurringTaskToggle(id, enabled);
+      if (!res.success) {
+        emit(state.copyWith(error: res.message ?? '切换任务状态失败'));
+        return;
+      }
       load();
     } catch (e) {
       emit(state.copyWith(error: e.toString()));
@@ -123,8 +142,17 @@ class RecurringTaskCubit extends Cubit<RecurringTaskState> {
     final running = {...state.runningTaskIds}..add(id);
     emit(state.copyWith(runningTaskIds: running, lastCompletedTaskId: null));
     try {
-      await _repo.recurringTaskRunNow(id);
+      final res = await _repo.recurringTaskRunNow(id);
       final runningAfter = {...state.runningTaskIds}..remove(id);
+      if (!res.success) {
+        emit(state.copyWith(
+          runningTaskIds: runningAfter,
+          lastCompletedTaskId: id,
+          lastRunSuccess: false,
+          error: res.message ?? '执行失败',
+        ));
+        return;
+      }
       emit(state.copyWith(
         runningTaskIds: runningAfter,
         lastCompletedTaskId: id,
@@ -144,7 +172,11 @@ class RecurringTaskCubit extends Cubit<RecurringTaskState> {
 
   Future<void> deleteTask(int id) async {
     try {
-      await _repo.recurringTaskDelete(id);
+      final res = await _repo.recurringTaskDelete(id);
+      if (!res.success) {
+        emit(state.copyWith(error: res.message ?? '删除任务失败'));
+        return;
+      }
       load();
     } catch (e) {
       emit(state.copyWith(error: e.toString()));

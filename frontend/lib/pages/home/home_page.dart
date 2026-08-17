@@ -26,73 +26,85 @@ class _HomeView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Money Tracker')),
-      body: BlocBuilder<HomeCubit, HomeState>(
-        builder: (context, state) {
-          if (state.isLoading) {
-            return const Center(child: CircularProgressIndicator());
-          }
-
-          final summary = state.summary;
-          final transactions = state.transactions;
-
-          return RefreshIndicator(
-            onRefresh: () => context.read<HomeCubit>().load(),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 80),
-              children: [
-                _SummaryCard(
-                  income: (summary?.totalIncome ?? Int64(0)).toInt(),
-                  expense: (summary?.totalExpense ?? Int64(0)).toInt(),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      '最近交易',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: () => context.go(TransactionsRoute().location),
-                      child: const Text('查看全部'),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                if (transactions.isEmpty)
-                  const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(32),
-                      child: Text(
-                        '暂无交易记录',
-                        style: TextStyle(color: Colors.grey),
-                      ),
-                    ),
-                  )
-                else
-                  ...transactions.map(
-                    (t) => _TransactionItemTile(transaction: t),
+    return BlocListener<HomeCubit, HomeState>(
+      listenWhen: (prev, curr) =>
+          curr.error != null && prev.error != curr.error,
+      listener: (context, state) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(state.error!),
+            backgroundColor: Colors.red,
+          ),
+        );
+      },
+      child: Scaffold(
+        appBar: AppBar(title: const Text('Money Tracker')),
+        body: BlocBuilder<HomeCubit, HomeState>(
+          builder: (context, state) {
+            if (state.isLoading) {
+              return const Center(child: CircularProgressIndicator());
+            }
+  
+            final summary = state.summary;
+            final transactions = state.transactions;
+  
+            return RefreshIndicator(
+              onRefresh: () => context.read<HomeCubit>().load(),
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 80),
+                children: [
+                  _SummaryCard(
+                    income: (summary?.totalIncome ?? Int64(0)).toInt(),
+                    expense: (summary?.totalExpense ?? Int64(0)).toInt(),
                   ),
-              ],
-            ),
-          );
-        },
+                  const SizedBox(height: 16),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        '最近交易',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () => context.go(TransactionsRoute().location),
+                        child: const Text('查看全部'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  if (transactions.isEmpty)
+                    const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(32),
+                        child: Text(
+                          '暂无交易记录',
+                          style: TextStyle(color: Colors.grey),
+                        ),
+                      ),
+                    )
+                  else
+                    ...transactions.map(
+                      (t) => _TransactionItemTile(transaction: t),
+                    ),
+                ],
+              ),
+            );
+          },
+        ),
+        floatingActionButton: FloatingActionButton(
+          onPressed: () async {
+            await context.push(TransactionAddRoute().location);
+            if (context.mounted) {
+              context.read<HomeCubit>().load();
+            }
+          },
+          child: const Icon(Icons.add),
+        ),
+        bottomNavigationBar: const _BottomNav(currentIndex: 0),
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () async {
-          await context.push(TransactionAddRoute().location);
-          if (context.mounted) {
-            context.read<HomeCubit>().load();
-          }
-        },
-        child: const Icon(Icons.add),
-      ),
-      bottomNavigationBar: const _BottomNav(currentIndex: 0),
     );
   }
 }

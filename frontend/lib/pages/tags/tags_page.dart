@@ -24,41 +24,53 @@ class _TagsView extends StatelessWidget {
   Widget build(BuildContext context) {
     final al = AppLocalizations.of(context)!;
 
-    return Scaffold(
-      appBar: AppBar(title: Text(al.tagTitle)),
-      body: BlocBuilder<TagCubit, TagState>(
-        builder: (context, state) {
-          if (state.isLoading) {
-            return const Center(child: CircularProgressIndicator());
-          }
-
-          final tags = state.tags;
-          return ListView.builder(
-            padding: const EdgeInsets.only(bottom: 80),
-            itemCount: tags.length,
-            itemBuilder: (context, index) {
-              final tag = tags[index];
-              return ListTile(
-                leading: CircleAvatar(
-                  backgroundColor: tag.color.isNotEmpty
-                      ? _parseColor(tag.color)
-                      : Colors.blue,
-                  radius: 12,
-                ),
-                title: Text(tag.name),
-                subtitle: Text('${al.tagUsageCount}: ${tag.usageCount}'),
-                trailing: IconButton(
-                  icon: const Icon(Icons.delete, color: Colors.red),
-                  onPressed: () => _confirmDelete(context, tag),
-                ),
-              );
-            },
-          );
-        },
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => _showAddDialog(context),
-        child: const Icon(Icons.add),
+    return BlocListener<TagCubit, TagState>(
+      listenWhen: (prev, curr) =>
+          curr.error != null && prev.error != curr.error,
+      listener: (context, state) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(state.error!),
+            backgroundColor: Colors.red,
+          ),
+        );
+      },
+      child: Scaffold(
+        appBar: AppBar(title: Text(al.tagTitle)),
+        body: BlocBuilder<TagCubit, TagState>(
+          builder: (context, state) {
+            if (state.isLoading) {
+              return const Center(child: CircularProgressIndicator());
+            }
+  
+            final tags = state.tags;
+            return ListView.builder(
+              padding: const EdgeInsets.only(bottom: 80),
+              itemCount: tags.length,
+              itemBuilder: (context, index) {
+                final tag = tags[index];
+                return ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: tag.color.isNotEmpty
+                        ? _parseColor(tag.color)
+                        : Colors.blue,
+                    radius: 12,
+                  ),
+                  title: Text(tag.name),
+                  subtitle: Text('${al.tagUsageCount}: ${tag.usageCount}'),
+                  trailing: IconButton(
+                    icon: const Icon(Icons.delete, color: Colors.red),
+                    onPressed: () => _confirmDelete(context, tag),
+                  ),
+                );
+              },
+            );
+          },
+        ),
+        floatingActionButton: FloatingActionButton(
+          onPressed: () => _showAddDialog(context),
+          child: const Icon(Icons.add),
+        ),
       ),
     );
   }

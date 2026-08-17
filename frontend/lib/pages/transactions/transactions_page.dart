@@ -76,151 +76,165 @@ class _TransactionsViewState extends State<_TransactionsView> {
   Widget build(BuildContext context) {
     final al = AppLocalizations.of(context)!;
 
-    return Scaffold(
-      appBar: _isSearchMode ? _buildSearchBar(al) : _buildNormalAppBar(al),
-      body: Column(
-        children: [
-          _MonthSelector(),
-          _FilterBar(),
-          _ActiveFilterChips(),
-          Expanded(
-            child: BlocBuilder<TransactionListCubit, TransactionListState>(
-              builder: (context, state) {
-                if (state.isLoading && state.transactions.isEmpty) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-
-                if (state.error != null && state.transactions.isEmpty) {
-                  return Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.error_outline,
-                            size: 48,
-                            color: Theme.of(context).colorScheme.error),
-                        const SizedBox(height: 16),
-                        Text(
-                          state.error!,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
+    return BlocListener<TransactionListCubit, TransactionListState>(
+      listenWhen: (prev, curr) =>
+          curr.error != null &&
+          prev.error != curr.error &&
+          curr.transactions.isNotEmpty,
+      listener: (context, state) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(state.error!),
+            backgroundColor: Colors.red,
+          ),
+        );
+      },
+      child: Scaffold(
+        appBar: _isSearchMode ? _buildSearchBar(al) : _buildNormalAppBar(al),
+        body: Column(
+          children: [
+            _MonthSelector(),
+            _FilterBar(),
+            _ActiveFilterChips(),
+            Expanded(
+              child: BlocBuilder<TransactionListCubit, TransactionListState>(
+                builder: (context, state) {
+                  if (state.isLoading && state.transactions.isEmpty) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+  
+                  if (state.error != null && state.transactions.isEmpty) {
+                    return Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.error_outline,
+                              size: 48,
                               color: Theme.of(context).colorScheme.error),
-                        ),
-                        const SizedBox(height: 16),
-                        ElevatedButton(
-                          onPressed: () =>
-                              context.read<TransactionListCubit>().load(),
-                          child: Text(al.transactionRetry),
-                        ),
-                      ],
+                          const SizedBox(height: 16),
+                          Text(
+                            state.error!,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                                color: Theme.of(context).colorScheme.error),
+                          ),
+                          const SizedBox(height: 16),
+                          ElevatedButton(
+                            onPressed: () =>
+                                context.read<TransactionListCubit>().load(),
+                            child: Text(al.transactionRetry),
+                          ),
+                        ],
+                      ),
+                    );
+                  }
+  
+                  final transactions = state.transactions;
+                  if (transactions.isEmpty) {
+                    return Center(child: Text(al.transactionNoData));
+                  }
+  
+                  return BlocListener<TransactionListCubit,
+                      TransactionListState>(
+                    listenWhen: (prev, curr) =>
+                        curr.needsScrollRestore &&
+                        !curr.isLoading &&
+                        curr.transactions.isNotEmpty,
+                    listener: (context, state) {
+                      final cubit = context.read<TransactionListCubit>();
+                      cubit.clearScrollRestoreFlag();
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (!_scrollController.hasClients) return;
+                        final offset = cubit.state.scrollOffset;
+                        if (offset > 0) {
+                          final maxExtent =
+                              _scrollController.position.maxScrollExtent;
+                          _scrollController.jumpTo(
+                              offset <= maxExtent ? offset : maxExtent);
+                        }
+                      });
+                    },
+                    child: ListView.builder(
+                      controller: _scrollController,
+                      padding: const EdgeInsets.only(bottom: 80),
+                      itemCount: transactions.length + (state.hasMore ? 1 : 0),
+                      itemBuilder: (context, index) {
+                        if (index >= transactions.length) {
+                          context
+                              .read<TransactionListCubit>()
+                              .loadMore();
+                          return const Center(
+                            child: Padding(
+                              padding: EdgeInsets.all(16),
+                              child: CircularProgressIndicator(),
+                            ),
+                          );
+                        }
+                        return _TransactionTile(
+                            transaction: transactions[index]);
+                      },
                     ),
                   );
-                }
-
-                final transactions = state.transactions;
-                if (transactions.isEmpty) {
-                  return Center(child: Text(al.transactionNoData));
-                }
-
-                return BlocListener<TransactionListCubit,
-                    TransactionListState>(
-                  listenWhen: (prev, curr) =>
-                      curr.needsScrollRestore &&
-                      !curr.isLoading &&
-                      curr.transactions.isNotEmpty,
-                  listener: (context, state) {
-                    final cubit = context.read<TransactionListCubit>();
-                    cubit.clearScrollRestoreFlag();
-                    WidgetsBinding.instance.addPostFrameCallback((_) {
-                      if (!_scrollController.hasClients) return;
-                      final offset = cubit.state.scrollOffset;
-                      if (offset > 0) {
-                        final maxExtent =
-                            _scrollController.position.maxScrollExtent;
-                        _scrollController.jumpTo(
-                            offset <= maxExtent ? offset : maxExtent);
-                      }
-                    });
-                  },
-                  child: ListView.builder(
-                    controller: _scrollController,
-                    padding: const EdgeInsets.only(bottom: 80),
-                    itemCount: transactions.length + (state.hasMore ? 1 : 0),
-                    itemBuilder: (context, index) {
-                      if (index >= transactions.length) {
-                        context
-                            .read<TransactionListCubit>()
-                            .loadMore();
-                        return const Center(
-                          child: Padding(
-                            padding: EdgeInsets.all(16),
-                            child: CircularProgressIndicator(),
-                          ),
-                        );
-                      }
-                      return _TransactionTile(
-                          transaction: transactions[index]);
-                    },
-                  ),
-                );
-              },
+                },
+              ),
             ),
-          ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () async {
-          final currentType =
-              context.read<TransactionListCubit>().state.filterType;
-          final typeStr = currentType == TransactionType.INCOME
-              ? 'INCOME'
-              : currentType == TransactionType.TRANSFER
-                  ? 'TRANSFER'
-                  : 'EXPENSE';
-          final result = await context.push<TransactionType>(
-            TransactionAddRoute(initialType: typeStr).location,
-          );
-          if (context.mounted) {
-            final cubit = context.read<TransactionListCubit>();
-            if (result != null && result != cubit.state.filterType) {
-              cubit.setTypeFilter(result);
-            } else {
-              cubit.refresh();
+          ],
+        ),
+        floatingActionButton: FloatingActionButton(
+          onPressed: () async {
+            final currentType =
+                context.read<TransactionListCubit>().state.filterType;
+            final typeStr = currentType == TransactionType.INCOME
+                ? 'INCOME'
+                : currentType == TransactionType.TRANSFER
+                    ? 'TRANSFER'
+                    : 'EXPENSE';
+            final result = await context.push<TransactionType>(
+              TransactionAddRoute(initialType: typeStr).location,
+            );
+            if (context.mounted) {
+              final cubit = context.read<TransactionListCubit>();
+              if (result != null && result != cubit.state.filterType) {
+                cubit.setTypeFilter(result);
+              } else {
+                cubit.refresh();
+              }
             }
-          }
-        },
-        child: const Icon(Icons.add),
-      ),
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: 0,
-        type: BottomNavigationBarType.fixed,
-        onTap: (index) {
-          switch (index) {
-            case 1:
-              context.go(StatsRoute().location);
-            case 2:
-              context.go(AssetsRoute().location);
-            case 3:
-              context.go(BorrowLendRoute().location);
-            case 4:
-              context.go(SettingsRoute().location);
-          }
-        },
-        items: [
-          BottomNavigationBarItem(
-              icon: Icon(Icons.receipt_long),
-              label: al.bottomNavTransactions),
-          BottomNavigationBarItem(
-              icon: Icon(Icons.pie_chart), label: al.bottomNavStats),
-          BottomNavigationBarItem(
-              icon: Icon(Icons.account_balance_wallet),
-              label: al.bottomNavAssets),
-          BottomNavigationBarItem(
-              icon: Icon(Icons.compare_arrows),
-              label: al.bottomNavBorrowLend),
-          BottomNavigationBarItem(
-              icon: Icon(Icons.settings),
-              label: al.bottomNavSettings),
-        ],
+          },
+          child: const Icon(Icons.add),
+        ),
+        bottomNavigationBar: BottomNavigationBar(
+          currentIndex: 0,
+          type: BottomNavigationBarType.fixed,
+          onTap: (index) {
+            switch (index) {
+              case 1:
+                context.go(StatsRoute().location);
+              case 2:
+                context.go(AssetsRoute().location);
+              case 3:
+                context.go(BorrowLendRoute().location);
+              case 4:
+                context.go(SettingsRoute().location);
+            }
+          },
+          items: [
+            BottomNavigationBarItem(
+                icon: Icon(Icons.receipt_long),
+                label: al.bottomNavTransactions),
+            BottomNavigationBarItem(
+                icon: Icon(Icons.pie_chart), label: al.bottomNavStats),
+            BottomNavigationBarItem(
+                icon: Icon(Icons.account_balance_wallet),
+                label: al.bottomNavAssets),
+            BottomNavigationBarItem(
+                icon: Icon(Icons.compare_arrows),
+                label: al.bottomNavBorrowLend),
+            BottomNavigationBarItem(
+                icon: Icon(Icons.settings),
+                label: al.bottomNavSettings),
+          ],
+        ),
       ),
     );
   }

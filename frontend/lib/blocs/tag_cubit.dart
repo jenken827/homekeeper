@@ -42,7 +42,11 @@ class TagCubit extends Cubit<TagState> {
 
   Future<void> createTag(String name) async {
     try {
-      await _repo.tagCreate(name: name);
+      final res = await _repo.tagCreate(name: name);
+      if (!res.success) {
+        emit(state.copyWith(error: res.message ?? '创建标签失败'));
+        return;
+      }
       load();
     } catch (e) {
       emit(state.copyWith(error: e.toString()));
@@ -51,7 +55,11 @@ class TagCubit extends Cubit<TagState> {
 
   Future<void> deleteTag(int id) async {
     try {
-      await _repo.tagDelete(id);
+      final res = await _repo.tagDelete(id);
+      if (!res.success) {
+        emit(state.copyWith(error: res.message ?? '删除标签失败'));
+        return;
+      }
       load();
     } catch (e) {
       emit(state.copyWith(error: e.toString()));

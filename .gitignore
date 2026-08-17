@@ -6,3 +6,4 @@ proto/gen/
 data/
 keystore/
 .hermes/memory/*.lock
+frontend/pubspec.lock

@@ -46,7 +46,21 @@ class HomeCubit extends Cubit<HomeState> {
         year: now.year,
         month: now.month,
       );
+      if (!summaryRes.success) {
+        emit(state.copyWith(
+          isLoading: false,
+          error: summaryRes.message ?? 'Failed to load summary',
+        ));
+        return;
+      }
       final listRes = await _repo.transactionList(pageSize: 5);
+      if (!listRes.success) {
+        emit(state.copyWith(
+          isLoading: false,
+          error: listRes.message ?? 'Failed to load transactions',
+        ));
+        return;
+      }
 
       emit(
         state.copyWith(

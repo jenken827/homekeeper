@@ -4,7 +4,6 @@ import 'package:intl/intl.dart';
 import 'package:money_tracker/api/server_repository.dart';
 import 'package:money_tracker/blocs/borrow_lend_cubit.dart';
 import 'package:money_tracker/l10n/l10n.dart';
-import 'package:money_tracker/proto/native/asset_account_api.pb.dart';
 import 'package:money_tracker/proto/native/borrow_lend_api.pb.dart';
 import 'package:money_tracker/router/router.dart';
 import 'package:go_router/go_router.dart';
@@ -56,57 +55,69 @@ class _BorrowLendViewState extends State<_BorrowLendView>
   Widget build(BuildContext context) {
     final al = AppLocalizations.of(context)!;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(al.borrowLendTitle),
-        bottom: TabBar(
-          controller: _tabController,
-          tabs: [
-            Tab(text: al.all),
-            Tab(text: al.borrowLendNotReturned),
+    return BlocListener<BorrowLendCubit, BorrowLendState>(
+      listenWhen: (prev, curr) =>
+          curr.error != null && prev.error != curr.error,
+      listener: (context, state) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(state.error!),
+            backgroundColor: Colors.red,
+          ),
+        );
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(al.borrowLendTitle),
+          bottom: TabBar(
+            controller: _tabController,
+            tabs: [
+              Tab(text: al.all),
+              Tab(text: al.borrowLendNotReturned),
+            ],
+          ),
+        ),
+        body: Column(
+          children: [
+            const _SummaryCard(),
+            Expanded(
+              child: TabBarView(
+                controller: _tabController,
+                children: [
+                  _RecordList(onEdit: _showEditDialog, filterUnreturned: false),
+                  _RecordList(onEdit: _showEditDialog, filterUnreturned: true),
+                ],
+              ),
+            ),
           ],
         ),
-      ),
-      body: Column(
-        children: [
-          const _SummaryCard(),
-          Expanded(
-            child: TabBarView(
-              controller: _tabController,
-              children: [
-                _RecordList(onEdit: _showEditDialog, filterUnreturned: false),
-                _RecordList(onEdit: _showEditDialog, filterUnreturned: true),
-              ],
-            ),
-          ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => _showAddDialog(context),
-        child: const Icon(Icons.add),
-      ),
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: 3,
-        type: BottomNavigationBarType.fixed,
-        onTap: (index) {
-          switch (index) {
-            case 0:
-              context.go(TransactionsRoute().location);
-            case 1:
-              context.go(StatsRoute().location);
-            case 2:
-              context.go(AssetsRoute().location);
-            case 4:
-              context.go(SettingsRoute().location);
-          }
-        },
-        items: [
-          BottomNavigationBarItem(icon: Icon(Icons.receipt_long), label: al.bottomNavTransactions),
-          BottomNavigationBarItem(icon: Icon(Icons.pie_chart), label: al.bottomNavStats),
-          BottomNavigationBarItem(icon: Icon(Icons.account_balance_wallet), label: al.bottomNavAssets),
-          BottomNavigationBarItem(icon: Icon(Icons.compare_arrows), label: al.bottomNavBorrowLend),
-          BottomNavigationBarItem(icon: Icon(Icons.settings), label: al.bottomNavSettings),
-        ],
+        floatingActionButton: FloatingActionButton(
+          onPressed: () => _showAddDialog(context),
+          child: const Icon(Icons.add),
+        ),
+        bottomNavigationBar: BottomNavigationBar(
+          currentIndex: 3,
+          type: BottomNavigationBarType.fixed,
+          onTap: (index) {
+            switch (index) {
+              case 0:
+                context.go(TransactionsRoute().location);
+              case 1:
+                context.go(StatsRoute().location);
+              case 2:
+                context.go(AssetsRoute().location);
+              case 4:
+                context.go(SettingsRoute().location);
+            }
+          },
+          items: [
+            BottomNavigationBarItem(icon: Icon(Icons.receipt_long), label: al.bottomNavTransactions),
+            BottomNavigationBarItem(icon: Icon(Icons.pie_chart), label: al.bottomNavStats),
+            BottomNavigationBarItem(icon: Icon(Icons.account_balance_wallet), label: al.bottomNavAssets),
+            BottomNavigationBarItem(icon: Icon(Icons.compare_arrows), label: al.bottomNavBorrowLend),
+            BottomNavigationBarItem(icon: Icon(Icons.settings), label: al.bottomNavSettings),
+          ],
+        ),
       ),
     );
   }
@@ -152,8 +163,7 @@ class _BorrowLendViewState extends State<_BorrowLendView>
               );
             }
 
-            final accounts =
-                (snapshot.data!.data as AssetAccountListRespData?)?.list ?? [];
+            final accounts = snapshot.data!.data?.list ?? [];
 
             return StatefulBuilder(
               builder: (ctx, setDialogState) {
@@ -251,7 +261,7 @@ class _BorrowLendViewState extends State<_BorrowLendView>
 
                         if (isEdit) {
                           cubit.update(
-                            id: item!.id.toInt(),
+                            id: item.id.toInt(),
                             type: selectedType,
                             amount: amount.round(),
                             counterparty: counterpartyCtrl.text.trim(),

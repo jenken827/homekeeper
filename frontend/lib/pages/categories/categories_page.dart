@@ -28,42 +28,54 @@ class _CategoriesView extends StatelessWidget {
   Widget build(BuildContext context) {
     final al = AppLocalizations.of(context)!;
 
-    return DefaultTabController(
-      length: 2,
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(al.categoryTitle),
-          bottom: TabBar(
-            tabs: [
-              Tab(text: al.transactionTypeExpense),
-              Tab(text: al.transactionTypeIncome),
-            ],
+    return BlocListener<CategoryCubit, CategoryState>(
+      listenWhen: (prev, curr) =>
+          curr.error != null && prev.error != curr.error,
+      listener: (context, state) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(state.error!),
+            backgroundColor: Colors.red,
           ),
-        ),
-        body: BlocBuilder<CategoryCubit, CategoryState>(
-          builder: (context, state) {
-            if (state.isLoading) {
-              return const Center(child: CircularProgressIndicator());
-            }
-
-            final expenseCats = state.categories
-                .where((c) => c.type == TransactionType.EXPENSE)
-                .toList();
-            final incomeCats = state.categories
-                .where((c) => c.type == TransactionType.INCOME)
-                .toList();
-
-            return TabBarView(
-              children: [
-                _CategoryList(categories: expenseCats),
-                _CategoryList(categories: incomeCats),
+        );
+      },
+      child: DefaultTabController(
+        length: 2,
+        child: Scaffold(
+          appBar: AppBar(
+            title: Text(al.categoryTitle),
+            bottom: TabBar(
+              tabs: [
+                Tab(text: al.transactionTypeExpense),
+                Tab(text: al.transactionTypeIncome),
               ],
-            );
-          },
-        ),
-        floatingActionButton: FloatingActionButton(
-          onPressed: () => _showAddDialog(context),
-          child: const Icon(Icons.add),
+            ),
+          ),
+          body: BlocBuilder<CategoryCubit, CategoryState>(
+            builder: (context, state) {
+              if (state.isLoading) {
+                return const Center(child: CircularProgressIndicator());
+              }
+  
+              final expenseCats = state.categories
+                  .where((c) => c.type == TransactionType.EXPENSE)
+                  .toList();
+              final incomeCats = state.categories
+                  .where((c) => c.type == TransactionType.INCOME)
+                  .toList();
+  
+              return TabBarView(
+                children: [
+                  _CategoryList(categories: expenseCats),
+                  _CategoryList(categories: incomeCats),
+                ],
+              );
+            },
+          ),
+          floatingActionButton: FloatingActionButton(
+            onPressed: () => _showAddDialog(context),
+            child: const Icon(Icons.add),
+          ),
         ),
       ),
     );

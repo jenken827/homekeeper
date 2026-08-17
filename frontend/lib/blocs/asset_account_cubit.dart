@@ -72,11 +72,15 @@ class AssetAccountCubit extends Cubit<AssetAccountState> {
     int? currentBalance,
   }) async {
     try {
-      await _repo.assetAccountCreate(
+      final res = await _repo.assetAccountCreate(
         name: name,
         icon: icon,
         currentBalance: currentBalance,
       );
+      if (!res.success) {
+        emit(state.copyWith(error: res.message ?? '创建账户失败'));
+        return;
+      }
       load();
     } catch (e) {
       emit(state.copyWith(error: e.toString()));
@@ -90,12 +94,16 @@ class AssetAccountCubit extends Cubit<AssetAccountState> {
     int? currentBalance,
   }) async {
     try {
-      await _repo.assetAccountUpdate(
+      final res = await _repo.assetAccountUpdate(
         id: id,
         name: name,
         icon: icon,
         currentBalance: currentBalance,
       );
+      if (!res.success) {
+        emit(state.copyWith(error: res.message ?? '更新账户失败'));
+        return;
+      }
       load();
     } catch (e) {
       emit(state.copyWith(error: e.toString()));
@@ -104,7 +112,11 @@ class AssetAccountCubit extends Cubit<AssetAccountState> {
 
   Future<void> deleteAccount(int id) async {
     try {
-      await _repo.assetAccountDelete(id);
+      final res = await _repo.assetAccountDelete(id);
+      if (!res.success) {
+        emit(state.copyWith(error: res.message ?? '删除账户失败'));
+        return;
+      }
       load();
     } catch (e) {
       emit(state.copyWith(error: e.toString()));

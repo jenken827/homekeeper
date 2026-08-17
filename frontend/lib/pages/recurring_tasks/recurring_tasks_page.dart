@@ -34,35 +34,49 @@ class _RecurringTasksViewState extends State<_RecurringTasksView> {
   Widget build(BuildContext context) {
     final al = AppLocalizations.of(context)!;
 
-    return Scaffold(
-      appBar: AppBar(title: Text(al.recurringTitle)),
-      body: BlocBuilder<RecurringTaskCubit, RecurringTaskState>(
-        builder: (context, state) {
-          if (state.isLoading) {
-            return const Center(child: CircularProgressIndicator());
-          }
-
-          final tasks = state.tasks;
-          if (tasks.isEmpty) {
-            return Center(child: Text(al.noData));
-          }
-
-          return ListView.builder(
-            padding: const EdgeInsets.only(bottom: 80),
-            itemCount: tasks.length,
-            itemBuilder: (context, index) {
-              final task = tasks[index];
-              return _TaskTile(
-                task: task,
-                onEdit: () => showTaskDialog(task: task),
-              );
-            },
-          );
-        },
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => showTaskDialog(),
-        child: const Icon(Icons.add),
+    return BlocListener<RecurringTaskCubit, RecurringTaskState>(
+      listenWhen: (prev, curr) =>
+          curr.error != null &&
+          prev.error != curr.error &&
+          curr.lastCompletedTaskId == null,
+      listener: (context, state) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(state.error!),
+            backgroundColor: Colors.red,
+          ),
+        );
+      },
+      child: Scaffold(
+        appBar: AppBar(title: Text(al.recurringTitle)),
+        body: BlocBuilder<RecurringTaskCubit, RecurringTaskState>(
+          builder: (context, state) {
+            if (state.isLoading) {
+              return const Center(child: CircularProgressIndicator());
+            }
+  
+            final tasks = state.tasks;
+            if (tasks.isEmpty) {
+              return Center(child: Text(al.noData));
+            }
+  
+            return ListView.builder(
+              padding: const EdgeInsets.only(bottom: 80),
+              itemCount: tasks.length,
+              itemBuilder: (context, index) {
+                final task = tasks[index];
+                return _TaskTile(
+                  task: task,
+                  onEdit: () => showTaskDialog(task: task),
+                );
+              },
+            );
+          },
+        ),
+        floatingActionButton: FloatingActionButton(
+          onPressed: () => showTaskDialog(),
+          child: const Icon(Icons.add),
+        ),
       ),
     );
   }
@@ -120,7 +134,7 @@ class _RecurringTasksViewState extends State<_RecurringTasksView> {
         default:
           base = selectedCron;
       }
-      return '${base}@${selectedHour.toString().padLeft(2, '0')}:${selectedMinute.toString().padLeft(2, '0')}';
+      return '$base@${selectedHour.toString().padLeft(2, '0')}:${selectedMinute.toString().padLeft(2, '0')}';
     }
 
     showDialog(
@@ -362,7 +376,7 @@ class _RecurringTasksViewState extends State<_RecurringTasksView> {
 
                         if (isEdit) {
                           cubit.updateTask(
-                            id: task!.id.toInt(),
+                            id: task.id.toInt(),
                             name: nameCtrl.text.trim(),
                             amount: amount.round(),
                             type: selectedType,

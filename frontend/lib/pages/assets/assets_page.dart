@@ -91,7 +91,6 @@ class _AssetsView extends StatelessWidget {
   }
 
   void _recalculateBalance(BuildContext context) async {
-    final al = AppLocalizations.of(context)!;
     final repo = context.read<ServerRepository>();
     
     showDialog(

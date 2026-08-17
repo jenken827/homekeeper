@@ -616,8 +616,6 @@ class _TagInputState extends State<_TagInput> {
 class _DatePicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final al = AppLocalizations.of(context)!;
-
     return BlocBuilder<TransactionFormCubit, TransactionFormState>(
       builder: (context, state) {
         return ListTile(

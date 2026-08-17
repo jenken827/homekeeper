@@ -358,7 +358,11 @@ class TransactionListCubit extends Cubit<TransactionListState> {
 
   Future<void> deleteTransaction(int id) async {
     try {
-      await _repo.transactionDelete(id);
+      final res = await _repo.transactionDelete(id);
+      if (!res.success) {
+        emit(state.copyWith(error: res.message ?? '删除失败'));
+        return;
+      }
       final updated = state.transactions
           .where((t) => t.id.toInt() != id)
           .toList();

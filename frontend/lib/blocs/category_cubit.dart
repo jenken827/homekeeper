@@ -55,7 +55,11 @@ class CategoryCubit extends Cubit<CategoryState> {
     String? icon,
   }) async {
     try {
-      await _repo.categoryCreate(name: name, type: type, icon: icon);
+      final res = await _repo.categoryCreate(name: name, type: type, icon: icon);
+      if (!res.success) {
+        emit(state.copyWith(error: res.message ?? '创建分类失败'));
+        return;
+      }
       load();
     } catch (e) {
       emit(state.copyWith(error: e.toString()));
@@ -68,7 +72,11 @@ class CategoryCubit extends Cubit<CategoryState> {
     String? icon,
   }) async {
     try {
-      await _repo.categoryUpdate(id: id, name: name, icon: icon);
+      final res = await _repo.categoryUpdate(id: id, name: name, icon: icon);
+      if (!res.success) {
+        emit(state.copyWith(error: res.message ?? '更新分类失败'));
+        return;
+      }
       load();
     } catch (e) {
       emit(state.copyWith(error: e.toString()));
@@ -77,7 +85,11 @@ class CategoryCubit extends Cubit<CategoryState> {
 
   Future<void> deleteCategory(int id) async {
     try {
-      await _repo.categoryDelete(id);
+      final res = await _repo.categoryDelete(id);
+      if (!res.success) {
+        emit(state.copyWith(error: res.message ?? '删除分类失败'));
+        return;
+      }
       load();
     } catch (e) {
       emit(state.copyWith(error: e.toString()));
