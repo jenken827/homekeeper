@@ -85,7 +85,7 @@ check_flutter_commands() {
 # 更新版本构建号
 update_build_number() {
     echo "🔧 开始更新构建号..."
-    
+
     # 检查sed命令
     if [[ "$OSTYPE" == "darwin"* ]]; then
         if command -v gsed &> /dev/null; then
@@ -179,14 +179,14 @@ replace_commit_hash_in_about() {
         echo "⚠️  警告: about页面文件未找到: $ABOUT_FILE"
         return 0
     fi
-    
+
     # 获取当前commit hash的前8位
     COMMIT_HASH=$(git rev-parse --short=8 HEAD)
-    
+
     # 备份about页面文件
     cp "$ABOUT_FILE" "$ABOUT_FILE.backup"
     echo "✅ 已备份about页面文件"
-    
+
     # 替换{{commit-hash}}占位符
     if [[ "$OSTYPE" == "darwin"* ]]; then
         if command -v gsed &> /dev/null; then
@@ -197,7 +197,7 @@ replace_commit_hash_in_about() {
     else
         sed -i "s/{{commit-hash}}/$COMMIT_HASH/g" "$ABOUT_FILE"
     fi
-    
+
     echo "✅ About页面中的commit hash已替换为: $COMMIT_HASH"
 }
 
@@ -235,24 +235,24 @@ run_build_runner() {
 # 执行Flutter构建
 run_flutter_build() {
     local PLATFORM="${1:-android}"  # 默认构建 android
-    
+
     echo "🏗️  执行Flutter构建..."
     echo "🎯 目标平台: $PLATFORM"
-    
+
     # 获取应用名称、版本号和构建号
     APP_NAME=$(grep -E '^name: ' pubspec.yaml | sed 's/name: //' | tr -d ' ')
     VERSION_INFO=$(grep -E '^version: ' pubspec.yaml | sed 's/version: //')
     VERSION=$(echo "$VERSION_INFO" | cut -d'+' -f1)
     BUILD_NUMBER_DATE=$(echo "$VERSION_INFO" | cut -d'+' -f2)
-    
+
     # 获取当前commit hash的前8位 for filename
     COMMIT_HASH=$(git rev-parse --short=8 HEAD)
     BUILD_NUMBER="${BUILD_NUMBER_DATE}-${COMMIT_HASH}"
-    
+
     echo "应用名称: $APP_NAME"
     echo "版本号: $VERSION"
     echo "构建号: $BUILD_NUMBER"
-    
+
     # 根据平台执行不同的构建命令
     case "$PLATFORM" in
         android|apk)
@@ -289,43 +289,43 @@ build_android_apk() {
     local APP_NAME="$1"
     local VERSION="$2"
     local BUILD_NUMBER="$3"
-    
+
     echo "📦 构建 Android APK..."
     echo "版本信息: ${VERSION}_${BUILD_NUMBER}"
-    
+
     # 执行构建（使用 ABI 拆分减小体积）
-    puro flutter build apk --release --split-per-abi --no-tree-shake-icons
-    
+    puro flutter build apk --release --split-per-abi --no-tree-shake-icons --target-platform android-arm64
+
     # 查找所有生成的APK文件（split-per-abi 会生成多个）
     local APK_DIR="build/app/outputs/flutter-apk"
     local found=0
-    
+
     for apk in "$APK_DIR"/app-*-release.apk; do
         [ -f "$apk" ] || continue
         found=1
-        
+
         # 提取 ABI 后缀，如 arm64-v8a, armeabi-v7a, x86_64
         local basename=$(basename "$apk")
         local abi=$(echo "$basename" | sed -E 's/app-(.+)-release\.apk/\1/')
-        
+
         # 构建新文件名
         local new_name="${APP_NAME}_${VERSION}_${BUILD_NUMBER}_${abi}.apk"
         local new_path="$APK_DIR/$new_name"
-        
+
         cp "$apk" "$new_path"
-        
+
         if [[ -f "$new_path" ]]; then
             echo "✅ $new_name ($(du -h "$new_path" | cut -f1))"
         fi
     done
-    
+
     if [[ $found -eq 0 ]]; then
         echo "❌ Flutter构建失败，未找到输出文件"
         echo "🔍 搜索其他可能的输出位置..."
         find build/ -name "*.apk" 2>/dev/null | head -5
         exit 1
     fi
-    
+
     echo "📁 文件位置: $APK_DIR"
 }
 
@@ -334,26 +334,26 @@ build_android_appbundle() {
     local APP_NAME="$1"
     local VERSION="$2"
     local BUILD_NUMBER="$3"
-    
+
     # 构建输出文件名
     local OUTPUT_NAME="${APP_NAME}_${VERSION}_${BUILD_NUMBER}.aab"
-    
+
     echo "📦 构建 Android App Bundle..."
     echo "目标输出文件名: $OUTPUT_NAME"
-    
+
     # 执行构建
     puro flutter build appbundle --release --no-tree-shake-icons
-    
+
     # 查找生成的AAB文件
     local DEFAULT_AAB="build/app/outputs/bundle/release/app-release.aab"
-    
+
     if [[ -f "$DEFAULT_AAB" ]]; then
         echo "✅ Flutter构建完成，找到默认输出文件: $(basename "$DEFAULT_AAB")"
-        
+
         # 重命名文件
         local OUTPUT_PATH="build/app/outputs/bundle/release/$OUTPUT_NAME"
         cp "$DEFAULT_AAB" "$OUTPUT_PATH"
-        
+
         if [[ -f "$OUTPUT_PATH" ]]; then
             echo "✅ 文件已重命名为: $OUTPUT_NAME"
             echo "📁 文件位置: $OUTPUT_PATH"
@@ -374,12 +374,12 @@ build_ios() {
     local APP_NAME="$1"
     local VERSION="$2"
     local BUILD_NUMBER="$3"
-    
+
     echo "📱 构建 iOS..."
-    
+
     # 执行构建
     puro flutter build ios --release --no-tree-shake-icons
-    
+
     if [[ -d "build/ios/iphoneos" ]]; then
         echo "✅ iOS构建完成"
         echo "📁 输出目录: build/ios/iphoneos"
@@ -394,20 +394,20 @@ build_windows() {
     local APP_NAME="$1"
     local VERSION="$2"
     local BUILD_NUMBER="$3"
-    
+
     # 构建输出文件名
     local OUTPUT_NAME="${APP_NAME}_${VERSION}_${BUILD_NUMBER}"
-    
+
     echo "🪟 构建 Windows..."
     echo "目标输出目录: $OUTPUT_NAME"
-    
+
     # 执行构建
     puro flutter build windows --release --no-tree-shake-icons
-    
+
     if [[ -d "build/windows/x64/runner/Release" ]]; then
         echo "✅ Windows构建完成"
         echo "📁 输出目录: build/windows/x64/runner/Release"
-        
+
         # 可以选择打包成zip
         local ZIP_NAME="${OUTPUT_NAME}.zip"
         if command -v zip &> /dev/null; then
@@ -427,12 +427,12 @@ build_macos() {
     local APP_NAME="$1"
     local VERSION="$2"
     local BUILD_NUMBER="$3"
-    
+
     echo "🍎 构建 macOS..."
-    
+
     # 执行构建
     puro flutter build macos --release --no-tree-shake-icons
-    
+
     if [[ -d "build/macos/Build/Products/Release" ]]; then
         echo "✅ macOS构建完成"
         echo "📁 输出目录: build/macos/Build/Products/Release"
@@ -447,12 +447,12 @@ build_linux() {
     local APP_NAME="$1"
     local VERSION="$2"
     local BUILD_NUMBER="$3"
-    
+
     echo "🐧 构建 Linux..."
-    
+
     # 执行构建
     puro flutter build linux --release --no-tree-shake-icons
-    
+
     if [[ -d "build/linux/x64/release/bundle" ]]; then
         echo "✅ Linux构建完成"
         echo "📁 输出目录: build/linux/x64/release/bundle"
@@ -467,19 +467,19 @@ build_web() {
     local APP_NAME="$1"
     local VERSION="$2"
     local BUILD_NUMBER="$3"
-    
+
     # 构建输出文件名
     local OUTPUT_NAME="${APP_NAME}_${VERSION}_${BUILD_NUMBER}_web"
-    
+
     echo "🌐 构建 Web..."
-    
+
     # 执行构建
     puro flutter build web --release --no-tree-shake-icons
-    
+
     if [[ -d "build/web" ]]; then
         echo "✅ Web构建完成"
         echo "📁 输出目录: build/web"
-        
+
         # 可以选择打包成zip
         local ZIP_NAME="${OUTPUT_NAME}.zip"
         if command -v zip &> /dev/null; then
