@@ -189,6 +189,7 @@ cd frontend
 
 bash dev.sh build web                                   # 产物在 build/web，并打包成 zip
 WEB_BASE_HREF=/money-tracker/ bash dev.sh build web     # 部署在子路径时指定 base href
+WEB_API_BASE_URL=https://api.example.com bash dev.sh build web   # 注入默认 API 地址
 bash dev.sh run web-server                              # 本地起 Web Server 预览
 ```
 
@@ -212,6 +213,10 @@ bash dev.sh run web-server                              # 本地起 Web Server �
 
 自建账号认证后，登录方式在所有平台完全一致：页面内输入用户名/密码 → 调用 `native.UserService/UserLogin`
 → 把返回的 JWT 与用户信息写入本地加密存储。Web 端不再需要 OAuth 跳转、redirect URI 或 CORS 特例。
+
+**API 地址**：优先用应用内配置（登录页「API Server」按钮，按 origin 存在本地存储）；
+未配置时回退到编译期注入的 `WEB_API_BASE_URL`。部署到独立域名时建议构建时注入，
+这样新浏览器/设备打开即用，无需逐个手动配置（应用内仍可覆盖）。
 
 **已知限制**
 

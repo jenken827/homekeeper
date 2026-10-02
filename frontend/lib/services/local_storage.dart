@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:hive_ce_flutter/adapters.dart';
 import '../models/models.dart';
+import '../utils/app_config.dart';
 
 class LocalStorage {
   LocalStorage._();
@@ -44,8 +45,17 @@ class LocalStorage {
 
   Box get settingsBox => _settingsBox;
 
-  /// 是否已配置后端服务器地址
-  bool get isConfigured => serverUrl != null && serverUrl!.isNotEmpty;
+  /// 实际生效的后端地址：应用内配置优先，其次编译期注入的默认值
+  String? get effectiveServerUrl {
+    final url = serverUrl;
+    if (url != null && url.isNotEmpty) {
+      return url;
+    }
+    return defaultApiBaseUrl.isEmpty ? null : defaultApiBaseUrl;
+  }
+
+  /// 是否有可用的后端地址
+  bool get isConfigured => effectiveServerUrl != null;
 
   /// 检查用户是否已登录（token 过期视为未登录）
   bool get isLoggedIn {

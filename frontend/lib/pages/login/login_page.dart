@@ -236,7 +236,7 @@ class _LoginPageState extends State<LoginPage> {
                     onPressed: _isLoading ? null : _showServerConfigDialog,
                     icon: const Icon(Icons.dns),
                     label: Text(
-                      al.loginServerLabel(_ls.serverUrl ?? al.loginServerNotSet),
+                      al.loginServerLabel(_ls.effectiveServerUrl ?? al.loginServerNotSet),
                     ),
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 16),

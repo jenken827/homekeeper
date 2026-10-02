@@ -59,7 +59,7 @@ class ServerRepository {
   }
 
   void _init() {
-    _baseUrl = _ls.serverUrl;
+    _baseUrl = _ls.effectiveServerUrl;
     _dio = Dio(
       BaseOptions(
         connectTimeout: const Duration(seconds: 30),

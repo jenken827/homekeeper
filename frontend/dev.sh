@@ -47,7 +47,10 @@ show_help() {
   $0                         # 默认执行所有任务
 
 环境变量:
-  WEB_BASE_HREF   部署在子路径时指定 base href，例如 WEB_BASE_HREF=/money-tracker/
+  WEB_BASE_HREF     部署在子路径时指定 base href，例如 WEB_BASE_HREF=/money-tracker/
+  WEB_API_BASE_URL  注入前端默认 API 地址（--dart-define=API_BASE_URL），
+                    例如 WEB_API_BASE_URL=https://money-tracker.example.com
+                    应用内仍可在登录页覆盖该地址
 
 注意:
   - 只有在执行 'build' 或 'all' 命令时才会自动更新构建号
@@ -509,12 +512,20 @@ build_web() {
         BASE_HREF_ARGS=(--base-href "$WEB_BASE_HREF")
     fi
 
+    # 编译期注入默认 API 地址，避免每个浏览器/设备都要在应用内手动配置
+    local API_URL_ARGS=()
+    if [[ -n "$WEB_API_BASE_URL" ]]; then
+        echo "🔌 默认 API 地址: $WEB_API_BASE_URL"
+        API_URL_ARGS=(--dart-define=API_BASE_URL="$WEB_API_BASE_URL")
+    fi
+
     # offline-first：Service Worker 预缓存全部资源，离线可用（PWA 必需）
     puro flutter build web \
         --release \
         --no-tree-shake-icons \
         --pwa-strategy offline-first \
-        "${BASE_HREF_ARGS[@]}"
+        "${BASE_HREF_ARGS[@]}" \
+        "${API_URL_ARGS[@]}"
 
     if [[ -d "build/web" ]]; then
         echo "✅ Web构建完成"
