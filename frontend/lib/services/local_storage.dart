@@ -32,6 +32,8 @@ class LocalStorage {
   static const String _tokenKey = 'token';
   // 后端服务器地址键
   static const String _serverUrlKey = 'server_url';
+  // Web 端待完成的 OAuth 登录（PKCE / state / redirect_uri）键
+  static const String _pendingLoginKey = 'pending_login';
 
   late final Box _box;
   late final Box _settingsBox;
@@ -169,5 +171,34 @@ class LocalStorage {
   Future<void> clearLoginInfo() async {
     await _box.delete(_userKey);
     await _box.delete(_tokenKey);
+  }
+
+  /// 保存 Web 端待完成的 OAuth 登录参数
+  ///
+  /// Web 登录需要整页跳转到 Casdoor 再跳回，跳转会重建 Dart 上下文，
+  /// 因此 PKCE / state / redirect_uri 必须落盘，回到应用后才能换取 token。
+  /// 这里存放的是纯 Map，无需注册 Hive 适配器。
+  Future<void> savePendingLogin({
+    required String codeVerifier,
+    required String state,
+    required String redirectUri,
+  }) async {
+    await _settingsBox.put(_pendingLoginKey, <String, String>{
+      'codeVerifier': codeVerifier,
+      'state': state,
+      'redirectUri': redirectUri,
+    });
+  }
+
+  /// 获取待完成的 OAuth 登录参数，没有则返回 null
+  Map<String, String>? get pendingLogin {
+    final raw = _settingsBox.get(_pendingLoginKey);
+    if (raw is! Map) return null;
+    return raw.map((key, value) => MapEntry('$key', '$value'));
+  }
+
+  /// 清除待完成的 OAuth 登录参数
+  Future<void> clearPendingLogin() async {
+    await _settingsBox.delete(_pendingLoginKey);
   }
 }

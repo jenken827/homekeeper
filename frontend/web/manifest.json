@@ -1,12 +1,19 @@
 {
-    "name": "money_tracker",
-    "short_name": "money_tracker",
+    "name": "Money Tracker",
+    "short_name": "Money Tracker",
+    "description": "跨平台个人记账应用：收支流水、资产账户、统计报表与借贷管理",
+    "lang": "zh-CN",
+    "dir": "ltr",
     "start_url": ".",
+    "scope": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
-    "orientation": "portrait-primary",
+    "orientation": "any",
+    "background_color": "#ffffff",
+    "theme_color": "#50c495",
+    "categories": [
+        "finance",
+        "productivity"
+    ],
     "prefer_related_applications": false,
     "icons": [
         {

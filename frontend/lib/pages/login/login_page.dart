@@ -3,10 +3,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:money_tracker/api/server_repository.dart';
 import 'package:get_it/get_it.dart';
 import 'package:money_tracker/l10n/l10n.dart';
-import '../../models/models.dart';
 import '../../router/router.dart';
 import '../../services/services.dart';
-import '../../utils/utils.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -19,21 +17,29 @@ class _LoginPageState extends State<LoginPage> {
   bool _isLoading = false;
   final _ls = GetIt.I.get<LocalStorage>();
 
+  @override
+  void initState() {
+    super.initState();
+    // Web 端整页跳转登录返回后，回调处理失败的原因在这里提示用户
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final error = takeCasdoorRedirectError();
+      if (error == null) return;
+      final al = AppLocalizations.of(context)!;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(al.loginFailed(error))));
+    });
+  }
+
   Future<void> _handleLogin() async {
     if (!_ls.isConfigured || _isLoading) return;
 
     setState(() => _isLoading = true);
 
     try {
-      User? user;
-
-      if (isDesktop()) {
-        final oauthService = DesktopOAuthService();
-        user = await oauthService.login();
-        oauthService.dispose();
-      } else if (isMobile()) {
-        user = await showCasdoorWebViewLogin(context);
-      }
+      // 桌面 / 移动 / Web 的登录实现由 casdoor_login 条件导入分发
+      final user = await loginWithCasdoor(context);
 
       if (user != null && mounted) {
         _navigateToHome();
@@ -43,7 +49,7 @@ class _LoginPageState extends State<LoginPage> {
         final al = AppLocalizations.of(context)!;
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('${al.loginFailed}: $e')));
+        ).showSnackBar(SnackBar(content: Text(al.loginFailed('$e'))));
       }
     } finally {
       if (mounted) {

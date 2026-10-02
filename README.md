@@ -17,6 +17,7 @@
 | 前端网络 | Dio |
 | 本地存储 | Hive CE + Flutter Secure Storage |
 | 认证 | Casdoor SSO |
+| Web / PWA | Flutter Web + Service Worker（offline-first）+ Web App Manifest |
 
 ## 功能模块
 
@@ -92,7 +93,11 @@ money-tracker/
 │   │   ├── proto/          # 生成的 Protobuf Dart 代码
 │   │   ├── router/         # 路由定义
 │   │   ├── services/       # 服务层（存储、认证、主题等）
+│   │   │   ├── casdoor_login.dart      # 登录平台分发（条件导入）
+│   │   │   ├── casdoor_login_io.dart   # 原生：WebView / 本地回环 OAuth
+│   │   │   └── casdoor_login_web.dart  # Web：整页重定向 + 回调换 token
 │   │   └── utils/          # 工具函数
+│   ├── web/                # Web 入口：PWA manifest、index.html、图标、启动图
 │   └── pubspec.yaml
 └── main.go                 # 后端入口
 ```
@@ -118,26 +123,83 @@ go run main.go
 
 ### 前端
 
+> 前端构建统一走 `frontend/dev.sh`（内部使用 puro 管理 Flutter 版本），不要直接执行 `flutter build`。
+
 1. 进入前端目录并安装依赖：
 
 ```bash
 cd frontend
-flutter pub get
+bash dev.sh get
 ```
 
 2. 生成图标包（flutter_iconpicker 依赖）：
 
 ```bash
-dart run flutter_iconpicker:generate_packs --packs material
+puro flutter pub run flutter_iconpicker:generate_packs -p material,fontAwesomeIcons
 ```
 
-3. 运行应用：
+3. 运行应用（默认设备 / 指定设备）：
 
 ```bash
-flutter run
+bash dev.sh run            # 默认设备
+bash dev.sh run chrome     # Chrome 浏览器（Web）
+bash dev.sh run windows    # Windows 桌面
 ```
 
-> 构建发布版时需附加 `--no-tree-shake-icons` 标志，避免字体树摇优化导致图标缺失。
+4. 构建发布版：
+
+```bash
+bash dev.sh build android  # Android APK
+bash dev.sh build web      # Web（PWA）
+```
+
+> 构建发布版时脚本会附加 `--no-tree-shake-icons` 标志，避免字体树摇优化导致图标缺失。
+
+### Web / PWA
+
+前端已支持 Flutter Web，并以 PWA 方式提供安装能力（Android / iOS / 桌面 Chrome / Edge）。
+
+**构建与预览**
+
+```bash
+cd frontend
+
+bash dev.sh build web                                   # 产物在 build/web，并打包成 zip
+WEB_BASE_HREF=/money-tracker/ bash dev.sh build web     # 部署在子路径时指定 base href
+bash dev.sh run web-server                              # 本地起 Web Server 预览
+```
+
+**部署要求**
+
+| 要求 | 说明 |
+|------|------|
+| HTTPS | PWA 安装与 `flutter_secure_storage`（WebCrypto）都要求安全上下文，`localhost` 除外 |
+| 静态托管 | `build/web` 是纯静态站点，交给 nginx / 任意静态服务器即可，无需 SPA 回退（路由为 hash 模式） |
+| Casdoor 回调 | 必须把站点地址登记为 Casdoor 应用的 redirect URI，例如 `https://your.domain/`（子路径部署则为 `https://your.domain/money-tracker/`） |
+| CORS | 前后端分离部署时，后端 `cors.allow_origins` 需包含 Web 站点地址（默认 `*`）；Casdoor 侧也需允许该站点跨域调用 token 接口 |
+
+**PWA 能力**
+
+- `web/manifest.json`：应用名、`display: standalone`、`scope`/`start_url`、品牌色主题、192/512 及 maskable 图标
+- `web/index.html`：`theme-color`（浅色/深色）、iOS 添加到主屏 meta 与 `apple-touch-icon`
+- 图标由 `bash dev.sh icon` 依据 `assets/images/logo_pwa.png` 生成（不透明底色 + 安全区，适配 maskable 裁切）
+- Service Worker 使用 `offline-first` 策略，首次访问后资源全量预缓存，可离线打开
+- 安装入口由浏览器提供（地址栏安装按钮 / 菜单“安装应用”）
+
+**Web 端登录流程**
+
+Web 无法使用 `dart:io` 与 `webview_flutter`，登录实现按平台条件导入（`lib/services/casdoor_login.dart`）：
+
+1. 点击登录 → 生成 PKCE 参数并写入本地存储，整页跳转到 Casdoor 授权页
+2. Casdoor 带 `?code=...&state=...` 跳回站点
+3. 应用启动时 `handleCasdoorRedirect()` 校验 state、换取 token 并写入本地存储，随后清理地址栏参数
+
+> 桌面端仍使用系统浏览器 + 本地回环端口，移动端仍使用内置 WebView，行为不变。
+
+**已知限制**
+
+- Web 端沿用移动端布局（底部导航），暂未做宽屏 `NavigationRail` 响应式改造
+- 登录跳转期间会离开应用页面，属于 Web 端 OAuth 的正常行为
 
 ## 配置说明
 

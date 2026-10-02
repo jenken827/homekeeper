@@ -43,6 +43,13 @@
 - **鉴权**: RPC 默认走 `AuthInterceptor`，敏感接口需确保鉴权开启。
 - **REST 兼容**: 仅在 `.proto` 中声明 `google.api.http` 的方法支持 REST 路径。
 - **构建脚本**: 后端编译使用 `bash dev.sh build` (注入 Git 版本)，运行使用 `bash dev.sh run`。
+  前端构建统一使用 `bash dev.sh build <platform>`，Web/PWA 为 `bash dev.sh build web`。
+- **平台隔离（Web）**: Web 端不可用 `dart:io` 与 `webview_flutter`，因此
+  - 平台判定必须走 `kIsWeb` / `defaultTargetPlatform`（见 `lib/utils/platform.dart`），禁止 import `dart:io`；
+  - 平台相关实现用条件导入分发（如 `services/casdoor_login.dart`），Web 实现单独成文件；
+  - 新增依赖前先确认是否支持 Web，避免 Web 构建直接失败。
+- **Web 登录**: 整页重定向 + PKCE，回调由 `main()` 中的 `handleCasdoorRedirect()` 处理；
+  站点地址必须登记为 Casdoor 应用的 redirect URI，且 PWA 安装/WebCrypto 需要 HTTPS。
 
 ## 5. 方法索引与维护
 **此索引为强制维护项，每次任务完成后必须检查是否需要更新。**

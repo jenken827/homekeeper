@@ -24,7 +24,7 @@ show_help() {
   windows      构建 Windows 应用
   macos        构建 macOS 应用
   linux        构建 Linux 应用
-  web          构建 Web 应用
+  web          构建 Web 应用（PWA，产物为 build/web 静态站点）
   apk          Android APK 的别名
   appbundle    构建 Android App Bundle
 
@@ -34,20 +34,27 @@ show_help() {
   $0 run                     # 运行应用（默认设备）
   $0 run windows             # 运行应用（Windows设备）
   $0 run chrome              # 运行应用（Chrome浏览器）
+  $0 run web-server          # 以 Web Server 模式运行（浏览器手动访问）
   $0 icon                    # 只生成应用图标
   $0 splash                  # 只生成启动页
   $0 build_runner            # 只运行代码生成
   $0 build android           # 只构建 Android APK
   $0 build windows           # 只构建 Windows 应用
+  $0 build web               # 只构建 Web（PWA）
   $0 build apk               # 构建Android APK（apk是android的别名）
   $0 all android             # 执行所有任务并构建 Android APK
   $0 all                     # 执行所有任务（默认构建 Android APK）
   $0                         # 默认执行所有任务
 
+环境变量:
+  WEB_BASE_HREF   部署在子路径时指定 base href，例如 WEB_BASE_HREF=/money-tracker/
+
 注意:
   - 只有在执行 'build' 或 'all' 命令时才会自动更新构建号
   - 如果不指定平台，默认构建 Android APK
   - 'add' 命令支持添加多个包，如: $0 add dio hive
+  - Web 端登录依赖 Casdoor 的 redirect_uri，必须把站点地址注册到 Casdoor 应用；
+    PWA 安装与 flutter_secure_storage 都要求 HTTPS（localhost 除外）
 EOF
 }
 
@@ -227,7 +234,21 @@ generate_icons() {
 generate_splash() {
     echo "🌅 生成启动页..."
     puro flutter pub run flutter_native_splash:create
+    normalize_web_index
     echo "✅ 启动页生成完成"
+}
+
+# flutter_native_splash 每次重写 web/index.html 都会追加空白行（只含空格的行与空行），
+# 这里把连续空白行折叠成一行，保证反复执行 splash / all 后 index.html 内容保持幂等
+normalize_web_index() {
+    local index="web/index.html"
+    [[ -f "$index" ]] || return 0
+    awk '
+        /^[[:space:]]*$/ { blank++; if (blank > 1) next; }
+        !/^[[:space:]]*$/ { blank = 0 }
+        { print }
+    ' "$index" > "$index.tmp"
+    mv "$index.tmp" "$index"
 }
 
 # 运行代码生成
@@ -476,14 +497,27 @@ build_web() {
     # 构建输出文件名
     local OUTPUT_NAME="${APP_NAME}_${VERSION}_${BUILD_NUMBER}_web"
 
-    echo "🌐 构建 Web..."
+    echo "🌐 构建 Web（PWA）..."
 
-    # 执行构建
-    puro flutter build web --release --no-tree-shake-icons
+    # 子路径部署时通过 WEB_BASE_HREF 指定 base href，例如 /money-tracker/
+    local BASE_HREF_ARGS=()
+    if [[ -n "$WEB_BASE_HREF" ]]; then
+        echo "🔗 base href: $WEB_BASE_HREF"
+        BASE_HREF_ARGS=(--base-href "$WEB_BASE_HREF")
+    fi
+
+    # offline-first：Service Worker 预缓存全部资源，离线可用（PWA 必需）
+    puro flutter build web \
+        --release \
+        --no-tree-shake-icons \
+        --pwa-strategy offline-first \
+        "${BASE_HREF_ARGS[@]}"
 
     if [[ -d "build/web" ]]; then
         echo "✅ Web构建完成"
         echo "📁 输出目录: build/web"
+        echo "ℹ️  PWA 需要 HTTPS（localhost 除外）才能安装"
+        echo "ℹ️  Casdoor 应用需登记 redirect_uri = 站点地址（如 https://your.domain/）"
 
         # 可以选择打包成zip
         local ZIP_NAME="${OUTPUT_NAME}.zip"

@@ -58,6 +58,8 @@ dependencies:
   fixnum: ^1.1.1
   flutter_iconpicker: ^4.0.3
   package_info_plus: ^8.0.0
+  # Web 平台 API（Web 端 OAuth 整页跳转与 History API 清理回调参数）
+  web: ^1.1.1
 
 dev_dependencies:
   flutter_test:
@@ -126,6 +128,13 @@ flutter_launcher_icons:
     generate: true
     image_path: "assets/images/logo.png"
     icon_size: 48 # min:48, max:256, default: 48
+  # PWA 图标：使用带不透明底色、四周留出安全区的专用图，
+  # 保证 maskable 图标被系统裁切后不露透明边
+  web:
+    generate: true
+    image_path: "assets/images/logo_pwa.png"
+    background_color: "#ffffff" # manifest.json 的启动背景色
+    theme_color: "#50c495" # manifest.json 的主题色（与图标品牌绿一致）
 
 flutter_native_splash:
   color: "#ffffff" # 背景颜色
