@@ -21,6 +21,7 @@ import '../proto/native/transaction_api.pb.dart';
 import '../proto/native/user_api.pb.dart'
     show
         UserChangePasswordReq,
+        UserChangePasswordRespData,
         UserInfo,
         UserLoginReq,
         UserLoginRespData,
@@ -566,17 +567,36 @@ class ServerRepository {
   }
 
   /// 修改密码
-  Future<ApiResult<void>> userChangePassword({
+  ///
+  /// 后端会递增 token_version（其它设备的旧 token 立即失效），
+  /// 并给当前设备换发新 token，这里直接覆盖本地会话。
+  Future<ApiResult<UserChangePasswordRespData>> userChangePassword({
     required String oldPassword,
     required String newPassword,
   }) async {
-    return _postVoid(
+    final res = await _post(
       'native.UserService/UserChangePassword',
       UserChangePasswordReq(
         oldPassword: oldPassword,
         newPassword: newPassword,
       ),
+      UserChangePasswordRespData(),
     );
+    if (!res.success) {
+      return res;
+    }
+
+    final session = _ls.session;
+    if (session != null) {
+      await _ls.saveSession(
+        Session(
+          accessToken: res.data!.accessToken,
+          expiresAt: res.data!.expiresAt.toInt(),
+          user: session.user,
+        ),
+      );
+    }
+    return res;
   }
 
   User _toUser(UserInfo info) {

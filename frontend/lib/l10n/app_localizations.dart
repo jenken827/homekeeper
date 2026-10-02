@@ -1169,7 +1169,7 @@ abstract class AppLocalizations {
   /// No description provided for @changePasswordSuccess.
   ///
   /// In zh, this message translates to:
-  /// **'密码已修改'**
+  /// **'密码已修改，其它设备需重新登录'**
   String get changePasswordSuccess;
 
   /// No description provided for @changePasswordFailed.

@@ -178,7 +178,7 @@
   "changePasswordMinLength": "Password must be at least 6 characters",
   "changePasswordSameAsOld": "New password must differ from the current one",
   "changePasswordMismatch": "The two passwords do not match",
-  "changePasswordSuccess": "Password changed",
+  "changePasswordSuccess": "Password changed; other devices must sign in again",
   "changePasswordFailed": "Change failed: {error}",
   "@changePasswordFailed": {
     "placeholders": {

@@ -122,8 +122,8 @@ bash dev.sh build            # 编译（自动注入 git 版本号）
 
 服务默认监听 `127.0.0.1:10998`。
 
-> 首次启动时若 `users` 表为空且配置了 `auth.admin_username` / `auth.admin_password`，
-> 会自动创建该账号；若是首个账号，还会自动接管旧 Casdoor 体系遗留的历史数据。
+> 账号不通过配置文件创建（避免密码明文落盘）：空库先执行 `./money-tracker user add <用户名>` 建号，
+> 首个账号会自动接管旧 Casdoor 体系遗留的历史数据。
 
 ### 用户管理（命令行）
 
@@ -131,7 +131,7 @@ bash dev.sh build            # 编译（自动注入 git 版本号）
 
 ```bash
 ./money-tracker user add <用户名>             # 交互输入密码（终端不回显）
-./money-tracker user reset-password <用户名>  # 重置密码
+./money-tracker user reset-password <用户名>  # 重置密码（会使该用户已签发的 token 全部失效）
 ./money-tracker user delete <用户名>          # 删除用户并清理其全部业务数据（--force 允许删除最后一个）
 ./money-tracker version                       # 查看编译时注入的版本号
 ```
@@ -229,16 +229,18 @@ bash dev.sh run web-server                              # 本地起 Web Server �
 | `db.name` | 数据库名/文件名 |
 | `auth.jwt_secret` | JWT 签名密钥（务必改为长随机串；留空则每次启动随机生成） |
 | `auth.jwt_expire_hours` | token 有效期（小时），默认 720 |
-| `auth.admin_username` | 首次启动自动创建的用户名 |
-| `auth.admin_password` | 首次启动自动创建的密码（留空则不自动创建） |
-| `auth.admin_nickname` | 首个账号昵称（可选） |
+
+> 账号只能通过 `./money-tracker user add` 创建（注册接口已关闭，也不从配置文件播种），
+> 避免用户密码明文落在 `config.yaml` 里。
 
 ## 认证与数据迁移
 
 - **账号体系**：`users` 表（自增 id、用户名唯一索引、bcrypt 密码哈希、昵称/邮箱/头像、禁用标记），
   JWT 由后端 HS256 自签，`AuthInterceptor` 校验后把 `auth.Claims` 写入 context；
   业务表的 `user_id` 存用户 id 的十进制字符串。
-- **注册已关闭**：账号通过 `config.yaml` 播种或 `money-tracker user add` 创建。
+- **注册已关闭**：账号只能通过 `money-tracker user add` 创建。
+- **token 失效**：`users.token_version` 参与 JWT 校验；改密码 / 重置密码会把它 +1，
+  使该用户已签发的所有 token 立即失效（当前设备会收到后端换发的新 token，不会被踢下线）。
 - **历史数据接管**：首个用户创建时（`users` 表为空），会把 7 张业务表中 `user_id` 不属于任何现存用户的数据
   一次性改挂到该用户（含软删除行，系统预设分类的空 `user_id` 不受影响），并在日志中记录接管行数。
 - **删除即清理**：`user delete` 会在一个事务里硬删除该用户的全部业务数据

@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"jenken827.com/jenken827/money-tracker/internal/auth"
-	"jenken827.com/jenken827/money-tracker/internal/config"
 	"jenken827.com/jenken827/money-tracker/internal/db"
 	"jenken827.com/jenken827/money-tracker/internal/llog"
 	"jenken827.com/jenken827/money-tracker/internal/models"
@@ -108,7 +107,8 @@ func UserLogin(ctx context.Context, req *native.UserLoginReq) (*native.UserLogin
 		return nil, &models.Err{E: errors.New("invalid username or password"), C: native.RespCode_PARAMS_ERROR}
 	}
 
-	token, expiresAt, err := auth.GenerateToken(derefUint32(u.Id), derefStr(u.Username))
+	token, expiresAt, err := auth.GenerateToken(
+		derefUint32(u.Id), derefStr(u.Username), derefUint32(u.TokenVersion))
 	if err != nil {
 		return nil, &models.Err{E: err, C: native.RespCode_INTERNAL_ERROR}
 	}
@@ -130,9 +130,12 @@ func UserProfile(ctx context.Context, userId string) (*native.UserProfileRespDat
 }
 
 // UserChangePassword 修改当前用户密码
-func UserChangePassword(ctx context.Context, userId string, req *native.UserChangePasswordReq) *models.Err {
+//
+// 密码更新会递增 token_version，使其它设备上的旧 token 立即失效；
+// 同时为当前设备换发一个新 token，避免改完密码立刻把自己踢下线。
+func UserChangePassword(ctx context.Context, userId string, req *native.UserChangePasswordReq) (*native.UserChangePasswordRespData, *models.Err) {
 	if len(req.GetNewPassword()) < minPasswordLen {
-		return &models.Err{
+		return nil, &models.Err{
 			E: fmt.Errorf("new password must be at least %d characters", minPasswordLen),
 			C: native.RespCode_PARAMS_ERROR,
 		}
@@ -140,20 +143,34 @@ func UserChangePassword(ctx context.Context, userId string, req *native.UserChan
 
 	u, err := getUserById(userId)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if !auth.VerifyPassword(derefStr(u.PasswordHash), req.GetOldPassword()) {
-		return &models.Err{E: errors.New("old password is incorrect"), C: native.RespCode_PARAMS_ERROR}
+		return nil, &models.Err{E: errors.New("old password is incorrect"), C: native.RespCode_PARAMS_ERROR}
 	}
 
 	hash, herr := auth.HashPassword(req.GetNewPassword())
 	if herr != nil {
-		return &models.Err{E: herr, C: native.RespCode_INTERNAL_ERROR}
+		return nil, &models.Err{E: herr, C: native.RespCode_INTERNAL_ERROR}
 	}
-	if err := db.UserUpdatePassword(derefUint32(u.Id), hash); err != nil {
-		return &models.Err{E: err, C: native.RespCode_DB_ERROR}
+	id := derefUint32(u.Id)
+	if err := db.UserUpdatePassword(id, hash); err != nil {
+		return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
-	return nil
+
+	version, verr := db.UserTokenVersion(id)
+	if verr != nil {
+		return nil, &models.Err{E: verr, C: native.RespCode_DB_ERROR}
+	}
+	token, expiresAt, gerr := auth.GenerateToken(id, derefStr(u.Username), version)
+	if gerr != nil {
+		return nil, &models.Err{E: gerr, C: native.RespCode_INTERNAL_ERROR}
+	}
+
+	return &native.UserChangePasswordRespData{
+		AccessToken: &token,
+		ExpiresAt:   &expiresAt,
+	}, nil
 }
 
 // UserResetPassword 重置指定用户的密码（不需要旧密码，供 CLI 使用）
@@ -223,36 +240,6 @@ func UserDelete(username string, force bool) (*native.UserORM, map[string]int64,
 		return nil, nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
 	return u, counts, nil
-}
-
-// EnsureSeedUser 首次启动（users 表为空）时按配置创建管理员账号
-func EnsureSeedUser() {
-	cfg := config.GetConfig().Auth
-
-	count, err := db.UserCount()
-	if err != nil {
-		llog.L().Errorf("check user count failed: %v", err)
-		return
-	}
-	if count > 0 {
-		return
-	}
-
-	if cfg.AdminUsername == "" || cfg.AdminPassword == "" {
-		llog.L().Warn("users 表为空且未配置 auth.admin_username / auth.admin_password，" +
-			"当前无法登录；请配置后重启，或用 -useradd/-userpass 创建账号")
-		return
-	}
-
-	u, adopted, e := UserCreate(cfg.AdminUsername, cfg.AdminPassword, cfg.AdminNickname)
-	if e != nil {
-		llog.L().Errorf("create seed admin user failed: %v", e.E)
-		return
-	}
-	llog.L().Infof("seed admin user created: %s (id=%d)", derefStr(u.Username), derefUint32(u.Id))
-	if adopted > 0 {
-		llog.L().Infof("adopted %d legacy rows to seed user", adopted)
-	}
 }
 
 // getUserById 按字符串 user id 查询用户

@@ -554,7 +554,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get changePasswordMismatch => 'The two passwords do not match';
 
   @override
-  String get changePasswordSuccess => 'Password changed';
+  String get changePasswordSuccess =>
+      'Password changed; other devices must sign in again';
 
   @override
   String changePasswordFailed(String error) {

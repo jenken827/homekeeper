@@ -52,9 +52,27 @@ func UserCount() (int64, error) {
 	return total, nil
 }
 
-// UserUpdatePassword 更新密码哈希
+// UserUpdatePassword 更新密码哈希，并把 token_version 加一
+//
+// 递增版本号会让该用户此前签发的所有 token 立即失效（改密码/重置密码后调用）。
 func UserUpdatePassword(id uint32, passwordHash string) error {
-	return db.Model(&native.UserORM{}).Where("id = ?", id).Update("password_hash", passwordHash).Error
+	return db.Model(&native.UserORM{}).Where("id = ?", id).
+		Updates(map[string]any{
+			"password_hash": passwordHash,
+			"token_version": gorm.Expr("COALESCE(token_version, 0) + 1"),
+		}).Error
+}
+
+// UserTokenVersion 读取用户的 token_version（NULL 视为 0）
+func UserTokenVersion(id uint32) (uint32, error) {
+	var u native.UserORM
+	if err := db.Select("token_version").Where("id = ?", id).First(&u).Error; err != nil {
+		return 0, err
+	}
+	if u.TokenVersion == nil {
+		return 0, nil
+	}
+	return *u.TokenVersion, nil
 }
 
 // UserDelete 删除用户（硬删除：users 表不使用软删除，删除后可复用同名用户名）

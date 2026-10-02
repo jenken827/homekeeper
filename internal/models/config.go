@@ -60,8 +60,4 @@ type Auth struct {
 	JWTSecret string `json:"jwt_secret" yaml:"jwt_secret"`
 	// JWTExpireHours token 有效期（小时），默认 720
 	JWTExpireHours int `json:"jwt_expire_hours" yaml:"jwt_expire_hours"`
-	// AdminUsername/AdminPassword 首次启动（users 表为空）时自动创建的管理员账号
-	AdminUsername string `json:"admin_username" yaml:"admin_username"`
-	AdminPassword string `json:"admin_password" yaml:"admin_password"`
-	AdminNickname string `json:"admin_nickname" yaml:"admin_nickname"`
 }

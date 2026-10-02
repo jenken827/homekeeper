@@ -16,7 +16,8 @@
 - `UserGetByUsername(username string) (*native.UserORM, error)` - 按用户名查询用户
 - `UserGetById(id uint32) (*native.UserORM, error)` - 按 ID 查询用户
 - `UserCount() (int64, error)` - 用户总数
-- `UserUpdatePassword(id uint32, passwordHash string) error` - 更新密码哈希
+- `UserUpdatePassword(id uint32, passwordHash string) error` - 更新密码哈希并把 token_version +1（使旧 token 失效）
+- `UserTokenVersion(id uint32) (uint32, error)` - 读取 token_version（NULL 视为 0），供鉴权中间件比对
 - `UserDelete(id uint32) error` - 删除用户（硬删除，删除后可复用同名用户名）
 - `UserPurgeData(userId string) (map[string]int64, error)` - 事务内硬删除该用户的全部业务数据（7 张业务表 + 两张标签关联表，含软删除行），返回各表行数并清空其统计缓存
 - `AdoptLegacyData(newUserId uint32) (int64, error)` - 把不属于任何现存用户的 user_id 历史数据改挂到指定用户（含软删除行），返回改挂行数
@@ -105,10 +106,9 @@
 - `UserCreate(username, password, nickname string) (*native.UserORM, int64, *models.Err)` - 创建本地用户（校验用户名/密码、bcrypt 哈希；首个用户自动接管历史数据，返回接管行数）
 - `UserLogin(ctx, req) (*native.UserLoginRespData, *models.Err)` - 校验账号密码并签发 JWT（不区分账号不存在/密码错误）
 - `UserProfile(ctx, userId) (*native.UserProfileRespData, *models.Err)` - 查询当前用户资料
-- `UserChangePassword(ctx, userId, req) *models.Err` - 校验旧密码后修改密码
+- `UserChangePassword(ctx, userId, req) (*native.UserChangePasswordRespData, *models.Err)` - 校验旧密码后修改密码，返回为当前设备换发的新 token
 - `UserResetPassword(username, newPassword string) *models.Err` - 重置指定用户密码（CLI 用，不需要旧密码）
 - `UserDelete(username string, force bool) (*native.UserORM, map[string]int64, *models.Err)` - 删除用户并清理其全部业务数据（最后一个用户需 force=true）
-- `EnsureSeedUser()` - users 表为空时按 `auth.admin_username/admin_password` 创建首个账号
 
 ### `transaction.go`
 - `TransactionCreate(ctx, userId, req) (uint32, *models.Err)` - 创建交易业务逻辑
@@ -213,7 +213,7 @@
 ### `user.go` - `UserServer`
 - `UserLogin(ctx, req) (*connect.Response[native.BaseResp], error)` - RPC: 登录（公开接口，无需 token）
 - `UserProfile(ctx, req) (*connect.Response[native.BaseResp], error)` - RPC: 当前用户资料
-- `UserChangePassword(ctx, req) (*connect.Response[native.BaseResp], error)` - RPC: 修改密码
+- `UserChangePassword(ctx, req) (*connect.Response[native.BaseResp], error)` - RPC: 修改密码（data 返回换发的新 token）
 
 ---
 
@@ -223,9 +223,9 @@
 - `Init(secret string, expireHours int)` - 初始化 JWT 签名密钥与有效期（secret 为空则随机生成并告警）
 - `HashPassword(password string) (string, error)` - bcrypt 生成密码哈希
 - `VerifyPassword(hash, password string) bool` - 校验密码
-- `GenerateToken(userID uint32, username string) (string, int64, error)` - 签发 HS256 token，返回 token 与过期时间（Unix 秒）
+- `GenerateToken(userID uint32, username string, tokenVersion uint32) (string, int64, error)` - 签发 HS256 token（含 ver 声明），返回 token 与过期时间（Unix 秒）
 - `ParseToken(tokenString string) (*Claims, error)` - 解析并校验 token
-- `Claims` - JWT 声明（UserID/Username + RegisteredClaims）
+- `Claims` - JWT 声明（UserID/Username/Ver + RegisteredClaims）
 
 ---
 
@@ -236,7 +236,7 @@
 - 持久化参数：`-d/--dir`（数据目录）、`-c/--config`（配置文件）；`--version` 显示版本
 
 ### `server.go`
-- `runServer() error` - 校验参数 → bootstrap.Init → EnsureSeedUser → server.Run
+- `runServer() error` - 校验参数 → bootstrap.Init → server.Run
 
 ### `version.go`
 - `version` 子命令 - 打印编译时注入的 `globals.Version`

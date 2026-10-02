@@ -55,8 +55,10 @@
   - 平台判定必须走 `kIsWeb` / `defaultTargetPlatform`（见 `lib/utils/platform.dart`），禁止 import `dart:io`；
   - 平台相关实现用条件导入分发（如 `export 'x_io.dart' if (dart.library.js_interop) 'x_web.dart';`），Web 实现单独成文件；
   - 新增依赖前先确认是否支持 Web，避免 Web 构建直接失败。
-- **本地认证**: 密码 bcrypt 存 `users.password_hash`；JWT HS256 由 `auth.jwt_secret` 签发；
-  注册接口关闭，账号通过 `config.yaml` 播种或 `money-tracker user add` 创建。
+- **本地认证**: 密码 bcrypt 存 `users.password_hash`；JWT HS256 由 `auth.jwt_secret` 签发，
+  并带 `ver`（`users.token_version`），`AuthInterceptor` 每请求比对一次主键读取的版本号，
+  改密码/重置密码即让旧 token 全部失效。注册接口关闭，账号只能用 `money-tracker user add` 创建
+  （不从配置文件播种，避免密码明文落盘）。
   **首个用户创建时会自动接管旧 Casdoor 遗留的历史数据**（按 user_id 改挂 7 张业务表）。
 - **Web/PWA**: PWA 安装与 `flutter_secure_storage`（WebCrypto）需要 HTTPS（localhost 除外）；
   Web 端登录与原生完全一致（普通 HTTP 请求），不再有 OAuth 跳转。

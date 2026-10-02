@@ -547,7 +547,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get changePasswordMismatch => '两次输入的密码不一致';
 
   @override
-  String get changePasswordSuccess => '密码已修改';
+  String get changePasswordSuccess => '密码已修改，其它设备需重新登录';
 
   @override
   String changePasswordFailed(String error) {

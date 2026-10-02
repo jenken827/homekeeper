@@ -45,8 +45,9 @@ func (s *UserServer) UserChangePassword(ctx context.Context, req *connect.Reques
 	if userId == "" {
 		return response.ErrResp(&models.Err{E: errors.New("no user"), C: native.RespCode_TOKEN_INVALID})
 	}
-	if err := services.UserChangePassword(ctx, userId, req.Msg); err != nil {
+	data, err := services.UserChangePassword(ctx, userId, req.Msg)
+	if err != nil {
 		return response.ErrResp(err)
 	}
-	return response.SuccessResp(nil)
+	return response.SuccessResp(data)
 }

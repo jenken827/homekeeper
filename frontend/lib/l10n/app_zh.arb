@@ -192,7 +192,7 @@
   "changePasswordMinLength": "密码至少 6 位",
   "changePasswordSameAsOld": "新密码不能与当前密码相同",
   "changePasswordMismatch": "两次输入的密码不一致",
-  "changePasswordSuccess": "密码已修改",
+  "changePasswordSuccess": "密码已修改，其它设备需重新登录",
   "changePasswordFailed": "修改失败: {error}",
   "@changePasswordFailed": {
     "placeholders": {

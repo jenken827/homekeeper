@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/golang-jwt/jwt/v4"
 	"jenken827.com/jenken827/money-tracker/internal/llog"
+	"github.com/golang-jwt/jwt/v4"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -20,6 +20,8 @@ const defaultExpireHours = 720
 type Claims struct {
 	UserID   uint32 `json:"uid"`
 	Username string `json:"username"`
+	// Ver 签发时的 users.token_version；与库中当前值不一致即视为失效
+	Ver uint32 `json:"ver"`
 	jwt.RegisteredClaims
 }
 
@@ -63,13 +65,16 @@ func VerifyPassword(hash, password string) bool {
 }
 
 // GenerateToken 签发 access token，同时返回过期时间（Unix 秒）
-func GenerateToken(userID uint32, username string) (string, int64, error) {
+//
+// tokenVersion 取自 users.token_version，用于在改密码/重置密码后让旧 token 失效。
+func GenerateToken(userID uint32, username string, tokenVersion uint32) (string, int64, error) {
 	now := time.Now()
 	expiresAt := now.Add(expire)
 
 	claims := &Claims{
 		UserID:   userID,
 		Username: username,
+		Ver:      tokenVersion,
 		RegisteredClaims: jwt.RegisteredClaims{
 			Subject:   strconv.FormatUint(uint64(userID), 10),
 			IssuedAt:  jwt.NewNumericDate(now),

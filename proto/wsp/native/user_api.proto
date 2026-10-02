@@ -26,6 +26,8 @@ message User {
   optional string email = 8;
   optional string avatar = 9;
   optional bool disabled = 10;
+  // token_version 递增即可让该用户已签发的 token 全部失效（改密码/重置密码时 +1）
+  optional uint32 token_version = 11;
 }
 
 // UserInfo 用户信息（对外返回，不含密码哈希）
@@ -62,6 +64,13 @@ message UserProfileRespData {
 message UserChangePasswordReq {
   optional string old_password = 1;
   optional string new_password = 2;
+}
+
+// UserChangePasswordRespData 修改密码响应数据
+// 改密码会递增 token_version（其它设备的旧 token 立即失效），并给当前设备换发新 token
+message UserChangePasswordRespData {
+  optional string access_token = 1;
+  optional int64 expires_at = 2;
 }
 
 service UserService {
