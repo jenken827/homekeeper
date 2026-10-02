@@ -201,6 +201,29 @@ bash dev.sh run web-server                              # 本地起 Web Server �
 | 静态托管 | `build/web` 是纯静态站点，交给 nginx / 任意静态服务器即可，无需 SPA 回退（路由为 hash 模式） |
 | CORS | 前后端分离部署时，后端 `cors.allow_origins` 需包含 Web 站点地址（默认 `*`） |
 
+**部署示例（本机实际拓扑）**
+
+前端产物 `build/web` 用 `rsync -a --delete` 同步到 `<服务目录: money-tracker-web>`，由两个入口对外提供：
+
+| 入口 | 链路 | 备注 |
+|------|------|------|
+| 内网（Tailscale） | `<域名>` → Caddy(`<静态服务配置>`) → 静态目录 | Caddy 以 `caddy` 用户运行，需 `setfacl -m u:caddy:x ~/servers` |
+| 公网 | `<域名>` → frps(<服务器 IP>:443) → frpc → 本地 `caddy run`(:8099) → 静态目录 | `<frpc 配置>` 的 `money-tracker-web` 代理 + supervisor 程序 `money-tracker-web` |
+
+构建与发布（公网入口用 frp 已暴露的 API 域名）：
+
+```bash
+cd frontend
+WEB_API_BASE_URL=https://<域名> bash dev.sh build web
+rsync -a --delete build/web/ <服务目录: money-tracker-web>/
+```
+
+> 两个易踩的坑：
+> ① Caddy 站点地址按 **Host** 匹配，`127.0.0.1:8099` 只匹配 Host 恰为该值的请求，
+> 而 frp 转发时带的是域名，必须写成 `http://:8099` + `bind 127.0.0.1`（否则得到"空 200"）；
+> ② frpc 未开 admin API（7400），改 `frpc.toml` 后需 `supervisorctl restart frpc`
+> （会短暂中断所有隧道），改前先 `frpc verify -c frpc.toml` 校验、并保留 `.bak` 以便回滚。
+
 **PWA 能力**
 
 - `web/manifest.json`：应用名、`display: standalone`、`scope`/`start_url`、品牌色主题、192/512 及 maskable 图标
