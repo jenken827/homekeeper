@@ -445,9 +445,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get recurringRunNow => 'Run Now';
 
   @override
-  String get loginTitle => 'Login';
-
-  @override
   String get loginWelcome => 'Welcome';
 
   @override
@@ -465,28 +462,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get loginConfigCasdoor => 'Configure Casdoor Auth';
-
-  @override
   String get loginServerNotSet => 'Not set';
 
   @override
   String loginServerLabel(String url) {
     return 'API Server: $url';
-  }
-
-  @override
-  String get loginConfigHint =>
-      'Please configure Casdoor auth service and API server first';
-
-  @override
-  String loginSuccess(String name) {
-    return 'Login success: $name';
-  }
-
-  @override
-  String loginError(String error) {
-    return 'Login error: $error';
   }
 
   @override
@@ -497,62 +477,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get serverConfigSaved => 'Server URL saved';
-
-  @override
-  String get casdoorConfigTitle => 'Casdoor Configuration';
-
-  @override
-  String get casdoorConfigHeader => 'Configure Casdoor Service';
-
-  @override
-  String get casdoorConfigSubtitle => 'Enter your Casdoor server details';
-
-  @override
-  String get casdoorServerUrl => 'Server URL';
-
-  @override
-  String get casdoorServerUrlHint => 'e.g., casdoor.example.com';
-
-  @override
-  String get casdoorServerUrlEmpty => 'Please enter server URL';
-
-  @override
-  String get casdoorClientId => 'Client ID';
-
-  @override
-  String get casdoorClientIdHint => 'e.g., 74c38b3900f2a528b7c2';
-
-  @override
-  String get casdoorClientIdEmpty => 'Please enter client ID';
-
-  @override
-  String get casdoorOrgName => 'Organization Name';
-
-  @override
-  String get casdoorOrgNameHint => 'e.g., org_jk';
-
-  @override
-  String get casdoorOrgNameEmpty => 'Please enter organization name';
-
-  @override
-  String get casdoorAppName => 'App Name';
-
-  @override
-  String get casdoorAppNameHint => 'e.g., app_fs';
-
-  @override
-  String get casdoorAppNameEmpty => 'Please enter app name';
-
-  @override
-  String get casdoorSaving => 'Saving...';
-
-  @override
-  String get casdoorSaved => 'Configuration saved';
-
-  @override
-  String casdoorSaveFailed(String error) {
-    return 'Save failed: $error';
-  }
 
   @override
   String get quickAdd => 'Add';
@@ -577,4 +501,63 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get selectColor => 'Select Color';
+
+  @override
+  String get loginUsername => 'Username';
+
+  @override
+  String get loginPassword => 'Password';
+
+  @override
+  String get loginUsernameRequired => 'Please enter your username';
+
+  @override
+  String get loginPasswordRequired => 'Please enter your password';
+
+  @override
+  String get loginAccountHint =>
+      'Accounts are created by the administrator via CLI; self-registration is disabled';
+
+  @override
+  String get loginServerRequired => 'Please set the API server address first';
+
+  @override
+  String get settingsChangePassword => 'Change password';
+
+  @override
+  String get changePasswordTitle => 'Change password';
+
+  @override
+  String get changePasswordOld => 'Current password';
+
+  @override
+  String get changePasswordNew => 'New password';
+
+  @override
+  String get changePasswordConfirm => 'Confirm new password';
+
+  @override
+  String get changePasswordOldRequired => 'Please enter your current password';
+
+  @override
+  String get changePasswordNewRequired => 'Please enter a new password';
+
+  @override
+  String get changePasswordMinLength =>
+      'Password must be at least 6 characters';
+
+  @override
+  String get changePasswordSameAsOld =>
+      'New password must differ from the current one';
+
+  @override
+  String get changePasswordMismatch => 'The two passwords do not match';
+
+  @override
+  String get changePasswordSuccess => 'Password changed';
+
+  @override
+  String changePasswordFailed(String error) {
+    return 'Change failed: $error';
+  }
 }

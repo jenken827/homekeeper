@@ -1,0 +1,71 @@
+syntax = "proto3";
+
+package native;
+
+import "native/common.proto";
+import "gorm/gorm.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "jenken827.com/jenken827/money-tracker/proto/gen/native";
+
+// User 用户表（本地账号，替代 Casdoor）
+// 说明：刻意不使用软删除，删除账号后需要能复用同名用户名
+message User {
+  option (gorm.opts).ormable = true;
+
+  optional uint32 id = 1 [(gorm.field).tag = {
+    primary_key: true
+    auto_increment: true
+  }];
+  optional google.protobuf.Timestamp created_at = 2 [(gorm.field).tag = {auto_create_time: true}];
+  optional google.protobuf.Timestamp updated_at = 3 [(gorm.field).tag = {auto_update_time: true}];
+
+  optional string username = 5 [(gorm.field).tag = {unique_index: "idx_users_username"}];
+  optional string password_hash = 6;
+  optional string nickname = 7;
+  optional string email = 8;
+  optional string avatar = 9;
+  optional bool disabled = 10;
+}
+
+// UserInfo 用户信息（对外返回，不含密码哈希）
+message UserInfo {
+  optional uint32 id = 1;
+  optional string username = 2;
+  optional string nickname = 3;
+  optional string email = 4;
+  optional string avatar = 5;
+}
+
+// UserLoginReq 登录请求
+message UserLoginReq {
+  optional string username = 1;
+  optional string password = 2;
+}
+
+// UserLoginRespData 登录响应数据
+message UserLoginRespData {
+  optional string access_token = 1;
+  optional int64 expires_at = 2; // 过期时间（Unix 秒）
+  optional UserInfo user = 3;
+}
+
+// UserProfileReq 查询当前用户资料请求
+message UserProfileReq {}
+
+// UserProfileRespData 当前用户资料响应数据
+message UserProfileRespData {
+  optional UserInfo user = 1;
+}
+
+// UserChangePasswordReq 修改密码请求
+message UserChangePasswordReq {
+  optional string old_password = 1;
+  optional string new_password = 2;
+}
+
+service UserService {
+  rpc UserLogin(UserLoginReq) returns (BaseResp);
+  rpc UserProfile(UserProfileReq) returns (BaseResp);
+  rpc UserChangePassword(UserChangePasswordReq) returns (BaseResp);
+}

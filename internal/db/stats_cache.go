@@ -2,6 +2,7 @@ package db
 
 import (
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
@@ -47,6 +48,19 @@ func setCache(key string, data interface{}) {
 	statsCache.Store(key, &cacheItem{
 		Data:      data,
 		ExpiresAt: time.Now().Add(cacheTTL),
+	})
+}
+
+// ClearUserStatsCache 清除某用户的全部统计缓存（删除用户/清理其数据时调用）
+func ClearUserStatsCache(userId string) {
+	// 缓存键形如 `<prefix>:<userId>:<year>:<month>[:...]`，用两侧冒号精确定位用户段，
+	// 避免 userId 为 "1" 时误删 "11" 的缓存
+	marker := ":" + userId + ":"
+	statsCache.Range(func(key, _ interface{}) bool {
+		if keyStr, ok := key.(string); ok && strings.Contains(keyStr, marker) {
+			statsCache.Delete(key)
+		}
+		return true
 	})
 }
 

@@ -221,6 +221,7 @@ func GetDB() *gorm.DB {
 // 迁移数据库
 func autoMigrate() error {
 	if err := db.AutoMigrate(
+		&native.UserORM{},
 		&native.AssetAccountORM{},
 		&native.CategoryORM{},
 		&native.TagORM{},

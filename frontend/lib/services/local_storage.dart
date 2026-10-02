@@ -24,16 +24,16 @@ class LocalStorage {
   static const String _localEncryptionKeyKey = "localencryptkey";
   // 主题语言配置键
   static const String _themeLanguageKey = 'themelanguage';
-  // Casdoor 配置键
-  static const String _casdoorConfigKey = 'casdoorconfig';
-  // 用户登录信息键
-  static const String _userKey = 'user';
-  // Casdoor Token 键
-  static const String _tokenKey = 'token';
+  // 登录会话键
+  static const String _sessionKey = 'session';
   // 后端服务器地址键
   static const String _serverUrlKey = 'server_url';
-  // Web 端待完成的 OAuth 登录（PKCE / state / redirect_uri）键
-  static const String _pendingLoginKey = 'pending_login';
+
+  // 旧 Casdoor 体系遗留的键，启动时清理一次
+  static const String _legacyCasdoorConfigKey = 'casdoorconfig';
+  static const String _legacyUserKey = 'user';
+  static const String _legacyTokenKey = 'token';
+  static const String _legacyPendingLoginKey = 'pending_login';
 
   late final Box _box;
   late final Box _settingsBox;
@@ -44,18 +44,14 @@ class LocalStorage {
 
   Box get settingsBox => _settingsBox;
 
-  // 检查casdoor服务和文件服务是否配置完成
-  bool get isConfigured =>
-      casdoorConfig != null &&
-      casdoorConfig!.clientId.isNotEmpty &&
-      casdoorConfig!.appName.isNotEmpty &&
-      casdoorConfig!.serverUrl.isNotEmpty &&
-      casdoorConfig!.organizationName.isNotEmpty &&
-      serverUrl != null &&
-      serverUrl!.isNotEmpty;
+  /// 是否已配置后端服务器地址
+  bool get isConfigured => serverUrl != null && serverUrl!.isNotEmpty;
 
-  /// 检查用户是否已登录
-  bool get isLoggedIn => user != null && token != null;
+  /// 检查用户是否已登录（token 过期视为未登录）
+  bool get isLoggedIn {
+    final s = session;
+    return s != null && !s.isExpired;
+  }
 
   Future<void> _init() async {
     const secureStorage = FlutterSecureStorage();
@@ -79,6 +75,22 @@ class LocalStorage {
       encryptionCipher: HiveAesCipher(encryptionKeyUint8List),
     );
     _settingsBox = await Hive.openBox(_settingsBoxname);
+
+    await _clearLegacyAuthData();
+  }
+
+  /// 清理 Casdoor 时代的本地登录数据
+  ///
+  /// 相关 Hive 适配器已移除，这里只按键删除（删除不需要反序列化，不会触发类型未注册错误）。
+  Future<void> _clearLegacyAuthData() async {
+    for (final key in [_legacyCasdoorConfigKey, _legacyUserKey, _legacyTokenKey]) {
+      if (_box.containsKey(key)) {
+        await _box.delete(key);
+      }
+    }
+    if (_settingsBox.containsKey(_legacyPendingLoginKey)) {
+      await _settingsBox.delete(_legacyPendingLoginKey);
+    }
   }
 
   ThemeLanguage get themeLanguage {
@@ -114,47 +126,25 @@ class LocalStorage {
     await _settingsBox.put(_themeLanguageKey, tl);
   }
 
-  /// 获取 Casdoor 配置
-  CasdoorConfig? get casdoorConfig {
-    final config = _box.get(_casdoorConfigKey);
-    if (config != null) {
-      return config;
+  /// 获取登录会话
+  Session? get session {
+    final data = _box.get(_sessionKey);
+    if (data is Session) {
+      return data;
     }
     return null;
   }
 
-  /// 保存 Casdoor 配置
-  Future<void> saveCasdoorConfig(CasdoorConfig config) async {
-    await _box.put(_casdoorConfigKey, config);
+  /// 保存登录会话
+  Future<void> saveSession(Session session) async {
+    await _box.put(_sessionKey, session);
   }
 
   /// 获取已登录的用户
-  User? get user {
-    final userData = _box.get(_userKey);
-    if (userData != null) {
-      return userData;
-    }
-    return null;
-  }
+  User? get user => session?.user;
 
-  /// 保存用户
-  Future<void> saveUser(User user) async {
-    await _box.put(_userKey, user);
-  }
-
-  /// 获取 Casdoor Token
-  CasdoorToken? get token {
-    final tokenData = _box.get(_tokenKey);
-    if (tokenData != null) {
-      return tokenData;
-    }
-    return null;
-  }
-
-  /// 保存 Token
-  Future<void> saveToken(CasdoorToken token) async {
-    await _box.put(_tokenKey, token);
-  }
+  /// 获取 access token
+  String? get accessToken => session?.accessToken;
 
   /// 获取服务器 URL
   String? get serverUrl {
@@ -169,36 +159,6 @@ class LocalStorage {
 
   /// 清除登录信息（退出登录）
   Future<void> clearLoginInfo() async {
-    await _box.delete(_userKey);
-    await _box.delete(_tokenKey);
-  }
-
-  /// 保存 Web 端待完成的 OAuth 登录参数
-  ///
-  /// Web 登录需要整页跳转到 Casdoor 再跳回，跳转会重建 Dart 上下文，
-  /// 因此 PKCE / state / redirect_uri 必须落盘，回到应用后才能换取 token。
-  /// 这里存放的是纯 Map，无需注册 Hive 适配器。
-  Future<void> savePendingLogin({
-    required String codeVerifier,
-    required String state,
-    required String redirectUri,
-  }) async {
-    await _settingsBox.put(_pendingLoginKey, <String, String>{
-      'codeVerifier': codeVerifier,
-      'state': state,
-      'redirectUri': redirectUri,
-    });
-  }
-
-  /// 获取待完成的 OAuth 登录参数，没有则返回 null
-  Map<String, String>? get pendingLogin {
-    final raw = _settingsBox.get(_pendingLoginKey);
-    if (raw is! Map) return null;
-    return raw.map((key, value) => MapEntry('$key', '$value'));
-  }
-
-  /// 清除待完成的 OAuth 登录参数
-  Future<void> clearPendingLogin() async {
-    await _settingsBox.delete(_pendingLoginKey);
+    await _box.delete(_sessionKey);
   }
 }

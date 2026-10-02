@@ -6,8 +6,8 @@ import (
 	"strings"
 
 	"connectrpc.com/connect"
-	"github.com/casdoor/casdoor-go-sdk/casdoorsdk"
 	"jenken827.com/jenken827/money-tracker/globals"
+	"jenken827.com/jenken827/money-tracker/internal/auth"
 	"jenken827.com/jenken827/money-tracker/internal/llog"
 	"jenken827.com/jenken827/money-tracker/internal/models"
 	"jenken827.com/jenken827/money-tracker/proto/gen/native"
@@ -16,13 +16,22 @@ import (
 
 const tokenHeader = "Authorization"
 
-// AuthInterceptor auth middleware
+// publicProcedures 无需登录即可访问的 RPC
+var publicProcedures = map[string]struct{}{
+	"/native.UserService/UserLogin": {},
+}
+
+// AuthInterceptor 鉴权中间件：校验自签 JWT 并把用户信息写入 context
 func AuthInterceptor() connect.UnaryInterceptorFunc {
 	return func(next connect.UnaryFunc) connect.UnaryFunc {
 		return func(
 			ctx context.Context,
 			req connect.AnyRequest,
 		) (connect.AnyResponse, error) {
+
+			if _, ok := publicProcedures[req.Spec().Procedure]; ok {
+				return next(ctx, req)
+			}
 
 			accessToken := req.Header().Get(tokenHeader)
 			if accessToken == "" {
@@ -32,18 +41,13 @@ func AuthInterceptor() connect.UnaryInterceptorFunc {
 
 			}
 			at, _ := strings.CutPrefix(accessToken, "Bearer ")
-			claims, err := casdoorsdk.ParseJwtToken(at)
+			claims, err := auth.ParseToken(at)
 			if err != nil {
-				llog.L().Errorf("token parse failed, token: %s, err: %v", accessToken, err)
+				llog.L().Errorf("token parse failed, err: %v", err)
 				return response.ErrResp(&models.Err{
 					E: errors.New("token parse failed"), C: native.RespCode_TOKEN_INVALID})
 			}
-			llog.L().Infof("user info claims: user id: %s, user name: %s, user email: %s", claims.User.Id, claims.User.Name, claims.User.Email)
-
-			if claims.User.Name == "" {
-				return response.ErrResp(&models.Err{
-					E: errors.New("no token provided"), C: native.RespCode_TOKEN_INVALID})
-			}
+			llog.L().Infof("user info claims: user id: %d, user name: %s", claims.UserID, claims.Username)
 
 			// Set user info to context
 			ctx = context.WithValue(ctx, globals.ContextUserKey, claims)

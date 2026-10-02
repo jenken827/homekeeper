@@ -15,7 +15,8 @@
 
 ## 2. 目录职责与架构
 - `proto/`: 唯一真理源。定义服务契约与生成配置。
-- `bootstrap/`: 基础设施初始化（配置、日志、DB、鉴权中心）。
+- `cmd/`: cobra 命令行入口（`server` / `user` / `version`），业务逻辑不写在这里。
+- `bootstrap/`: 基础设施初始化（配置、日志、认证、DB）。
 - `internal/db/`: 数据访问层 (DAO)。只负责 CRUD，严禁业务逻辑。
 - `internal/service/`: 核心业务逻辑层。负责调度 DB 层并处理复杂逻辑。
 - `api/`: ConnectRPC 适配层。负责参数校验、调用 service 并包装响应。
@@ -40,16 +41,25 @@
 
 ## 4. 关键技术细节
 - **前端 JSON**: 严禁手写 `toJson/fromJson`，必须使用 Protobuf 提供的 Proto3Json 系列方法。
-- **鉴权**: RPC 默认走 `AuthInterceptor`，敏感接口需确保鉴权开启。
+- **鉴权**: RPC 默认走 `AuthInterceptor`（校验自签 JWT）；新增**公开**接口必须登记到
+  `server/middleware/auth.go` 的 `publicProcedures` 白名单，否则会被鉴权拦截。
+- **用户标识**: `api.getUserId(ctx)` 返回用户 id 的十进制字符串，业务表 `user_id` 列存同一形式。
 - **REST 兼容**: 仅在 `.proto` 中声明 `google.api.http` 的方法支持 REST 路径。
-- **构建脚本**: 后端编译使用 `bash dev.sh build` (注入 Git 版本)，运行使用 `bash dev.sh run`。
-  前端构建统一使用 `bash dev.sh build <platform>`，Web/PWA 为 `bash dev.sh build web`。
+- **构建脚本**: 后端编译使用 `bash dev.sh build`（注入 Git 版本，输出 `./pfm`），
+  运行使用 `bash dev.sh run`；前端构建统一使用 `bash dev.sh build <platform>`，Web/PWA 为 `bash dev.sh build web`。
+- **后端命令行（cobra）**: `./money-tracker server -d ./data` 启动；`./money-tracker version` 查看版本；
+  `./money-tracker user add|reset-password|delete <用户名>` 管理账号（`delete` 会连同该用户的业务数据一起硬删除，不可恢复）。
+  不带子命令时等同 `server`。
+  版本号由 `dev.sh build` 通过 `-ldflags -X jenken827.com/jenken827/money-tracker/globals.Version=` 注入。
 - **平台隔离（Web）**: Web 端不可用 `dart:io` 与 `webview_flutter`，因此
   - 平台判定必须走 `kIsWeb` / `defaultTargetPlatform`（见 `lib/utils/platform.dart`），禁止 import `dart:io`；
-  - 平台相关实现用条件导入分发（如 `services/casdoor_login.dart`），Web 实现单独成文件；
+  - 平台相关实现用条件导入分发（如 `export 'x_io.dart' if (dart.library.js_interop) 'x_web.dart';`），Web 实现单独成文件；
   - 新增依赖前先确认是否支持 Web，避免 Web 构建直接失败。
-- **Web 登录**: 整页重定向 + PKCE，回调由 `main()` 中的 `handleCasdoorRedirect()` 处理；
-  站点地址必须登记为 Casdoor 应用的 redirect URI，且 PWA 安装/WebCrypto 需要 HTTPS。
+- **本地认证**: 密码 bcrypt 存 `users.password_hash`；JWT HS256 由 `auth.jwt_secret` 签发；
+  注册接口关闭，账号通过 `config.yaml` 播种或 `money-tracker user add` 创建。
+  **首个用户创建时会自动接管旧 Casdoor 遗留的历史数据**（按 user_id 改挂 7 张业务表）。
+- **Web/PWA**: PWA 安装与 `flutter_secure_storage`（WebCrypto）需要 HTTPS（localhost 除外）；
+  Web 端登录与原生完全一致（普通 HTTP 请求），不再有 OAuth 跳转。
 
 ## 5. 方法索引与维护
 **此索引为强制维护项，每次任务完成后必须检查是否需要更新。**

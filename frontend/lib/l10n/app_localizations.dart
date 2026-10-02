@@ -962,12 +962,6 @@ abstract class AppLocalizations {
   /// **'立即执行'**
   String get recurringRunNow;
 
-  /// No description provided for @loginTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'登录'**
-  String get loginTitle;
-
   /// No description provided for @loginWelcome.
   ///
   /// In zh, this message translates to:
@@ -998,12 +992,6 @@ abstract class AppLocalizations {
   /// **'登录失败: {error}'**
   String loginFailed(String error);
 
-  /// No description provided for @loginConfigCasdoor.
-  ///
-  /// In zh, this message translates to:
-  /// **'配置 Casdoor 认证服务'**
-  String get loginConfigCasdoor;
-
   /// No description provided for @loginServerNotSet.
   ///
   /// In zh, this message translates to:
@@ -1015,24 +1003,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'API Server: {url}'**
   String loginServerLabel(String url);
-
-  /// No description provided for @loginConfigHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'请先配置 Casdoor 认证服务和 API 服务器'**
-  String get loginConfigHint;
-
-  /// No description provided for @loginSuccess.
-  ///
-  /// In zh, this message translates to:
-  /// **'登录成功: {name}'**
-  String loginSuccess(String name);
-
-  /// No description provided for @loginError.
-  ///
-  /// In zh, this message translates to:
-  /// **'登录错误: {error}'**
-  String loginError(String error);
 
   /// No description provided for @serverConfigTitle.
   ///
@@ -1051,114 +1021,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'服务器地址已保存'**
   String get serverConfigSaved;
-
-  /// No description provided for @casdoorConfigTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'Casdoor 配置'**
-  String get casdoorConfigTitle;
-
-  /// No description provided for @casdoorConfigHeader.
-  ///
-  /// In zh, this message translates to:
-  /// **'配置 Casdoor 服务'**
-  String get casdoorConfigHeader;
-
-  /// No description provided for @casdoorConfigSubtitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'请输入 Casdoor 服务器信息'**
-  String get casdoorConfigSubtitle;
-
-  /// No description provided for @casdoorServerUrl.
-  ///
-  /// In zh, this message translates to:
-  /// **'服务器地址'**
-  String get casdoorServerUrl;
-
-  /// No description provided for @casdoorServerUrlHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'例如 casdoor.example.com'**
-  String get casdoorServerUrlHint;
-
-  /// No description provided for @casdoorServerUrlEmpty.
-  ///
-  /// In zh, this message translates to:
-  /// **'请输入服务器地址'**
-  String get casdoorServerUrlEmpty;
-
-  /// No description provided for @casdoorClientId.
-  ///
-  /// In zh, this message translates to:
-  /// **'客户端 ID'**
-  String get casdoorClientId;
-
-  /// No description provided for @casdoorClientIdHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'例如 74c38b3900f2a528b7c2'**
-  String get casdoorClientIdHint;
-
-  /// No description provided for @casdoorClientIdEmpty.
-  ///
-  /// In zh, this message translates to:
-  /// **'请输入客户端 ID'**
-  String get casdoorClientIdEmpty;
-
-  /// No description provided for @casdoorOrgName.
-  ///
-  /// In zh, this message translates to:
-  /// **'组织名称'**
-  String get casdoorOrgName;
-
-  /// No description provided for @casdoorOrgNameHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'例如 org_jk'**
-  String get casdoorOrgNameHint;
-
-  /// No description provided for @casdoorOrgNameEmpty.
-  ///
-  /// In zh, this message translates to:
-  /// **'请输入组织名称'**
-  String get casdoorOrgNameEmpty;
-
-  /// No description provided for @casdoorAppName.
-  ///
-  /// In zh, this message translates to:
-  /// **'应用名称'**
-  String get casdoorAppName;
-
-  /// No description provided for @casdoorAppNameHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'例如 app_fs'**
-  String get casdoorAppNameHint;
-
-  /// No description provided for @casdoorAppNameEmpty.
-  ///
-  /// In zh, this message translates to:
-  /// **'请输入应用名称'**
-  String get casdoorAppNameEmpty;
-
-  /// No description provided for @casdoorSaving.
-  ///
-  /// In zh, this message translates to:
-  /// **'保存中...'**
-  String get casdoorSaving;
-
-  /// No description provided for @casdoorSaved.
-  ///
-  /// In zh, this message translates to:
-  /// **'配置已保存'**
-  String get casdoorSaved;
-
-  /// No description provided for @casdoorSaveFailed.
-  ///
-  /// In zh, this message translates to:
-  /// **'保存失败: {error}'**
-  String casdoorSaveFailed(String error);
 
   /// No description provided for @quickAdd.
   ///
@@ -1207,6 +1069,114 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'选择颜色'**
   String get selectColor;
+
+  /// No description provided for @loginUsername.
+  ///
+  /// In zh, this message translates to:
+  /// **'用户名'**
+  String get loginUsername;
+
+  /// No description provided for @loginPassword.
+  ///
+  /// In zh, this message translates to:
+  /// **'密码'**
+  String get loginPassword;
+
+  /// No description provided for @loginUsernameRequired.
+  ///
+  /// In zh, this message translates to:
+  /// **'请输入用户名'**
+  String get loginUsernameRequired;
+
+  /// No description provided for @loginPasswordRequired.
+  ///
+  /// In zh, this message translates to:
+  /// **'请输入密码'**
+  String get loginPasswordRequired;
+
+  /// No description provided for @loginAccountHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'账号由管理员通过命令行创建，暂不支持自助注册'**
+  String get loginAccountHint;
+
+  /// No description provided for @loginServerRequired.
+  ///
+  /// In zh, this message translates to:
+  /// **'请先设置 API 服务器地址'**
+  String get loginServerRequired;
+
+  /// No description provided for @settingsChangePassword.
+  ///
+  /// In zh, this message translates to:
+  /// **'修改密码'**
+  String get settingsChangePassword;
+
+  /// No description provided for @changePasswordTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'修改密码'**
+  String get changePasswordTitle;
+
+  /// No description provided for @changePasswordOld.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前密码'**
+  String get changePasswordOld;
+
+  /// No description provided for @changePasswordNew.
+  ///
+  /// In zh, this message translates to:
+  /// **'新密码'**
+  String get changePasswordNew;
+
+  /// No description provided for @changePasswordConfirm.
+  ///
+  /// In zh, this message translates to:
+  /// **'确认新密码'**
+  String get changePasswordConfirm;
+
+  /// No description provided for @changePasswordOldRequired.
+  ///
+  /// In zh, this message translates to:
+  /// **'请输入当前密码'**
+  String get changePasswordOldRequired;
+
+  /// No description provided for @changePasswordNewRequired.
+  ///
+  /// In zh, this message translates to:
+  /// **'请输入新密码'**
+  String get changePasswordNewRequired;
+
+  /// No description provided for @changePasswordMinLength.
+  ///
+  /// In zh, this message translates to:
+  /// **'密码至少 6 位'**
+  String get changePasswordMinLength;
+
+  /// No description provided for @changePasswordSameAsOld.
+  ///
+  /// In zh, this message translates to:
+  /// **'新密码不能与当前密码相同'**
+  String get changePasswordSameAsOld;
+
+  /// No description provided for @changePasswordMismatch.
+  ///
+  /// In zh, this message translates to:
+  /// **'两次输入的密码不一致'**
+  String get changePasswordMismatch;
+
+  /// No description provided for @changePasswordSuccess.
+  ///
+  /// In zh, this message translates to:
+  /// **'密码已修改'**
+  String get changePasswordSuccess;
+
+  /// No description provided for @changePasswordFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'修改失败: {error}'**
+  String changePasswordFailed(String error);
 }
 
 class _AppLocalizationsDelegate

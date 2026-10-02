@@ -1,4 +1,4 @@
-# github.com/flipped-aurora/gin-vue-admin/server Global Configuration
+# jenken827.com/jenken827/money-tracker 配置示例
 
 # scheme
 scheme:
@@ -12,22 +12,24 @@ scheme:
 #     db: 0
 # log
 log:
-  logger: 
+  logger:
     filename: logs/log.log
   level: debug
 db:
   type: sqlite3
   addr:
-  port: 
+  port:
   name: "data.db"
   user: ""
   password: ""
-casdoors:
-    endpoint: "https://example.com"
-    client_id: "client_id"
-    client_secret: "client_secret"
-    certificate: ""
-    organization_name: "org"
-    application_name: "app"
 
-
+# 本地账号认证（已移除 Casdoor）
+auth:
+  # 签发 JWT 的密钥，务必改成足够随机的长字符串；留空则每次启动随机生成（重启后旧 token 失效）
+  jwt_secret: "please-change-me-to-a-long-random-string"
+  # token 有效期（小时），默认 720（30 天）
+  jwt_expire_hours: 720
+  # 首次启动（users 表为空）时自动创建的账号；admin_password 留空则不自动创建
+  admin_username: "admin"
+  admin_password: ""
+  admin_nickname: "管理员"

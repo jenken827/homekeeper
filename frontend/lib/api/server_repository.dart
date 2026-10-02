@@ -17,6 +17,16 @@ import '../proto/native/category_api.pb.dart';
 import '../proto/native/enum.pbenum.dart';
 import '../proto/native/tag_api.pb.dart';
 import '../proto/native/transaction_api.pb.dart';
+// PB 的 User 消息与本地模型同名，这里只引入需要的符号避免歧义
+import '../proto/native/user_api.pb.dart'
+    show
+        UserChangePasswordReq,
+        UserInfo,
+        UserLoginReq,
+        UserLoginRespData,
+        UserProfileReq,
+        UserProfileRespData;
+import '../models/models.dart' show Session, User;
 import '../services/local_storage.dart';
 import '../services/logger.dart';
 
@@ -61,9 +71,9 @@ class ServerRepository {
     _dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) {
-          final token = _ls.token;
-          if (token?.accessToken != null) {
-            options.headers['Authorization'] = 'Bearer ${token!.accessToken}';
+          final token = _ls.accessToken;
+          if (token != null && token.isNotEmpty) {
+            options.headers['Authorization'] = 'Bearer $token';
           }
           _logger.info('API Request: ${options.method} ${options.path}');
           return handler.next(options);
@@ -505,15 +515,103 @@ class ServerRepository {
     );
   }
 
+  // ========== User API ==========
+
+  /// 登录：成功后把会话（token + 用户信息）写入本地存储
+  Future<ApiResult<UserLoginRespData>> userLogin({
+    required String username,
+    required String password,
+  }) async {
+    final res = await _post(
+      'native.UserService/UserLogin',
+      UserLoginReq(username: username, password: password),
+      UserLoginRespData(),
+    );
+    if (!res.success) {
+      return res;
+    }
+
+    final data = res.data!;
+    await _ls.saveSession(
+      Session(
+        accessToken: data.accessToken,
+        expiresAt: data.expiresAt.toInt(),
+        user: _toUser(data.user),
+      ),
+    );
+    return res;
+  }
+
+  /// 当前用户资料
+  Future<ApiResult<UserProfileRespData>> userProfile() async {
+    final res = await _post(
+      'native.UserService/UserProfile',
+      UserProfileReq(),
+      UserProfileRespData(),
+    );
+    if (res.success) {
+      // 顺带刷新本地缓存的用户信息
+      final session = _ls.session;
+      if (session != null && res.data!.hasUser()) {
+        await _ls.saveSession(
+          Session(
+            accessToken: session.accessToken,
+            expiresAt: session.expiresAt,
+            user: _toUser(res.data!.user),
+          ),
+        );
+      }
+    }
+    return res;
+  }
+
+  /// 修改密码
+  Future<ApiResult<void>> userChangePassword({
+    required String oldPassword,
+    required String newPassword,
+  }) async {
+    return _postVoid(
+      'native.UserService/UserChangePassword',
+      UserChangePasswordReq(
+        oldPassword: oldPassword,
+        newPassword: newPassword,
+      ),
+    );
+  }
+
+  User _toUser(UserInfo info) {
+    return User(
+      id: info.id,
+      username: info.username,
+      nickname: info.nickname,
+      email: info.email,
+      avatar: info.avatar,
+    );
+  }
+
   // ========== Generic HTTP Helper ==========
 
   /// 处理 token 失效
   Future<void> _handleTokenInvalid() async {
-    _logger.info('Token invalid, clearing login info');
-    await _ls.clearLoginInfo();
-    if (navigatorKey.currentContext != null) {
-      navigatorKey.currentContext!.go('/login');
+    if (!_ls.isLoggedIn) {
+      // 登录请求本身失败（如密码错误）不应触发登出跳转
+      return;
     }
+    _logger.info('Token invalid, clearing login info');
+    final ctx = navigatorKey.currentContext;
+    await _ls.clearLoginInfo();
+    if (ctx != null && ctx.mounted) {
+      ctx.go('/login');
+    }
+  }
+
+  /// 判断响应是否表示 token 失效
+  ///
+  /// connect-go 用 protojson 序列化枚举，`code` 是枚举名字符串（如 "TOKEN_INVALID"），
+  /// 兼容部分实现返回数字枚举值的情况。
+  bool _isTokenInvalid(Map<String, dynamic> data) {
+    final code = data['code'];
+    return code == 'TOKEN_INVALID' || code == 2;
   }
 
   Future<ApiResult<T>> _post<T extends GeneratedMessage>(
@@ -528,11 +626,9 @@ class ServerRepository {
       );
 
       final data = response.data as Map<String, dynamic>;
-      
+
       // 先从 JSON 直接检查 code 字段，判断是否 token 失效
-      // RespCode.TOKEN_INVALID = 2
-      final code = data['code'];
-      if (code is int && code == 2) {
+      if (_isTokenInvalid(data)) {
         await _handleTokenInvalid();
         return ApiResult(success: false, message: 'Token expired');
       }
@@ -671,11 +767,9 @@ class ServerRepository {
       );
 
       final data = response.data as Map<String, dynamic>;
-      
+
       // 先从 JSON 直接检查 code 字段，判断是否 token 失效
-      // RespCode.TOKEN_INVALID = 2
-      final code = data['code'];
-      if (code is int && code == 2) {
+      if (_isTokenInvalid(data)) {
         await _handleTokenInvalid();
         return ApiResult(success: false, message: 'Token expired');
       }

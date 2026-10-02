@@ -57,6 +57,13 @@ class SettingsPage extends StatelessWidget {
           ),
           const Divider(),
           ListTile(
+            leading: Icon(Icons.lock_reset, color: colorScheme.primary),
+            title: Text(al.settingsChangePassword),
+            trailing: Icon(Icons.chevron_right, color: colorScheme.onSurfaceVariant),
+            onTap: () => context.push(ChangePasswordRoute().location),
+          ),
+          const Divider(),
+          ListTile(
             leading: Icon(Icons.info, color: colorScheme.primary),
             title: Text(al.settingsAbout),
             trailing: Icon(Icons.chevron_right, color: colorScheme.onSurfaceVariant),
@@ -97,7 +104,6 @@ class SettingsPage extends StatelessWidget {
   }
 
   Widget _buildConfigSection(BuildContext context, AppLocalizations al, ColorScheme colorScheme, LocalStorage ls) {
-    final casdoorConfig = ls.casdoorConfig;
     final serverUrl = ls.serverUrl;
     final user = ls.user;
 
@@ -122,9 +128,15 @@ class SettingsPage extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          user.name,
+                          user.displayName,
                           style: Theme.of(context).textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        Text(
+                          user.username,
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
                           ),
                         ),
                         if (user.email != null && user.email!.isNotEmpty)
@@ -151,41 +163,6 @@ class SettingsPage extends StatelessWidget {
               value: serverUrl ?? 'Not configured',
               colorScheme: colorScheme,
             ),
-            const SizedBox(height: 12),
-            // Casdoor 配置
-            if (casdoorConfig != null) ...[
-              _buildConfigItem(
-                context,
-                icon: Icons.security,
-                label: 'Casdoor Server',
-                value: casdoorConfig.serverUrl,
-                colorScheme: colorScheme,
-              ),
-              const SizedBox(height: 8),
-              _buildConfigItem(
-                context,
-                icon: Icons.business,
-                label: 'Organization',
-                value: casdoorConfig.organizationName,
-                colorScheme: colorScheme,
-              ),
-              const SizedBox(height: 8),
-              _buildConfigItem(
-                context,
-                icon: Icons.apps,
-                label: 'Application',
-                value: casdoorConfig.appName,
-                colorScheme: colorScheme,
-              ),
-            ] else ...[
-              _buildConfigItem(
-                context,
-                icon: Icons.security,
-                label: 'Casdoor',
-                value: 'Not configured',
-                colorScheme: colorScheme,
-              ),
-            ],
           ],
         ),
       ),

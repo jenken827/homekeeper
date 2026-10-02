@@ -12,13 +12,13 @@ import 'tags_route.dart' as tags;
 import 'recurring_tasks_route.dart' as recurring_tasks;
 import 'borrow_lend_route.dart' as borrow_lend;
 import 'login_route.dart' as login;
-import 'casdoor_config_route.dart' as casdoorconfig;
+import 'change_password_route.dart' as change_password;
 
 final GoRouter approuter = GoRouter(
   initialLocation: login.LoginRoute().location,
   routes: <RouteBase>[
     ...login.$appRoutes,
-    ...casdoorconfig.$appRoutes,
+    ...change_password.$appRoutes,
     ...home.$appRoutes,
     ...transactions.$appRoutes,
     ...stats.$appRoutes,

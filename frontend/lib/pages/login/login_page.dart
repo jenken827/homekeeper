@@ -14,43 +14,51 @@ class LoginPage extends StatefulWidget {
 }
 
 class _LoginPageState extends State<LoginPage> {
-  bool _isLoading = false;
+  final _formKey = GlobalKey<FormState>();
+  final _usernameController = TextEditingController();
+  final _passwordController = TextEditingController();
   final _ls = GetIt.I.get<LocalStorage>();
 
+  bool _isLoading = false;
+  bool _obscurePassword = true;
+
   @override
-  void initState() {
-    super.initState();
-    // Web 端整页跳转登录返回后，回调处理失败的原因在这里提示用户
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final error = takeCasdoorRedirectError();
-      if (error == null) return;
-      final al = AppLocalizations.of(context)!;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(al.loginFailed(error))));
-    });
+  void dispose() {
+    _usernameController.dispose();
+    _passwordController.dispose();
+    super.dispose();
   }
 
   Future<void> _handleLogin() async {
-    if (!_ls.isConfigured || _isLoading) return;
+    if (_isLoading) return;
+
+    final al = AppLocalizations.of(context)!;
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+
+    if (!_ls.isConfigured) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(al.loginServerRequired)));
+      return;
+    }
 
     setState(() => _isLoading = true);
 
     try {
-      // 桌面 / 移动 / Web 的登录实现由 casdoor_login 条件导入分发
-      final user = await loginWithCasdoor(context);
+      final res = await context.read<ServerRepository>().userLogin(
+        username: _usernameController.text.trim(),
+        password: _passwordController.text,
+      );
 
-      if (user != null && mounted) {
-        _navigateToHome();
-      }
-    } catch (e) {
-      if (mounted) {
-        final al = AppLocalizations.of(context)!;
+      if (!mounted) return;
+      if (!res.success) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text(al.loginFailed('$e'))));
+        ).showSnackBar(SnackBar(content: Text(al.loginFailed(res.message ?? ''))));
+        return;
       }
+
+      _navigateToHome();
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
@@ -60,10 +68,6 @@ class _LoginPageState extends State<LoginPage> {
 
   void _navigateToHome() {
     const TransactionsRoute().go(context);
-  }
-
-  void _navigateToConfig() {
-    const CasdoorConfigRoute().push(context);
   }
 
   Future<void> _showServerConfigDialog() async {
@@ -134,74 +138,111 @@ class _LoginPageState extends State<LoginPage> {
             constraints: BoxConstraints(
               maxWidth: isWideScreen ? 400 : double.infinity,
             ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Icon(Icons.lock_outline, size: 80, color: colorScheme.primary),
-                const SizedBox(height: 24),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Icon(Icons.lock_outline, size: 80, color: colorScheme.primary),
+                  const SizedBox(height: 24),
 
-                Text(
-                  al.loginWelcome,
-                  style: theme.textTheme.headlineMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: colorScheme.onSurface,
+                  Text(
+                    al.loginWelcome,
+                    style: theme.textTheme.headlineMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: colorScheme.onSurface,
+                    ),
+                    textAlign: TextAlign.center,
                   ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 8),
+                  const SizedBox(height: 8),
 
-                Text(
-                  al.loginSubtitle,
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
+                  Text(
+                    al.loginSubtitle,
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                    textAlign: TextAlign.center,
                   ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 48),
+                  const SizedBox(height: 32),
 
-                FilledButton.icon(
-                  onPressed: _ls.isConfigured && !_isLoading
-                      ? _handleLogin
-                      : null,
-                  icon: _isLoading
-                      ? SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: colorScheme.onPrimary,
-                          ),
-                        )
-                      : const Icon(Icons.login),
-                  label: Text(_isLoading ? al.loginSigningIn : al.loginButton),
-                  style: FilledButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
+                  TextFormField(
+                    controller: _usernameController,
+                    enabled: !_isLoading,
+                    textInputAction: TextInputAction.next,
+                    autocorrect: false,
+                    decoration: InputDecoration(
+                      labelText: al.loginUsername,
+                      prefixIcon: const Icon(Icons.person_outline),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    validator: (value) => (value == null || value.trim().isEmpty)
+                        ? al.loginUsernameRequired
+                        : null,
                   ),
-                ),
-                const SizedBox(height: 16),
+                  const SizedBox(height: 16),
 
-                OutlinedButton.icon(
-                  onPressed: _isLoading ? null : _navigateToConfig,
-                  icon: const Icon(Icons.settings),
-                  label: Text(al.loginConfigCasdoor),
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
+                  TextFormField(
+                    controller: _passwordController,
+                    enabled: !_isLoading,
+                    obscureText: _obscurePassword,
+                    textInputAction: TextInputAction.done,
+                    onFieldSubmitted: (_) => _handleLogin(),
+                    decoration: InputDecoration(
+                      labelText: al.loginPassword,
+                      prefixIcon: const Icon(Icons.key_outlined),
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          _obscurePassword
+                              ? Icons.visibility_off
+                              : Icons.visibility,
+                        ),
+                        onPressed: () => setState(
+                          () => _obscurePassword = !_obscurePassword,
+                        ),
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    validator: (value) => (value == null || value.isEmpty)
+                        ? al.loginPasswordRequired
+                        : null,
                   ),
-                ),
+                  const SizedBox(height: 24),
 
-                const SizedBox(height: 16),
-
-                OutlinedButton.icon(
-                  onPressed: _isLoading ? null : _showServerConfigDialog,
-                  icon: const Icon(Icons.dns),
-                  label: Text('API Server: ${_ls.serverUrl ?? al.loginServerNotSet}'),
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
+                  FilledButton.icon(
+                    onPressed: _isLoading ? null : _handleLogin,
+                    icon: _isLoading
+                        ? SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: colorScheme.onPrimary,
+                            ),
+                          )
+                        : const Icon(Icons.login),
+                    label: Text(_isLoading ? al.loginSigningIn : al.loginButton),
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                    ),
                   ),
-                ),
+                  const SizedBox(height: 16),
 
-                if (!_ls.isConfigured) ...[
+                  OutlinedButton.icon(
+                    onPressed: _isLoading ? null : _showServerConfigDialog,
+                    icon: const Icon(Icons.dns),
+                    label: Text(
+                      al.loginServerLabel(_ls.serverUrl ?? al.loginServerNotSet),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                    ),
+                  ),
+
                   const SizedBox(height: 24),
                   Container(
                     padding: const EdgeInsets.all(12),
@@ -219,7 +260,7 @@ class _LoginPageState extends State<LoginPage> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            al.loginConfigHint,
+                            al.loginAccountHint,
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: colorScheme.onSurfaceVariant,
                             ),
@@ -229,7 +270,7 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                   ),
                 ],
-              ],
+              ),
             ),
           ),
         ),

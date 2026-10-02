@@ -15,6 +15,7 @@ var vanguardServices []*vanguard.Service = make([]*vanguard.Service, 0)
 
 func route(mux *http.ServeMux) {
 	healthRoute(mux)
+	userRoute(mux)
 	assetAccountRoute(mux)
 	categoryRoute(mux)
 	tagRoute(mux)
@@ -46,6 +47,15 @@ func newInterceptors() connect.Option {
 		validate.NewInterceptor(),
 		middleware.AuthInterceptor(),
 	)
+}
+
+// UserRoute 用户服务路由（UserLogin 为公开接口，见 middleware.publicProcedures）
+func userRoute(mux *http.ServeMux) {
+	s := &api.UserServer{}
+	path, handler := nativeconnect.NewUserServiceHandler(s, newInterceptors())
+	mux.Handle(path, handler)
+	service := vanguard.NewService(path, handler)
+	vanguardServices = append(vanguardServices, service)
 }
 
 // AssetAccountRoute 资产账户服务路由

@@ -441,9 +441,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get recurringRunNow => '立即执行';
 
   @override
-  String get loginTitle => '登录';
-
-  @override
   String get loginWelcome => '欢迎';
 
   @override
@@ -461,27 +458,11 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get loginConfigCasdoor => '配置 Casdoor 认证服务';
-
-  @override
   String get loginServerNotSet => '未设置';
 
   @override
   String loginServerLabel(String url) {
     return 'API Server: $url';
-  }
-
-  @override
-  String get loginConfigHint => '请先配置 Casdoor 认证服务和 API 服务器';
-
-  @override
-  String loginSuccess(String name) {
-    return '登录成功: $name';
-  }
-
-  @override
-  String loginError(String error) {
-    return '登录错误: $error';
   }
 
   @override
@@ -492,62 +473,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get serverConfigSaved => '服务器地址已保存';
-
-  @override
-  String get casdoorConfigTitle => 'Casdoor 配置';
-
-  @override
-  String get casdoorConfigHeader => '配置 Casdoor 服务';
-
-  @override
-  String get casdoorConfigSubtitle => '请输入 Casdoor 服务器信息';
-
-  @override
-  String get casdoorServerUrl => '服务器地址';
-
-  @override
-  String get casdoorServerUrlHint => '例如 casdoor.example.com';
-
-  @override
-  String get casdoorServerUrlEmpty => '请输入服务器地址';
-
-  @override
-  String get casdoorClientId => '客户端 ID';
-
-  @override
-  String get casdoorClientIdHint => '例如 74c38b3900f2a528b7c2';
-
-  @override
-  String get casdoorClientIdEmpty => '请输入客户端 ID';
-
-  @override
-  String get casdoorOrgName => '组织名称';
-
-  @override
-  String get casdoorOrgNameHint => '例如 org_jk';
-
-  @override
-  String get casdoorOrgNameEmpty => '请输入组织名称';
-
-  @override
-  String get casdoorAppName => '应用名称';
-
-  @override
-  String get casdoorAppNameHint => '例如 app_fs';
-
-  @override
-  String get casdoorAppNameEmpty => '请输入应用名称';
-
-  @override
-  String get casdoorSaving => '保存中...';
-
-  @override
-  String get casdoorSaved => '配置已保存';
-
-  @override
-  String casdoorSaveFailed(String error) {
-    return '保存失败: $error';
-  }
 
   @override
   String get quickAdd => '新增';
@@ -572,4 +497,60 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get selectColor => '选择颜色';
+
+  @override
+  String get loginUsername => '用户名';
+
+  @override
+  String get loginPassword => '密码';
+
+  @override
+  String get loginUsernameRequired => '请输入用户名';
+
+  @override
+  String get loginPasswordRequired => '请输入密码';
+
+  @override
+  String get loginAccountHint => '账号由管理员通过命令行创建，暂不支持自助注册';
+
+  @override
+  String get loginServerRequired => '请先设置 API 服务器地址';
+
+  @override
+  String get settingsChangePassword => '修改密码';
+
+  @override
+  String get changePasswordTitle => '修改密码';
+
+  @override
+  String get changePasswordOld => '当前密码';
+
+  @override
+  String get changePasswordNew => '新密码';
+
+  @override
+  String get changePasswordConfirm => '确认新密码';
+
+  @override
+  String get changePasswordOldRequired => '请输入当前密码';
+
+  @override
+  String get changePasswordNewRequired => '请输入新密码';
+
+  @override
+  String get changePasswordMinLength => '密码至少 6 位';
+
+  @override
+  String get changePasswordSameAsOld => '新密码不能与当前密码相同';
+
+  @override
+  String get changePasswordMismatch => '两次输入的密码不一致';
+
+  @override
+  String get changePasswordSuccess => '密码已修改';
+
+  @override
+  String changePasswordFailed(String error) {
+    return '修改失败: $error';
+  }
 }

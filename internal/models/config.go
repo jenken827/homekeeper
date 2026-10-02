@@ -4,10 +4,10 @@ package models
 type Config struct {
 	Schema Schema `json:"scheme" yaml:"scheme"`
 	// Redis   Redis   `json:"redis" yaml:"redis"`
-	Cors    Cors    `json:"cors" yaml:"cors"`
-	Log     Log     `json:"log" yaml:"log"`
-	DB      DB      `json:"db" yaml:"db"`
-	Casdoor Casdoor `json:"casdoor" yaml:"casdoor"`
+	Cors Cors `json:"cors" yaml:"cors"`
+	Log  Log  `json:"log" yaml:"log"`
+	DB   DB   `json:"db" yaml:"db"`
+	Auth Auth `json:"auth" yaml:"auth"`
 }
 
 // Schema http server config
@@ -54,12 +54,14 @@ type Cors struct {
 	AllowHeaders []string `json:"allow_headers" yaml:"allow_headers"`
 }
 
-// Casdoor casdoor config
-type Casdoor struct {
-	Endpoint         string `json:"endpoint" yaml:"endpoint"`
-	ClientID         string `json:"client_id" yaml:"client_id"`
-	ClientSecret     string `json:"client_secret" yaml:"client_secret"`
-	Certificate      string `json:"certificate" yaml:"certificate"`
-	OrganizationName string `json:"organization_name" yaml:"organization_name"`
-	ApplicationName  string `json:"application_name" yaml:"application_name"`
+// Auth 本地账号认证配置
+type Auth struct {
+	// JWTSecret 签发 token 的密钥；留空则每次启动随机生成（重启后旧 token 失效）
+	JWTSecret string `json:"jwt_secret" yaml:"jwt_secret"`
+	// JWTExpireHours token 有效期（小时），默认 720
+	JWTExpireHours int `json:"jwt_expire_hours" yaml:"jwt_expire_hours"`
+	// AdminUsername/AdminPassword 首次启动（users 表为空）时自动创建的管理员账号
+	AdminUsername string `json:"admin_username" yaml:"admin_username"`
+	AdminPassword string `json:"admin_password" yaml:"admin_password"`
+	AdminNickname string `json:"admin_nickname" yaml:"admin_nickname"`
 }

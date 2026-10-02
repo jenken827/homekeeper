@@ -1,0 +1,173 @@
+package db
+
+import (
+	"strconv"
+
+	"jenken827.com/jenken827/money-tracker/proto/gen/native"
+	"gorm.io/gorm"
+)
+
+// legacyUserIDModels 带 user_id 列的业务表，用于历史数据接管
+func legacyUserIDModels() []any {
+	return []any{
+		&native.TransactionORM{},
+		&native.AssetAccountORM{},
+		&native.CategoryORM{},
+		&native.TagORM{},
+		&native.RecurringTaskORM{},
+		&native.BorrowLendORM{},
+		&native.BorrowLendRepaymentORM{},
+	}
+}
+
+// UserCreate 创建用户
+func UserCreate(u *native.UserORM) error {
+	return db.Create(u).Error
+}
+
+// UserGetByUsername 按用户名查询用户
+func UserGetByUsername(username string) (*native.UserORM, error) {
+	var u native.UserORM
+	if err := db.Where("username = ?", username).First(&u).Error; err != nil {
+		return nil, err
+	}
+	return &u, nil
+}
+
+// UserGetById 按 ID 查询用户
+func UserGetById(id uint32) (*native.UserORM, error) {
+	var u native.UserORM
+	if err := db.Where("id = ?", id).First(&u).Error; err != nil {
+		return nil, err
+	}
+	return &u, nil
+}
+
+// UserCount 用户总数（不含软删除）
+func UserCount() (int64, error) {
+	var total int64
+	if err := db.Model(&native.UserORM{}).Count(&total).Error; err != nil {
+		return 0, err
+	}
+	return total, nil
+}
+
+// UserUpdatePassword 更新密码哈希
+func UserUpdatePassword(id uint32, passwordHash string) error {
+	return db.Model(&native.UserORM{}).Where("id = ?", id).Update("password_hash", passwordHash).Error
+}
+
+// UserDelete 删除用户（硬删除：users 表不使用软删除，删除后可复用同名用户名）
+func UserDelete(id uint32) error {
+	return db.Delete(&native.UserORM{}, id).Error
+}
+
+// UserPurgeData 硬删除某用户的全部业务数据（含软删除行与标签关联表），返回各表删除行数
+//
+// 系统预设数据（categories.user_id 为空）不受影响。
+func UserPurgeData(userId string) (map[string]int64, error) {
+	counts := make(map[string]int64)
+
+	err := db.Transaction(func(tx *gorm.DB) error {
+		// 关联表没有 user_id，需先按业务主键收集再清理
+		var txIds []uint32
+		if err := tx.Unscoped().Model(&native.TransactionORM{}).
+			Where("user_id = ?", userId).Pluck("id", &txIds).Error; err != nil {
+			return err
+		}
+		var taskIds []uint32
+		if err := tx.Unscoped().Model(&native.RecurringTaskORM{}).
+			Where("user_id = ?", userId).Pluck("id", &taskIds).Error; err != nil {
+			return err
+		}
+
+		if len(txIds) > 0 {
+			res := tx.Where("transaction_id IN ?", txIds).Delete(&TransactionTag{})
+			if res.Error != nil {
+				return res.Error
+			}
+			counts["transaction_tags"] = res.RowsAffected
+		}
+		if len(taskIds) > 0 {
+			res := tx.Where("recurring_task_id IN ?", taskIds).Delete(&RecurringTaskTag{})
+			if res.Error != nil {
+				return res.Error
+			}
+			counts["recurring_task_tags"] = res.RowsAffected
+		}
+
+		// 先删子表（借贷归还）再删主表，避免留下悬挂引用
+		targets := []struct {
+			name  string
+			model any
+		}{
+			{"borrow_lend_repayments", &native.BorrowLendRepaymentORM{}},
+			{"borrow_lends", &native.BorrowLendORM{}},
+			{"transactions", &native.TransactionORM{}},
+			{"recurring_tasks", &native.RecurringTaskORM{}},
+			{"tags", &native.TagORM{}},
+			{"categories", &native.CategoryORM{}},
+			{"asset_accounts", &native.AssetAccountORM{}},
+		}
+		for _, t := range targets {
+			res := tx.Unscoped().Where("user_id = ?", userId).Delete(t.model)
+			if res.Error != nil {
+				return res.Error
+			}
+			counts[t.name] = res.RowsAffected
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	// 数据已清空，同步清掉该用户的内存统计缓存
+	ClearUserStatsCache(userId)
+	return counts, nil
+}
+
+// AdoptLegacyData 把历史数据挂到指定用户上
+//
+// 只处理 user_id 不属于任何现存用户的行（含软删除行），系统预设数据的空 user_id 不受影响。
+// 返回被改挂的行数。
+func AdoptLegacyData(newUserId uint32) (int64, error) {
+	var total int64
+
+	err := db.Transaction(func(tx *gorm.DB) error {
+		var ids []uint32
+		if err := tx.Model(&native.UserORM{}).Pluck("id", &ids).Error; err != nil {
+			return err
+		}
+		known := make(map[string]struct{}, len(ids))
+		for _, id := range ids {
+			known[strconv.FormatUint(uint64(id), 10)] = struct{}{}
+		}
+
+		newId := strconv.FormatUint(uint64(newUserId), 10)
+		for _, model := range legacyUserIDModels() {
+			var legacyIds []string
+			if err := tx.Unscoped().Model(model).
+				Distinct("user_id").
+				Where("user_id <> ''").
+				Pluck("user_id", &legacyIds).Error; err != nil {
+				return err
+			}
+			for _, old := range legacyIds {
+				if _, ok := known[old]; ok {
+					continue
+				}
+				res := tx.Unscoped().Model(model).
+					Where("user_id = ?", old).
+					Update("user_id", newId)
+				if res.Error != nil {
+					return res.Error
+				}
+				total += res.RowsAffected
+			}
+		}
+		return nil
+	})
+
+	return total, err
+}

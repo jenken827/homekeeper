@@ -254,7 +254,10 @@ normalize_web_index() {
 # 运行代码生成
 run_build_runner() {
     echo "🔨 运行代码生成..."
-    puro flutter pub run build_runner build --delete-conflicting-outputs
+    # --force-jit：依赖树里存在带 build hook 的包（objective_c）时，
+    # build_runner 默认的 AOT 编译会报 "'dart compile' does not support build hooks"，
+    # 强制走 JIT 可绕过该限制
+    puro flutter pub run build_runner build --delete-conflicting-outputs --force-jit
     echo "✅ 代码生成完成"
 }
 

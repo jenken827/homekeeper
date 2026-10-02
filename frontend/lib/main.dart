@@ -25,10 +25,6 @@ void main() async {
   final ls = await LocalStorage.instance();
   GetIt.I.registerSingleton<LocalStorage>(ls);
 
-  // Web 端：处理 Casdoor 整页跳转登录的回调（地址栏上的 code/state），
-  // 原生端为空实现，登录状态在各自的登录流程里就已落盘。
-  await handleCasdoorRedirect(ls);
-
   final sr = ServerRepository();
   GetIt.I.registerSingleton<ServerRepository>(sr);
 

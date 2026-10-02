@@ -7,3 +7,8 @@ data/
 keystore/
 .hermes/memory/*.lock
 frontend/pubspec.lock
+
+# 编译产物
+/money-tracker
+/pfm
+/coverage.out

@@ -16,14 +16,14 @@
 | 前端路由 | go_router |
 | 前端网络 | Dio |
 | 本地存储 | Hive CE + Flutter Secure Storage |
-| 认证 | Casdoor SSO |
+| 认证 | 自建用户表 + bcrypt 密码哈希 + 自签 JWT（HS256） |
 | Web / PWA | Flutter Web + Service Worker（offline-first）+ Web App Manifest |
 
 ## 功能模块
 
 | 模块 | 功能 |
 |------|------|
-| 认证 | Casdoor 登录 / 登出 |
+| 认证 | 本地账号登录 / 修改密码 / 登出（注册接口关闭，账号由命令行创建） |
 | 资产账户 | 资金载体管理，支持自定义图标和当前余额，可编辑/删除 |
 | 分类 | 支出/收入分类管理（系统预设 + 用户自定义），支持图标选择 |
 | 标签 | 自由标签，用于细化分类 |
@@ -35,7 +35,7 @@
 | 周期性记账 | 固定收支自动记账 |
 | 主题 | 浅色/深色/跟随系统，支持多种主题颜色 |
 | 语言 | 中文/英文切换 |
-| 设置 | 分类/标签/周期性记账管理、主题/语言设置、关于、退出登录 |
+| 设置 | 分类/标签/周期性记账管理、主题/语言设置、修改密码、关于、退出登录 |
 
 ## 项目结构
 
@@ -49,6 +49,7 @@ money-tracker/
 │   ├── tag.go
 │   └── transaction.go
 ├── bootstrap/              # 应用初始化
+├── cmd/                    # 命令行入口（server / user / version）
 ├── config.example.yaml     # 配置文件示例
 ├── globals/                # 全局变量
 ├── internal/               # 内部包（config、db、models 等）
@@ -60,13 +61,15 @@ money-tracker/
 │   │   ├── stats_cache.go  # 统计缓存
 │   │   ├── tag.go
 │   │   └── transaction.go
+│   ├── auth/               # 本地认证（bcrypt 哈希 + 自签 JWT）
 │   ├── models/
 │   └── services/           # 业务逻辑层
 │       ├── asset_account.go
 │       ├── category.go
 │       ├── recurring_task.go
 │       ├── tag.go
-│       └── transaction.go
+│       ├── transaction.go
+│       └── user.go
 ├── proto/wsp/native/       # Protobuf 接口定义
 │   ├── enum.proto          # 枚举定义
 │   ├── transaction_api.proto
@@ -78,24 +81,21 @@ money-tracker/
 │   │   ├── api/            # 网络请求仓库
 │   │   ├── blocs/          # 状态管理（Cubit）
 │   │   ├── l10n/           # 国际化（中文/英文）
-│   │   ├── models/         # 数据模型
+│   │   ├── models/         # 数据模型（用户/会话、主题语言）
 │   │   ├── pages/          # 页面
 │   │   │   ├── assets/     # 资产页
 │   │   │   ├── borrow_lend/ # 借贷页
 │   │   │   ├── categories/ # 分类管理页
 │   │   │   ├── login/      # 登录页
 │   │   │   ├── recurring_tasks/ # 周期性记账页
-│   │   │   ├── settings/   # 设置页（含主题、语言、关于）
+│   │   │   ├── settings/   # 设置页（含主题、语言、修改密码、关于）
 │   │   │   ├── stats/      # 统计页
 │   │   │   ├── tags/       # 标签管理页
 │   │   │   ├── transaction_form/ # 交易表单页
 │   │   │   └── transactions/ # 交易流水页
 │   │   ├── proto/          # 生成的 Protobuf Dart 代码
 │   │   ├── router/         # 路由定义
-│   │   ├── services/       # 服务层（存储、认证、主题等）
-│   │   │   ├── casdoor_login.dart      # 登录平台分发（条件导入）
-│   │   │   ├── casdoor_login_io.dart   # 原生：WebView / 本地回环 OAuth
-│   │   │   └── casdoor_login_web.dart  # Web：整页重定向 + 回调换 token
+│   │   ├── services/       # 服务层（本地存储、主题、日志）
 │   │   └── utils/          # 工具函数
 │   ├── web/                # Web 入口：PWA manifest、index.html、图标、启动图
 │   └── pubspec.yaml
@@ -110,16 +110,33 @@ money-tracker/
 
 ```bash
 cp config.example.yaml data/config.yaml
-# 编辑 data/config.yaml，填入 Casdoor 配置等
+# 编辑 data/config.yaml：数据库、auth.jwt_secret、首个管理员账号等
 ```
 
-2. 运行服务：
+2. 编译并运行服务：
 
 ```bash
-go run main.go
+bash dev.sh build            # 编译（自动注入 git 版本号）
+./money-tracker -d ./data    # 启动（等价于 ./money-tracker server -d ./data）
 ```
 
-服务默认监听 `127.0.0.1:10980`。
+服务默认监听 `127.0.0.1:10998`。
+
+> 首次启动时若 `users` 表为空且配置了 `auth.admin_username` / `auth.admin_password`，
+> 会自动创建该账号；若是首个账号，还会自动接管旧 Casdoor 体系遗留的历史数据。
+
+### 用户管理（命令行）
+
+注册接口已关闭，账号只能通过命令行创建/维护：
+
+```bash
+./money-tracker user add <用户名>             # 交互输入密码（终端不回显）
+./money-tracker user reset-password <用户名>  # 重置密码
+./money-tracker user delete <用户名>          # 删除用户并清理其全部业务数据（--force 允许删除最后一个）
+./money-tracker version                       # 查看编译时注入的版本号
+```
+
+> 非交互场景（脚本/CI）可用管道输入密码：`printf 'pass123\npass123\n' | ./money-tracker user add alice -d ./data`
 
 ### 前端
 
@@ -138,7 +155,13 @@ bash dev.sh get
 puro flutter pub run flutter_iconpicker:generate_packs -p material,fontAwesomeIcons
 ```
 
-3. 运行应用（默认设备 / 指定设备）：
+3. 生成代码（Hive 适配器、go_router 路由的 `*.g.dart` 未入库，新克隆必须先执行）：
+
+```bash
+bash dev.sh build_runner
+```
+
+4. 运行应用（默认设备 / 指定设备）：
 
 ```bash
 bash dev.sh run            # 默认设备
@@ -146,7 +169,7 @@ bash dev.sh run chrome     # Chrome 浏览器（Web）
 bash dev.sh run windows    # Windows 桌面
 ```
 
-4. 构建发布版：
+5. 构建发布版：
 
 ```bash
 bash dev.sh build android  # Android APK
@@ -175,8 +198,7 @@ bash dev.sh run web-server                              # 本地起 Web Server �
 |------|------|
 | HTTPS | PWA 安装与 `flutter_secure_storage`（WebCrypto）都要求安全上下文，`localhost` 除外 |
 | 静态托管 | `build/web` 是纯静态站点，交给 nginx / 任意静态服务器即可，无需 SPA 回退（路由为 hash 模式） |
-| Casdoor 回调 | 必须把站点地址登记为 Casdoor 应用的 redirect URI，例如 `https://your.domain/`（子路径部署则为 `https://your.domain/money-tracker/`） |
-| CORS | 前后端分离部署时，后端 `cors.allow_origins` 需包含 Web 站点地址（默认 `*`）；Casdoor 侧也需允许该站点跨域调用 token 接口 |
+| CORS | 前后端分离部署时，后端 `cors.allow_origins` 需包含 Web 站点地址（默认 `*`） |
 
 **PWA 能力**
 
@@ -186,20 +208,14 @@ bash dev.sh run web-server                              # 本地起 Web Server �
 - Service Worker 使用 `offline-first` 策略，首次访问后资源全量预缓存，可离线打开
 - 安装入口由浏览器提供（地址栏安装按钮 / 菜单“安装应用”）
 
-**Web 端登录流程**
+**Web 端登录**
 
-Web 无法使用 `dart:io` 与 `webview_flutter`，登录实现按平台条件导入（`lib/services/casdoor_login.dart`）：
-
-1. 点击登录 → 生成 PKCE 参数并写入本地存储，整页跳转到 Casdoor 授权页
-2. Casdoor 带 `?code=...&state=...` 跳回站点
-3. 应用启动时 `handleCasdoorRedirect()` 校验 state、换取 token 并写入本地存储，随后清理地址栏参数
-
-> 桌面端仍使用系统浏览器 + 本地回环端口，移动端仍使用内置 WebView，行为不变。
+自建账号认证后，登录方式在所有平台完全一致：页面内输入用户名/密码 → 调用 `native.UserService/UserLogin`
+→ 把返回的 JWT 与用户信息写入本地加密存储。Web 端不再需要 OAuth 跳转、redirect URI 或 CORS 特例。
 
 **已知限制**
 
 - Web 端沿用移动端布局（底部导航），暂未做宽屏 `NavigationRail` 响应式改造
-- 登录跳转期间会离开应用页面，属于 Web 端 OAuth 的正常行为
 
 ## 配置说明
 
@@ -209,13 +225,27 @@ Web 无法使用 `dart:io` 与 `webview_flutter`，登录实现按平台条件�
 |------|------|
 | `scheme.addr` | 服务监听地址 |
 | `scheme.port` | 服务监听端口 |
-| `db.type` | 数据库类型（sqlite3） |
-| `db.name` | 数据库文件名 |
-| `casdoors.endpoint` | Casdoor 服务地址 |
-| `casdoors.client_id` | Casdoor Client ID |
-| `casdoors.client_secret` | Casdoor Client Secret |
-| `casdoors.organization_name` | Casdoor 组织名 |
-| `casdoors.application_name` | Casdoor 应用名 |
+| `db.type` | 数据库类型（sqlite3 / postgres） |
+| `db.name` | 数据库名/文件名 |
+| `auth.jwt_secret` | JWT 签名密钥（务必改为长随机串；留空则每次启动随机生成） |
+| `auth.jwt_expire_hours` | token 有效期（小时），默认 720 |
+| `auth.admin_username` | 首次启动自动创建的用户名 |
+| `auth.admin_password` | 首次启动自动创建的密码（留空则不自动创建） |
+| `auth.admin_nickname` | 首个账号昵称（可选） |
+
+## 认证与数据迁移
+
+- **账号体系**：`users` 表（自增 id、用户名唯一索引、bcrypt 密码哈希、昵称/邮箱/头像、禁用标记），
+  JWT 由后端 HS256 自签，`AuthInterceptor` 校验后把 `auth.Claims` 写入 context；
+  业务表的 `user_id` 存用户 id 的十进制字符串。
+- **注册已关闭**：账号通过 `config.yaml` 播种或 `money-tracker user add` 创建。
+- **历史数据接管**：首个用户创建时（`users` 表为空），会把 7 张业务表中 `user_id` 不属于任何现存用户的数据
+  一次性改挂到该用户（含软删除行，系统预设分类的空 `user_id` 不受影响），并在日志中记录接管行数。
+- **删除即清理**：`user delete` 会在一个事务里硬删除该用户的全部业务数据
+  （交易/账户/分类/标签/周期任务/借贷/归还 + 标签关联表），并清空其统计缓存，**不可恢复**；
+  只按该用户的 `user_id` 匹配，孤儿数据（如尚未被接管的旧 Casdoor 数据）不受影响。
+  因此「已有用户但仍有旧数据未接管」时，可以 `user delete` 该用户后再 `user add` 重建，
+  新建的首个用户会接管剩余的孤儿数据。
 
 ## 许可证
 

@@ -7,9 +7,19 @@
 ### `db.go`
 - `Init() error` - 初始化数据库连接，执行 autoMigrate 和 createIndexes
 - `GetDB() *gorm.DB` - 获取数据库实例，供服务层创建组合事务
-- `autoMigrate() error` - 自动迁移所有 ORM 模型表结构
+- `autoMigrate() error` - 自动迁移所有 ORM 模型表结构（含 users）
 - `migrateAssetAccountBalance()` - 迁移资产账户余额（从旧版 initial_balance 计算收入/支出）
 - `createIndexes() error` - 创建数据库索引（transactions 4 个 + transaction_tags 2 个）
+
+### `user.go`
+- `UserCreate(u *native.UserORM) error` - 创建用户
+- `UserGetByUsername(username string) (*native.UserORM, error)` - 按用户名查询用户
+- `UserGetById(id uint32) (*native.UserORM, error)` - 按 ID 查询用户
+- `UserCount() (int64, error)` - 用户总数
+- `UserUpdatePassword(id uint32, passwordHash string) error` - 更新密码哈希
+- `UserDelete(id uint32) error` - 删除用户（硬删除，删除后可复用同名用户名）
+- `UserPurgeData(userId string) (map[string]int64, error)` - 事务内硬删除该用户的全部业务数据（7 张业务表 + 两张标签关联表，含软删除行），返回各表行数并清空其统计缓存
+- `AdoptLegacyData(newUserId uint32) (int64, error)` - 把不属于任何现存用户的 user_id 历史数据改挂到指定用户（含软删除行），返回改挂行数
 
 ### `transaction.go`
 - `TransactionCreate(t *native.TransactionORM, tagIds []uint32) error` - 创建交易记录，同步更新账户余额，关联标签并失效统计缓存
@@ -84,11 +94,21 @@
 ### `stats_cache.go`
 - `TransactionStatsBatch(userId string, year, month int, txType native.TransactionType) (*native.TransactionStatsBatchRespData, error)` - 批量查询统计（summary + categoryStats + accountStats），带内存缓存
 - `InvalidateStatsCache(userId string, txDate time.Time)` - 根据交易日期失效对应月份和年度的统计缓存
+- `ClearUserStatsCache(userId string)` - 清除某用户的全部统计缓存（删除用户/清理数据时调用）
 - `runCacheCleaner()` - 后台 goroutine 定期清理过期缓存条目（Ticker 30s）
 
 ---
 
 ## Service 层 (`internal/services`)
+
+### `user.go`
+- `UserCreate(username, password, nickname string) (*native.UserORM, int64, *models.Err)` - 创建本地用户（校验用户名/密码、bcrypt 哈希；首个用户自动接管历史数据，返回接管行数）
+- `UserLogin(ctx, req) (*native.UserLoginRespData, *models.Err)` - 校验账号密码并签发 JWT（不区分账号不存在/密码错误）
+- `UserProfile(ctx, userId) (*native.UserProfileRespData, *models.Err)` - 查询当前用户资料
+- `UserChangePassword(ctx, userId, req) *models.Err` - 校验旧密码后修改密码
+- `UserResetPassword(username, newPassword string) *models.Err` - 重置指定用户密码（CLI 用，不需要旧密码）
+- `UserDelete(username string, force bool) (*native.UserORM, map[string]int64, *models.Err)` - 删除用户并清理其全部业务数据（最后一个用户需 force=true）
+- `EnsureSeedUser()` - users 表为空时按 `auth.admin_username/admin_password` 创建首个账号
 
 ### `transaction.go`
 - `TransactionCreate(ctx, userId, req) (uint32, *models.Err)` - 创建交易业务逻辑
@@ -188,17 +208,55 @@
 - `BorrowLendReturn(ctx, req) (*connect.Response[native.BaseResp], error)` - RPC: 标记归还/撤销归还
 
 ### `common.go`
-- `getUserId(ctx) string` - 从 context 中提取 userId
+- `getUserId(ctx) string` - 从 context 中提取 userId（自签 JWT claims → 十进制字符串，与各表 user_id 列一致）
+
+### `user.go` - `UserServer`
+- `UserLogin(ctx, req) (*connect.Response[native.BaseResp], error)` - RPC: 登录（公开接口，无需 token）
+- `UserProfile(ctx, req) (*connect.Response[native.BaseResp], error)` - RPC: 当前用户资料
+- `UserChangePassword(ctx, req) (*connect.Response[native.BaseResp], error)` - RPC: 修改密码
+
+---
+
+## 认证模块 (`internal/auth`)
+
+### `auth.go`
+- `Init(secret string, expireHours int)` - 初始化 JWT 签名密钥与有效期（secret 为空则随机生成并告警）
+- `HashPassword(password string) (string, error)` - bcrypt 生成密码哈希
+- `VerifyPassword(hash, password string) bool` - 校验密码
+- `GenerateToken(userID uint32, username string) (string, int64, error)` - 签发 HS256 token，返回 token 与过期时间（Unix 秒）
+- `ParseToken(tokenString string) (*Claims, error)` - 解析并校验 token
+- `Claims` - JWT 声明（UserID/Username + RegisteredClaims）
+
+---
+
+## 命令行 (`cmd`)
+
+### `root.go`
+- `Execute()` - 执行根命令；根命令无子命令时等同 `server`（兼容 `./money-tracker -d ./data`）
+- 持久化参数：`-d/--dir`（数据目录）、`-c/--config`（配置文件）；`--version` 显示版本
+
+### `server.go`
+- `runServer() error` - 校验参数 → bootstrap.Init → EnsureSeedUser → server.Run
+
+### `version.go`
+- `version` 子命令 - 打印编译时注入的 `globals.Version`
+
+### `user.go`
+- `user add <用户名>` - 交互输入密码创建用户（首个用户自动接管历史数据）
+- `user reset-password <用户名>` - 重置密码（不需要旧密码）
+- `user delete <用户名> [--force]` - 删除用户（默认拒绝删除最后一个用户）
 
 ---
 
 ## 全局变量 (`globals`)
 
 ### `constant.go`
-- `Constant` struct - 全局常量配置（AppName, Version 等）
+- `ContextUserKey` - context 中存放 `*auth.Claims` 的键
 
 ### `flag.go`
-- `Flag` struct - 命令行参数定义（ConfigPath, IsDev 等）
+- `DataDir` / `ConfigPath` / `Version` - 数据目录、配置文件路径、编译时注入的版本号
+- `ValidateConfig() error` - 校验 `-dir` / `-config` 至少指定一个
+- `NormalizePath()` - 相对路径展开为绝对路径，必要时创建数据目录
 
 ---
 
