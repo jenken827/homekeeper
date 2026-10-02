@@ -114,6 +114,31 @@ flutter build macos --no-tree-shake-icons       # macOS
 flutter build ios --no-tree-shake-icons         # iOS
 ```
 
+### Web 构建与「零 gstatic」依赖
+
+Web 构建请走脚本（内部已带 `--no-web-resources-cdn` 等参数）：
+
+```bash
+bash dev.sh build web
+```
+
+Flutter Web 引擎有两处会去 `gstatic.com` 拉资源，国内网络下会导致启动页卡住，本项目都改成了本地：
+
+1. **CanvasKit**：由 `--no-web-resources-cdn` 让引擎使用站点自带的 `canvaskit/` 目录；
+2. **字体**（启动时的 Roboto + 中文/emoji 的 Noto 分片）：镜像在 `web/font-fallback/`，
+   通过 `web/flutter_bootstrap.js` 里 `_flutter.loader.load({ config: { fontFallbackBaseUrl: "font-fallback/" } })` 生效。
+
+> `index.html` 中的 `window.flutterConfiguration` 在当前 Flutter 版本已废弃，会被
+> `initializeEngine` 的配置覆盖而失效，不要再使用。
+
+镜像文件由 `tools/sync_web_fallback_fonts.py` 生成，**升级 Flutter 后需重新同步一次**
+（引擎里的字体版本号会变，不同步会出现 404）：
+
+```bash
+bash dev.sh web-fonts                            # 默认：简体中文 + 拉丁 + emoji + Roboto
+python3 tools/sync_web_fallback_fonts.py --all   # 需要日/韩/繁体等时：镜像引擎清单里的全部字体
+```
+
 ### 代码生成
 
 路由和 Hive 适配器使用代码生成，修改后需重新构建：
