@@ -190,6 +190,7 @@ cd frontend
 bash dev.sh build web                                   # 产物在 build/web，并打包成 zip
 WEB_BASE_HREF=/money-tracker/ bash dev.sh build web     # 部署在子路径时指定 base href
 WEB_API_BASE_URL=https://api.example.com bash dev.sh build web   # 注入默认 API 地址
+WEB_WASM=1 bash dev.sh build web                        # WebAssembly 构建（首屏更小、启动更快）
 bash dev.sh run web-server                              # 本地起 Web Server 预览
 ```
 
@@ -214,9 +215,14 @@ bash dev.sh run web-server                              # 本地起 Web Server �
 
 ```bash
 cd frontend
-WEB_API_BASE_URL=https://<域名> bash dev.sh build web
+WEB_API_BASE_URL=https://<域名> WEB_WASM=1 bash dev.sh build web
 rsync -a --delete build/web/ <服务目录: money-tracker-web>/
 ```
+
+> **静态服务必须开启压缩**（本机为 Caddy 的 `encode`），否则首屏要传 ~11.6MB：
+> 开启后 JS 4.5MB→1.3MB、wasm 5.4MB→2.1MB、字体 1.6MB→0.6MB，首屏降到约 3.5MB。
+> 注意 Caddy 默认会跳过 `font/*` 等类型，且 `.otf` 会被 Go 的 mime 表认成 OpenDocument 类型而漏压，
+> 需显式声明压缩范围（`encode zstd gzip { match { header Content-Type text/*; header Content-Type application/*; header Content-Type font/* } }`）。
 
 > 两个易踩的坑：
 > ① Caddy 站点地址按 **Host** 匹配，`127.0.0.1:8099` 只匹配 Host 恰为该值的请求，

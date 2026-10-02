@@ -51,6 +51,8 @@ show_help() {
   WEB_API_BASE_URL  注入前端默认 API 地址（--dart-define=API_BASE_URL），
                     例如 WEB_API_BASE_URL=https://money-tracker.example.com
                     应用内仍可在登录页覆盖该地址
+  WEB_WASM          设为 1 时改用 WebAssembly 构建（--wasm）：首屏更小、启动更快
+                    （wasm 编译快于 JS 解析），会自动保留 JS 回退路径
 
 注意:
   - 只有在执行 'build' 或 'all' 命令时才会自动更新构建号
@@ -519,13 +521,21 @@ build_web() {
         API_URL_ARGS=(--dart-define=API_BASE_URL="$WEB_API_BASE_URL")
     fi
 
+    # 可选 WebAssembly 构建：main.dart.wasm + skwasm 渲染器（JS 回退路径仍在）
+    local WASM_ARGS=()
+    if [[ -n "$WEB_WASM" ]]; then
+        echo "⚡ WebAssembly 构建（--wasm）"
+        WASM_ARGS=(--wasm)
+    fi
+
     # offline-first：Service Worker 预缓存全部资源，离线可用（PWA 必需）
     puro flutter build web \
         --release \
         --no-tree-shake-icons \
         --pwa-strategy offline-first \
         "${BASE_HREF_ARGS[@]}" \
-        "${API_URL_ARGS[@]}"
+        "${API_URL_ARGS[@]}" \
+        "${WASM_ARGS[@]}"
 
     if [[ -d "build/web" ]]; then
         echo "✅ Web构建完成"
