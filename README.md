@@ -97,7 +97,9 @@ money-tracker/
 │   │   ├── router/         # 路由定义
 │   │   ├── services/       # 服务层（本地存储、主题、日志）
 │   │   └── utils/          # 工具函数
-│   ├── web/                # Web 入口：PWA manifest、index.html、图标、启动图
+│   ├── resources/          # 图标/启动图源文件（只供 dev.sh icon/splash 生成用，不打包进应用）
+│   ├── tools/              # 辅助脚本（如同步 Web 字体回退分片）
+│   ├── web/                # Web 入口：PWA manifest、index.html、图标、启动图、字体回退镜像
 │   └── pubspec.yaml
 └── main.go                 # 后端入口
 ```
@@ -160,6 +162,10 @@ puro flutter pub run flutter_iconpicker:generate_packs -p material,fontAwesomeIc
 ```bash
 bash dev.sh build_runner
 ```
+
+> Web 端还需要 `web/font-fallback/` 里的字体分片（引擎默认从 fonts.gstatic.com 按需下载，
+> 国内不可达会卡住界面）。仓库里已带一份，**升级 Flutter 后**需重新同步：
+> `bash dev.sh web-fonts`。
 
 4. 运行应用（默认设备 / 指定设备）：
 
@@ -241,7 +247,7 @@ rsync -a --delete build/web/ <服务目录: money-tracker-web>/
 
 - `web/manifest.json`：应用名、`display: standalone`、`scope`/`start_url`、品牌色主题、192/512 及 maskable 图标
 - `web/index.html`：`theme-color`（浅色/深色）、iOS 添加到主屏 meta 与 `apple-touch-icon`
-- 图标由 `bash dev.sh icon` 依据 `assets/images/logo_pwa.png` 生成（不透明底色 + 安全区，适配 maskable 裁切）
+- 图标由 `bash dev.sh icon` 依据 `resources/logo_pwa.png` 生成（不透明底色 + 安全区，适配 maskable 裁切）
 - Service Worker 使用 `offline-first` 策略，首次访问后资源全量预缓存，可离线打开
 - 安装入口由浏览器提供（地址栏安装按钮 / 菜单“安装应用”）
 

@@ -14,6 +14,7 @@ show_help() {
   icon         执行 flutter_launcher_icons 图标生成
   splash       执行 flutter_native_splash 启动页生成
   build_runner 执行 build_runner 代码生成
+  web-fonts    同步 Web 字体回退分片（Flutter 升级后需要执行一次）
   build        执行 Flutter 构建（会自动更新构建号）
   all          执行所有任务（默认行为）
   help         显示此帮助信息
@@ -254,6 +255,14 @@ normalize_web_index() {
         { print }
     ' "$index" > "$index.tmp"
     mv "$index.tmp" "$index"
+}
+
+# 同步 Web 字体回退分片（引擎默认从 fonts.gstatic.com 按需下载，国内不可达）
+sync_web_fallback_fonts() {
+    echo "🔤 同步 Web 字体回退分片..."
+    local FLUTTER_ROOT
+    FLUTTER_ROOT="$(dirname "$(dirname "$(command -v flutter)")")"
+    FLUTTER_ROOT="$FLUTTER_ROOT" python3 tools/sync_web_fallback_fonts.py
 }
 
 # 运行代码生成
@@ -615,6 +624,11 @@ case "$ACTION" in
         check_flutter_commands
         puro flutter pub get
         run_build_runner
+        ;;
+
+    web-fonts)
+        check_flutter_commands
+        sync_web_fallback_fonts
         ;;
 
     build)

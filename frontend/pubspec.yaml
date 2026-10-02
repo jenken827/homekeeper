@@ -79,9 +79,6 @@ flutter:
   uses-material-design: true
   generate: true
 
-  # To add assets to your application, add an assets section, like this:
-  assets:
-    - assets/images/
   #   - images/a_dot_ham.jpeg
 
   # An image asset can refer to one or more resolution-specific "variants", see
@@ -113,27 +110,27 @@ flutter:
 flutter_launcher_icons:
   android: "ic_launcher"
   ios: false
-  image_path: "assets/images/logo.png"
+  image_path: "resources/logo.png"
   min_sdk_android: 21 # android min sdk min:16, default 21
   windows:
     generate: true
-    image_path: "assets/images/logo.png"
+    image_path: "resources/logo.png"
     icon_size: 48 # min:48, max:256, default: 48
   # PWA 图标：使用带不透明底色、四周留出安全区的专用图，
   # 保证 maskable 图标被系统裁切后不露透明边
   web:
     generate: true
-    image_path: "assets/images/logo_pwa.png"
+    image_path: "resources/logo_pwa.png"
     background_color: "#ffffff" # manifest.json 的启动背景色
     theme_color: "#50c495" # manifest.json 的主题色（与图标品牌绿一致）
 
 flutter_native_splash:
   color: "#ffffff" # 背景颜色
-  image: "assets/images/logo.png" # 启动图片路径
+  image: "resources/logo.png" # 启动图片路径
   android: true
   android_gravity: center # 图片居中显示
   color_dark: "#042a49"
   android_12:
-    image: "assets/images/splash_screen.png"
+    image: "resources/splash_screen.png"
     color: "#ffffff"
     icon_background_color: "#ffffff"
