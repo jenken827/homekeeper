@@ -219,6 +219,13 @@ WEB_API_BASE_URL=https://<域名> WEB_WASM=1 bash dev.sh build web
 rsync -a --delete build/web/ <服务目录: money-tracker-web>/
 ```
 
+> **必须使用站点自带的 CanvasKit**：Flutter 默认从 `www.gstatic.com` 加载渲染引擎
+> （构建参数 `--web-resources-cdn`），国内网络无法访问会**卡死在启动页**（表现为分钟级等待）。
+> `dev.sh build web` 已固定加 `--no-web-resources-cdn`，并在 `web/index.html` 里设置
+> `window.flutterConfiguration = { canvasKitBaseUrl: "canvaskit/" }` 双保险。
+> 校验方法：`grep -c gstatic build/web/main.dart.js` 应为 0，且 `flutter_bootstrap.js` 里
+> `"useLocalCanvasKit":true`。
+>
 > **静态服务必须开启压缩**（本机为 Caddy 的 `encode`），否则首屏要传 ~11.6MB：
 > 开启后 JS 4.5MB→1.3MB、wasm 5.4MB→2.1MB、字体 1.6MB→0.6MB，首屏降到约 3.5MB。
 > 注意 Caddy 默认会跳过 `font/*` 等类型，且 `.otf` 会被 Go 的 mime 表认成 OpenDocument 类型而漏压，

@@ -528,10 +528,13 @@ build_web() {
         WASM_ARGS=(--wasm)
     fi
 
+    # --no-web-resources-cdn：让 CanvasKit 走站点自带的 canvaskit/ 目录。
+    # Flutter 默认从 www.gstatic.com 加载引擎，国内网络无法访问会卡死在启动页。
     # offline-first：Service Worker 预缓存全部资源，离线可用（PWA 必需）
     puro flutter build web \
         --release \
         --no-tree-shake-icons \
+        --no-web-resources-cdn \
         --pwa-strategy offline-first \
         "${BASE_HREF_ARGS[@]}" \
         "${API_URL_ARGS[@]}" \

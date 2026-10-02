@@ -33,6 +33,11 @@
   <link rel="icon" type="image/png" href="favicon.png">
 
   <title>Money Tracker</title>
+  <script>
+    // 强制使用站点自带的 canvaskit（默认会去 www.gstatic.com 拉，国内无法访问会导致卡在启动页）。
+    // 构建时另加 --no-web-resources-cdn 双保险；路径相对 base href，兼容子路径部署。
+    window.flutterConfiguration = { canvasKitBaseUrl: "canvaskit/" };
+  </script>
   <link rel="manifest" href="manifest.json">
   <meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport">
   
