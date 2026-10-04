@@ -59,7 +59,7 @@ show_help() {
   - 只有在执行 'build' 或 'all' 命令时才会自动更新构建号
   - 如果不指定平台，默认构建 Android APK
   - 'add' 命令支持添加多个包，如: $0 add dio hive
-  - Web 端登录依赖 Casdoor 的 redirect_uri，必须把站点地址注册到 Casdoor 应用；
+  - Web 端登录与原生一致（普通 HTTP 请求），无 OAuth 跳转/redirect_uri；
     PWA 安装与 flutter_secure_storage 都要求 HTTPS（localhost 除外）
 EOF
 }
@@ -553,7 +553,7 @@ build_web() {
         echo "✅ Web构建完成"
         echo "📁 输出目录: build/web"
         echo "ℹ️  PWA 需要 HTTPS（localhost 除外）才能安装"
-        echo "ℹ️  Casdoor 应用需登记 redirect_uri = 站点地址（如 https://your.domain/）"
+        echo "ℹ️  登录后端需可跨域访问：后端 cors.allow_origins 应包含站点地址"
 
         # 可以选择打包成zip
         local ZIP_NAME="${OUTPUT_NAME}.zip"

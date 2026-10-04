@@ -1,19 +1,30 @@
 # Money Tracker - 个人记账应用
 
-一款跨平台个人记账应用，支持 Android、iOS、Windows、macOS、Linux 及 Web 多端运行。
+一款跨平台个人记账应用，支持 Android、iOS、Windows、macOS、Linux 及 Web（PWA）多端运行。
+后端 Go + ConnectRPC + GORM，前端 Flutter，前后端分离、服务端集中存储，多端共享同一账号数据。
+
+## 文档导航
+
+| 文档 | 内容 |
+|------|------|
+| **README.md**（本文） | 项目概况、功能、快速开始、配置、部署 |
+| 开发规范 | 面向 agent 的开发规范与 SOP（铁律、目录职责、变更流程） |
+| 设计说明 | 架构、数据模型、接口契约、前端页面、技术决策 |
+| 排错记录 | 排错手册（现象/根因/定位/修复），**按标题 grep** |
+| [frontend/README.md](frontend/README.md) | 前端目录与构建细节补充 |
 
 ## 技术栈
 
 | 层级 | 技术 |
 |------|------|
 | 后端语言 | Go 1.25 |
-| 通信协议 | ConnectRPC（兼容 gRPC / HTTP / REST） |
+| 通信协议 | ConnectRPC（兼容 gRPC / HTTP / REST，REST 由 Vanguard Transcoder 提供） |
 | ORM | GORM |
-| 数据库 | SQLite |
-| 接口定义 | Protobuf + protoc-gen-gorm |
-| 前端框架 | Flutter 3.10+ |
+| 数据库 | SQLite（`db.type: sqlite3`，本地默认）／PostgreSQL（本机生产部署） |
+| 接口定义 | Protobuf + protoc-gen-gorm（proto 即 ORM 结构来源） |
+| 前端框架 | Flutter（本机 3.38.10 / Dart 3.10.9，经 puro 管理） |
 | 前端状态管理 | flutter_bloc / Cubit |
-| 前端路由 | go_router |
+| 前端路由 | go_router（代码生成，hash 模式） |
 | 前端网络 | Dio |
 | 本地存储 | Hive CE + Flutter Secure Storage |
 | 认证 | 自建用户表 + bcrypt 密码哈希 + 自签 JWT（HS256） |
@@ -23,86 +34,76 @@
 
 | 模块 | 功能 |
 |------|------|
-| 认证 | 本地账号登录 / 修改密码 / 登出（注册接口关闭，账号由命令行创建） |
-| 资产账户 | 资金载体管理，支持自定义图标和当前余额，可编辑/删除 |
+| 认证 | 本地账号登录 / 修改密码 / 登出（注册关闭，账号由命令行创建） |
+| 资产账户 | 资金载体管理，支持自定义图标、颜色和当前余额，可编辑/删除 |
 | 分类 | 支出/收入分类管理（系统预设 + 用户自定义），支持图标选择 |
-| 标签 | 自由标签，用于细化分类 |
-| 记账 | 新增 / 编辑 / 删除交易记录，支持支出/收入/转账三种类型 |
-| 流水 | 交易列表，支持按类型（支出/收入/转账）筛选 |
-| 统计 | 月度/年度收支汇总、分类占比、账户分布、标签分布，支持按类型切换 |
-| 内部转账 | 账户间转账，自动更新余额 |
-| 借贷 | 借入/借出管理，支持标记归还 |
-| 周期性记账 | 固定收支自动记账 |
+| 标签 | 自由标签，用于细化分类，多对多关联交易 |
+| 记账 | 新增 / 编辑 / 删除交易，支持支出/收入/转账三种类型，可附位置描述 |
+| 流水 | 交易列表，支持按类型（支出/收入/转账）与分类/账户/标签/日期筛选 |
+| 统计 | 月度/年度/自定义区间收支汇总、分类占比、账户分布、标签分布 |
+| 内部转账 | 账户间转账，事务内同步两端余额 |
+| 借贷 | 借入/借出管理，支持**多次归还**（每次可选账户、金额、日期、备注） |
+| 周期性记账 | 固定收支按 cron 表达式自动记账 |
 | 主题 | 浅色/深色/跟随系统，支持多种主题颜色 |
 | 语言 | 中文/英文切换 |
 | 设置 | 分类/标签/周期性记账管理、主题/语言设置、修改密码、关于、退出登录 |
+| Web / PWA | 可安装、离线可用、编译期注入默认 API 地址 |
 
 ## 项目结构
 
 ```
 money-tracker/
-├── api/                    # 后端接口实现
-│   ├── asset_account.go
-│   ├── category.go
-│   ├── common.go
-│   ├── recurring_task.go
-│   ├── tag.go
-│   └── transaction.go
-├── bootstrap/              # 应用初始化
-├── cmd/                    # 命令行入口（server / user / version）
-├── config.example.yaml     # 配置文件示例
-├── globals/                # 全局变量
-├── internal/               # 内部包（config、db、models 等）
-│   ├── db/                 # 数据访问层
-│   │   ├── asset_account.go
-│   │   ├── category.go
-│   │   ├── db.go
-│   │   ├── recurring_task.go
-│   │   ├── stats_cache.go  # 统计缓存
-│   │   ├── tag.go
-│   │   └── transaction.go
-│   ├── auth/               # 本地认证（bcrypt 哈希 + 自签 JWT）
-│   ├── models/
-│   └── services/           # 业务逻辑层
-│       ├── asset_account.go
-│       ├── category.go
-│       ├── recurring_task.go
-│       ├── tag.go
-│       ├── transaction.go
-│       └── user.go
-├── proto/wsp/native/       # Protobuf 接口定义
-│   ├── enum.proto          # 枚举定义
-│   ├── transaction_api.proto
-│   └── ...
-├── server/                 # HTTP 服务器与路由注册
-├── utils/                  # 工具函数
-├── frontend/               # Flutter 前端项目
+├── api/                      # ConnectRPC 适配层（各服务的 RPC 实现）
+├── bootstrap/                # 应用装配（配置 → 日志 → DB → 路由 → HTTP）
+├── cmd/                      # cobra 命令行入口（server / user / version）
+├── config.example.yaml       # 配置文件示例
+├── globals/                  # 全局变量、配置校验
+├── internal/
+│   ├── auth/                 # 本地认证（bcrypt + 自签 JWT）
+│   ├── config/               # viper 配置加载
+│   ├── llog/                 # 日志封装（logrus）
+│   ├── models/               # 配置结构与业务错误
+│   ├── db/                   # 数据访问层（autoMigrate、索引、统计缓存、余额重算）
+│   └── services/             # 业务逻辑层
+├── proto/wsp/native/         # Protobuf 接口定义（唯一真理源）
+├── proto/gen/                # 生成的 Go/Dart 代码（不入库，部署端需重跑 buf）
+├── server/
+│   ├── middleware/           # 鉴权、限流、日志、权限
+│   └── response/             # 统一响应包装
+├── utils/                    # 日期解析、指针辅助
+├── dev.sh                    # 后端命令入口
+├── frontend/                 # Flutter 前端项目
+│   ├── dev.sh                # 前端命令入口（构建号、图标、字体、代码生成）
 │   ├── lib/
-│   │   ├── api/            # 网络请求仓库
-│   │   ├── blocs/          # 状态管理（Cubit）
-│   │   ├── l10n/           # 国际化（中文/英文）
-│   │   ├── models/         # 数据模型（用户/会话、主题语言）
-│   │   ├── pages/          # 页面
-│   │   │   ├── assets/     # 资产页
-│   │   │   ├── borrow_lend/ # 借贷页
-│   │   │   ├── categories/ # 分类管理页
-│   │   │   ├── login/      # 登录页
-│   │   │   ├── recurring_tasks/ # 周期性记账页
-│   │   │   ├── settings/   # 设置页（含主题、语言、修改密码、关于）
-│   │   │   ├── stats/      # 统计页
-│   │   │   ├── tags/       # 标签管理页
-│   │   │   ├── transaction_form/ # 交易表单页
-│   │   │   └── transactions/ # 交易流水页
-│   │   ├── proto/          # 生成的 Protobuf Dart 代码
-│   │   ├── router/         # 路由定义
-│   │   ├── services/       # 服务层（本地存储、主题、日志）
-│   │   └── utils/          # 工具函数
-│   ├── resources/          # 图标/启动图源文件（只供 dev.sh icon/splash 生成用，不打包进应用）
-│   ├── tools/              # 辅助脚本（如同步 Web 字体回退分片）
-│   ├── web/                # Web 入口：PWA manifest、index.html、图标、启动图、字体回退镜像
+│   │   ├── api/              # ServerRepository（所有后端调用，ApiResult 包装）
+│   │   ├── blocs/            # 状态管理（Cubit）
+│   │   ├── l10n/             # 国际化（中文/英文）
+│   │   ├── models/           # 数据模型（用户/会话、主题语言）
+│   │   ├── pages/            # 页面
+│   │   │   ├── transactions/      # 流水页
+│   │   │   ├── stats/             # 统计页
+│   │   │   ├── assets/            # 资产页
+│   │   │   ├── asset_accounts/    # 资产账户管理页
+│   │   │   ├── borrow_lend/       # 借贷页
+│   │   │   ├── transaction_form/  # 记账表单页
+│   │   │   ├── recurring_tasks/   # 周期性记账页
+│   │   │   ├── categories/        # 分类管理页
+│   │   │   ├── tags/              # 标签管理页
+│   │   │   ├── login/             # 登录页
+│   │   │   ├── home/              # 首页（遗留页，不在导航中）
+│   │   │   └── settings/          # 设置页（含主题、语言、修改密码、关于）
+│   │   ├── proto/            # 生成的 Protobuf Dart 代码（不入库）
+│   │   ├── router/           # go_router 路由定义（*.g.dart 不入库）
+│   │   ├── services/         # 本地存储、主题、日志
+│   │   └── utils/            # 工具函数（平台判定等）
+│   ├── resources/            # 图标/启动图源文件（只供 dev.sh icon/splash 用，不打包）
+│   ├── tools/                # 辅助脚本（如同步 Web 字体回退分片）
+│   ├── web/                  # Web 入口：PWA manifest、index.html、图标、启动图、字体镜像
 │   └── pubspec.yaml
-└── main.go                 # 后端入口
+└── main.go                   # 后端入口
 ```
+
+> 完整目录职责与数据模型见 设计说明。
 
 ## 快速开始
 
@@ -112,20 +113,24 @@ money-tracker/
 
 ```bash
 cp config.example.yaml data/config.yaml
-# 编辑 data/config.yaml：数据库、auth.jwt_secret、首个管理员账号等
+# 编辑 data/config.yaml：数据库、auth.jwt_secret 等
 ```
 
 2. 编译并运行服务：
 
 ```bash
-bash dev.sh build            # 编译（自动注入 git 版本号）
+bash dev.sh build            # 编译（自动注入 git 版本号，产物 ./money-tracker）
 ./money-tracker -d ./data    # 启动（等价于 ./money-tracker server -d ./data）
 ```
 
 服务默认监听 `127.0.0.1:10998`。
 
-> 账号不通过配置文件创建（避免密码明文落盘）：空库先执行 `./money-tracker user add <用户名>` 建号，
-> 首个账号会自动接管旧 Casdoor 体系遗留的历史数据。
+> **数据库**：示例配置用 SQLite（`db.type: sqlite3`，零配置）；
+> 本机生产部署用 PostgreSQL（`db.type: postgres` + addr/port/name/user/password）。
+> 建表列由 `internal/db/db.go` 的 `autoMigrate()` 启动时自动完成。
+
+> 账号不通过配置文件创建（避免密码明文落盘）：空库先执行
+> `./money-tracker user add <用户名>` 建号，首个账号会自动接管旧 Casdoor 体系遗留的历史数据。
 
 ### 用户管理（命令行）
 
@@ -138,11 +143,12 @@ bash dev.sh build            # 编译（自动注入 git 版本号）
 ./money-tracker version                       # 查看编译时注入的版本号
 ```
 
-> 非交互场景（脚本/CI）可用管道输入密码：`printf 'pass123\npass123\n' | ./money-tracker user add alice -d ./data`
+> 非交互场景（脚本/CI）可用管道输入密码：
+> `printf 'pass123\npass123\n' | ./money-tracker user add alice -d ./data`
 
 ### 前端
 
-> 前端构建统一走 `frontend/dev.sh`（内部使用 puro 管理 Flutter 版本），不要直接执行 `flutter build`。
+> 前端构建统一走 `frontend/dev.sh`（内部使用 puro 管理 Flutter 版本），**不要**直接执行 `flutter build`。
 
 1. 进入前端目录并安装依赖：
 
@@ -151,7 +157,7 @@ cd frontend
 bash dev.sh get
 ```
 
-2. 生成图标包（flutter_iconpicker 依赖）：
+2. 生成图标包（flutter_iconpicker 依赖，发布包内图标包是空的）：
 
 ```bash
 puro flutter pub run flutter_iconpicker:generate_packs -p material,fontAwesomeIcons
@@ -164,8 +170,7 @@ bash dev.sh build_runner
 ```
 
 > Web 端还需要 `web/font-fallback/` 里的字体分片（引擎默认从 fonts.gstatic.com 按需下载，
-> 国内不可达会卡住界面）。仓库里已带一份，**升级 Flutter 后**需重新同步：
-> `bash dev.sh web-fonts`。
+> 国内不可达会卡住界面）。仓库里已带一份，**升级 Flutter 后**需重新同步：`bash dev.sh web-fonts`。
 
 4. 运行应用（默认设备 / 指定设备）：
 
@@ -182,7 +187,7 @@ bash dev.sh build android  # Android APK
 bash dev.sh build web      # Web（PWA）
 ```
 
-> 构建发布版时脚本会附加 `--no-tree-shake-icons` 标志，避免字体树摇优化导致图标缺失。
+> 构建发布版时脚本会附加 `--no-tree-shake-icons`，避免字体树摇优化导致图标缺失。
 
 ### Web / PWA
 
@@ -206,42 +211,8 @@ bash dev.sh run web-server                              # 本地起 Web Server �
 |------|------|
 | HTTPS | PWA 安装与 `flutter_secure_storage`（WebCrypto）都要求安全上下文，`localhost` 除外 |
 | 静态托管 | `build/web` 是纯静态站点，交给 nginx / 任意静态服务器即可，无需 SPA 回退（路由为 hash 模式） |
+| 压缩 | **静态服务必须开启压缩**（本机 Caddy 的 `encode`），否则首屏要传约 11.6MB |
 | CORS | 前后端分离部署时，后端 `cors.allow_origins` 需包含 Web 站点地址（默认 `*`） |
-
-**部署示例（本机实际拓扑）**
-
-前端产物 `build/web` 用 `rsync -a --delete` 同步到 `<服务目录: money-tracker-web>`，由两个入口对外提供：
-
-| 入口 | 链路 | 备注 |
-|------|------|------|
-| 内网（Tailscale） | `<域名>` → Caddy(`<静态服务配置>`) → 静态目录 | Caddy 以 `caddy` 用户运行，需 `setfacl -m u:caddy:x ~/servers` |
-| 公网 | `<域名>` → frps(<服务器 IP>:443) → frpc → 本地 `caddy run`(:8099) → 静态目录 | `<frpc 配置>` 的 `money-tracker-web` 代理 + supervisor 程序 `money-tracker-web` |
-
-构建与发布（公网入口用 frp 已暴露的 API 域名）：
-
-```bash
-cd frontend
-WEB_API_BASE_URL=https://<域名> WEB_WASM=1 bash dev.sh build web
-rsync -a --delete build/web/ <服务目录: money-tracker-web>/
-```
-
-> **必须使用站点自带的 CanvasKit**：Flutter 默认从 `www.gstatic.com` 加载渲染引擎
-> （构建参数 `--web-resources-cdn`），国内网络无法访问会**卡死在启动页**（表现为分钟级等待）。
-> `dev.sh build web` 已固定加 `--no-web-resources-cdn`，并在 `web/index.html` 里设置
-> `window.flutterConfiguration = { canvasKitBaseUrl: "canvaskit/" }` 双保险。
-> 校验方法：`grep -c gstatic build/web/main.dart.js` 应为 0，且 `flutter_bootstrap.js` 里
-> `"useLocalCanvasKit":true`。
->
-> **静态服务必须开启压缩**（本机为 Caddy 的 `encode`），否则首屏要传 ~11.6MB：
-> 开启后 JS 4.5MB→1.3MB、wasm 5.4MB→2.1MB、字体 1.6MB→0.6MB，首屏降到约 3.5MB。
-> 注意 Caddy 默认会跳过 `font/*` 等类型，且 `.otf` 会被 Go 的 mime 表认成 OpenDocument 类型而漏压，
-> 需显式声明压缩范围（`encode zstd gzip { match { header Content-Type text/*; header Content-Type application/*; header Content-Type font/* } }`）。
-
-> 两个易踩的坑：
-> ① Caddy 站点地址按 **Host** 匹配，`127.0.0.1:8099` 只匹配 Host 恰为该值的请求，
-> 而 frp 转发时带的是域名，必须写成 `http://:8099` + `bind 127.0.0.1`（否则得到"空 200"）；
-> ② frpc 未开 admin API（7400），改 `frpc.toml` 后需 `supervisorctl restart frpc`
-> （会短暂中断所有隧道），改前先 `frpc verify -c frpc.toml` 校验、并保留 `.bak` 以便回滚。
 
 **PWA 能力**
 
@@ -249,20 +220,32 @@ rsync -a --delete build/web/ <服务目录: money-tracker-web>/
 - `web/index.html`：`theme-color`（浅色/深色）、iOS 添加到主屏 meta 与 `apple-touch-icon`
 - 图标由 `bash dev.sh icon` 依据 `resources/logo_pwa.png` 生成（不透明底色 + 安全区，适配 maskable 裁切）
 - Service Worker 使用 `offline-first` 策略，首次访问后资源全量预缓存，可离线打开
-- 安装入口由浏览器提供（地址栏安装按钮 / 菜单“安装应用”）
+- 安装入口由浏览器提供（地址栏安装按钮 / 菜单「安装应用」）
 
 **Web 端登录**
 
-自建账号认证后，登录方式在所有平台完全一致：页面内输入用户名/密码 → 调用 `native.UserService/UserLogin`
-→ 把返回的 JWT 与用户信息写入本地加密存储。Web 端不再需要 OAuth 跳转、redirect URI 或 CORS 特例。
+自建账号认证后，登录方式在所有平台完全一致：页面内输入用户名/密码 → 调用
+`native.UserService/UserLogin` → 把返回的 JWT 与用户信息写入本地加密存储。
+Web 端不再需要 OAuth 跳转、redirect URI 或 CORS 特例。
 
 **API 地址**：优先用应用内配置（登录页「API Server」按钮，按 origin 存在本地存储）；
 未配置时回退到编译期注入的 `WEB_API_BASE_URL`。部署到独立域名时建议构建时注入，
 这样新浏览器/设备打开即用，无需逐个手动配置（应用内仍可覆盖）。
 
-**已知限制**
+**零 gstatic 依赖（国内网络必读）**
 
-- Web 端沿用移动端布局（底部导航），暂未做宽屏 `NavigationRail` 响应式改造
+Flutter 默认会从 `www.gstatic.com` 加载渲染引擎与字体，国内不可达会**卡死在启动页**。项目已全部本地化：
+
+- `dev.sh build web` 固定加 `--no-web-resources-cdn`，并在 `web/flutter_bootstrap.js` 里设置
+  `canvasKitBaseUrl: "canvaskit/"`；
+- 字体分片镜像在 `web/font-fallback/`，通过 `fontFallbackBaseUrl` 加载。
+
+校验方法：
+
+```bash
+grep -c gstatic build/web/main.dart.js                       # 应为 0
+grep -o '"useLocalCanvasKit":true' build/web/flutter_bootstrap.js
+```
 
 ## 配置说明
 
@@ -271,11 +254,14 @@ rsync -a --delete build/web/ <服务目录: money-tracker-web>/
 | 配置 | 说明 |
 |------|------|
 | `scheme.addr` | 服务监听地址 |
-| `scheme.port` | 服务监听端口 |
-| `db.type` | 数据库类型（sqlite3 / postgres） |
+| `scheme.port` | 服务监听端口（默认 10998） |
+| `db.type` | 数据库类型（`sqlite3` / `postgres`） |
 | `db.name` | 数据库名/文件名 |
-| `auth.jwt_secret` | JWT 签名密钥（务必改为长随机串；留空则每次启动随机生成） |
-| `auth.jwt_expire_hours` | token 有效期（小时），默认 720 |
+| `db.addr` / `db.port` / `db.user` / `db.password` | PostgreSQL 连接信息（SQLite 不需要） |
+| `log.logger.filename` / `log.level` | 日志文件与级别 |
+| `cors.allow_origins` / `allow_methods` / `allow_headers` | CORS 配置 |
+| `auth.jwt_secret` | JWT 签名密钥（务必改为长随机串；留空则每次启动随机生成，重启后旧 token 失效） |
+| `auth.jwt_expire_hours` | token 有效期（小时），默认 720（30 天） |
 
 > 账号只能通过 `./money-tracker user add` 创建（注册接口已关闭，也不从配置文件播种），
 > 避免用户密码明文落在 `config.yaml` 里。
@@ -295,6 +281,43 @@ rsync -a --delete build/web/ <服务目录: money-tracker-web>/
   只按该用户的 `user_id` 匹配，孤儿数据（如尚未被接管的旧 Casdoor 数据）不受影响。
   因此「已有用户但仍有旧数据未接管」时，可以 `user delete` 该用户后再 `user add` 重建，
   新建的首个用户会接管剩余的孤儿数据。
+
+## 部署（本机实际拓扑）
+
+后端二进制与数据目录：`<服务目录: money-tracker>`（supervisord 程序 `money-tracker`，`-d ./data`）。
+前端静态产物：`<服务目录: money-tracker-web>`（由 `rsync -a --delete` 同步自 `frontend/build/web`）。
+
+| 入口 | 链路 | 域名 |
+|------|------|------|
+| 内网 Web（Tailscale） | Caddy(`<静态服务配置>`, :443) → 静态目录 | `<域名>` |
+| 公网 Web | frps(<服务器 IP>:443) → frpc → 本地 Caddy `http://:8099` → 静态目录 | `<域名>` |
+| 内网 API | Caddy(:443) → `localhost:10998` | `<域名>` |
+| 公网 API | frps → frpc → `localhost:10998` | `<域名>` |
+
+发布流程：
+
+```bash
+cd frontend
+WEB_API_BASE_URL=https://<域名> WEB_WASM=1 bash dev.sh build web
+rsync -a --delete build/web/ <服务目录: money-tracker-web>/
+```
+
+> 历史上 Web 的 `:8099` 由 supervisord 程序 `money-tracker-web` 单独跑一个 Caddy 进程，
+> 现该程序已 `.disabled`，`:8099` 站点块已并入系统 Caddyfile（迁移脚本见
+> `<服务目录: money-tracker-web-caddy>/`）。管理前端静态服务只需重载系统 Caddy，不必再动 supervisor。
+
+**两个易踩的坑**（详见 排错记录）：
+
+1. Caddy 站点地址按 **Host** 匹配，`127.0.0.1:8099` 只匹配 Host 恰为该值的请求，
+   而 frp 转发时带的是域名，必须写成 `http://:8099` + `bind 127.0.0.1`（否则得到「空 200」）；
+2. frpc 未开 admin API（7400），改 `frpc.toml` 后需 `supervisorctl restart frpc`
+   （会短暂中断所有隧道），改前先 `frpc verify -c frpc.toml` 校验、并保留 `.bak` 以便回滚。
+
+## 已知限制
+
+- Web 端沿用移动端布局（底部导航），暂未做宽屏 `NavigationRail` 响应式改造
+- 未实现预算、多币种、数据导出/备份、图片附件（见 设计说明）
+- 首页 `/home` 为遗留页面，已注册路由但不在导航中
 
 ## 许可证
 
