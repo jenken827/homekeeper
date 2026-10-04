@@ -95,7 +95,7 @@ class _StatsView extends StatelessWidget {
             case 2:
               context.go(AssetsRoute().location);
             case 3:
-              context.go(BorrowLendRoute().location);
+              context.go(DealRoute().location);
             case 4:
               context.go(SettingsRoute().location);
           }
@@ -104,7 +104,7 @@ class _StatsView extends StatelessWidget {
           BottomNavigationBarItem(icon: Icon(Icons.receipt_long), label: al.bottomNavTransactions),
           BottomNavigationBarItem(icon: Icon(Icons.pie_chart), label: al.bottomNavStats),
           BottomNavigationBarItem(icon: Icon(Icons.account_balance_wallet), label: al.bottomNavAssets),
-          BottomNavigationBarItem(icon: Icon(Icons.compare_arrows), label: al.bottomNavBorrowLend),
+          BottomNavigationBarItem(icon: Icon(Icons.compare_arrows), label: al.bottomNavDeal),
           BottomNavigationBarItem(icon: Icon(Icons.settings), label: al.bottomNavSettings),
         ],
       ),

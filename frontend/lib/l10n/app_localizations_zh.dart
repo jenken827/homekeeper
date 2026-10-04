@@ -15,6 +15,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get all => '全部';
 
   @override
+  String get close => '关闭';
+
+  @override
   String get cancel => '取消';
 
   @override
@@ -48,7 +51,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get bottomNavAssets => '资产';
 
   @override
-  String get bottomNavBorrowLend => '借还';
+  String get bottomNavDeal => '往来';
 
   @override
   String get bottomNavSettings => '设置';
@@ -306,61 +309,144 @@ class AppLocalizationsZh extends AppLocalizations {
   String get assetColor => '颜色';
 
   @override
-  String get borrowLendTitle => '借还';
+  String get accountType => '账户类型';
 
   @override
-  String get borrowLendBorrow => '借入';
+  String get accountTypeNormal => '普通账户';
 
   @override
-  String get borrowLendLend => '借出';
+  String get accountTypeDeal => '往来账户（先用后付）';
 
   @override
-  String get borrowLendAdd => '添加借还';
+  String get assetsGroupAssets => '资产';
 
   @override
-  String get borrowLendEdit => '编辑借还';
+  String get assetsGroupLiabilities => '负债';
 
   @override
-  String get borrowLendAmount => '金额';
+  String get assetsNet => '净资产';
 
   @override
-  String get borrowLendCounterparty => '对方';
+  String get dealTitle => '往来';
 
   @override
-  String get borrowLendAccount => '资产账户';
+  String get dealAdd => '新增往来';
 
   @override
-  String get borrowLendDate => '日期';
+  String get dealEdit => '编辑往来';
 
   @override
-  String get borrowLendNote => '备注';
+  String get dealDirection => '方向';
 
   @override
-  String get borrowLendReturned => '已还清';
+  String get dealReceivable => '应收（别人欠我）';
 
   @override
-  String get borrowLendNotReturned => '未还清';
+  String get dealPayable => '应付（我欠别人）';
 
   @override
-  String get borrowLendRepaymentTitle => '归还记录';
+  String get dealReceivableShort => '应收';
 
   @override
-  String get borrowLendAddRepayment => '添加归还';
+  String get dealPayableShort => '应付';
 
   @override
-  String get borrowLendRepaid => '已还';
+  String get dealKind => '场景';
 
   @override
-  String get borrowLendRemaining => '剩余';
+  String get dealKindLoan => '借贷';
 
   @override
-  String get borrowLendSettled => '已还清';
+  String get dealKindAdvance => '垫付报销';
 
   @override
-  String get borrowLendNotSettled => '未还清';
+  String get dealKindPayLater => '先用后付';
 
   @override
-  String get borrowLendType => '借贷类型';
+  String get dealKindOther => '其他';
+
+  @override
+  String get dealCounterparty => '对方';
+
+  @override
+  String get dealAmount => '金额';
+
+  @override
+  String get dealAccount => '账户';
+
+  @override
+  String get dealDate => '发生日期';
+
+  @override
+  String get dealDueDate => '约定结清日';
+
+  @override
+  String get dealNote => '备注';
+
+  @override
+  String get dealRemaining => '剩余';
+
+  @override
+  String get dealAllocated => '已分配';
+
+  @override
+  String get dealUnallocated => '待分配';
+
+  @override
+  String get dealStatusOpen => '未结清';
+
+  @override
+  String get dealStatusPartial => '部分结清';
+
+  @override
+  String get dealStatusSettled => '已结清';
+
+  @override
+  String get dealOverdue => '已逾期';
+
+  @override
+  String dealAgeDays(int days) {
+    return '已挂 $days 天';
+  }
+
+  @override
+  String get dealSettle => '结算';
+
+  @override
+  String get dealSettlementTitle => '结算核销';
+
+  @override
+  String get dealSettleAccount => '结算账户';
+
+  @override
+  String get dealTransferAccount => '还款账户（先用后付）';
+
+  @override
+  String get dealFee => '利息/手续费';
+
+  @override
+  String get dealAll => '全部';
+
+  @override
+  String get dealSettlementHistory => '结算记录';
+
+  @override
+  String get dealDeleteEntryHint => '删除后该往来事项与它的发生交易都会消失；已结算的需先删除结算记录';
+
+  @override
+  String get dealDeleteSettlementHint => '删除后会撤销本次结算与关联交易，相关事项重新变为未结清';
+
+  @override
+  String get dealSummaryReceivable => '应收合计';
+
+  @override
+  String get dealSummaryPayable => '应付合计';
+
+  @override
+  String get dealOpenCount => '未结清';
+
+  @override
+  String get dealOverdueCount => '逾期';
 
   @override
   String get more => '更多';

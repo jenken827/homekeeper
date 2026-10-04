@@ -213,7 +213,7 @@ class _TransactionsViewState extends State<_TransactionsView> {
               case 2:
                 context.go(AssetsRoute().location);
               case 3:
-                context.go(BorrowLendRoute().location);
+                context.go(DealRoute().location);
               case 4:
                 context.go(SettingsRoute().location);
             }
@@ -229,7 +229,7 @@ class _TransactionsViewState extends State<_TransactionsView> {
                 label: al.bottomNavAssets),
             BottomNavigationBarItem(
                 icon: Icon(Icons.compare_arrows),
-                label: al.bottomNavBorrowLend),
+                label: al.bottomNavDeal),
             BottomNavigationBarItem(
                 icon: Icon(Icons.settings),
                 label: al.bottomNavSettings),

@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:money_tracker/api/server_repository.dart';
 import 'package:money_tracker/proto/native/asset_account_api.pb.dart';
+import 'package:money_tracker/proto/native/enum.pbenum.dart';
 
 class AssetAccountState {
   final bool isLoading;
@@ -70,12 +71,14 @@ class AssetAccountCubit extends Cubit<AssetAccountState> {
     required String name,
     String? icon,
     int? currentBalance,
+    AccountType? accountType,
   }) async {
     try {
       final res = await _repo.assetAccountCreate(
         name: name,
         icon: icon,
         currentBalance: currentBalance,
+        accountType: accountType,
       );
       if (!res.success) {
         emit(state.copyWith(error: res.message ?? '创建账户失败'));
@@ -92,6 +95,7 @@ class AssetAccountCubit extends Cubit<AssetAccountState> {
     String? name,
     String? icon,
     int? currentBalance,
+    AccountType? accountType,
   }) async {
     try {
       final res = await _repo.assetAccountUpdate(
@@ -99,6 +103,7 @@ class AssetAccountCubit extends Cubit<AssetAccountState> {
         name: name,
         icon: icon,
         currentBalance: currentBalance,
+        accountType: accountType,
       );
       if (!res.success) {
         emit(state.copyWith(error: res.message ?? '更新账户失败'));

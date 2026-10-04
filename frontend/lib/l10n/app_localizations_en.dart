@@ -15,6 +15,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get all => 'All';
 
   @override
+  String get close => 'Close';
+
+  @override
   String get cancel => 'Cancel';
 
   @override
@@ -48,7 +51,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bottomNavAssets => 'Assets';
 
   @override
-  String get bottomNavBorrowLend => 'Borrow/Repay';
+  String get bottomNavDeal => 'Deals';
 
   @override
   String get bottomNavSettings => 'Settings';
@@ -310,61 +313,146 @@ class AppLocalizationsEn extends AppLocalizations {
   String get assetColor => 'Color';
 
   @override
-  String get borrowLendTitle => 'Borrow/Repay';
+  String get accountType => 'Account Type';
 
   @override
-  String get borrowLendBorrow => 'Borrow';
+  String get accountTypeNormal => 'Normal';
 
   @override
-  String get borrowLendLend => 'Lend';
+  String get accountTypeDeal => 'Pay-later (credit card, BNPL)';
 
   @override
-  String get borrowLendAdd => 'Add Borrow/Repay';
+  String get assetsGroupAssets => 'Assets';
 
   @override
-  String get borrowLendEdit => 'Edit Borrow/Repay';
+  String get assetsGroupLiabilities => 'Liabilities';
 
   @override
-  String get borrowLendAmount => 'Amount';
+  String get assetsNet => 'Net Worth';
 
   @override
-  String get borrowLendCounterparty => 'Counterparty';
+  String get dealTitle => 'Deals';
 
   @override
-  String get borrowLendAccount => 'Account';
+  String get dealAdd => 'Add Deal';
 
   @override
-  String get borrowLendDate => 'Date';
+  String get dealEdit => 'Edit Deal';
 
   @override
-  String get borrowLendNote => 'Note';
+  String get dealDirection => 'Direction';
 
   @override
-  String get borrowLendReturned => 'Returned';
+  String get dealReceivable => 'Receivable (owed to me)';
 
   @override
-  String get borrowLendNotReturned => 'Not Returned';
+  String get dealPayable => 'Payable (I owe)';
 
   @override
-  String get borrowLendRepaymentTitle => 'Repayments';
+  String get dealReceivableShort => 'Receivable';
 
   @override
-  String get borrowLendAddRepayment => 'Add Repayment';
+  String get dealPayableShort => 'Payable';
 
   @override
-  String get borrowLendRepaid => 'Repaid';
+  String get dealKind => 'Kind';
 
   @override
-  String get borrowLendRemaining => 'Remaining';
+  String get dealKindLoan => 'Loan';
 
   @override
-  String get borrowLendSettled => 'Settled';
+  String get dealKindAdvance => 'Advance/Reimburse';
 
   @override
-  String get borrowLendNotSettled => 'Not Settled';
+  String get dealKindPayLater => 'Pay Later';
 
   @override
-  String get borrowLendType => 'Type';
+  String get dealKindOther => 'Other';
+
+  @override
+  String get dealCounterparty => 'Counterparty';
+
+  @override
+  String get dealAmount => 'Amount';
+
+  @override
+  String get dealAccount => 'Account';
+
+  @override
+  String get dealDate => 'Date';
+
+  @override
+  String get dealDueDate => 'Due Date';
+
+  @override
+  String get dealNote => 'Note';
+
+  @override
+  String get dealRemaining => 'Remaining';
+
+  @override
+  String get dealAllocated => 'Allocated';
+
+  @override
+  String get dealUnallocated => 'Unallocated';
+
+  @override
+  String get dealStatusOpen => 'Open';
+
+  @override
+  String get dealStatusPartial => 'Partial';
+
+  @override
+  String get dealStatusSettled => 'Settled';
+
+  @override
+  String get dealOverdue => 'Overdue';
+
+  @override
+  String dealAgeDays(int days) {
+    return '$days days open';
+  }
+
+  @override
+  String get dealSettle => 'Settle';
+
+  @override
+  String get dealSettlementTitle => 'Settle / Allocate';
+
+  @override
+  String get dealSettleAccount => 'Settlement Account';
+
+  @override
+  String get dealTransferAccount => 'Repay To (pay-later account)';
+
+  @override
+  String get dealFee => 'Interest / Fee';
+
+  @override
+  String get dealAll => 'All';
+
+  @override
+  String get dealSettlementHistory => 'Settlements';
+
+  @override
+  String get dealDeleteEntryHint =>
+      'Deleting removes this deal and its originating transaction. Settled deals require deleting the settlement first.';
+
+  @override
+  String get dealDeleteSettlementHint =>
+      'Deleting reverses this settlement and its transactions; the related deals become open again.';
+
+  @override
+  String get dealSummaryReceivable => 'Total Receivable';
+
+  @override
+  String get dealSummaryPayable => 'Total Payable';
+
+  @override
+  String get dealOpenCount => 'Open';
+
+  @override
+  String get dealOverdueCount => 'Overdue';
 
   @override
   String get more => 'More';

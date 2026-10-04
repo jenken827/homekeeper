@@ -110,6 +110,12 @@ abstract class AppLocalizations {
   /// **'全部'**
   String get all;
 
+  /// No description provided for @close.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭'**
+  String get close;
+
   /// No description provided for @cancel.
   ///
   /// In zh, this message translates to:
@@ -176,11 +182,11 @@ abstract class AppLocalizations {
   /// **'资产'**
   String get bottomNavAssets;
 
-  /// No description provided for @bottomNavBorrowLend.
+  /// No description provided for @bottomNavDeal.
   ///
   /// In zh, this message translates to:
-  /// **'借还'**
-  String get bottomNavBorrowLend;
+  /// **'往来'**
+  String get bottomNavDeal;
 
   /// No description provided for @bottomNavSettings.
   ///
@@ -692,119 +698,281 @@ abstract class AppLocalizations {
   /// **'颜色'**
   String get assetColor;
 
-  /// No description provided for @borrowLendTitle.
+  /// No description provided for @accountType.
   ///
   /// In zh, this message translates to:
-  /// **'借还'**
-  String get borrowLendTitle;
+  /// **'账户类型'**
+  String get accountType;
 
-  /// No description provided for @borrowLendBorrow.
+  /// No description provided for @accountTypeNormal.
   ///
   /// In zh, this message translates to:
-  /// **'借入'**
-  String get borrowLendBorrow;
+  /// **'普通账户'**
+  String get accountTypeNormal;
 
-  /// No description provided for @borrowLendLend.
+  /// No description provided for @accountTypeDeal.
   ///
   /// In zh, this message translates to:
-  /// **'借出'**
-  String get borrowLendLend;
+  /// **'往来账户（先用后付）'**
+  String get accountTypeDeal;
 
-  /// No description provided for @borrowLendAdd.
+  /// No description provided for @assetsGroupAssets.
   ///
   /// In zh, this message translates to:
-  /// **'添加借还'**
-  String get borrowLendAdd;
+  /// **'资产'**
+  String get assetsGroupAssets;
 
-  /// No description provided for @borrowLendEdit.
+  /// No description provided for @assetsGroupLiabilities.
   ///
   /// In zh, this message translates to:
-  /// **'编辑借还'**
-  String get borrowLendEdit;
+  /// **'负债'**
+  String get assetsGroupLiabilities;
 
-  /// No description provided for @borrowLendAmount.
+  /// No description provided for @assetsNet.
   ///
   /// In zh, this message translates to:
-  /// **'金额'**
-  String get borrowLendAmount;
+  /// **'净资产'**
+  String get assetsNet;
 
-  /// No description provided for @borrowLendCounterparty.
+  /// No description provided for @dealTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'往来'**
+  String get dealTitle;
+
+  /// No description provided for @dealAdd.
+  ///
+  /// In zh, this message translates to:
+  /// **'新增往来'**
+  String get dealAdd;
+
+  /// No description provided for @dealEdit.
+  ///
+  /// In zh, this message translates to:
+  /// **'编辑往来'**
+  String get dealEdit;
+
+  /// No description provided for @dealDirection.
+  ///
+  /// In zh, this message translates to:
+  /// **'方向'**
+  String get dealDirection;
+
+  /// No description provided for @dealReceivable.
+  ///
+  /// In zh, this message translates to:
+  /// **'应收（别人欠我）'**
+  String get dealReceivable;
+
+  /// No description provided for @dealPayable.
+  ///
+  /// In zh, this message translates to:
+  /// **'应付（我欠别人）'**
+  String get dealPayable;
+
+  /// No description provided for @dealReceivableShort.
+  ///
+  /// In zh, this message translates to:
+  /// **'应收'**
+  String get dealReceivableShort;
+
+  /// No description provided for @dealPayableShort.
+  ///
+  /// In zh, this message translates to:
+  /// **'应付'**
+  String get dealPayableShort;
+
+  /// No description provided for @dealKind.
+  ///
+  /// In zh, this message translates to:
+  /// **'场景'**
+  String get dealKind;
+
+  /// No description provided for @dealKindLoan.
+  ///
+  /// In zh, this message translates to:
+  /// **'借贷'**
+  String get dealKindLoan;
+
+  /// No description provided for @dealKindAdvance.
+  ///
+  /// In zh, this message translates to:
+  /// **'垫付报销'**
+  String get dealKindAdvance;
+
+  /// No description provided for @dealKindPayLater.
+  ///
+  /// In zh, this message translates to:
+  /// **'先用后付'**
+  String get dealKindPayLater;
+
+  /// No description provided for @dealKindOther.
+  ///
+  /// In zh, this message translates to:
+  /// **'其他'**
+  String get dealKindOther;
+
+  /// No description provided for @dealCounterparty.
   ///
   /// In zh, this message translates to:
   /// **'对方'**
-  String get borrowLendCounterparty;
+  String get dealCounterparty;
 
-  /// No description provided for @borrowLendAccount.
+  /// No description provided for @dealAmount.
   ///
   /// In zh, this message translates to:
-  /// **'资产账户'**
-  String get borrowLendAccount;
+  /// **'金额'**
+  String get dealAmount;
 
-  /// No description provided for @borrowLendDate.
+  /// No description provided for @dealAccount.
   ///
   /// In zh, this message translates to:
-  /// **'日期'**
-  String get borrowLendDate;
+  /// **'账户'**
+  String get dealAccount;
 
-  /// No description provided for @borrowLendNote.
+  /// No description provided for @dealDate.
+  ///
+  /// In zh, this message translates to:
+  /// **'发生日期'**
+  String get dealDate;
+
+  /// No description provided for @dealDueDate.
+  ///
+  /// In zh, this message translates to:
+  /// **'约定结清日'**
+  String get dealDueDate;
+
+  /// No description provided for @dealNote.
   ///
   /// In zh, this message translates to:
   /// **'备注'**
-  String get borrowLendNote;
+  String get dealNote;
 
-  /// No description provided for @borrowLendReturned.
-  ///
-  /// In zh, this message translates to:
-  /// **'已还清'**
-  String get borrowLendReturned;
-
-  /// No description provided for @borrowLendNotReturned.
-  ///
-  /// In zh, this message translates to:
-  /// **'未还清'**
-  String get borrowLendNotReturned;
-
-  /// No description provided for @borrowLendRepaymentTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'归还记录'**
-  String get borrowLendRepaymentTitle;
-
-  /// No description provided for @borrowLendAddRepayment.
-  ///
-  /// In zh, this message translates to:
-  /// **'添加归还'**
-  String get borrowLendAddRepayment;
-
-  /// No description provided for @borrowLendRepaid.
-  ///
-  /// In zh, this message translates to:
-  /// **'已还'**
-  String get borrowLendRepaid;
-
-  /// No description provided for @borrowLendRemaining.
+  /// No description provided for @dealRemaining.
   ///
   /// In zh, this message translates to:
   /// **'剩余'**
-  String get borrowLendRemaining;
+  String get dealRemaining;
 
-  /// No description provided for @borrowLendSettled.
+  /// No description provided for @dealAllocated.
   ///
   /// In zh, this message translates to:
-  /// **'已还清'**
-  String get borrowLendSettled;
+  /// **'已分配'**
+  String get dealAllocated;
 
-  /// No description provided for @borrowLendNotSettled.
+  /// No description provided for @dealUnallocated.
   ///
   /// In zh, this message translates to:
-  /// **'未还清'**
-  String get borrowLendNotSettled;
+  /// **'待分配'**
+  String get dealUnallocated;
 
-  /// No description provided for @borrowLendType.
+  /// No description provided for @dealStatusOpen.
   ///
   /// In zh, this message translates to:
-  /// **'借贷类型'**
-  String get borrowLendType;
+  /// **'未结清'**
+  String get dealStatusOpen;
+
+  /// No description provided for @dealStatusPartial.
+  ///
+  /// In zh, this message translates to:
+  /// **'部分结清'**
+  String get dealStatusPartial;
+
+  /// No description provided for @dealStatusSettled.
+  ///
+  /// In zh, this message translates to:
+  /// **'已结清'**
+  String get dealStatusSettled;
+
+  /// No description provided for @dealOverdue.
+  ///
+  /// In zh, this message translates to:
+  /// **'已逾期'**
+  String get dealOverdue;
+
+  /// No description provided for @dealAgeDays.
+  ///
+  /// In zh, this message translates to:
+  /// **'已挂 {days} 天'**
+  String dealAgeDays(int days);
+
+  /// No description provided for @dealSettle.
+  ///
+  /// In zh, this message translates to:
+  /// **'结算'**
+  String get dealSettle;
+
+  /// No description provided for @dealSettlementTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'结算核销'**
+  String get dealSettlementTitle;
+
+  /// No description provided for @dealSettleAccount.
+  ///
+  /// In zh, this message translates to:
+  /// **'结算账户'**
+  String get dealSettleAccount;
+
+  /// No description provided for @dealTransferAccount.
+  ///
+  /// In zh, this message translates to:
+  /// **'还款账户（先用后付）'**
+  String get dealTransferAccount;
+
+  /// No description provided for @dealFee.
+  ///
+  /// In zh, this message translates to:
+  /// **'利息/手续费'**
+  String get dealFee;
+
+  /// No description provided for @dealAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部'**
+  String get dealAll;
+
+  /// No description provided for @dealSettlementHistory.
+  ///
+  /// In zh, this message translates to:
+  /// **'结算记录'**
+  String get dealSettlementHistory;
+
+  /// No description provided for @dealDeleteEntryHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除后该往来事项与它的发生交易都会消失；已结算的需先删除结算记录'**
+  String get dealDeleteEntryHint;
+
+  /// No description provided for @dealDeleteSettlementHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除后会撤销本次结算与关联交易，相关事项重新变为未结清'**
+  String get dealDeleteSettlementHint;
+
+  /// No description provided for @dealSummaryReceivable.
+  ///
+  /// In zh, this message translates to:
+  /// **'应收合计'**
+  String get dealSummaryReceivable;
+
+  /// No description provided for @dealSummaryPayable.
+  ///
+  /// In zh, this message translates to:
+  /// **'应付合计'**
+  String get dealSummaryPayable;
+
+  /// No description provided for @dealOpenCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'未结清'**
+  String get dealOpenCount;
+
+  /// No description provided for @dealOverdueCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'逾期'**
+  String get dealOverdueCount;
 
   /// No description provided for @more.
   ///

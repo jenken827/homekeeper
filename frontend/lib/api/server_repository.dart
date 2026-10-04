@@ -12,8 +12,8 @@ import 'package:fixnum/fixnum.dart';
 import '../proto/native/recurring_task_api.pb.dart';
 
 import '../proto/native/asset_account_api.pb.dart';
-import '../proto/native/borrow_lend_api.pb.dart';
 import '../proto/native/category_api.pb.dart';
+import '../proto/native/deal_api.pb.dart';
 import '../proto/native/enum.pbenum.dart';
 import '../proto/native/tag_api.pb.dart';
 import '../proto/native/transaction_api.pb.dart';
@@ -118,6 +118,7 @@ class ServerRepository {
     String? color,
     int? currentBalance,
     String? note,
+    AccountType? accountType,
   }) async {
     return _post(
       'native.AssetAccountService/AssetAccountCreate',
@@ -127,6 +128,7 @@ class ServerRepository {
         color: color,
         currentBalance: currentBalance != null ? Int64(currentBalance) : null,
         note: note,
+        accountType: accountType,
       ),
       AssetAccountListRespData(),
     );
@@ -139,6 +141,7 @@ class ServerRepository {
     String? color,
     int? currentBalance,
     String? note,
+    AccountType? accountType,
   }) async {
     return _postVoid(
       'native.AssetAccountService/AssetAccountUpdate',
@@ -149,6 +152,7 @@ class ServerRepository {
         color: color,
         currentBalance: currentBalance != null ? Int64(currentBalance) : null,
         note: note,
+        accountType: accountType,
       ),
     );
   }
@@ -662,118 +666,145 @@ class ServerRepository {
     }
   }
 
-  // ========== BorrowLend API ==========
+  // ========== Deal（往来）API ==========
 
-  Future<ApiResult<BorrowLendListRespData>> borrowLendList({
-    BorrowLendType? type,
-    bool? isReturned,
+  Future<ApiResult<DealEntryListRespData>> dealEntryList({
+    DealDirection? direction,
+    DealStatus? status,
+    DealKind? kind,
     int page = 1,
     int pageSize = 50,
   }) async {
     return _post(
-      'native.BorrowLendService/BorrowLendList',
-      BorrowLendListReq(
-        type: type,
-        isReturned: isReturned,
+      'native.DealService/DealEntryList',
+      DealEntryListReq(
+        direction: direction,
+        status: status,
+        kind: kind,
         page: page,
         pageSize: pageSize,
       ),
-      BorrowLendListRespData(),
+      DealEntryListRespData(),
     );
   }
 
-  Future<ApiResult<BorrowLendListRespData>> borrowLendCreate({
-    required BorrowLendType type,
-    required int amount,
-    required String counterparty,
-    int? assetAccountId,
-    String? note,
-    String? recordDate,
-  }) async {
-    return _post(
-      'native.BorrowLendService/BorrowLendCreate',
-      BorrowLendCreateReq(
-        type: type,
-        amount: Int64(amount),
-        counterparty: counterparty,
-        assetAccountId: assetAccountId,
-        note: note,
-        recordDate: recordDate,
-      ),
-      BorrowLendListRespData(),
-    );
-  }
-
-  Future<ApiResult<void>> borrowLendUpdate({
-    required int id,
-    BorrowLendType? type,
-    int? amount,
-    String? counterparty,
-    int? assetAccountId,
-    String? note,
-    String? recordDate,
-  }) async {
-    return _postVoid(
-      'native.BorrowLendService/BorrowLendUpdate',
-      BorrowLendUpdateReq(
-        id: id,
-        type: type,
-        amount: amount != null ? Int64(amount) : null,
-        counterparty: counterparty,
-        assetAccountId: assetAccountId,
-        note: note,
-        recordDate: recordDate,
-      ),
-    );
-  }
-
-  Future<ApiResult<void>> borrowLendDelete(int id) async {
-    return _postVoid(
-      'native.BorrowLendService/BorrowLendDelete',
-      BorrowLendDeleteReq(id: id),
-    );
-  }
-
-  Future<ApiResult<void>> borrowLendReturn(int id, bool isReturned) async {
-    return _postVoid(
-      'native.BorrowLendService/BorrowLendReturn',
-      BorrowLendReturnReq(id: id, isReturned: isReturned),
-    );
-  }
-
-  Future<ApiResult<BorrowLendRepaymentListRespData>> borrowLendRepaymentList(
-    int borrowLendId,
-  ) async {
-    return _post(
-      'native.BorrowLendService/BorrowLendRepaymentList',
-      BorrowLendRepaymentListReq(borrowLendId: borrowLendId),
-      BorrowLendRepaymentListRespData(),
-    );
-  }
-
-  Future<ApiResult<void>> borrowLendRepaymentCreate({
-    required int borrowLendId,
+  Future<ApiResult<DealEntryListRespData>> dealEntryCreate({
+    required DealDirection direction,
     required int amount,
     required int assetAccountId,
-    String? note,
+    DealKind? kind,
+    String? counterparty,
+    int? categoryId,
     String? recordDate,
+    String? dueDate,
+    String? note,
   }) async {
-    return _postVoid(
-      'native.BorrowLendService/BorrowLendRepaymentCreate',
-      BorrowLendRepaymentCreateReq(
-        borrowLendId: borrowLendId,
+    return _post(
+      'native.DealService/DealEntryCreate',
+      DealEntryCreateReq(
+        direction: direction,
+        kind: kind,
+        counterparty: counterparty,
         amount: Int64(amount),
         assetAccountId: assetAccountId,
-        note: note,
+        categoryId: categoryId,
         recordDate: recordDate,
+        dueDate: dueDate,
+        note: note,
+      ),
+      DealEntryListRespData(),
+    );
+  }
+
+  Future<ApiResult<void>> dealEntryUpdate({
+    required int id,
+    DealKind? kind,
+    String? counterparty,
+    int? amount,
+    int? assetAccountId,
+    int? categoryId,
+    String? recordDate,
+    String? dueDate,
+    String? note,
+  }) async {
+    return _postVoid(
+      'native.DealService/DealEntryUpdate',
+      DealEntryUpdateReq(
+        id: id,
+        kind: kind,
+        counterparty: counterparty,
+        amount: amount != null ? Int64(amount) : null,
+        assetAccountId: assetAccountId,
+        categoryId: categoryId,
+        recordDate: recordDate,
+        dueDate: dueDate,
+        note: note,
       ),
     );
   }
 
-  Future<ApiResult<void>> borrowLendRepaymentDelete(int id) async {
+  Future<ApiResult<void>> dealEntryDelete(int id) async {
     return _postVoid(
-      'native.BorrowLendService/BorrowLendRepaymentDelete',
-      BorrowLendRepaymentDeleteReq(id: id),
+      'native.DealService/DealEntryDelete',
+      DealEntryDeleteReq(id: id),
+    );
+  }
+
+  Future<ApiResult<void>> dealSettlementCreate({
+    required DealDirection direction,
+    required int amount,
+    required int assetAccountId,
+    required List<DealAllocationInput> allocations,
+    int fee = 0,
+    int? transferAccountId,
+    String? recordDate,
+    String? note,
+  }) async {
+    return _postVoid(
+      'native.DealService/DealSettlementCreate',
+      DealSettlementCreateReq(
+        direction: direction,
+        amount: Int64(amount),
+        fee: Int64(fee),
+        assetAccountId: assetAccountId,
+        transferAccountId: transferAccountId,
+        recordDate: recordDate,
+        note: note,
+        allocations: allocations,
+      ),
+    );
+  }
+
+  Future<ApiResult<DealSettlementListRespData>> dealSettlementList({
+    int? entryId,
+    DealDirection? direction,
+    int page = 1,
+    int pageSize = 50,
+  }) async {
+    return _post(
+      'native.DealService/DealSettlementList',
+      DealSettlementListReq(
+        entryId: entryId,
+        direction: direction,
+        page: page,
+        pageSize: pageSize,
+      ),
+      DealSettlementListRespData(),
+    );
+  }
+
+  Future<ApiResult<void>> dealSettlementDelete(int id) async {
+    return _postVoid(
+      'native.DealService/DealSettlementDelete',
+      DealSettlementDeleteReq(id: id),
+    );
+  }
+
+  Future<ApiResult<DealSummaryRespData>> dealSummary() async {
+    return _post(
+      'native.DealService/DealSummary',
+      DealSummaryReq(),
+      DealSummaryRespData(),
     );
   }
 

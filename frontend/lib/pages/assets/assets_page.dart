@@ -6,6 +6,7 @@ import 'package:money_tracker/api/server_repository.dart';
 import 'package:money_tracker/blocs/asset_account_cubit.dart';
 import 'package:money_tracker/l10n/l10n.dart';
 import 'package:money_tracker/proto/native/asset_account_api.pb.dart';
+import 'package:money_tracker/proto/native/enum.pbenum.dart';
 import 'package:money_tracker/router/router.dart';
 import 'package:money_tracker/utils/utils.dart';
 import 'package:go_router/go_router.dart';
@@ -76,8 +77,15 @@ class _AssetsView extends StatelessWidget {
               const SizedBox(height: 24),
               Text(al.assetTitle, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
               const SizedBox(height: 8),
-              ...(state.summary?.accounts ?? [])
-                  .map((stat) => _AccountCard(stat: stat)),
+              ...(state.summary?.accounts ?? []).map((stat) {
+                final acc = state.accounts
+                    .where((a) => a.id.toInt() == stat.id.toInt())
+                    .firstOrNull;
+                return _AccountCard(
+                  stat: stat,
+                  accountType: acc?.accountType ?? AccountType.NORMAL,
+                );
+              }),
             ],
           );
         },
@@ -132,6 +140,16 @@ class _AssetsView extends StatelessWidget {
       text: isEdit ? (editStat.currentBalance.toInt() / 100).toStringAsFixed(2) : '',
     );
     IconPickerIcon? selectedIcon;
+    // 账户类型不在汇总项里，从账户列表回查
+    var accountType = AccountType.NORMAL;
+    if (isEdit) {
+      final acc = cubit.state.accounts
+          .where((a) => a.id.toInt() == editStat.id.toInt())
+          .firstOrNull;
+      if (acc != null) {
+        accountType = acc.accountType;
+      }
+    }
 
     await showDialog(
       context: context,
@@ -155,6 +173,22 @@ class _AssetsView extends StatelessWidget {
                       labelText: al.assetBalance,
                       prefixText: '¥ ',
                     ),
+                  ),
+                  const SizedBox(height: 16),
+                  DropdownButtonFormField<AccountType>(
+                    initialValue: accountType,
+                    decoration: InputDecoration(labelText: al.accountType),
+                    items: [
+                      DropdownMenuItem(
+                        value: AccountType.NORMAL,
+                        child: Text(al.accountTypeNormal),
+                      ),
+                      DropdownMenuItem(
+                        value: AccountType.DEAL,
+                        child: Text(al.accountTypeDeal),
+                      ),
+                    ],
+                    onChanged: (v) => setDialogState(() => accountType = v!),
                   ),
                   const SizedBox(height: 16),
                   ListTile(
@@ -197,12 +231,14 @@ class _AssetsView extends StatelessWidget {
                         name: nameCtrl.text.trim(),
                         icon: iconStr,
                         currentBalance: balance.round(),
+                        accountType: accountType,
                       );
                     } else {
                       cubit.createAccount(
                         name: nameCtrl.text.trim(),
                         icon: iconStr,
                         currentBalance: balance.round(),
+                        accountType: accountType,
                       );
                     }
                     Navigator.pop(ctx);
@@ -237,10 +273,22 @@ class _SummaryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final al = AppLocalizations.of(context)!;
     final summary = state.summary;
-    final totalAssets = summary != null ? summary.totalAssets.toInt() : 0;
     final totalIncome = summary != null ? summary.totalIncome.toInt() : 0;
     final totalExpense = summary != null ? summary.totalExpense.toInt() : 0;
     final colorScheme = Theme.of(context).colorScheme;
+
+    // 普通账户计入资产；往来型账户（先用后付）余额为负表示欠款，计入负债
+    var assets = 0;
+    var liabilities = 0;
+    for (final a in state.accounts) {
+      final balance = a.currentBalance.toInt();
+      if (a.accountType == AccountType.DEAL) {
+        liabilities += -balance;
+      } else {
+        assets += balance;
+      }
+    }
+    final net = assets - liabilities;
 
     return Card(
       child: Padding(
@@ -248,19 +296,33 @@ class _SummaryCard extends StatelessWidget {
         child: Column(
           children: [
             Text(
-              al.assetTotalAssets,
+              al.assetsNet,
               style: TextStyle(fontSize: 14, color: colorScheme.onSurfaceVariant),
             ),
             const SizedBox(height: 8),
             Text(
-              '¥${(totalAssets / 100).toStringAsFixed(2)}',
+              '¥${(net / 100).toStringAsFixed(2)}',
               style: TextStyle(
                 fontSize: 32,
                 fontWeight: FontWeight.bold,
-                color: totalAssets >= 0 ? colorScheme.primary : colorScheme.error,
+                color: net >= 0 ? colorScheme.primary : colorScheme.error,
               ),
             ),
             const SizedBox(height: 16),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: [
+                _SummaryItem(
+                    label: al.assetsGroupAssets,
+                    value: (assets / 100).toStringAsFixed(2),
+                    color: colorScheme.primary),
+                _SummaryItem(
+                    label: al.assetsGroupLiabilities,
+                    value: (liabilities / 100).toStringAsFixed(2),
+                    color: Colors.deepOrange),
+              ],
+            ),
+            const Divider(height: 24),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
@@ -296,8 +358,9 @@ class _SummaryItem extends StatelessWidget {
 
 class _AccountCard extends StatelessWidget {
   final AssetAccountStatItem stat;
+  final AccountType accountType;
 
-  const _AccountCard({required this.stat});
+  const _AccountCard({required this.stat, this.accountType = AccountType.NORMAL});
 
   @override
   Widget build(BuildContext context) {
@@ -318,6 +381,21 @@ class _AccountCard extends StatelessWidget {
             children: [
               Row(
                 children: [
+                  if (accountType == AccountType.DEAL)
+                    Container(
+                      margin: const EdgeInsets.only(right: 6),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: Colors.deepOrange.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        al.assetsGroupLiabilities,
+                        style: const TextStyle(
+                            fontSize: 10, color: Colors.deepOrange),
+                      ),
+                    ),
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
@@ -435,7 +513,7 @@ class _BottomNav extends StatelessWidget {
           case 1:
             context.go(StatsRoute().location);
           case 3:
-            context.go(BorrowLendRoute().location);
+            context.go(DealRoute().location);
           case 4:
             context.go(SettingsRoute().location);
         }
@@ -444,7 +522,7 @@ class _BottomNav extends StatelessWidget {
         BottomNavigationBarItem(icon: Icon(Icons.receipt_long), label: al.bottomNavTransactions),
         BottomNavigationBarItem(icon: Icon(Icons.pie_chart), label: al.bottomNavStats),
         BottomNavigationBarItem(icon: Icon(Icons.account_balance_wallet), label: al.bottomNavAssets),
-        BottomNavigationBarItem(icon: Icon(Icons.compare_arrows), label: al.bottomNavBorrowLend),
+        BottomNavigationBarItem(icon: Icon(Icons.compare_arrows), label: al.bottomNavDeal),
         BottomNavigationBarItem(icon: Icon(Icons.settings), label: al.bottomNavSettings),
       ],
     );

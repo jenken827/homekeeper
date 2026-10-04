@@ -265,7 +265,7 @@ class _BottomNav extends StatelessWidget {
           case 2:
             context.go(AssetsRoute().location);
           case 3:
-            context.go(BorrowLendRoute().location);
+            context.go(DealRoute().location);
           case 4:
             context.go(SettingsRoute().location);
         }
