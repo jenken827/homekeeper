@@ -5,6 +5,7 @@ import (
 	"jenken827.com/jenken827/money-tracker/internal/config"
 	"jenken827.com/jenken827/money-tracker/internal/db"
 	"jenken827.com/jenken827/money-tracker/internal/llog"
+	"jenken827.com/jenken827/money-tracker/internal/services"
 )
 
 // Init 初始化
@@ -22,6 +23,12 @@ func Init() {
 
 	// 初始化数据库
 	db.Init()
+
+	// 为「已是往来型账户」的历史交易补建往来镜像（幂等）
+	//
+	// 放在 db.Init 之后：镜像逻辑属于业务层（services 依赖 db），
+	// 塞进 db 包的迁移里会形成循环依赖。
+	services.BackfillDealMirrors()
 
 	// 初始化缓存
 	// cache.Init()

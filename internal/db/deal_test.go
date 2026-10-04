@@ -193,7 +193,7 @@ func TestDealEntryListStatusFilter(t *testing.T) {
 	}
 	for _, c := range cases {
 		status := c.status
-		_, total, err := DealEntryList("1", nil, &status, nil, 1, 50)
+		_, total, err := DealEntryList("1", DealEntryFilter{Status: &status}, 1, 50)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -202,8 +202,17 @@ func TestDealEntryListStatusFilter(t *testing.T) {
 		}
 	}
 
-	// 全部
-	_, total, err := DealEntryList("1", nil, nil, nil, 1, 50)
+	// 默认口径（不含已结清）应为 2 条
+	_, total, err := DealEntryList("1", DealEntryFilter{}, 1, 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if total != 2 {
+		t.Errorf("默认口径期望 2 条（排除已结清）, 实际 %d", total)
+	}
+
+	// 显式包含已结清
+	_, total, err = DealEntryList("1", DealEntryFilter{IncludeSettled: true}, 1, 50)
 	if err != nil {
 		t.Fatal(err)
 	}

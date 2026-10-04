@@ -121,6 +121,10 @@ message DealEntryListReq {
   optional DealKind kind = 3;
   optional int32 page = 4;
   optional int32 page_size = 5;
+  optional uint32 asset_account_id = 6; // 只取某个往来账户的事项
+  optional string date_from = 7;        // 发生日期区间（含），用于按账单周期圈定
+  optional string date_to = 8;          // 发生日期区间（含）
+  optional bool include_settled = 9;    // 默认 false：不返回已结清事项
 }
 
 message DealEntryItem {
@@ -147,6 +151,37 @@ message DealEntryListRespData {
   optional int32 total = 2;
 }
 
+// DealEntryGroup 往来事项分组：按「往来账户 + 方向 + 场景」聚合
+//
+// 信用卡一个月上百笔消费，逐条铺开会把借贷这类少量但重要的账目淹没，
+// 所以往来页默认按此聚合展示，点进去再看明细。
+message DealEntryGroup {
+  optional uint32 asset_account_id = 1;
+  optional string asset_account_name = 2;
+  optional DealDirection direction = 3;
+  optional DealKind kind = 4;
+  optional int32 count = 5;           // 事项条数
+  optional int32 open_count = 6;      // 未结清条数
+  optional int64 total_amount = 7;    // 金额合计
+  optional int64 total_remaining = 8; // 未结清余额合计
+  optional string earliest_date = 9;  // 最早发生日期
+  optional string latest_date = 10;   // 最近发生日期
+  optional DealEntryItem single = 11; // 只有一条时直接带上，前端无需再查明细
+}
+
+message DealEntryGroupListReq {
+  optional DealDirection direction = 1;
+  optional uint32 asset_account_id = 2;
+  optional string date_from = 3;
+  optional string date_to = 4;
+  optional bool include_settled = 5; // 默认 false：不返回已结清
+}
+
+message DealEntryGroupListRespData {
+  repeated DealEntryGroup list = 1;
+  optional int32 total = 2;
+}
+
 // ---------- 结算 ----------
 
 // DealAllocationInput 核销输入（创建结算单时逐条指定）
@@ -154,6 +189,18 @@ message DealAllocationInput {
   optional uint32 entry_id = 1;
   optional int64 amount = 2;     // 冲抵本金
   optional int64 write_off = 3;  // 减免本金
+}
+
+// DealSettleScope 自动核销的圈定范围
+//
+// 自动核销（auto_fifo）必须圈定范围：核销顺序按发生日期从早到晚，
+// 但**只在范围内的未结清事项里**分配。不圈定会让「还信用卡」把钱冲抵到
+// 同一方向上更早的个人借款上。
+message DealSettleScope {
+  optional uint32 asset_account_id = 1; // 往来账户（信用卡/先用后付等）
+  optional string date_from = 2;        // 发生日期下界（含），账单周期
+  optional string date_to = 3;          // 发生日期上界（含）
+  optional uint32 entry_id = 4;         // 只冲这一条（单笔结算）
 }
 
 message DealSettlementCreateReq {
@@ -164,7 +211,12 @@ message DealSettlementCreateReq {
   optional uint32 transfer_account_id = 5;  // 转账式结算目标账户（先用后付还款）
   optional string record_date = 6;
   optional string note = 7;
+  // 逐条指定核销。auto_fifo = true 时忽略本字段
   repeated DealAllocationInput allocations = 8;
+  // 自动按发生日期从早到晚核销，无需前端逐条填写（信用卡还款场景）
+  optional bool auto_fifo = 9;
+  // 自动核销的圈定范围；auto_fifo = true 时必填
+  optional DealSettleScope scope = 10;
 }
 
 message DealSettlementDeleteReq {
@@ -219,6 +271,7 @@ message DealSummaryRespData {
 service DealService {
   rpc DealEntryCreate(DealEntryCreateReq) returns (BaseResp);
   rpc DealEntryList(DealEntryListReq) returns (BaseResp);
+  rpc DealEntryGroupList(DealEntryGroupListReq) returns (BaseResp);
   rpc DealEntryUpdate(DealEntryUpdateReq) returns (BaseResp);
   rpc DealEntryDelete(DealEntryDeleteReq) returns (BaseResp);
   rpc DealSettlementCreate(DealSettlementCreateReq) returns (BaseResp);

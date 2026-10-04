@@ -1,6 +1,8 @@
 package db
 
 import (
+	"database/sql/driver"
+	"fmt"
 	"time"
 
 	"jenken827.com/jenken827/money-tracker/proto/gen/native"
@@ -41,31 +43,78 @@ func DealEntryGetById(id uint32, userId string) (*native.DealEntryORM, error) {
 //
 // status 是派生状态（remaining 与 amount 的关系），用 LEFT JOIN 聚合子查询在 SQL 里过滤，
 // 保证分页 total 与筛选结果一致。
-func DealEntryList(userId string, direction *native.DealDirection, status *native.DealStatus,
-	kind *native.DealKind, page, pageSize int) ([]*native.DealEntryORM, int64, error) {
+// DealEntryFilter 往来事项的公共筛选条件（列表 / 分组 / 自动核销共用）
+type DealEntryFilter struct {
+	Direction      *native.DealDirection
+	Status         *native.DealStatus
+	Kind           *native.DealKind
+	AssetAccountId *uint32
+	EntryId        *uint32 // 只针对某一条事项
+	DateFrom       *time.Time // 发生日期下界（含）
+	DateTo         *time.Time // 发生日期上界（含）
+	// IncludeSettled 为 false 时排除已结清事项（往来页默认口径）
+	IncludeSettled bool
+	// OnlyOpen 为 true 时只看还有余额的事项（自动核销用）
+	OnlyOpen bool
+	// AsOf 非空时只考虑发生日期不晚于该日期的事项。
+	// 历史回放（补建旧交易的镜像）必须带它：否则 5 月的还款会去冲抵 8 月的消费。
+	AsOf *time.Time
+}
 
-	base := db.Table("deal_entries AS e").
-		Joins("LEFT JOIN (SELECT entry_id, SUM(amount) AS amount, SUM(write_off) AS write_off " +
-			"FROM deal_allocations GROUP BY entry_id) AS a ON a.entry_id = e.id").
-		Where("e.user_id = ?", userId)
+const dealRemainingExpr = "(e.amount - COALESCE(a.amount, 0) - COALESCE(a.write_off, 0))"
 
-	if direction != nil && *direction != native.DealDirection_DEAL_DIRECTION_UNSPECIFIED {
-		base = base.Where("e.direction = ?", *direction)
+const dealAllocJoin = "LEFT JOIN (SELECT entry_id, SUM(amount) AS amount, SUM(write_off) AS write_off " +
+	"FROM deal_allocations GROUP BY entry_id) AS a ON a.entry_id = e.id"
+
+// apply 把筛选条件挂到查询上
+func (f DealEntryFilter) apply(q *gorm.DB) *gorm.DB {
+	if f.Direction != nil && *f.Direction != native.DealDirection_DEAL_DIRECTION_UNSPECIFIED {
+		q = q.Where("e.direction = ?", *f.Direction)
 	}
-	if kind != nil && *kind != native.DealKind_DEAL_KIND_UNSPECIFIED {
-		base = base.Where("e.kind = ?", *kind)
+	if f.Kind != nil && *f.Kind != native.DealKind_DEAL_KIND_UNSPECIFIED {
+		q = q.Where("e.kind = ?", *f.Kind)
 	}
-	if status != nil && *status != native.DealStatus_DEAL_STATUS_UNSPECIFIED {
-		remaining := "(e.amount - COALESCE(a.amount, 0) - COALESCE(a.write_off, 0))"
-		switch *status {
+	if f.AssetAccountId != nil && *f.AssetAccountId > 0 {
+		q = q.Where("e.asset_account_id = ?", *f.AssetAccountId)
+	}
+	if f.EntryId != nil && *f.EntryId > 0 {
+		q = q.Where("e.id = ?", *f.EntryId)
+	}
+	if f.DateFrom != nil {
+		q = q.Where("e.record_date >= ?", *f.DateFrom)
+	}
+	if f.DateTo != nil {
+		q = q.Where("e.record_date < ?", f.DateTo.AddDate(0, 0, 1))
+	}
+	if f.AsOf != nil {
+		q = q.Where("e.record_date <= ?", *f.AsOf)
+	}
+	if f.Status != nil && *f.Status != native.DealStatus_DEAL_STATUS_UNSPECIFIED {
+		switch *f.Status {
 		case native.DealStatus_OPEN:
-			base = base.Where(remaining + " = e.amount")
+			q = q.Where(dealRemainingExpr + " = e.amount")
 		case native.DealStatus_PARTIAL:
-			base = base.Where(remaining + " > 0 AND " + remaining + " < e.amount")
+			q = q.Where(dealRemainingExpr + " > 0 AND " + dealRemainingExpr + " < e.amount")
 		case native.DealStatus_SETTLED:
-			base = base.Where(remaining + " <= 0")
+			q = q.Where(dealRemainingExpr + " <= 0")
+		}
+	} else {
+		if !f.IncludeSettled {
+			q = q.Where(dealRemainingExpr + " > 0")
 		}
 	}
+	if f.OnlyOpen {
+		q = q.Where(dealRemainingExpr + " > 0")
+	}
+	return q
+}
+
+func dealEntryQuery(userId string) *gorm.DB {
+	return db.Table("deal_entries AS e").Joins(dealAllocJoin).Where("e.user_id = ?", userId)
+}
+
+func DealEntryList(userId string, f DealEntryFilter, page, pageSize int) ([]*native.DealEntryORM, int64, error) {
+	base := f.apply(dealEntryQuery(userId))
 
 	var total int64
 	if err := base.Count(&total).Error; err != nil {
@@ -81,6 +130,116 @@ func DealEntryList(userId string, direction *native.DealDirection, status *nativ
 		return nil, 0, err
 	}
 	return list, total, nil
+}
+
+// FlexTime 兼容不同驱动的聚合时间列
+//
+// PostgreSQL 的 MIN(timestamp) 直接返回 time.Time，而 SQLite（glebarez 纯 Go 驱动）
+// 返回字符串，GORM 的 Scan 到 *time.Time 会报
+// "unsupported Scan, storing driver.Value type string into type *time.Time"。
+type FlexTime struct {
+	T *time.Time
+}
+
+var flexTimeLayouts = []string{
+	"2006-01-02 15:04:05.999999999-07:00",
+	"2006-01-02 15:04:05-07:00",
+	"2006-01-02 15:04:05.999999999-07",
+	"2006-01-02 15:04:05-07",
+	"2006-01-02T15:04:05Z07:00",
+	"2006-01-02 15:04:05",
+	"2006-01-02",
+}
+
+// Scan 实现 sql.Scanner
+func (f *FlexTime) Scan(v any) error {
+	switch x := v.(type) {
+	case nil:
+		f.T = nil
+	case time.Time:
+		f.T = &x
+	case []byte:
+		return f.parse(string(x))
+	case string:
+		return f.parse(x)
+	default:
+		return fmt.Errorf("FlexTime: 不支持的类型 %T", v)
+	}
+	return nil
+}
+
+// Value 实现 driver.Valuer（GORM 要求 Scanner 字段同时实现 Valuer）
+func (f FlexTime) Value() (driver.Value, error) {
+	if f.T == nil {
+		return nil, nil
+	}
+	return *f.T, nil
+}
+
+func (f *FlexTime) parse(s string) error {
+	for _, layout := range flexTimeLayouts {
+		if t, err := time.ParseInLocation(layout, s, time.Local); err == nil {
+			f.T = &t
+			return nil
+		}
+	}
+	return fmt.Errorf("FlexTime: 无法解析时间 %q", s)
+}
+
+// DealEntryGroupRow 分组聚合结果（按 往来账户 + 方向 + 场景）
+type DealEntryGroupRow struct {
+	AssetAccountId *uint32
+	Direction      *int32
+	Kind           *int32 // 组内只有一种场景时才有意义
+	KindCount      int64  // 组内出现的场景种类数
+	Count          int64
+	OpenCount      int64
+	TotalAmount    int64
+	TotalRemaining int64
+	EarliestDate   FlexTime
+	LatestDate     FlexTime
+	SingleEntryId  *uint32
+}
+
+// DealEntryGroupList 按「往来账户 + 方向」聚合，用于往来页折叠展示
+//
+// 分组键只到账户+方向：结算本来就是「往这个账户还一笔钱」，
+// 场景（借贷/先用后付/垫付）只是账户下的细分，混在一起也不会串账。
+// 聚合统计覆盖分组内全部事项（含已结清，这样「173 笔 / 累计 ¥6,123.14」是诚实的），
+// 但**分组本身是否展示**由未结清条数决定：默认口径下没有余额的分组直接不返回。
+func DealEntryGroupList(userId string, f DealEntryFilter) ([]DealEntryGroupRow, error) {
+	stat := f
+	stat.IncludeSettled = true
+	stat.OnlyOpen = false
+
+	var rows []DealEntryGroupRow
+	err := stat.apply(dealEntryQuery(userId)).
+		Select("e.asset_account_id AS asset_account_id, e.direction AS direction, " +
+			"MIN(e.kind) AS kind, COUNT(DISTINCT e.kind) AS kind_count, " +
+			"COUNT(*) AS count, " +
+			"SUM(CASE WHEN " + dealRemainingExpr + " > 0 THEN 1 ELSE 0 END) AS open_count, " +
+			"SUM(e.amount) AS total_amount, " +
+			"SUM(CASE WHEN " + dealRemainingExpr + " > 0 THEN " + dealRemainingExpr + " ELSE 0 END) AS total_remaining, " +
+			"MIN(e.record_date) AS earliest_date, MAX(e.record_date) AS latest_date, " +
+			"MIN(e.id) AS single_entry_id").
+		Group("e.asset_account_id, e.direction").
+		Order("MAX(e.record_date) DESC").
+		Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+
+	// 没显式指定状态、也没要求包含已结清时，隐藏已经没有余额的分组
+	if f.Status == nil && !f.IncludeSettled {
+		out := make([]DealEntryGroupRow, 0, len(rows))
+		for _, r := range rows {
+			if r.OpenCount > 0 {
+				out = append(out, r)
+			}
+		}
+		return out, nil
+	}
+	return rows, nil
 }
 
 // DealEntryUpdateTx 更新往来事项（使用指定事务）
@@ -294,26 +453,71 @@ func DealSettlementGetByFeeTransactionIdTx(tx *gorm.DB, transactionId uint32) (*
 	return &s, nil
 }
 
+// DealEntryListByIds 按 ID 批量取事项（用于分组里「只有一条」的明细回填）
+func DealEntryListByIds(userId string, ids []uint32) ([]*native.DealEntryORM, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	var list []*native.DealEntryORM
+	if err := db.Table("deal_entries AS e").Joins(dealAllocJoin).
+		Where("e.user_id = ? AND e.id IN ?", userId, ids).
+		Select("e.*").Find(&list).Error; err != nil {
+		return nil, err
+	}
+	return list, nil
+}
+
+// DealMirrorExists 该交易是否已经有往来镜像（事项或结算单）
+//
+// 用于历史补建时判断幂等：已有镜像的交易一律跳过。
+func DealMirrorExists(transactionId uint32) (bool, error) {
+	var n int64
+	if err := db.Model(&native.DealEntryORM{}).
+		Where("transaction_id = ?", transactionId).Count(&n).Error; err != nil {
+		return false, err
+	}
+	if n > 0 {
+		return true, nil
+	}
+	if err := db.Model(&native.DealSettlementORM{}).
+		Where("principal_transaction_id = ? OR fee_transaction_id = ?", transactionId, transactionId).
+		Count(&n).Error; err != nil {
+		return false, err
+	}
+	return n > 0, nil
+}
+
+// DealAccountIds 取全部往来型账户 id
+func DealAccountIds() ([]uint32, error) {
+	var ids []uint32
+	if err := db.Model(&native.AssetAccountORM{}).
+		Where("account_type = ?", int32(native.AccountType_DEAL)).
+		Pluck("id", &ids).Error; err != nil {
+		return nil, err
+	}
+	return ids, nil
+}
+
 // DealEntryListOpen 取某用户某方向的未结清事项（按发生日期 FIFO），用于自动核销
-func DealEntryListOpen(userId string, direction native.DealDirection) ([]*native.DealEntryORM, error) {
-	return dealEntryListOpen(db, userId, direction)
+func DealEntryListOpen(userId string, f DealEntryFilter) ([]*native.DealEntryORM, error) {
+	return dealEntryListOpen(db, userId, f)
 }
 
 // DealEntryListOpenTx 同上（使用指定事务）
-func DealEntryListOpenTx(tx *gorm.DB, userId string, direction native.DealDirection) ([]*native.DealEntryORM, error) {
-	return dealEntryListOpen(tx, userId, direction)
+func DealEntryListOpenTx(tx *gorm.DB, userId string, f DealEntryFilter) ([]*native.DealEntryORM, error) {
+	return dealEntryListOpen(tx, userId, f)
 }
 
-func dealEntryListOpen(q *gorm.DB, userId string, direction native.DealDirection) ([]*native.DealEntryORM, error) {
+// dealEntryListOpen 自动核销的候选集：必须带上账户/日期范围，
+// 否则「还信用卡」会去冲抵同一方向上更早的个人借款。
+func dealEntryListOpen(q *gorm.DB, userId string, f DealEntryFilter) ([]*native.DealEntryORM, error) {
+	f.IncludeSettled = true
+	f.Status = nil
+	f.OnlyOpen = true
+	filtered := f.apply(q.Table("deal_entries AS e").Joins(dealAllocJoin).Where("e.user_id = ?", userId))
+
 	var list []*native.DealEntryORM
-	joinAgg := "LEFT JOIN (SELECT entry_id, SUM(amount) AS amount, SUM(write_off) AS write_off " +
-		"FROM deal_allocations GROUP BY entry_id) AS a ON a.entry_id = e.id"
-	remaining := "(e.amount - COALESCE(a.amount, 0) - COALESCE(a.write_off, 0))"
-	if err := q.Table("deal_entries AS e").
-		Select("e.*").
-		Joins(joinAgg).
-		Where("e.user_id = ? AND e.direction = ?", userId, direction).
-		Where(remaining + " > 0").
+	if err := filtered.Select("e.*").
 		Order("e.record_date ASC, e.id ASC").
 		Find(&list).Error; err != nil {
 		return nil, err

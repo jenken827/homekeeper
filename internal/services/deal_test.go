@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"testing"
+	"time"
 
 	"jenken827.com/jenken827/money-tracker/internal/db"
 	"jenken827.com/jenken827/money-tracker/proto/gen/native"
@@ -601,5 +602,316 @@ func TestDeleteUnsettledEntryTransactionRemovesEntry(t *testing.T) {
 	}
 	if _, gerr := db.DealEntryGetById(entryId, testUser); gerr == nil {
 		t.Error("删除未核销事项的发生交易后，事项应一并消失")
+	}
+}
+
+// ---------------- 结算范围与自动核销 ----------------
+
+// newPayableEntry 建一条应付事项，返回 id
+func newPayableEntry(t *testing.T, acc uint32, counterparty string, amount int64, date string) uint32 {
+	t.Helper()
+	d := native.DealDirection_PAYABLE
+	k := native.DealKind_OTHER
+	id, err := DealEntryCreate(context.Background(), testUser, &native.DealEntryCreateReq{
+		Direction: &d, Kind: &k, Amount: &amount, AssetAccountId: &acc,
+		Counterparty: servicesStrPtr(counterparty), RecordDate: &date,
+	})
+	if err != nil {
+		t.Fatalf("创建应付事项失败: %v", err)
+	}
+	return id
+}
+
+// TestAutoFifoLimitedToScopeAccount 回归：自动核销必须只冲抵指定往来账户的事项
+//
+// 曾经的实现只按「方向」取候选集，于是「还信用卡」会把钱冲抵到同一方向上
+// 更早的个人借款上（往来页里 ¥50,000 的借入就排在信用卡消费前面）。
+func TestAutoFifoLimitedToScopeAccount(t *testing.T) {
+	ctx := setupDealTest(t)
+	loanAcc := newAccount(t, "支付宝", native.AccountType_NORMAL)
+	cardAcc := newAccount(t, "招商信用卡", native.AccountType_DEAL)
+	payAcc := newAccount(t, "招商银行", native.AccountType_NORMAL)
+
+	// 更早的个人借款（应付，另一个账户）
+	loanId := newPayableEntry(t, loanAcc, "路", 5000000, "2025-10-29")
+	// 信用卡消费（应付，更晚）
+	cardId := newPayableEntry(t, cardAcc, "招商信用卡", 30000, "2026-08-20")
+
+	d := native.DealDirection_PAYABLE
+	amount := int64(30000)
+	if err := DealSettlementCreate(ctx, testUser, &native.DealSettlementCreateReq{
+		Direction: &d, Amount: &amount, AssetAccountId: &payAcc,
+		AutoFifo: servicesBoolPtr(true),
+		Scope:    &native.DealSettleScope{AssetAccountId: &cardAcc},
+	}); err != nil {
+		t.Fatalf("自动核销失败: %v", err)
+	}
+
+	if got := entryRemaining(t, cardId); got != 0 {
+		t.Errorf("信用卡事项剩余 = %d, 期望 0（应被核销）", got)
+	}
+	if got := entryRemaining(t, loanId); got != 5000000 {
+		t.Errorf("个人借款剩余 = %d, 期望 5000000（不能被信用卡还款冲抵）", got)
+	}
+}
+
+// TestAutoFifoRejectsAmountOverRemaining 金额超过范围内未结清余额时必须报错
+func TestAutoFifoRejectsAmountOverRemaining(t *testing.T) {
+	ctx := setupDealTest(t)
+	cardAcc := newAccount(t, "招商信用卡", native.AccountType_DEAL)
+	payAcc := newAccount(t, "招商银行", native.AccountType_NORMAL)
+	newPayableEntry(t, cardAcc, "招商信用卡", 10000, "2026-08-20")
+
+	d := native.DealDirection_PAYABLE
+	amount := int64(20000) // 比未结清多 10000
+	err := DealSettlementCreate(ctx, testUser, &native.DealSettlementCreateReq{
+		Direction: &d, Amount: &amount, AssetAccountId: &payAcc,
+		AutoFifo: servicesBoolPtr(true),
+		Scope:    &native.DealSettleScope{AssetAccountId: &cardAcc},
+	})
+	if err == nil {
+		t.Fatal("金额超过未结清余额时应当报错")
+	}
+}
+
+// TestAutoFifoScopeByDateRange 按账单周期圈定范围
+func TestAutoFifoScopeByDateRange(t *testing.T) {
+	ctx := setupDealTest(t)
+	cardAcc := newAccount(t, "招商信用卡", native.AccountType_DEAL)
+	payAcc := newAccount(t, "招商银行", native.AccountType_NORMAL)
+
+	inCycle := newPayableEntry(t, cardAcc, "招商信用卡", 10000, "2026-09-15")
+	before := newPayableEntry(t, cardAcc, "招商信用卡", 20000, "2026-08-15")
+
+	d := native.DealDirection_PAYABLE
+	amount := int64(10000)
+	from, to := "2026-09-01", "2026-09-30"
+	if err := DealSettlementCreate(ctx, testUser, &native.DealSettlementCreateReq{
+		Direction: &d, Amount: &amount, AssetAccountId: &payAcc,
+		AutoFifo: servicesBoolPtr(true),
+		Scope: &native.DealSettleScope{
+			AssetAccountId: &cardAcc, DateFrom: &from, DateTo: &to,
+		},
+	}); err != nil {
+		t.Fatalf("按周期结算失败: %v", err)
+	}
+
+	if got := entryRemaining(t, inCycle); got != 0 {
+		t.Errorf("周期内事项剩余 = %d, 期望 0", got)
+	}
+	if got := entryRemaining(t, before); got != 20000 {
+		t.Errorf("周期外事项剩余 = %d, 期望 20000（不该被冲抵）", got)
+	}
+}
+
+// TestAutoFifoSingleEntry 单笔结算只动这一条
+func TestAutoFifoSingleEntry(t *testing.T) {
+	ctx := setupDealTest(t)
+	cardAcc := newAccount(t, "招商信用卡", native.AccountType_DEAL)
+	payAcc := newAccount(t, "招商银行", native.AccountType_NORMAL)
+
+	older := newPayableEntry(t, cardAcc, "招商信用卡", 5000, "2026-08-01")
+	target := newPayableEntry(t, cardAcc, "招商信用卡", 8000, "2026-08-20")
+
+	d := native.DealDirection_PAYABLE
+	amount := int64(8000)
+	if err := DealSettlementCreate(ctx, testUser, &native.DealSettlementCreateReq{
+		Direction: &d, Amount: &amount, AssetAccountId: &payAcc,
+		AutoFifo: servicesBoolPtr(true),
+		Scope:    &native.DealSettleScope{EntryId: &target},
+	}); err != nil {
+		t.Fatalf("单笔结算失败: %v", err)
+	}
+
+	if got := entryRemaining(t, target); got != 0 {
+		t.Errorf("目标事项剩余 = %d, 期望 0", got)
+	}
+	if got := entryRemaining(t, older); got != 5000 {
+		t.Errorf("更早的事项剩余 = %d, 期望 5000（单笔结算不该动它）", got)
+	}
+}
+
+// ---------------- 分组视图 ----------------
+
+func TestDealEntryGroupList(t *testing.T) {
+	ctx := setupDealTest(t)
+	cardAcc := newAccount(t, "招商信用卡", native.AccountType_DEAL)
+	loanAcc := newAccount(t, "支付宝", native.AccountType_NORMAL)
+
+	newPayableEntry(t, cardAcc, "招商信用卡", 1000, "2026-08-01")
+	newPayableEntry(t, cardAcc, "招商信用卡", 2000, "2026-08-02")
+	newPayableEntry(t, cardAcc, "招商信用卡", 3000, "2026-08-03")
+	loanId := newPayableEntry(t, loanAcc, "路", 5000000, "2025-10-29")
+
+	_ = ctx
+	data, e := DealEntryGroupList(context.Background(), testUser, &native.DealEntryGroupListReq{})
+	if e != nil {
+		t.Fatalf("分组失败: %v", e)
+	}
+	if len(data.List) != 2 {
+		t.Fatalf("分组数 = %d, 期望 2", len(data.List))
+	}
+
+	byAcc := map[uint32]*native.DealEntryGroup{}
+	for _, g := range data.List {
+		byAcc[g.GetAssetAccountId()] = g
+	}
+
+	card := byAcc[cardAcc]
+	if card == nil {
+		t.Fatal("缺少信用卡分组")
+	}
+	if card.GetCount() != 3 || card.GetTotalAmount() != 6000 {
+		t.Errorf("信用卡分组: count=%d total=%d, 期望 3 / 6000", card.GetCount(), card.GetTotalAmount())
+	}
+	if card.Single != nil {
+		t.Error("3 条的分组不该带单条明细")
+	}
+
+	loan := byAcc[loanAcc]
+	if loan == nil {
+		t.Fatal("缺少借款分组")
+	}
+	if loan.Single == nil || loan.Single.GetId() != loanId {
+		t.Error("只有一条的分组应直接带上明细")
+	}
+	if loan.Single.GetCounterparty() != "路" {
+		t.Errorf("单条明细对象 = %q, 期望 路", loan.Single.GetCounterparty())
+	}
+}
+
+// TestDealEntryGroupExcludesSettledByDefault 默认不展示已结清
+func TestDealEntryGroupExcludesSettledByDefault(t *testing.T) {
+	ctx := setupDealTest(t)
+	cardAcc := newAccount(t, "招商信用卡", native.AccountType_DEAL)
+	payAcc := newAccount(t, "招商银行", native.AccountType_NORMAL)
+	entryId := newPayableEntry(t, cardAcc, "招商信用卡", 10000, "2026-08-01")
+
+	d := native.DealDirection_PAYABLE
+	amount := int64(10000)
+	if err := DealSettlementCreate(ctx, testUser, &native.DealSettlementCreateReq{
+		Direction: &d, Amount: &amount, AssetAccountId: &payAcc,
+		AutoFifo: servicesBoolPtr(true),
+		Scope:    &native.DealSettleScope{EntryId: &entryId},
+	}); err != nil {
+		t.Fatalf("结算失败: %v", err)
+	}
+
+	data, e := DealEntryGroupList(context.Background(), testUser, &native.DealEntryGroupListReq{})
+	if e != nil {
+		t.Fatal(e)
+	}
+	if len(data.List) != 0 {
+		t.Errorf("默认口径应无分组（唯一一条已结清）, 实际 %d", len(data.List))
+	}
+
+	inc := true
+	data, e = DealEntryGroupList(context.Background(), testUser, &native.DealEntryGroupListReq{
+		IncludeSettled: &inc,
+	})
+	if e != nil {
+		t.Fatal(e)
+	}
+	if len(data.List) != 1 || data.List[0].GetCount() != 1 {
+		t.Errorf("包含已结清时应返回 1 个分组, 实际 %d", len(data.List))
+	}
+}
+
+// ---------------- 历史交易补建往来镜像 ----------------
+
+// rawTx 直接落库一条交易（不走 services，因此不会触发镜像），模拟「改成往来型之前」的历史数据
+func rawTx(t *testing.T, accountId uint32, txType native.TransactionType, amount int64, date string, transferId uint32) uint32 {
+	t.Helper()
+	uid := testUser
+	d, err := time.ParseInLocation("2006-01-02", date, time.Local)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tp := int32(txType)
+	orm := &native.TransactionORM{
+		UserId: &uid, Type: &tp, Amount: &amount,
+		AssetAccountId: &accountId, RecordDate: &d,
+	}
+	if transferId > 0 {
+		orm.TransferAccountId = &transferId
+	}
+	if err := db.TransactionCreate(orm, nil); err != nil {
+		t.Fatal(err)
+	}
+	return *orm.Id
+}
+
+// TestBackfillDealMirrorsReplaysChronologically 历史回放：先建事项，还款再 FIFO 冲抵，
+// 且只冲抵同一个往来账户的账（不能碰另一账户更早的借款）
+func TestBackfillDealMirrorsReplaysChronologically(t *testing.T) {
+	setupDealTest(t)
+	cardAcc := newAccount(t, "招商信用卡", native.AccountType_DEAL)
+	bankAcc := newAccount(t, "招商银行", native.AccountType_NORMAL)
+	loanAcc := newAccount(t, "支付宝", native.AccountType_NORMAL)
+
+	// 另一账户上更早的个人借款，走正常路径（会建镜像）
+	newPayableEntry(t, loanAcc, "路", 5000000, "2025-10-29")
+
+	// 信用卡历史消费（无镜像）
+	rawTx(t, cardAcc, native.TransactionType_EXPENSE, 30000, "2026-08-01", 0)
+	rawTx(t, cardAcc, native.TransactionType_EXPENSE, 20000, "2026-08-05", 0)
+	// 之后还款 40000（转出账户=招商银行，转入=信用卡）
+	rawTx(t, bankAcc, native.TransactionType_TRANSFER, 40000, "2026-08-10", cardAcc)
+	// 还款之后又消费 5000
+	rawTx(t, cardAcc, native.TransactionType_EXPENSE, 5000, "2026-08-20", 0)
+
+	BackfillDealMirrors()
+
+	// 3 条消费应各建一条事项
+	data, e := DealEntryGroupList(context.Background(), testUser, &native.DealEntryGroupListReq{
+		AssetAccountId: &cardAcc,
+	})
+	if e != nil {
+		t.Fatal(e)
+	}
+	if len(data.List) != 1 {
+		t.Fatalf("信用卡分组数 = %d, 期望 1", len(data.List))
+	}
+	g := data.List[0]
+	if g.GetCount() != 3 {
+		t.Errorf("补建后事项数 = %d, 期望 3", g.GetCount())
+	}
+	// 40000 还款按 FIFO 冲掉 08-01 的 30000 + 08-05 的 10000，剩 10000 + 08-20 的 5000
+	if g.GetTotalRemaining() != 15000 {
+		t.Errorf("未结清余额 = %d, 期望 15000", g.GetTotalRemaining())
+	}
+
+	// 个人借款不能被这笔还款碰到
+	loan, _, err := db.DealEntryList(testUser, db.DealEntryFilter{AssetAccountId: &loanAcc}, 1, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(loan) != 1 {
+		t.Fatalf("借款事项数 = %d, 期望 1", len(loan))
+	}
+	sums, err := db.DealAllocationSumByEntries([]uint32{*loan[0].Id})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sums[*loan[0].Id].Amount != 0 {
+		t.Errorf("个人借款被核销了 %d，期望 0（不能跨账户冲抵）", sums[*loan[0].Id].Amount)
+	}
+}
+
+// TestBackfillDealMirrorsIsIdempotent 重复执行不重复建账
+func TestBackfillDealMirrorsIsIdempotent(t *testing.T) {
+	setupDealTest(t)
+	cardAcc := newAccount(t, "招商信用卡", native.AccountType_DEAL)
+	rawTx(t, cardAcc, native.TransactionType_EXPENSE, 30000, "2026-08-01", 0)
+
+	BackfillDealMirrors()
+	BackfillDealMirrors()
+
+	_, total, err := db.DealEntryList(testUser, db.DealEntryFilter{IncludeSettled: true}, 1, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if total != 1 {
+		t.Errorf("事项数 = %d, 期望 1（补建必须幂等）", total)
 	}
 }

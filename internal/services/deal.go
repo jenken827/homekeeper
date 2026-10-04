@@ -184,44 +184,144 @@ func DealEntryCreate(ctx context.Context, userId string, req *native.DealEntryCr
 }
 
 func DealEntryList(ctx context.Context, userId string, req *native.DealEntryListReq) (*native.DealEntryListRespData, *models.Err) {
-	page := 1
-	pageSize := 50
-	if req.Page != nil && req.PageSize != nil {
-		page = int(req.GetPage())
-		pageSize = int(req.GetPageSize())
-	}
-	if page <= 0 {
-		page = 1
-	}
-	if pageSize <= 0 || pageSize > 200 {
-		pageSize = 50
+	page, pageSize := dealPageParams(req.Page, req.PageSize, 50)
+
+	f, e := dealEntryFilterFrom(req.Direction, req.Status, req.Kind,
+		req.AssetAccountId, req.DateFrom, req.DateTo, req.GetIncludeSettled())
+	if e != nil {
+		return nil, e
 	}
 
-	var direction *native.DealDirection
-	if req.Direction != nil && *req.Direction != native.DealDirection_DEAL_DIRECTION_UNSPECIFIED {
-		direction = req.Direction
-	}
-	var status *native.DealStatus
-	if req.Status != nil && *req.Status != native.DealStatus_DEAL_STATUS_UNSPECIFIED {
-		status = req.Status
-	}
-	var kind *native.DealKind
-	if req.Kind != nil && *req.Kind != native.DealKind_DEAL_KIND_UNSPECIFIED {
-		kind = req.Kind
-	}
-
-	list, total, err := db.DealEntryList(userId, direction, status, kind, page, pageSize)
+	list, total, err := db.DealEntryList(userId, f, page, pageSize)
 	if err != nil {
 		return nil, errDB(err)
 	}
 
+	items, err := buildDealEntryItems(userId, list)
+	if err != nil {
+		return nil, errDB(err)
+	}
+
+	total32 := int32(total)
+	return &native.DealEntryListRespData{List: items, Total: &total32}, nil
+}
+
+// DealEntryGroupList 往来页折叠视图：按「往来账户 + 方向 + 场景」聚合
+func DealEntryGroupList(ctx context.Context, userId string, req *native.DealEntryGroupListReq) (*native.DealEntryGroupListRespData, *models.Err) {
+	f, e := dealEntryFilterFrom(req.Direction, nil, nil,
+		req.AssetAccountId, req.DateFrom, req.DateTo, req.GetIncludeSettled())
+	if e != nil {
+		return nil, e
+	}
+
+	rows, err := db.DealEntryGroupList(userId, f)
+	if err != nil {
+		return nil, errDB(err)
+	}
+
+	// 只有一条的分组直接带上明细，前端不用再发一次请求
+	singleIds := make([]uint32, 0, len(rows))
+	for _, r := range rows {
+		if r.Count == 1 && r.SingleEntryId != nil {
+			singleIds = append(singleIds, *r.SingleEntryId)
+		}
+	}
+	singles := map[uint32]*native.DealEntryItem{}
+	if len(singleIds) > 0 {
+		singleList, err := db.DealEntryListByIds(userId, singleIds)
+		if err != nil {
+			return nil, errDB(err)
+		}
+		items, err := buildDealEntryItems(userId, singleList)
+		if err != nil {
+			return nil, errDB(err)
+		}
+		for _, it := range items {
+			singles[it.GetId()] = it
+		}
+	}
+
+	accountNames := map[uint32]string{}
+	list := make([]*native.DealEntryGroup, 0, len(rows))
+	for _, r := range rows {
+		g := &native.DealEntryGroup{
+			AssetAccountId: r.AssetAccountId,
+			Direction:      (*native.DealDirection)(r.Direction),
+			Count:          servicesInt32Ptr(int32(r.Count)),
+			OpenCount:      servicesInt32Ptr(int32(r.OpenCount)),
+			TotalAmount:    servicesInt64Ptr(r.TotalAmount),
+			TotalRemaining: servicesInt64Ptr(r.TotalRemaining),
+			EarliestDate:   formatDatePtr(r.EarliestDate.T),
+			LatestDate:     formatDatePtr(r.LatestDate.T),
+		}
+		// 组内只有一种场景时才回填场景，混合场景留空由前端只显示账户名
+		if r.KindCount == 1 {
+			g.Kind = (*native.DealKind)(r.Kind)
+		}
+		if r.AssetAccountId != nil && *r.AssetAccountId > 0 {
+			name, ok := accountNames[*r.AssetAccountId]
+			if !ok {
+				if acc, err := db.AssetAccountGetById(*r.AssetAccountId, userId); err == nil && acc.Name != nil {
+					name = *acc.Name
+				}
+				accountNames[*r.AssetAccountId] = name
+			}
+			if name != "" {
+				g.AssetAccountName = &name
+			}
+		}
+		if r.Count == 1 && r.SingleEntryId != nil {
+			g.Single = singles[*r.SingleEntryId]
+		}
+		list = append(list, g)
+	}
+
+	total32 := int32(len(list))
+	return &native.DealEntryGroupListRespData{List: list, Total: &total32}, nil
+}
+
+// dealEntryFilterFrom 把 proto 参数转成 db 层筛选条件
+func dealEntryFilterFrom(direction *native.DealDirection, status *native.DealStatus, kind *native.DealKind,
+	accountId *uint32, dateFrom, dateTo *string, includeSettled bool) (db.DealEntryFilter, *models.Err) {
+
+	f := db.DealEntryFilter{IncludeSettled: includeSettled}
+	if direction != nil && *direction != native.DealDirection_DEAL_DIRECTION_UNSPECIFIED {
+		f.Direction = direction
+	}
+	if status != nil && *status != native.DealStatus_DEAL_STATUS_UNSPECIFIED {
+		f.Status = status
+	}
+	if kind != nil && *kind != native.DealKind_DEAL_KIND_UNSPECIFIED {
+		f.Kind = kind
+	}
+	if accountId != nil && *accountId > 0 {
+		f.AssetAccountId = accountId
+	}
+	if from, e := parseOptionalDateStrict(dateFrom, "date_from"); e != nil {
+		return f, e
+	} else {
+		f.DateFrom = from
+	}
+	if to, e := parseOptionalDateStrict(dateTo, "date_to"); e != nil {
+		return f, e
+	} else {
+		f.DateTo = to
+	}
+	if f.DateFrom != nil && f.DateTo != nil && f.DateTo.Before(*f.DateFrom) {
+		return f, errParams("date_to 不能早于 date_from")
+	}
+	return f, nil
+}
+
+// buildDealEntryItems 把 ORM 列表转成带核销进度/状态/账龄的展示项
+func buildDealEntryItems(userId string, list []*native.DealEntryORM) ([]*native.DealEntryItem, error) {
 	ids := make([]uint32, 0, len(list))
 	for _, e := range list {
 		ids = append(ids, *e.Id)
 	}
 	sums, err := db.DealAllocationSumByEntries(ids)
 	if err != nil {
-		return nil, errDB(err)
+		return nil, err
 	}
 
 	// 账户名缓存，避免逐条查询
@@ -275,9 +375,35 @@ func DealEntryList(ctx context.Context, userId string, req *native.DealEntryList
 		}
 		items = append(items, item)
 	}
+	return items, nil
+}
 
-	total32 := int32(total)
-	return &native.DealEntryListRespData{List: items, Total: &total32}, nil
+// dealPageParams 统一分页参数兜底
+func dealPageParams(page, pageSize *int32, def int) (int, int) {
+	p, ps := 1, def
+	if page != nil && pageSize != nil {
+		p = int(*page)
+		ps = int(*pageSize)
+	}
+	if p <= 0 {
+		p = 1
+	}
+	if ps <= 0 || ps > 200 {
+		ps = def
+	}
+	return p, ps
+}
+
+// parseOptionalDateStrict 解析可选的 YYYY-MM-DD；空串视为不传
+func parseOptionalDateStrict(s *string, field string) (*time.Time, *models.Err) {
+	if s == nil || *s == "" {
+		return nil, nil
+	}
+	t, err := time.ParseInLocation("2006-01-02", *s, time.Local)
+	if err != nil {
+		return nil, errParams(field + " 必须是 YYYY-MM-DD")
+	}
+	return &t, nil
 }
 
 func DealEntryUpdate(ctx context.Context, userId string, req *native.DealEntryUpdateReq) *models.Err {
@@ -438,9 +564,11 @@ type settlementInput struct {
 	RecordDate            time.Time
 	Note                  *string
 	Allocations           []allocationInput
-	AutoFifo              bool  // 未指定核销时按发生日期自动分配
-	ExistingPrincipalTxId uint32 // 已有本金交易（流水页镜像场景）
-	RequireFullyAllocated bool  // RPC 场景要求金额全部核销
+	AutoFifo              bool             // 未指定核销时按发生日期自动分配
+	FifoScope             db.DealEntryFilter // 自动核销的圈定范围（账户/日期/单条）
+	AsOf                  *time.Time        // 历史回放：只冲抵发生日期不晚于该时刻的事项
+	ExistingPrincipalTxId uint32           // 已有本金交易（流水页镜像场景）
+	RequireFullyAllocated bool             // RPC 场景要求金额全部核销
 }
 
 func DealSettlementCreate(ctx context.Context, userId string, req *native.DealSettlementCreateReq) *models.Err {
@@ -470,15 +598,26 @@ func DealSettlementCreate(ctx context.Context, userId string, req *native.DealSe
 		Note:                  req.Note,
 		RequireFullyAllocated: true,
 	}
-	for _, a := range req.Allocations {
-		if a.EntryId == nil || *a.EntryId == 0 {
-			return errParams("allocation.entry_id is required")
+
+	if req.GetAutoFifo() {
+		// 自动核销：圈定范围后按发生日期从早到晚分配，前端不需要逐条填写
+		scope, e := fifoScopeFrom(req.GetScope(), req.GetDirection())
+		if e != nil {
+			return e
 		}
-		in.Allocations = append(in.Allocations, allocationInput{
-			EntryId:  a.GetEntryId(),
-			Amount:   a.GetAmount(),
-			WriteOff: a.GetWriteOff(),
-		})
+		in.AutoFifo = true
+		in.FifoScope = scope
+	} else {
+		for _, a := range req.Allocations {
+			if a.EntryId == nil || *a.EntryId == 0 {
+				return errParams("allocation.entry_id is required")
+			}
+			in.Allocations = append(in.Allocations, allocationInput{
+				EntryId:  a.GetEntryId(),
+				Amount:   a.GetAmount(),
+				WriteOff: a.GetWriteOff(),
+			})
+		}
 	}
 
 	err := db.GetDB().Transaction(func(tx *gorm.DB) error {
@@ -491,14 +630,64 @@ func DealSettlementCreate(ctx context.Context, userId string, req *native.DealSe
 	return nil
 }
 
+// fifoScopeFrom 把 proto 的 scope 转成 db 层筛选条件（自动核销必须圈定范围）
+func fifoScopeFrom(s *native.DealSettleScope, direction native.DealDirection) (db.DealEntryFilter, *models.Err) {
+	f := db.DealEntryFilter{Direction: &direction}
+	if s == nil {
+		return f, errParams("auto_fifo 需要指定 scope（往来账户，或单条 entry_id）")
+	}
+	if s.EntryId != nil && *s.EntryId > 0 {
+		f.EntryId = s.EntryId
+		return f, nil
+	}
+	if s.AssetAccountId == nil || *s.AssetAccountId == 0 {
+		return f, errParams("auto_fifo 需要指定 scope.asset_account_id 或 scope.entry_id")
+	}
+	f.AssetAccountId = s.AssetAccountId
+	if from, e := parseOptionalDateStrict(s.DateFrom, "scope.date_from"); e != nil {
+		return f, e
+	} else {
+		f.DateFrom = from
+	}
+	if to, e := parseOptionalDateStrict(s.DateTo, "scope.date_to"); e != nil {
+		return f, e
+	} else {
+		f.DateTo = to
+	}
+	if f.DateFrom != nil && f.DateTo != nil && f.DateTo.Before(*f.DateFrom) {
+		return f, errParams("scope.date_to 不能早于 scope.date_from")
+	}
+	return f, nil
+}
+
 // createSettlementTx 建结算单 + 本金/利息交易 + 核销明细（在指定事务内）
 func createSettlementTx(tx *gorm.DB, userId string, in settlementInput) (*native.DealSettlementORM, error) {
 	allocations := in.Allocations
 	if in.AutoFifo {
+		scope := in.FifoScope
+		if scope.Direction == nil {
+			d := in.Direction
+			scope.Direction = &d
+		}
+		// 历史回放时只允许冲抵「发生日期不晚于本次结算」的事项，
+		// 否则 5 月的还款会去冲抵 8 月的消费。
+		if in.AsOf != nil {
+			scope.AsOf = in.AsOf
+		}
 		var err error
-		allocations, err = fifoAllocateTx(tx, userId, in.Direction, in.Amount)
+		allocations, err = fifoAllocateTx(tx, userId, scope, in.Amount)
 		if err != nil {
 			return nil, err
+		}
+		if in.RequireFullyAllocated {
+			var got int64
+			for _, a := range allocations {
+				got += a.Amount
+			}
+			if got+in.Fee != in.Amount {
+				return nil, fmt.Errorf("本次最多可核销 ¥%.2f（范围内未结清余额不足），请调整金额或核销范围",
+					float64(got+in.Fee)/100)
+			}
 		}
 	}
 
@@ -621,8 +810,11 @@ func createSettlementTx(tx *gorm.DB, userId string, in settlementInput) (*native
 }
 
 // fifoAllocateTx 按发生日期把金额分配到未结清事项（自动核销）
-func fifoAllocateTx(tx *gorm.DB, userId string, direction native.DealDirection, amount int64) ([]allocationInput, error) {
-	entries, err := db.DealEntryListOpenTx(tx, userId, direction)
+//
+// scope 决定候选集，**必须圈定范围**：只按方向取会让「还信用卡」去冲抵
+// 同一方向上更早的个人借款（往来页里那笔 ¥50,000 的借入就排在信用卡消费前面）。
+func fifoAllocateTx(tx *gorm.DB, userId string, scope db.DealEntryFilter, amount int64) ([]allocationInput, error) {
+	entries, err := db.DealEntryListOpenTx(tx, userId, scope)
 	if err != nil {
 		return nil, err
 	}
@@ -891,6 +1083,9 @@ func syncDealMirrorOnTransactionTx(tx *gorm.DB, t *native.TransactionORM, action
 			RecordDate:            recordDate,
 			Note:                  t.Note,
 			AutoFifo:              true,
+			// 只冲抵这个往来账户自己的账，别去动别的账户（如个人借款）
+			FifoScope:             db.DealEntryFilter{AssetAccountId: &accountId},
+			AsOf:                  &recordDate,
 			ExistingPrincipalTxId: *t.Id,
 		})
 		return err
@@ -953,7 +1148,13 @@ func updateDealMirrorTx(tx *gorm.DB, userId string, t *native.TransactionORM,
 	if err := db.DealAllocationDeleteBySettlementTx(tx, *settlement.Id); err != nil {
 		return err
 	}
-	allocations, err := fifoAllocateTx(tx, userId, native.DealDirection(*settlement.Direction), amount)
+	// 重算时必须重新圈定同一个往来账户，否则会冲抵到别的账户的账上
+	scope := db.DealEntryFilter{Direction: (*native.DealDirection)(settlement.Direction)}
+	if acc := dealAccountOfSettlement(settlement); acc > 0 {
+		scope.AssetAccountId = &acc
+	}
+	scope.AsOf = settlement.RecordDate
+	allocations, err := fifoAllocateTx(tx, userId, scope, amount)
 	if err != nil {
 		return err
 	}
@@ -1074,6 +1275,20 @@ func dealMirrorKindTx(tx *gorm.DB, userId string, t *native.TransactionORM) (str
 }
 
 // ---------- 小工具 ----------
+
+// dealAccountOfSettlement 取结算单对应的「往来账户」
+//
+// 转账式结算（还信用卡）里往来账户是 transfer_account_id，
+// 非转账式（退款/直接还款）就是 asset_account_id 本身。
+func dealAccountOfSettlement(s *native.DealSettlementORM) uint32 {
+	if s.TransferAccountId != nil && *s.TransferAccountId > 0 {
+		return *s.TransferAccountId
+	}
+	if s.AssetAccountId != nil {
+		return *s.AssetAccountId
+	}
+	return 0
+}
 
 func formatDatePtr(t *time.Time) *string {
 	if t == nil {

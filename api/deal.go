@@ -43,6 +43,18 @@ func (s *DealServer) DealEntryList(ctx context.Context, req *connect.Request[nat
 	return response.SuccessResp(data)
 }
 
+func (s *DealServer) DealEntryGroupList(ctx context.Context, req *connect.Request[native.DealEntryGroupListReq]) (*connect.Response[native.BaseResp], error) {
+	userId := getUserId(ctx)
+	if userId == "" {
+		return response.ErrResp(&models.Err{E: errors.New("no user"), C: native.RespCode_TOKEN_INVALID})
+	}
+	data, err := services.DealEntryGroupList(ctx, userId, req.Msg)
+	if err != nil {
+		return response.ErrResp(err)
+	}
+	return response.SuccessResp(data)
+}
+
 func (s *DealServer) DealEntryUpdate(ctx context.Context, req *connect.Request[native.DealEntryUpdateReq]) (*connect.Response[native.BaseResp], error) {
 	userId := getUserId(ctx)
 	if userId == "" {
