@@ -170,8 +170,20 @@ class _TransactionsViewState extends State<_TransactionsView> {
                             ),
                           );
                         }
-                        return _TransactionTile(
-                            transaction: transactions[index]);
+                        // 列表按 record_date DESC 排序，同一天的流水是连续的：
+                        // 只在「换了一天」的地方画浅色分隔线，同一天内部不画。
+                        final tx = transactions[index];
+                        final isNewDate = index > 0 &&
+                            tx.recordDate !=
+                                transactions[index - 1].recordDate;
+                        return Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (isNewDate) const _DateGroupDivider(),
+                            _TransactionTile(transaction: tx),
+                          ],
+                        );
                       },
                     ),
                   );
@@ -650,6 +662,23 @@ class _ActiveFilterChips extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// 日期分组之间的浅色分隔线
+///
+/// 同一天的多笔流水之间不画线，避免密集列表被切碎。
+class _DateGroupDivider extends StatelessWidget {
+  const _DateGroupDivider();
+
+  @override
+  Widget build(BuildContext context) {
+    // outlineVariant 是 Material 3 给分隔线用的浅色调，明暗主题都合适
+    return Divider(
+      height: 1,
+      thickness: 1,
+      color: Theme.of(context).colorScheme.outlineVariant,
     );
   }
 }
