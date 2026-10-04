@@ -133,6 +133,8 @@
   "tagName": "Tag Name",
   "tagColor": "Color",
   "tagUsageCount": "Usage Count",
+  "tagDeleteHint": "Transactions using this tag will lose it. The transactions themselves are kept.",
+  "categoryDeleteHint": "Transactions and recurring entries in this category will become \"Uncategorized\".",
   "recurringTitle": "Recurring Transactions",
   "recurringAdd": "Add Recurring",
   "recurringEdit": "Edit Recurring",

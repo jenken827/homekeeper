@@ -82,7 +82,15 @@ class _TagsView extends StatelessWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(al.transactionDeleteConfirm),
-        content: Text('${al.delete} "${tag.name}"?'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('${al.delete} "${tag.name}"?'),
+            const SizedBox(height: 8),
+            Text(al.tagDeleteHint, style: Theme.of(ctx).textTheme.bodySmall),
+          ],
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),

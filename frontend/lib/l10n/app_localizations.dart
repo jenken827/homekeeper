@@ -896,6 +896,18 @@ abstract class AppLocalizations {
   /// **'使用次数'**
   String get tagUsageCount;
 
+  /// No description provided for @tagDeleteHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除后，使用该标签的流水会失去这个标签（流水本身保留）'**
+  String get tagDeleteHint;
+
+  /// No description provided for @categoryDeleteHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除后，该分类下的流水与周期性记账会变成「未分类」'**
+  String get categoryDeleteHint;
+
   /// No description provided for @recurringTitle.
   ///
   /// In zh, this message translates to:

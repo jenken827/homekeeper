@@ -314,7 +314,7 @@ func TransactionCategoryStats(userId string, year, month int, transactionType na
 			COALESCE(SUM(t.amount), 0) as total_amount
 		FROM categories c
 		LEFT JOIN transactions t ON t.category_id = c.id AND t.user_id = ? AND t.record_date >= ? AND t.record_date < ? AND t.type = ? AND t.deleted_at IS NULL
-		WHERE (c.user_id = ? OR c.is_system = ?) AND c.type = ?
+		WHERE (c.user_id = ? OR c.is_system = ?) AND c.type = ? AND c.deleted_at IS NULL
 		GROUP BY c.id, c.name
 		HAVING COALESCE(SUM(t.amount), 0) > 0
 		ORDER BY total_amount DESC
@@ -402,7 +402,7 @@ func TransactionTagStats(userId string, year, month int, transactionType *native
 		FROM tags t
 		LEFT JOIN transaction_tags tt ON tt.tag_id = t.id
 		LEFT JOIN transactions tr ON tr.id = tt.transaction_id AND tr.user_id = ? AND tr.record_date >= ? AND tr.record_date < ? AND tr.deleted_at IS NULL
-		WHERE t.user_id = ?
+		WHERE t.user_id = ? AND t.deleted_at IS NULL
 		GROUP BY t.id, t.name, t.usage_count
 	`, userId, start, end, userId)
 
@@ -416,7 +416,7 @@ func TransactionTagStats(userId string, year, month int, transactionType *native
 			FROM tags t
 			LEFT JOIN transaction_tags tt ON tt.tag_id = t.id
 			LEFT JOIN transactions tr ON tr.id = tt.transaction_id AND tr.user_id = ? AND tr.record_date >= ? AND tr.record_date < ? AND tr.type = ? AND tr.deleted_at IS NULL
-			WHERE t.user_id = ?
+			WHERE t.user_id = ? AND t.deleted_at IS NULL
 			GROUP BY t.id, t.name, t.usage_count
 		`, userId, start, end, *transactionType, userId)
 	}

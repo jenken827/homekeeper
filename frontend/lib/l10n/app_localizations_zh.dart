@@ -408,6 +408,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tagUsageCount => '使用次数';
 
   @override
+  String get tagDeleteHint => '删除后，使用该标签的流水会失去这个标签（流水本身保留）';
+
+  @override
+  String get categoryDeleteHint => '删除后，该分类下的流水与周期性记账会变成「未分类」';
+
+  @override
   String get recurringTitle => '周期性记账';
 
   @override

@@ -29,6 +29,11 @@ func TagCreate(ctx context.Context, userId string, req *native.TagCreateReq) (*n
 		UsageCount: func() *uint32 { u := uint32(0); return &u }(),
 	}
 	if err := db.TagCreate(orm); err != nil {
+		// 并发下可能撞上 (user_id, name) 部分唯一索引：回查一次，按「同名标签复用」处理
+		if existing, e := db.TagGetByName(req.GetName(), userId); e == nil && existing != nil {
+			pb, _ := existing.ToPB(ctx)
+			return &pb, nil
+		}
 		return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
 	pb, _ := orm.ToPB(ctx)

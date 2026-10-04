@@ -412,6 +412,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tagUsageCount => 'Usage Count';
 
   @override
+  String get tagDeleteHint =>
+      'Transactions using this tag will lose it. The transactions themselves are kept.';
+
+  @override
+  String get categoryDeleteHint =>
+      'Transactions and recurring entries in this category will become "Uncategorized".';
+
+  @override
   String get recurringTitle => 'Recurring Transactions';
 
   @override

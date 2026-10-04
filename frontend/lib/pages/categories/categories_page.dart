@@ -313,7 +313,18 @@ class _CategoryList extends StatelessWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(al.transactionDeleteConfirm),
-        content: Text('${al.delete} "${cat.name}"?'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('${al.delete} "${cat.name}"?'),
+            const SizedBox(height: 8),
+            Text(
+              al.categoryDeleteHint,
+              style: Theme.of(ctx).textTheme.bodySmall,
+            ),
+          ],
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),

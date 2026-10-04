@@ -133,6 +133,8 @@
   "tagName": "标签名称",
   "tagColor": "颜色",
   "tagUsageCount": "使用次数",
+  "tagDeleteHint": "删除后，使用该标签的流水会失去这个标签（流水本身保留）",
+  "categoryDeleteHint": "删除后，该分类下的流水与周期性记账会变成「未分类」",
   "recurringTitle": "周期性记账",
   "recurringAdd": "添加周期性记账",
   "recurringEdit": "编辑周期性记账",

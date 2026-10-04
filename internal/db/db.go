@@ -384,6 +384,12 @@ func createIndexes() error {
 			"CREATE INDEX IF NOT EXISTS idx_recurring_task_tags_tag_id ON recurring_task_tags(tag_id)"},
 		{"idx_recurring_task_tags_task_id", "recurring_task_tags",
 			"CREATE INDEX IF NOT EXISTS idx_recurring_task_tags_task_id ON recurring_task_tags(recurring_task_id)"},
+		// tags 表：同一用户下「未删除」的标签名唯一。
+		// 用部分索引（WHERE deleted_at IS NULL）而不是唯一约束，是为了让软删除的
+		// 旧标签不挡住同名标签的重新创建；库中若已存在重名未删标签，建索引会失败并
+		// 只打 warning，不影响启动。
+		{"idx_tags_user_name_live", "tags",
+			"CREATE UNIQUE INDEX IF NOT EXISTS idx_tags_user_name_live ON tags(user_id, name) WHERE deleted_at IS NULL"},
 	}
 	for _, idx := range indexes {
 		if err := db.Exec(idx.SQL).Error; err != nil {
