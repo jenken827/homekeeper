@@ -1192,3 +1192,128 @@ func TestBackfillReallocatesPreviouslyShortSettlement(t *testing.T) {
 		t.Errorf("补建后核销合计 = %d, 期望 10000（此前核销不完的部分应被补齐）", fullAlloc)
 	}
 }
+
+// ---------------- 转账给往来型账户：自动核销的行为契约 ----------------
+
+// TestTransferToDealAccountAutoSettles 转账给往来型账户会自动生成结算单并按 FIFO 核销
+func TestTransferToDealAccountAutoSettles(t *testing.T) {
+	setupDealTest(t)
+	bank := newAccount(t, "招商银行", native.AccountType_NORMAL)
+	card := newAccount(t, "招商信用卡", native.AccountType_DEAL)
+
+	e1 := newPayableEntry(t, card, "招商信用卡", 30000, "2026-08-01")
+	e2 := newPayableEntry(t, card, "招商信用卡", 20000, "2026-08-05")
+
+	before := countTransactions(t)
+	txId := newTransfer(t, bank, card, 40000, "2026-08-10")
+
+	// 不额外造一笔交易：转账本身就充当结算单的本金交易
+	if got := countTransactions(t); got != before+1 {
+		t.Errorf("交易数 = %d, 期望 %d（不应额外造本金交易）", got, before+1)
+	}
+
+	s := settlementByTransaction(t, txId)
+	if s == nil {
+		t.Fatal("转账给往来型账户应自动生成结算单")
+	}
+	if s.Amount == nil || *s.Amount != 40000 {
+		t.Errorf("结算金额 = %v, 期望 40000", s.Amount)
+	}
+	if s.TransferAccountId == nil || *s.TransferAccountId != card {
+		t.Errorf("被冲抵账户 = %v, 期望信用卡 %d", s.TransferAccountId, card)
+	}
+
+	// FIFO：先冲最早的 30000，再冲 08-05 的 10000
+	if got := entryRemaining(t, e1); got != 0 {
+		t.Errorf("最早事项剩余 = %d, 期望 0", got)
+	}
+	if got := entryRemaining(t, e2); got != 10000 {
+		t.Errorf("第二笔剩余 = %d, 期望 10000", got)
+	}
+
+	// 转账交易被复用为本金交易，且不计入收支统计
+	tr := transactionById(t, txId)
+	if tr.Amount == nil || *tr.Amount != 40000 {
+		t.Errorf("转账金额被改成了 %v", tr.Amount)
+	}
+	if tr.ExcludeFromStats == nil || !*tr.ExcludeFromStats {
+		t.Error("结算交易应标记为不计入收支统计")
+	}
+}
+
+// TestTransferToDealAccountKeepsUnmatched 转账金额超过未结清余额时不报错，多出的部分留作未匹配
+//
+// 与手动「合并结算」不同（那里超额会报错）：流水页的一笔转账不能因为
+// 「欠款记少了」就整个记不进去。
+func TestTransferToDealAccountKeepsUnmatched(t *testing.T) {
+	setupDealTest(t)
+	bank := newAccount(t, "招商银行", native.AccountType_NORMAL)
+	card := newAccount(t, "招商信用卡", native.AccountType_DEAL)
+	newPayableEntry(t, card, "招商信用卡", 10000, "2026-08-01")
+
+	txId := newTransfer(t, bank, card, 99999, "2026-08-10")
+	s := settlementByTransaction(t, txId)
+	if s == nil {
+		t.Fatal("超额转账也应生成结算单（不能记不进去）")
+	}
+	if got := settlementAllocated(t, *s.Id); got != 10000 {
+		t.Errorf("已核销 = %d, 期望 10000", got)
+	}
+}
+
+// TestTransferToNormalAccountCreatesNoMirror 转给普通账户不产生任何往来镜像
+func TestTransferToNormalAccountCreatesNoMirror(t *testing.T) {
+	setupDealTest(t)
+	bank := newAccount(t, "招商银行", native.AccountType_NORMAL)
+	other := newAccount(t, "另一张储蓄卡", native.AccountType_NORMAL)
+
+	txId := newTransfer(t, bank, other, 5000, "2026-08-10")
+	if settlementByTransaction(t, txId) != nil {
+		t.Error("转给普通账户不该生成结算单")
+	}
+	if entryByTransaction(t, txId) != nil {
+		t.Error("转给普通账户不该生成事项")
+	}
+}
+
+// TestTransferBeforeConsumptionNotAllocated 还款日期早于消费日期时不该冲抵那笔消费
+func TestTransferBeforeConsumptionNotAllocated(t *testing.T) {
+	setupDealTest(t)
+	bank := newAccount(t, "招商银行", native.AccountType_NORMAL)
+	card := newAccount(t, "招商信用卡", native.AccountType_DEAL)
+
+	// 先还 1000（此时还没欠款），之后才消费 5000
+	txId := newTransfer(t, bank, card, 1000, "2026-07-01")
+	entry := newPayableEntry(t, card, "招商信用卡", 5000, "2026-07-15")
+
+	s := settlementByTransaction(t, txId)
+	if s == nil {
+		t.Fatal("应生成结算单")
+	}
+	if got := settlementAllocated(t, *s.Id); got != 0 {
+		t.Errorf("已核销 = %d, 期望 0（消费晚于还款，不该被冲抵）", got)
+	}
+	if got := entryRemaining(t, entry); got != 5000 {
+		t.Errorf("事项剩余 = %d, 期望 5000", got)
+	}
+}
+
+func countTransactions(t *testing.T) int64 {
+	t.Helper()
+	var n int64
+	if err := db.GetDB().Model(&native.TransactionORM{}).Count(&n).Error; err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+func settlementAllocated(t *testing.T, settlementId uint32) int64 {
+	t.Helper()
+	var n int64
+	if err := db.GetDB().Model(&native.DealAllocationORM{}).
+		Where("settlement_id = ?", settlementId).
+		Select("COALESCE(SUM(amount),0)").Scan(&n).Error; err != nil {
+		t.Fatal(err)
+	}
+	return n
+}

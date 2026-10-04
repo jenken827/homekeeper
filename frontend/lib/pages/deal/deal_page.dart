@@ -1164,14 +1164,34 @@ void _showSettlementHistory(BuildContext context, DealEntryItem entry) {
                     itemCount: list.length,
                     itemBuilder: (ctx, i) {
                       final s = list[i];
+                      // 已核销合计 = Σ冲抵本金 + Σ减免；与「结算金额 − 利息」不符说明有未匹配
+                      final matched = s.allocations.fold<int>(
+                        0,
+                        (sum, a) =>
+                            sum + a.amount.toInt() + a.writeOff.toInt(),
+                      );
+                      final unmatched =
+                          s.amount.toInt() - s.fee.toInt() - matched;
                       return ListTile(
                         dense: true,
                         title: Text(
                             '¥${_fmt(s.amount.toInt())} · ${s.recordDate}'),
-                        subtitle: Text(
-                          '${s.hasAssetAccountName() ? s.assetAccountName : ''}'
-                          '${s.hasTransferAccountName() ? ' → ${s.transferAccountName}' : ''}'
-                          '${s.fee.toInt() > 0 ? ' · ${al.dealFee} ¥${_fmt(s.fee.toInt())}' : ''}',
+                        subtitle: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${s.hasAssetAccountName() ? s.assetAccountName : ''}'
+                              '${s.hasTransferAccountName() ? ' → ${s.transferAccountName}' : ''}'
+                              '${s.fee.toInt() > 0 ? ' · ${al.dealFee} ¥${_fmt(s.fee.toInt())}' : ''}',
+                            ),
+                            if (unmatched != 0)
+                              Text(
+                                '${al.dealAllocated} ¥${_fmt(matched)} · '
+                                '${al.dealUnallocated} ¥${_fmt(unmatched)}',
+                                style: const TextStyle(
+                                    fontSize: 11, color: Colors.red),
+                              ),
+                          ],
                         ),
                         trailing: IconButton(
                           icon: const Icon(Icons.delete, color: Colors.red),
