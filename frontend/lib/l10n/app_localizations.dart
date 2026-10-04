@@ -986,6 +986,18 @@ abstract class AppLocalizations {
   /// **'结算核销'**
   String get dealSettlementTitle;
 
+  /// No description provided for @dealSettlementCategory.
+  ///
+  /// In zh, this message translates to:
+  /// **'交易分类'**
+  String get dealSettlementCategory;
+
+  /// No description provided for @dealSettlementCategoryHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'给自动生成的本金/利息流水指定分类，方便在流水里辨认（往来本金不计入收支统计）'**
+  String get dealSettlementCategoryHint;
+
   /// No description provided for @dealSettleAccount.
   ///
   /// In zh, this message translates to:

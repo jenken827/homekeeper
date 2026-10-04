@@ -64,6 +64,9 @@ message DealSettlement {
   optional google.protobuf.Timestamp record_date = 12;
   optional string note = 13;
   optional string user_id = 14;
+  // 被冲抵的往来账户：这张结算单冲的是哪个账户的账。
+  // 核销范围必须靠它还原——只按「资金账户」猜是错的（见 排错记录 §4.15）。
+  optional uint32 deal_account_id = 15;
 }
 
 // DealAllocation 核销明细：结算单 × 往来事项 × 金额
@@ -217,6 +220,8 @@ message DealSettlementCreateReq {
   optional bool auto_fifo = 9;
   // 自动核销的圈定范围；auto_fifo = true 时必填
   optional DealSettleScope scope = 10;
+  // 自动生成的本金/利息交易的分类（不传则不带分类）
+  optional uint32 category_id = 11;
 }
 
 message DealSettlementDeleteReq {
@@ -250,6 +255,8 @@ message DealSettlementItem {
   optional string record_date = 9;
   optional string note = 10;
   repeated DealAllocationItem allocations = 11;
+  optional uint32 deal_account_id = 12;   // 被冲抵的往来账户
+  optional string deal_account_name = 13;
 }
 
 message DealSettlementListRespData {

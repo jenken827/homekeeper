@@ -1,6 +1,7 @@
 package db
 
 import (
+	"fmt"
 	"strings"
 	"time"
 
@@ -245,4 +246,65 @@ func markTransactionAsDeal(tx *gorm.DB, transactionId *uint32) error {
 	}
 	return tx.Model(&native.TransactionORM{}).Where("id = ?", *transactionId).
 		Update("exclude_from_stats", true).Error
+}
+
+// MigrateSettlementDealAccount 回填 deal_settlements.deal_account_id（幂等）
+//
+// 这一列是「这张结算单冲的是哪个往来账户的账」。早期没记它，重跑核销时只能拿
+// 资金账户去猜，结果把核销额度算到了别的账上（见 排错记录 §4.15）。
+//
+// 回填优先级：
+//  1. 核销明细里事项所属的账户（最可靠——它就是当时冲的账）；
+//  2. transfer_account_id（转账式结算的目标账户）。
+//
+// 都没有就**留 NULL**，绝不退到资金账户——那会把核销范围圈到别的账上。
+// 留 NULL 的结算单在重跑核销时会被跳过，宁可不动也不写错。
+func MigrateSettlementDealAccount() error {
+	if !db.Migrator().HasColumn(&native.DealSettlementORM{}, "deal_account_id") {
+		return nil
+	}
+
+	var settlements []*native.DealSettlementORM
+	if err := db.Where("deal_account_id IS NULL").Find(&settlements).Error; err != nil {
+		return fmt.Errorf("query settlements without deal_account_id: %w", err)
+	}
+	if len(settlements) == 0 {
+		return nil
+	}
+
+	filled := 0
+	for _, s := range settlements {
+		acc := settlementDealAccountFromAllocations(*s.Id)
+		if acc == 0 && s.TransferAccountId != nil && *s.TransferAccountId > 0 {
+			acc = *s.TransferAccountId
+		}
+		if acc == 0 {
+			continue
+		}
+		if err := db.Model(&native.DealSettlementORM{}).Where("id = ?", *s.Id).
+			Update("deal_account_id", acc).Error; err != nil {
+			llog.L().Warnf("backfill deal_account_id for settlement %d: %v", *s.Id, err)
+			continue
+		}
+		filled++
+	}
+	if filled > 0 {
+		llog.L().Infof("backfilled deal_account_id for %d settlements", filled)
+	}
+	return nil
+}
+
+// settlementDealAccountFromAllocations 从核销明细反推被冲抵的往来账户
+func settlementDealAccountFromAllocations(settlementId uint32) uint32 {
+	var acc *uint32
+	if err := db.Table("deal_allocations AS al").
+		Joins("JOIN deal_entries AS e ON e.id = al.entry_id").
+		Where("al.settlement_id = ? AND e.asset_account_id IS NOT NULL", settlementId).
+		Select("e.asset_account_id").Limit(1).Scan(&acc).Error; err != nil {
+		return 0
+	}
+	if acc == nil {
+		return 0
+	}
+	return *acc
 }

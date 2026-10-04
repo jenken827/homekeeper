@@ -156,6 +156,8 @@
   "dealAllocateAll": "Allocate all",
   "dealSettle": "Settle",
   "dealSettlementTitle": "Settle / Allocate",
+  "dealSettlementCategory": "Category",
+  "dealSettlementCategoryHint": "Category for the auto-generated transaction (deal principal is excluded from income/expense stats)",
   "dealSettleAccount": "Settlement Account",
   "dealTransferAccount": "Repay To (pay-later account)",
   "dealFee": "Interest / Fee",

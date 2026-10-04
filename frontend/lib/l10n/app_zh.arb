@@ -156,6 +156,8 @@
   "dealAllocateAll": "全部核销",
   "dealSettle": "结算",
   "dealSettlementTitle": "结算核销",
+  "dealSettlementCategory": "交易分类",
+  "dealSettlementCategoryHint": "给自动生成的本金/利息流水指定分类，方便在流水里辨认（往来本金不计入收支统计）",
   "dealSettleAccount": "结算账户",
   "dealTransferAccount": "还款账户（先用后付）",
   "dealFee": "利息/手续费",

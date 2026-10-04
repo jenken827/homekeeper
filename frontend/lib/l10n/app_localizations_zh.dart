@@ -457,6 +457,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get dealSettlementTitle => '结算核销';
 
   @override
+  String get dealSettlementCategory => '交易分类';
+
+  @override
+  String get dealSettlementCategoryHint =>
+      '给自动生成的本金/利息流水指定分类，方便在流水里辨认（往来本金不计入收支统计）';
+
+  @override
   String get dealSettleAccount => '结算账户';
 
   @override

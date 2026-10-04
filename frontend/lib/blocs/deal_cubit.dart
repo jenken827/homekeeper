@@ -239,6 +239,7 @@ class DealCubit extends Cubit<DealState> {
     String? note,
     bool autoFifo = false,
     DealSettleScope? scope,
+    int? categoryId,
   }) async {
     final res = await _repo.dealSettlementCreate(
       direction: direction,
@@ -251,6 +252,7 @@ class DealCubit extends Cubit<DealState> {
       note: note,
       autoFifo: autoFifo,
       scope: scope,
+      categoryId: categoryId,
     );
     if (!res.success) {
       emit(state.copyWith(error: res.message ?? '结算失败'));

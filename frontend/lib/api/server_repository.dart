@@ -795,6 +795,7 @@ class ServerRepository {
     String? note,
     bool autoFifo = false,
     DealSettleScope? scope,
+    int? categoryId,
   }) async {
     return _postVoid(
       'native.DealService/DealSettlementCreate',
@@ -809,6 +810,7 @@ class ServerRepository {
         allocations: allocations,
         autoFifo: autoFifo,
         scope: scope,
+        categoryId: categoryId,
       ),
     );
   }

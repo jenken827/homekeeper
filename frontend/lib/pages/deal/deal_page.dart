@@ -897,6 +897,7 @@ void _showSettlementDialog(
           );
         }
         final accounts = snapshot.data!.accounts;
+        final categories = snapshot.data!.categories;
         final open = snapshot.data!.open;
 
         final amountCtrl =
@@ -904,6 +905,8 @@ void _showSettlementDialog(
         final feeCtrl = TextEditingController(text: '0');
         var recordDate = _todayStr();
         var autoFifo = true;
+        // 自动生成的本金/利息交易挂哪个分类；不选就是「未指定」
+        int? categoryId;
         final allocated = <int, int>{for (final e in open) e.id.toInt(): 0};
 
         // 先用后付账户的还款走转账式结算
@@ -996,6 +999,25 @@ void _showSettlementDialog(
                           prefixText: '¥ ',
                         ),
                         onChanged: (_) => setDialogState(() {}),
+                      ),
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<int?>(
+                        initialValue: categoryId,
+                        decoration: InputDecoration(
+                          labelText: al.dealSettlementCategory,
+                          helperText: al.dealSettlementCategoryHint,
+                          helperMaxLines: 2,
+                        ),
+                        items: [
+                          DropdownMenuItem<int?>(
+                              value: null, child: Text(al.transactionUnspecified)),
+                          ...categories.map((c) => DropdownMenuItem<int?>(
+                                value: c.id.toInt(),
+                                child: Text(c.name),
+                              )),
+                        ],
+                        onChanged: (v) =>
+                            setDialogState(() => categoryId = v),
                       ),
                       const SizedBox(height: 12),
                       DropdownButtonFormField<int>(
@@ -1182,6 +1204,7 @@ void _showSettlementDialog(
                             recordDate: recordDate,
                             autoFifo: autoFifo,
                             scope: scope,
+                            categoryId: categoryId,
                           );
                           Navigator.pop(ctx);
                         }
@@ -1244,7 +1267,7 @@ void _showSettlementHistory(BuildContext context, DealEntryItem entry) {
                           children: [
                             Text(
                               '${s.hasAssetAccountName() ? s.assetAccountName : ''}'
-                              '${s.hasTransferAccountName() ? ' → ${s.transferAccountName}' : ''}'
+                              '${s.hasDealAccountName() ? ' → ${s.dealAccountName}' : ''}'
                               '${s.fee.toInt() > 0 ? ' · ${al.dealFee} ¥${_fmt(s.fee.toInt())}' : ''}',
                             ),
                             if (unmatched != 0)
@@ -1303,12 +1326,13 @@ void _confirmDeleteSettlement(
 
 // ---------------- 结算弹窗的数据加载 ----------------
 
-/// 结算弹窗需要的数据（账户列表 + 可选的手动核销明细）
+/// 结算弹窗需要的数据（账户列表 + 分类 + 可选的手动核销明细）
 class _SettleDialogData {
   final List<AssetAccount> accounts;
+  final List<Category> categories;
   final List<DealEntryItem> open;
 
-  _SettleDialogData(this.accounts, this.open);
+  _SettleDialogData(this.accounts, this.categories, this.open);
 }
 
 /// 单笔结算不拉明细列表（省一次请求）；合并结算才拉，按发生日期升序
@@ -1322,8 +1346,10 @@ Future<_SettleDialogData> _loadSettleData(
 }) async {
   final accRes = await repo.assetAccountList();
   final accounts = accRes.data?.list ?? const <AssetAccount>[];
+  final catRes = await repo.categoryList();
+  final categories = catRes.data?.list ?? const <Category>[];
   if (single) {
-    return _SettleDialogData(accounts, const []);
+    return _SettleDialogData(accounts, categories, const []);
   }
   final res = await repo.dealEntryList(
     direction: direction,
@@ -1336,5 +1362,5 @@ Future<_SettleDialogData> _loadSettleData(
       .where((e) => e.remaining.toInt() > 0)
       .toList()
     ..sort((a, b) => a.recordDate.compareTo(b.recordDate));
-  return _SettleDialogData(accounts, open);
+  return _SettleDialogData(accounts, categories, open);
 }

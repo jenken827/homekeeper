@@ -1406,3 +1406,70 @@ func TestSettledEntryCannotChangeAccount(t *testing.T) {
 		t.Errorf("已核销的事项应仍可改备注: %v", err)
 	}
 }
+
+// TestEditSettlementTransactionKeepsAllocation 回归（排错记录 §4.15）
+//
+// 用 A 账户还 B 账户上的欠款后，编辑那笔自动生成的本金交易（比如补个分类），
+// 重跑核销必须仍然圈定 B 账户——早期实现拿资金账户（A）当范围，
+// 结果一条都核销不到，已经结清的欠款又"活"了回来。
+func TestEditSettlementTransactionKeepsAllocation(t *testing.T) {
+	ctx := setupDealTest(t)
+	dealAcc := newAccount(t, "支付宝", native.AccountType_NORMAL)   // 欠款挂在这
+	fundAcc := newAccount(t, "招商银行7535", native.AccountType_NORMAL) // 钱从这来
+
+	entryId := newPayableEntry(t, dealAcc, "路", 500000, "2026-06-01")
+
+	d := native.DealDirection_PAYABLE
+	amount := int64(500000)
+	if err := DealSettlementCreate(ctx, testUser, &native.DealSettlementCreateReq{
+		Direction: &d, Amount: &amount, AssetAccountId: &fundAcc,
+		AutoFifo: servicesBoolPtr(true),
+		Scope:    &native.DealSettleScope{AssetAccountId: &dealAcc},
+	}); err != nil {
+		t.Fatalf("结算失败: %v", err)
+	}
+	if got := entryRemaining(t, entryId); got != 0 {
+		t.Fatalf("前置条件不成立：应已结清, 实际剩余 %d", got)
+	}
+
+	// 找到自动生成的本金交易
+	sList, _, listErr := db.DealSettlementList(testUser, nil, &d, 1, 10)
+	if listErr != nil {
+		t.Fatal(listErr)
+	}
+	if len(sList) != 1 || sList[0].PrincipalTransactionId == nil {
+		t.Fatal("前置条件不成立：应有一张带本金交易的结算单")
+	}
+	txId := *sList[0].PrincipalTransactionId
+
+	// 编辑它（补分类 + 改备注），这曾经会把核销记录冲掉
+	catId := newCategory(t, "还款")
+	note := "补个分类"
+	if err := TransactionUpdate(ctx, testUser, &native.TransactionUpdateReq{
+		Id: &txId, CategoryId: &catId, Note: &note,
+	}); err != nil {
+		t.Fatalf("编辑本金交易失败: %v", err)
+	}
+
+	if got := entryRemaining(t, entryId); got != 0 {
+		t.Errorf("编辑本金交易后事项剩余 = %d, 期望 0（核销不该被冲掉）", got)
+	}
+
+	// 结算单应仍然核销满额，且记着被冲抵的是哪个往来账户
+	sList, _, listErr = db.DealSettlementList(testUser, nil, &d, 1, 10)
+	if listErr != nil {
+		t.Fatal(listErr)
+	}
+	if got := settlementAllocated(t, *sList[0].Id); got != 500000 {
+		t.Errorf("结算单已核销 = %d, 期望 500000", got)
+	}
+	if sList[0].DealAccountId == nil || *sList[0].DealAccountId != dealAcc {
+		t.Errorf("结算单的被冲抵账户 = %v, 期望 %d", sList[0].DealAccountId, dealAcc)
+	}
+
+	// 分类应写进了本金交易
+	tr := transactionById(t, txId)
+	if tr.CategoryId == nil || *tr.CategoryId != catId {
+		t.Errorf("本金交易分类 = %v, 期望 %d", tr.CategoryId, catId)
+	}
+}

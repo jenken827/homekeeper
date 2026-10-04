@@ -309,6 +309,9 @@ func migrateLegacyData() error {
 	if err := migrateBorrowLendToDeal(); err != nil {
 		return err
 	}
+	if err := MigrateSettlementDealAccount(); err != nil {
+		return err
+	}
 	return migrateAccountTypeDefault()
 }
 

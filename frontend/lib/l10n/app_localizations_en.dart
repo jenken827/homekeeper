@@ -463,6 +463,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dealSettlementTitle => 'Settle / Allocate';
 
   @override
+  String get dealSettlementCategory => 'Category';
+
+  @override
+  String get dealSettlementCategoryHint =>
+      'Category for the auto-generated transaction (deal principal is excluded from income/expense stats)';
+
+  @override
   String get dealSettleAccount => 'Settlement Account';
 
   @override

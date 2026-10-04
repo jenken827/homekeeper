@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"jenken827.com/jenken827/money-tracker/internal/db"
+	"jenken827.com/jenken827/money-tracker/internal/llog"
 	"jenken827.com/jenken827/money-tracker/internal/models"
 	"jenken827.com/jenken827/money-tracker/proto/gen/native"
 	"jenken827.com/jenken827/money-tracker/utils"
@@ -607,6 +608,7 @@ type settlementInput struct {
 	RecordDate            time.Time
 	Note                  *string
 	Allocations           []allocationInput
+	CategoryId            uint32           // 自动生成的本金/利息交易的分类
 	AutoFifo              bool             // 未指定核销时按发生日期自动分配
 	FifoScope             db.DealEntryFilter // 自动核销的圈定范围（账户/日期/单条）
 	AsOf                  *time.Time        // 历史回放：只冲抵发生日期不晚于该时刻的事项
@@ -645,6 +647,7 @@ func DealSettlementCreate(ctx context.Context, userId string, req *native.DealSe
 		TransferAccountId:     req.GetTransferAccountId(),
 		RecordDate:            parseDateOrNow(req.GetRecordDate()),
 		Note:                  req.Note,
+		CategoryId:            req.GetCategoryId(),
 		RequireFullyAllocated: true,
 	}
 
@@ -792,6 +795,11 @@ func createSettlementTx(tx *gorm.DB, userId string, in settlementInput) (*native
 	if in.TransferAccountId > 0 {
 		settlement.TransferAccountId = &in.TransferAccountId
 	}
+	// 记下「冲的是哪个往来账户的账」：重跑核销时必须靠它圈定范围，
+	// 只按资金账户猜会把核销额度算到别的账上（见 排错记录 §4.15）。
+	if acc := dealAccountOfAllocations(tx, allocations, in); acc > 0 {
+		settlement.DealAccountId = &acc
+	}
 	if err := db.DealSettlementCreateTx(tx, settlement); err != nil {
 		return nil, err
 	}
@@ -810,10 +818,10 @@ func createSettlementTx(tx *gorm.DB, userId string, in settlementInput) (*native
 		if in.TransferAccountId > 0 {
 			// 转账式结算：从结算账户转到先用后付账户
 			txId, err = createDealTransactionTx(tx, userId, native.TransactionType_TRANSFER, allocated,
-				in.AccountId, in.TransferAccountId, 0, in.RecordDate, in.Note, true)
+				in.AccountId, in.TransferAccountId, in.CategoryId, in.RecordDate, in.Note, true)
 		} else {
 			txId, err = createDealTransactionTx(tx, userId, txType, allocated,
-				in.AccountId, 0, 0, in.RecordDate, in.Note, true)
+				in.AccountId, 0, in.CategoryId, in.RecordDate, in.Note, true)
 		}
 		if err != nil {
 			return nil, err
@@ -831,7 +839,7 @@ func createSettlementTx(tx *gorm.DB, userId string, in settlementInput) (*native
 	if in.Fee > 0 {
 		feeType := settlementTxType(direction)
 		feeTxId, err := createDealTransactionTx(tx, userId, feeType, in.Fee,
-			in.AccountId, 0, 0, in.RecordDate, servicesStrPtr("往来利息/手续费"), false)
+			in.AccountId, 0, in.CategoryId, in.RecordDate, servicesStrPtr("往来利息/手续费"), false)
 		if err != nil {
 			return nil, err
 		}
@@ -966,6 +974,13 @@ func DealSettlementList(ctx context.Context, userId string, req *native.DealSett
 		if s.AssetAccountId != nil {
 			if n := nameOf(*s.AssetAccountId); n != "" {
 				item.AssetAccountName = &n
+			}
+		}
+		// 被冲抵的往来账户：优先取落库的 deal_account_id，老数据退到转账目标
+		if acc := dealAccountOfSettlement(s); acc > 0 {
+			item.DealAccountId = &acc
+			if n := nameOf(acc); n != "" {
+				item.DealAccountName = &n
 			}
 		}
 		if s.TransferAccountId != nil {
@@ -1342,13 +1357,19 @@ func reallocateSettlementTx(tx *gorm.DB, userId string, settlement *native.DealS
 	if settlement.Amount == nil || *settlement.Amount <= 0 || settlement.Id == nil {
 		return nil
 	}
+	// 圈不出被冲抵的往来账户就**不要动**：宁可保留现状，也不能拿资金账户去凑，
+	// 否则会把核销额度算到别的账上、让已结清的欠款重新冒出来。
+	scopeAcc := settleScopeAccountOf(settlement)
+	if scopeAcc == 0 {
+		llog.L().Warnf("结算单 #%d 没记录被冲抵的往来账户，跳过重新核销", *settlement.Id)
+		return nil
+	}
 	if err := db.DealAllocationDeleteBySettlementTx(tx, *settlement.Id); err != nil {
 		return err
 	}
-	// 重算时必须重新圈定同一个往来账户，否则会冲抵到别的账户的账上
-	scope := db.DealEntryFilter{Direction: (*native.DealDirection)(settlement.Direction)}
-	if acc := dealAccountOfSettlement(settlement); acc > 0 {
-		scope.AssetAccountId = &acc
+	scope := db.DealEntryFilter{
+		Direction:      (*native.DealDirection)(settlement.Direction),
+		AssetAccountId: &scopeAcc,
 	}
 	scope.AsOf = settlement.RecordDate
 	allocations, err := fifoAllocateTx(tx, userId, scope, *settlement.Amount)
@@ -1419,11 +1440,50 @@ func removeDealMirrorTx(tx *gorm.DB, userId string, transactionId uint32) error 
 // 转账式结算（还信用卡）里往来账户是 transfer_account_id，
 // 非转账式（退款/直接还款）就是 asset_account_id 本身。
 func dealAccountOfSettlement(s *native.DealSettlementORM) uint32 {
+	if acc := settleScopeAccountOf(s); acc > 0 {
+		return acc
+	}
+	// 仅用于展示时的兜底：老数据可能没记被冲抵账户
+	if s.AssetAccountId != nil {
+		return *s.AssetAccountId
+	}
+	return 0
+}
+
+// settleScopeAccountOf 重跑核销时用来圈定范围，**不做任何猜测**
+//
+// 认不出来就返回 0，调用方应当跳过而不是拿资金账户去凑——那正是
+// 「编辑一笔流水把已结清的欠款弄活了」的根因（见 排错记录 §4.15）。
+func settleScopeAccountOf(s *native.DealSettlementORM) uint32 {
+	if s.DealAccountId != nil && *s.DealAccountId > 0 {
+		return *s.DealAccountId
+	}
 	if s.TransferAccountId != nil && *s.TransferAccountId > 0 {
 		return *s.TransferAccountId
 	}
-	if s.AssetAccountId != nil {
-		return *s.AssetAccountId
+	return 0
+}
+
+// dealAccountOfAllocations 由核销明细反推「被冲抵的往来账户」
+//
+// 建结算单时用：显式 scope 优先，其次看这次核销了哪个账户的事项，
+// 最后才退到转账目标账户。绝不退到资金账户——那会把范围圈错。
+func dealAccountOfAllocations(tx *gorm.DB, allocations []allocationInput, in settlementInput) uint32 {
+	if in.FifoScope.EntryId != nil && *in.FifoScope.EntryId > 0 {
+		if entry, err := db.DealEntryGetByIdTx(tx, *in.FifoScope.EntryId); err == nil && entry.AssetAccountId != nil {
+			return *entry.AssetAccountId
+		}
+	}
+	if in.FifoScope.AssetAccountId != nil && *in.FifoScope.AssetAccountId > 0 {
+		return *in.FifoScope.AssetAccountId
+	}
+	if in.TransferAccountId > 0 {
+		return in.TransferAccountId
+	}
+	for _, a := range allocations {
+		if entry, err := db.DealEntryGetByIdTx(tx, a.EntryId); err == nil && entry.AssetAccountId != nil {
+			return *entry.AssetAccountId
+		}
 	}
 	return 0
 }
