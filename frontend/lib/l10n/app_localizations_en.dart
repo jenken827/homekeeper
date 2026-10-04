@@ -457,6 +457,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dealAllocateAll => 'Allocate all';
 
   @override
+  String get dealDetailTitle => 'Deal detail';
+
+  @override
+  String get dealNoSettlementYet => 'No repayments yet';
+
+  @override
   String get dealSettle => 'Settle';
 
   @override

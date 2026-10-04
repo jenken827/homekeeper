@@ -193,6 +193,11 @@ func DealEntryList(ctx context.Context, userId string, req *native.DealEntryList
 	if e != nil {
 		return nil, e
 	}
+	if req.EntryId != nil && *req.EntryId > 0 {
+		f.EntryId = req.EntryId
+		// 按 id 取单条时不该被「默认排除已结清」挡住
+		f.IncludeSettled = true
+	}
 
 	list, total, err := db.DealEntryList(userId, f, page, pageSize)
 	if err != nil {

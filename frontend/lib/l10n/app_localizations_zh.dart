@@ -451,6 +451,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get dealAllocateAll => '全部核销';
 
   @override
+  String get dealDetailTitle => '往来详情';
+
+  @override
+  String get dealNoSettlementYet => '还没有还款记录';
+
+  @override
   String get dealSettle => '结算';
 
   @override

@@ -154,6 +154,8 @@
   "dealManualAllocate": "Allocate manually",
   "dealSettlementDetail": "Per-item allocation",
   "dealAllocateAll": "Allocate all",
+  "dealDetailTitle": "Deal detail",
+  "dealNoSettlementYet": "No repayments yet",
   "dealSettle": "Settle",
   "dealSettlementTitle": "Settle / Allocate",
   "dealSettlementCategory": "Category",

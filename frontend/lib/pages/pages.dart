@@ -13,4 +13,5 @@ export 'categories/categories_page.dart';
 export 'tags/tags_page.dart';
 export 'recurring_tasks/recurring_tasks_page.dart';
 export 'deal/deal_page.dart';
+export 'deal/deal_entry_detail_page.dart';
 export 'login/login_page.dart';

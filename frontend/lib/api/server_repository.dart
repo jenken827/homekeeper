@@ -669,6 +669,7 @@ class ServerRepository {
   // ========== Deal（往来）API ==========
 
   Future<ApiResult<DealEntryListRespData>> dealEntryList({
+    int? entryId,
     DealDirection? direction,
     DealStatus? status,
     DealKind? kind,
@@ -682,6 +683,7 @@ class ServerRepository {
     return _post(
       'native.DealService/DealEntryList',
       DealEntryListReq(
+        entryId: entryId,
         direction: direction,
         status: status,
         kind: kind,

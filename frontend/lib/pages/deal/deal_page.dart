@@ -444,7 +444,9 @@ class _EntryTile extends StatelessWidget {
             ),
         ],
       ),
-      onTap: () => _showEntryForm(context, entry: entry),
+      // 点开进详情页（能看到还款记录），编辑走详情页里的入口
+      onTap: () => context.push(
+          DealEntryDetailRoute(id: entry.id.toInt()).location),
       onLongPress: () => _showActions(context, entry),
     );
   }
@@ -475,10 +477,11 @@ class _EntryTile extends StatelessWidget {
             ),
             ListTile(
               leading: const Icon(Icons.receipt_long),
-              title: Text(al.dealSettlementHistory),
+              title: Text(al.dealDetailTitle),
               onTap: () {
                 Navigator.pop(sheetCtx);
-                _showSettlementHistory(context, entry);
+                context.push(
+                    DealEntryDetailRoute(id: entry.id.toInt()).location);
               },
             ),
             ListTile(
@@ -1220,113 +1223,6 @@ void _showSettlementDialog(
   );
 }
 
-/// 结算记录（查看/删除）
-void _showSettlementHistory(BuildContext context, DealEntryItem entry) {
-  final al = AppLocalizations.of(context)!;
-  final cubit = context.read<DealCubit>();
-  final repo = context.read<ServerRepository>();
-
-  showDialog(
-    context: context,
-    builder: (ctx) => FutureBuilder(
-      future: repo.dealSettlementList(entryId: entry.id.toInt()),
-      builder: (ctx, snapshot) {
-        if (!snapshot.hasData) {
-          return const AlertDialog(
-            content: SizedBox(
-                height: 80,
-                child: Center(child: CircularProgressIndicator())),
-          );
-        }
-        final list = snapshot.data!.data?.list ?? [];
-        return AlertDialog(
-          title: Text(al.dealSettlementHistory),
-          content: SizedBox(
-            width: 400,
-            child: list.isEmpty
-                ? Text(al.noData)
-                : ListView.builder(
-                    shrinkWrap: true,
-                    itemCount: list.length,
-                    itemBuilder: (ctx, i) {
-                      final s = list[i];
-                      // 已核销合计 = Σ冲抵本金 + Σ减免；与「结算金额 − 利息」不符说明有未匹配
-                      final matched = s.allocations.fold<int>(
-                        0,
-                        (sum, a) =>
-                            sum + a.amount.toInt() + a.writeOff.toInt(),
-                      );
-                      final unmatched =
-                          s.amount.toInt() - s.fee.toInt() - matched;
-                      return ListTile(
-                        dense: true,
-                        title: Text(
-                            '¥${_fmt(s.amount.toInt())} · ${s.recordDate}'),
-                        subtitle: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '${s.hasAssetAccountName() ? s.assetAccountName : ''}'
-                              '${s.hasDealAccountName() ? ' → ${s.dealAccountName}' : ''}'
-                              '${s.fee.toInt() > 0 ? ' · ${al.dealFee} ¥${_fmt(s.fee.toInt())}' : ''}',
-                            ),
-                            if (unmatched != 0)
-                              Text(
-                                '${al.dealAllocated} ¥${_fmt(matched)} · '
-                                '${al.dealUnallocated} ¥${_fmt(unmatched)}',
-                                style: const TextStyle(
-                                    fontSize: 11, color: Colors.red),
-                              ),
-                          ],
-                        ),
-                        trailing: IconButton(
-                          icon: const Icon(Icons.delete, color: Colors.red),
-                          onPressed: () {
-                            Navigator.pop(ctx);
-                            _confirmDeleteSettlement(
-                                context, cubit, s.id.toInt());
-                          },
-                        ),
-                      );
-                    },
-                  ),
-          ),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(ctx), child: Text(al.close)),
-          ],
-        );
-      },
-    ),
-  );
-}
-
-void _confirmDeleteSettlement(
-    BuildContext context, DealCubit cubit, int id) {
-  final al = AppLocalizations.of(context)!;
-  showDialog(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(al.delete),
-      content: Text(al.dealDeleteSettlementHint),
-      actions: [
-        TextButton(
-            onPressed: () => Navigator.pop(ctx), child: Text(al.cancel)),
-        TextButton(
-          onPressed: () {
-            Navigator.pop(ctx);
-            cubit.deleteSettlement(id);
-          },
-          child: Text(al.delete, style: const TextStyle(color: Colors.red)),
-        ),
-      ],
-    ),
-  );
-}
-
-// ---------------- 结算弹窗的数据加载 ----------------
-
-/// 结算弹窗需要的数据（账户列表 + 分类 + 可选的手动核销明细）
 class _SettleDialogData {
   final List<AssetAccount> accounts;
   final List<Category> categories;

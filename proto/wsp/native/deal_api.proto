@@ -128,6 +128,7 @@ message DealEntryListReq {
   optional string date_from = 7;        // 发生日期区间（含），用于按账单周期圈定
   optional string date_to = 8;          // 发生日期区间（含）
   optional bool include_settled = 9;    // 默认 false：不返回已结清事项
+  optional uint32 entry_id = 10;        // 只取某一条（详情页用）
 }
 
 message DealEntryItem {

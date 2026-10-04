@@ -974,6 +974,18 @@ abstract class AppLocalizations {
   /// **'全部核销'**
   String get dealAllocateAll;
 
+  /// No description provided for @dealDetailTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'往来详情'**
+  String get dealDetailTitle;
+
+  /// No description provided for @dealNoSettlementYet.
+  ///
+  /// In zh, this message translates to:
+  /// **'还没有还款记录'**
+  String get dealNoSettlementYet;
+
   /// No description provided for @dealSettle.
   ///
   /// In zh, this message translates to:

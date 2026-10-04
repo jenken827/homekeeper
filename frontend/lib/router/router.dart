@@ -12,4 +12,5 @@ export 'categories_route.dart' hide $appRoutes;
 export 'tags_route.dart' hide $appRoutes;
 export 'recurring_tasks_route.dart' hide $appRoutes;
 export 'deal_route.dart' hide $appRoutes;
+export 'deal_entry_detail_route.dart' hide $appRoutes;
 export 'login_route.dart' hide $appRoutes;

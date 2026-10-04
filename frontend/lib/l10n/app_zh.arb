@@ -154,6 +154,8 @@
   "dealManualAllocate": "手动指定",
   "dealSettlementDetail": "逐条核销",
   "dealAllocateAll": "全部核销",
+  "dealDetailTitle": "往来详情",
+  "dealNoSettlementYet": "还没有还款记录",
   "dealSettle": "结算",
   "dealSettlementTitle": "结算核销",
   "dealSettlementCategory": "交易分类",
