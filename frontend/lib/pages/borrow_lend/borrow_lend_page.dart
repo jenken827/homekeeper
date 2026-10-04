@@ -432,7 +432,7 @@ class _BorrowLendViewState extends State<_BorrowLendView>
                       children: [
                         DropdownButtonFormField<BorrowLendType>(
                           initialValue: selectedType,
-                          decoration: InputDecoration(labelText: al.categoryType),
+                          decoration: InputDecoration(labelText: al.borrowLendType),
                           items: [
                             DropdownMenuItem(
                               value: BorrowLendType.LEND,

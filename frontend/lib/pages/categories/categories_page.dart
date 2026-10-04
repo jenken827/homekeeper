@@ -6,9 +6,12 @@ import 'package:money_tracker/api/server_repository.dart';
 import 'package:money_tracker/blocs/category_cubit.dart';
 import 'package:money_tracker/l10n/l10n.dart';
 import 'package:money_tracker/proto/native/category_api.pb.dart';
-import 'package:money_tracker/proto/native/enum.pbenum.dart';
 import 'package:money_tracker/utils/utils.dart';
 
+/// 分类管理页
+///
+/// 分类不再区分收入/支出，也没有「系统预设」——每个用户创建时自动拿到一份常用分类，
+/// 之后全部可以自由编辑/删除。
 class CategoriesPage extends StatelessWidget {
   const CategoriesPage({super.key});
 
@@ -39,143 +42,104 @@ class _CategoriesView extends StatelessWidget {
           ),
         );
       },
-      child: DefaultTabController(
-        length: 2,
-        child: Scaffold(
-          appBar: AppBar(
-            title: Text(al.categoryTitle),
-            bottom: TabBar(
-              tabs: [
-                Tab(text: al.transactionTypeExpense),
-                Tab(text: al.transactionTypeIncome),
-              ],
-            ),
-          ),
-          body: BlocBuilder<CategoryCubit, CategoryState>(
-            builder: (context, state) {
-              if (state.isLoading) {
-                return const Center(child: CircularProgressIndicator());
-              }
-  
-              final expenseCats = state.categories
-                  .where((c) => c.type == TransactionType.EXPENSE)
-                  .toList();
-              final incomeCats = state.categories
-                  .where((c) => c.type == TransactionType.INCOME)
-                  .toList();
-  
-              return TabBarView(
-                children: [
-                  _CategoryList(categories: expenseCats),
-                  _CategoryList(categories: incomeCats),
-                ],
-              );
-            },
-          ),
-          floatingActionButton: FloatingActionButton(
-            onPressed: () => _showAddDialog(context),
-            child: const Icon(Icons.add),
-          ),
+      child: Scaffold(
+        appBar: AppBar(title: Text(al.categoryTitle)),
+        body: BlocBuilder<CategoryCubit, CategoryState>(
+          builder: (context, state) {
+            if (state.isLoading) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            return _CategoryList(categories: state.categories);
+          },
+        ),
+        floatingActionButton: FloatingActionButton(
+          onPressed: () => _showCategoryFormDialog(context),
+          child: const Icon(Icons.add),
         ),
       ),
     );
   }
+}
 
-  void _showAddDialog(BuildContext context) => _showFormDialog(context);
+/// 新增/编辑分类弹窗（新增与编辑共用）
+///
+/// 调用方的 context 必须位于 CategoryCubit 的 BlocProvider 之下。
+void _showCategoryFormDialog(BuildContext context, {Category? category}) {
+  final al = AppLocalizations.of(context)!;
+  final cubit = context.read<CategoryCubit>();
+  final isEdit = category != null;
+  final nameCtrl = TextEditingController(text: category?.name ?? '');
+  IconPickerIcon? selectedIcon;
 
-  void _showFormDialog(BuildContext context, {Category? category}) {
-    final al = AppLocalizations.of(context)!;
-    final isEdit = category != null;
-    final nameCtrl = TextEditingController(text: category?.name ?? '');
-    final selectedType = category?.type ?? TransactionType.EXPENSE;
-    IconPickerIcon? selectedIcon;
-
-    showDialog(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setState) => AlertDialog(
-          title: Text(isEdit ? al.categoryEdit : al.categoryAdd),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: nameCtrl,
-                decoration: InputDecoration(labelText: al.categoryName),
-              ),
-              const SizedBox(height: 16),
-              DropdownButtonFormField<TransactionType>(
-                initialValue: selectedType,
-                decoration: InputDecoration(labelText: al.categoryType),
-                items: [
-                  DropdownMenuItem(
-                    value: TransactionType.EXPENSE,
-                    child: Text(al.transactionTypeExpense),
-                  ),
-                  DropdownMenuItem(
-                    value: TransactionType.INCOME,
-                    child: Text(al.transactionTypeIncome),
-                  ),
-                ],
-                onChanged: isEdit ? null : (v) {},
-              ),
-              const SizedBox(height: 16),
-              ListTile(
-                leading: selectedIcon?.data != null
-                    ? Icon(selectedIcon!.data)
-                    : category != null && category.icon.isNotEmpty
-                        ? Icon(parseCategoryIcon(category.icon))
-                        : const Icon(Icons.image),
-                title: Text(al.selectIcon),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () async {
-                  final icon = await showIconPicker(
-                    ctx,
-                    configuration: const SinglePickerConfiguration(
-                      iconPackModes: [IconPack.material],
-                      showSearchBar: true,
-                    ),
-                  );
-                  if (icon != null) {
-                    setState(() => selectedIcon = icon);
-                  }
-                },
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text(al.cancel),
+  showDialog(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setState) => AlertDialog(
+        title: Text(isEdit ? al.categoryEdit : al.categoryAdd),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: nameCtrl,
+              decoration: InputDecoration(labelText: al.categoryName),
             ),
-            TextButton(
-              onPressed: () {
-                if (nameCtrl.text.trim().isNotEmpty) {
-                  final iconStr = selectedIcon?.data != null
-                      ? serializeCategoryIcon(selectedIcon!.data)
-                      : null;
-                  if (isEdit) {
-                    context.read<CategoryCubit>().updateCategory(
-                      id: category.id.toInt(),
-                      name: nameCtrl.text.trim(),
-                      icon: iconStr,
-                    );
-                  } else {
-                    context.read<CategoryCubit>().createCategory(
-                      name: nameCtrl.text.trim(),
-                      type: selectedType,
-                      icon: iconStr,
-                    );
-                  }
-                  Navigator.pop(ctx);
+            const SizedBox(height: 16),
+            ListTile(
+              leading: selectedIcon?.data != null
+                  ? Icon(selectedIcon!.data)
+                  : category != null && category.icon.isNotEmpty
+                      ? Icon(parseCategoryIcon(category.icon))
+                      : const Icon(Icons.image),
+              title: Text(al.selectIcon),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () async {
+                final icon = await showIconPicker(
+                  ctx,
+                  configuration: const SinglePickerConfiguration(
+                    iconPackModes: [IconPack.material],
+                    showSearchBar: true,
+                  ),
+                );
+                if (icon != null) {
+                  setState(() => selectedIcon = icon);
                 }
               },
-              child: Text(al.confirm),
             ),
           ],
         ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(al.cancel),
+          ),
+          TextButton(
+            onPressed: () {
+              if (nameCtrl.text.trim().isEmpty) {
+                return;
+              }
+              final iconStr = selectedIcon?.data != null
+                  ? serializeCategoryIcon(selectedIcon!.data)
+                  : null;
+              if (isEdit) {
+                cubit.updateCategory(
+                  id: category.id.toInt(),
+                  name: nameCtrl.text.trim(),
+                  icon: iconStr,
+                );
+              } else {
+                cubit.createCategory(
+                  name: nameCtrl.text.trim(),
+                  icon: iconStr,
+                );
+              }
+              Navigator.pop(ctx);
+            },
+            child: Text(al.confirm),
+          ),
+        ],
       ),
-    );
-  }
+    ),
+  );
 }
 
 class _CategoryList extends StatelessWidget {
@@ -185,8 +149,6 @@ class _CategoryList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final al = AppLocalizations.of(context)!;
-
     return ListView.builder(
       padding: const EdgeInsets.only(bottom: 80),
       itemCount: categories.length,
@@ -197,112 +159,22 @@ class _CategoryList extends StatelessWidget {
               ? Icon(parseCategoryIcon(cat.icon))
               : const Icon(Icons.label),
           title: Text(cat.name),
-          trailing: cat.isSystem
-              ? Chip(
-                  label: Text(al.categorySystem),
-                  labelStyle: TextStyle(fontSize: 10),
-                )
-              : Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.edit, color: Colors.blue),
-                      onPressed: () => _showEditDialog(context, cat),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.delete, color: Colors.red),
-                      onPressed: () => _confirmDelete(context, cat),
-                    ),
-                  ],
-                ),
-          onTap: () => _showEditDialog(context, cat),
-        );
-      },
-    );
-  }
-
-  void _showEditDialog(BuildContext context, Category category) {
-    final al = AppLocalizations.of(context)!;
-    final cubit = context.read<CategoryCubit>();
-    final nameCtrl = TextEditingController(text: category.name);
-    IconPickerIcon? selectedIcon;
-
-    showDialog(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setState) => AlertDialog(
-          title: Text(al.categoryEdit),
-          content: Column(
+          trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TextField(
-                controller: nameCtrl,
-                decoration: InputDecoration(labelText: al.categoryName),
+              IconButton(
+                icon: const Icon(Icons.edit, color: Colors.blue),
+                onPressed: () => _showCategoryFormDialog(context, category: cat),
               ),
-              const SizedBox(height: 16),
-              DropdownButtonFormField<TransactionType>(
-                initialValue: category.type,
-                decoration: InputDecoration(labelText: al.categoryType),
-                items: [
-                  DropdownMenuItem(
-                    value: TransactionType.EXPENSE,
-                    child: Text(al.transactionTypeExpense),
-                  ),
-                  DropdownMenuItem(
-                    value: TransactionType.INCOME,
-                    child: Text(al.transactionTypeIncome),
-                  ),
-                ],
-                onChanged: null,
-              ),
-              const SizedBox(height: 16),
-              ListTile(
-                leading: selectedIcon?.data != null
-                    ? Icon(selectedIcon!.data)
-                    : category.icon.isNotEmpty
-                        ? Icon(parseCategoryIcon(category.icon))
-                        : const Icon(Icons.image),
-                title: Text(al.selectIcon),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () async {
-                  final icon = await showIconPicker(
-                    ctx,
-                    configuration: const SinglePickerConfiguration(
-                      iconPackModes: [IconPack.material],
-                      showSearchBar: true,
-                    ),
-                  );
-                  if (icon != null) {
-                    setState(() => selectedIcon = icon);
-                  }
-                },
+              IconButton(
+                icon: const Icon(Icons.delete, color: Colors.red),
+                onPressed: () => _confirmDelete(context, cat),
               ),
             ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text(al.cancel),
-            ),
-            TextButton(
-              onPressed: () {
-                if (nameCtrl.text.trim().isNotEmpty) {
-                  final iconStr = selectedIcon?.data != null
-                      ? serializeCategoryIcon(selectedIcon!.data)
-                      : null;
-                  cubit.updateCategory(
-                    id: category.id.toInt(),
-                    name: nameCtrl.text.trim(),
-                    icon: iconStr,
-                  );
-                  Navigator.pop(ctx);
-                }
-              },
-              child: Text(al.confirm),
-            ),
-          ],
-        ),
-      ),
+          onTap: () => _showCategoryFormDialog(context, category: cat),
+        );
+      },
     );
   }
 

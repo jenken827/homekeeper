@@ -800,6 +800,12 @@ abstract class AppLocalizations {
   /// **'未还清'**
   String get borrowLendNotSettled;
 
+  /// No description provided for @borrowLendType.
+  ///
+  /// In zh, this message translates to:
+  /// **'借贷类型'**
+  String get borrowLendType;
+
   /// No description provided for @more.
   ///
   /// In zh, this message translates to:
@@ -830,12 +836,6 @@ abstract class AppLocalizations {
   /// **'分类名称'**
   String get categoryName;
 
-  /// No description provided for @categoryType.
-  ///
-  /// In zh, this message translates to:
-  /// **'分类类型'**
-  String get categoryType;
-
   /// No description provided for @categoryIcon.
   ///
   /// In zh, this message translates to:
@@ -847,18 +847,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'颜色'**
   String get categoryColor;
-
-  /// No description provided for @categorySystem.
-  ///
-  /// In zh, this message translates to:
-  /// **'系统预设'**
-  String get categorySystem;
-
-  /// No description provided for @categoryCustom.
-  ///
-  /// In zh, this message translates to:
-  /// **'自定义'**
-  String get categoryCustom;
 
   /// No description provided for @tagTitle.
   ///

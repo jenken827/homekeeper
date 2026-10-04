@@ -362,10 +362,6 @@ class _TransactionsViewState extends State<_TransactionsView> {
                               },
                             ),
                             ...state.categoryMap.values
-                                .where((c) =>
-                                    c.type == state.filterType ||
-                                    state.filterType ==
-                                        TransactionType.TRANSFER)
                                 .map((c) => FilterChip(
                                       label: Text(c.name),
                                       selected:

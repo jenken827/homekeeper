@@ -364,6 +364,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get borrowLendNotSettled => 'Not Settled';
 
   @override
+  String get borrowLendType => 'Type';
+
+  @override
   String get more => 'More';
 
   @override
@@ -379,19 +382,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get categoryName => 'Category Name';
 
   @override
-  String get categoryType => 'Category Type';
-
-  @override
   String get categoryIcon => 'Icon';
 
   @override
   String get categoryColor => 'Color';
-
-  @override
-  String get categorySystem => 'System';
-
-  @override
-  String get categoryCustom => 'Custom';
 
   @override
   String get tagTitle => 'Tag Management';
@@ -417,7 +411,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get categoryDeleteHint =>
-      'Transactions and recurring entries in this category will become "Uncategorized".';
+      'Transactions and recurring entries in this category will become \"Uncategorized\".';
 
   @override
   String get recurringTitle => 'Recurring Transactions';

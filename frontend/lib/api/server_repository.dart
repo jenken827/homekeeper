@@ -178,26 +178,24 @@ class ServerRepository {
   // ========== Category API ==========
 
   Future<ApiResult<CategoryListRespData>> categoryList({
-    TransactionType? type,
     int page = 1,
     int pageSize = 100,
   }) async {
     return _post(
       'native.CategoryService/CategoryList',
-      CategoryListReq(type: type, page: page, pageSize: pageSize),
+      CategoryListReq(page: page, pageSize: pageSize),
       CategoryListRespData(),
     );
   }
 
   Future<ApiResult<CategoryListRespData>> categoryCreate({
     required String name,
-    required TransactionType type,
     String? icon,
     String? color,
   }) async {
     return _post(
       'native.CategoryService/CategoryCreate',
-      CategoryCreateReq(name: name, type: type, icon: icon, color: color),
+      CategoryCreateReq(name: name, icon: icon, color: color),
       CategoryListRespData(),
     );
   }

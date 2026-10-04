@@ -332,9 +332,7 @@ class _CategorySelector extends StatelessWidget {
 
     return BlocBuilder<TransactionFormCubit, TransactionFormState>(
       builder: (context, state) {
-        final categories = state.categories
-            .where((c) => c.type == state.type)
-            .toList();
+        final categories = state.categories;
         return InputDecorator(
           decoration: InputDecoration(
             labelText: al.transactionCategory,
@@ -360,7 +358,7 @@ class _CategorySelector extends StatelessWidget {
               ActionChip(
                 avatar: const Icon(Icons.add, size: 18),
                 label: Text(al.quickAdd),
-                onPressed: () => _showQuickAddCategory(context, state.type),
+                onPressed: () => _showQuickAddCategory(context),
               ),
             ],
           ),
@@ -369,7 +367,7 @@ class _CategorySelector extends StatelessWidget {
     );
   }
 
-  void _showQuickAddCategory(BuildContext context, TransactionType type) async {
+  void _showQuickAddCategory(BuildContext context) async {
     final al = AppLocalizations.of(context)!;
     final cubit = context.read<TransactionFormCubit>();
     final nameCtrl = TextEditingController();
@@ -426,7 +424,6 @@ class _CategorySelector extends StatelessWidget {
                         : null;
                     cubit.quickAddCategory(
                       name: nameCtrl.text.trim(),
-                      type: type,
                       icon: iconStr,
                     );
                     Navigator.pop(ctx);

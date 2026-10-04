@@ -164,24 +164,17 @@ class _RecurringTasksViewState extends State<_RecurringTasksView> {
             final allTags = (snapshot.data![2].data as TagListRespData?)?.list ?? <Tag>[];
 
             if (!isEdit) {
-              selectedCategoryId ??= categories
-                  .where((c) => c.type == selectedType)
-                  .firstOrNull
-                  ?.id
-                  .toInt();
+              selectedCategoryId ??= categories.firstOrNull?.id.toInt();
               selectedAccountId ??= accounts.firstOrNull?.id.toInt();
             }
 
             return StatefulBuilder(
               builder: (ctx, setDialogState) {
-                final filteredCategories =
-                    categories.where((c) => c.type == selectedType).toList();
-
+                // 分类不分收支，全部可选
                 if (selectedCategoryId != null &&
-                    !filteredCategories.any(
+                    !categories.any(
                         (c) => c.id.toInt() == selectedCategoryId)) {
-                  selectedCategoryId =
-                      filteredCategories.firstOrNull?.id.toInt();
+                  selectedCategoryId = categories.firstOrNull?.id.toInt();
                 }
 
                 final timeLabel =
@@ -221,23 +214,16 @@ class _RecurringTasksViewState extends State<_RecurringTasksView> {
                             ),
                           ],
                           onChanged: (v) {
-                            setDialogState(() {
-                              selectedType = v!;
-                              final newFiltered = categories
-                                  .where((c) => c.type == selectedType)
-                                  .toList();
-                              selectedCategoryId =
-                                  newFiltered.firstOrNull?.id.toInt();
-                            });
+                            setDialogState(() => selectedType = v!);
                           },
                         ),
                         DropdownButtonFormField<int>(
-                          initialValue: filteredCategories.any(
+                          initialValue: categories.any(
                                   (c) => c.id.toInt() == selectedCategoryId)
                               ? selectedCategoryId
                               : null,
                           decoration: InputDecoration(labelText: al.recurringCategory),
-                          items: filteredCategories
+                          items: categories
                               .map((c) => DropdownMenuItem<int>(
                                     value: c.id.toInt(),
                                     child: Text(c.name),

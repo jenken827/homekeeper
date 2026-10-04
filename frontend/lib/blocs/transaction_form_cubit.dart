@@ -170,9 +170,7 @@ class TransactionFormCubit extends Cubit<TransactionFormState> {
           selectedTransferAccountId: selectedTransferAccountId,
           selectedCategoryId:
               selectedCategoryId ??
-              (categories.where((c) => c.type == type).isNotEmpty
-                  ? categories.where((c) => c.type == type).first.id.toInt()
-                  : null),
+              (categories.isNotEmpty ? categories.first.id.toInt() : null),
           amount: amount,
           type: type,
           recordDate: recordDate,
@@ -306,11 +304,10 @@ class TransactionFormCubit extends Cubit<TransactionFormState> {
 
   Future<void> quickAddCategory({
     required String name,
-    required TransactionType type,
     String? icon,
   }) async {
     try {
-      final res = await _repo.categoryCreate(name: name, type: type, icon: icon);
+      final res = await _repo.categoryCreate(name: name, icon: icon);
       if (!res.success) {
         emit(state.copyWith(error: res.message ?? '创建分类失败'));
         return;

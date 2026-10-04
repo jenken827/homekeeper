@@ -360,6 +360,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get borrowLendNotSettled => '未还清';
 
   @override
+  String get borrowLendType => '借贷类型';
+
+  @override
   String get more => '更多';
 
   @override
@@ -375,19 +378,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get categoryName => '分类名称';
 
   @override
-  String get categoryType => '分类类型';
-
-  @override
   String get categoryIcon => '图标';
 
   @override
   String get categoryColor => '颜色';
-
-  @override
-  String get categorySystem => '系统预设';
-
-  @override
-  String get categoryCustom => '自定义';
 
   @override
   String get tagTitle => '标签管理';

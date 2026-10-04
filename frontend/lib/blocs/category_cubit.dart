@@ -1,7 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:money_tracker/api/server_repository.dart';
 import 'package:money_tracker/proto/native/category_api.pb.dart';
-import 'package:money_tracker/proto/native/enum.pbenum.dart';
 
 class CategoryState {
   final bool isLoading;
@@ -51,11 +50,10 @@ class CategoryCubit extends Cubit<CategoryState> {
 
   Future<void> createCategory({
     required String name,
-    required TransactionType type,
     String? icon,
   }) async {
     try {
-      final res = await _repo.categoryCreate(name: name, type: type, icon: icon);
+      final res = await _repo.categoryCreate(name: name, icon: icon);
       if (!res.success) {
         emit(state.copyWith(error: res.message ?? '创建分类失败'));
         return;
