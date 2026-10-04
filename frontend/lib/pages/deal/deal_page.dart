@@ -397,6 +397,22 @@ String _kindLabel(AppLocalizations al, DealKind kind) {
   }
 }
 
+/// 方向归一：缺省/未设置时按应收处理
+DealDirection _normalizeDirection(DealDirection? d) {
+  if (d == null || d == DealDirection.DEAL_DIRECTION_UNSPECIFIED) {
+    return DealDirection.RECEIVABLE;
+  }
+  return d;
+}
+
+/// 场景归一：缺省/未设置时按「其他」处理（与服务端默认值一致）
+DealKind _normalizeKind(DealKind? k) {
+  if (k == null || k == DealKind.DEAL_KIND_UNSPECIFIED) {
+    return DealKind.OTHER;
+  }
+  return k;
+}
+
 // ---------------- 事项表单 ----------------
 
 void _showEntryForm(BuildContext context, {DealEntryItem? entry}) {
@@ -409,8 +425,10 @@ void _showEntryForm(BuildContext context, {DealEntryItem? entry}) {
   final amountCtrl = TextEditingController(
       text: entry != null ? _fmt(entry.amount.toInt()) : '');
   final noteCtrl = TextEditingController(text: entry?.note ?? '');
-  var direction = entry?.direction ?? DealDirection.RECEIVABLE;
-  var kind = entry?.kind ?? DealKind.LOAN;
+  // proto3 optional 枚举缺省时读出来是 *_UNSPECIFIED(0)，下拉框只列了有效值，
+  // 直接当 initialValue 会触发 DropdownButton 断言，统一兜底（同 assets_page 的账户类型）
+  var direction = _normalizeDirection(entry?.direction);
+  var kind = _normalizeKind(entry?.kind);
   int? accountId =
       entry != null && entry.hasAssetAccountId() ? entry.assetAccountId.toInt() : null;
   int? categoryId;
@@ -885,8 +903,7 @@ void _showSettlementHistory(BuildContext context, DealEntryItem entry) {
                 child: Center(child: CircularProgressIndicator())),
           );
         }
-        final list =
-            (snapshot.data!.data as DealSettlementListRespData?)?.list ?? [];
+        final list = snapshot.data!.data?.list ?? [];
         return AlertDialog(
           title: Text(al.dealSettlementHistory),
           content: SizedBox(

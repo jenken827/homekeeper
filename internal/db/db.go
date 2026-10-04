@@ -306,7 +306,31 @@ func migrateLegacyData() error {
 	if err := migrateSoftDeleteAndCategories(); err != nil {
 		return err
 	}
-	return migrateBorrowLendToDeal()
+	if err := migrateBorrowLendToDeal(); err != nil {
+		return err
+	}
+	return migrateAccountTypeDefault()
+}
+
+// migrateAccountTypeDefault 把 asset_accounts.account_type 为 NULL 的历史行补成 NORMAL(1)
+//
+// account_type 是 proto3 optional 字段：NULL 在服务端读出来就是「未设置」，
+// proto 默认值会退化成 ACCOUNT_TYPE_UNSPECIFIED(0)，而前端下拉框只列了
+// NORMAL/DEAL，拿到 0 会直接触发 DropdownButton 断言崩溃。这里做一次幂等回填，
+// 语义与 AssetAccountCreate 的默认值一致（NULL 本来就按 NORMAL 处理）。
+func migrateAccountTypeDefault() error {
+	if !db.Migrator().HasColumn(&native.AssetAccountORM{}, "account_type") {
+		return nil
+	}
+	res := db.Exec("UPDATE asset_accounts SET account_type = ? WHERE account_type IS NULL",
+		int32(native.AccountType_NORMAL))
+	if res.Error != nil {
+		return fmt.Errorf("backfill asset_accounts.account_type: %w", res.Error)
+	}
+	if res.RowsAffected > 0 {
+		llog.L().Infof("backfilled %d asset_accounts.account_type = NORMAL", res.RowsAffected)
+	}
+	return nil
 }
 
 // migrateSoftDeleteAndCategories 从「软删除 + 全局系统分类」的旧结构迁移到新结构

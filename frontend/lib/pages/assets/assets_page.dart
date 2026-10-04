@@ -83,7 +83,7 @@ class _AssetsView extends StatelessWidget {
                     .firstOrNull;
                 return _AccountCard(
                   stat: stat,
-                  accountType: acc?.accountType ?? AccountType.NORMAL,
+                  accountType: _normalizeAccountType(acc),
                 );
               }),
             ],
@@ -146,9 +146,7 @@ class _AssetsView extends StatelessWidget {
       final acc = cubit.state.accounts
           .where((a) => a.id.toInt() == editStat.id.toInt())
           .firstOrNull;
-      if (acc != null) {
-        accountType = acc.accountType;
-      }
+      accountType = _normalizeAccountType(acc);
     }
 
     await showDialog(
@@ -527,4 +525,19 @@ class _BottomNav extends StatelessWidget {
       ],
     );
   }
+}
+
+/// 把账户类型归一成 NORMAL / DEAL 两者之一
+///
+/// `account_type` 是 proto3 optional 字段：历史行（以及未显式传该字段的创建请求）
+/// 读出来是 `ACCOUNT_TYPE_UNSPECIFIED(0)`。下拉框只列了 NORMAL/DEAL，
+/// 若把 0 直接塞进 `DropdownButtonFormField.initialValue` 会触发
+/// 「There should be exactly one item with [DropdownButton]'s value」断言崩溃。
+AccountType _normalizeAccountType(AssetAccount? acc) {
+  if (acc == null ||
+      !acc.hasAccountType() ||
+      acc.accountType == AccountType.ACCOUNT_TYPE_UNSPECIFIED) {
+    return AccountType.NORMAL;
+  }
+  return acc.accountType;
 }

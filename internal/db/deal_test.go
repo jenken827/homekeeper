@@ -256,3 +256,54 @@ func TestDealSummary(t *testing.T) {
 		t.Errorf("未结清数 = %d, 期望 3", openCount)
 	}
 }
+
+// TestMigrateAccountTypeDefaultBackfillsNull 回归：account_type 为 NULL 的历史行
+// 必须被回填成 NORMAL(1)。
+//
+// 背景：account_type 是 proto3 optional 字段，NULL 读出来是 UNSPECIFIED(0)，
+// 前端资产页下拉框只列了 NORMAL/DEAL，拿到 0 会直接断言崩溃。
+func TestMigrateAccountTypeDefaultBackfillsNull(t *testing.T) {
+	if _, err := NewTestDB(t.Name()); err != nil {
+		t.Fatal(err)
+	}
+
+	uid := "u1"
+	acc := &native.AssetAccountORM{Name: ptr("微信"), UserId: &uid}
+	if err := AssetAccountCreate(acc); err != nil {
+		t.Fatal(err)
+	}
+	// 模拟历史数据：直接把列置空（ORM 写入时总是会带上值）
+	if err := db.Exec("UPDATE asset_accounts SET account_type = NULL").Error; err != nil {
+		t.Fatal(err)
+	}
+	var nullCount int64
+	if err := db.Raw("SELECT count(*) FROM asset_accounts WHERE account_type IS NULL").Scan(&nullCount).Error; err != nil {
+		t.Fatal(err)
+	}
+	if nullCount != 1 {
+		t.Fatalf("前置条件不成立：NULL 行数 = %d, 期望 1", nullCount)
+	}
+
+	if err := migrateAccountTypeDefault(); err != nil {
+		t.Fatal(err)
+	}
+
+	var got int32
+	if err := db.Raw("SELECT account_type FROM asset_accounts WHERE id = ?", *acc.Id).Scan(&got).Error; err != nil {
+		t.Fatal(err)
+	}
+	if got != int32(native.AccountType_NORMAL) {
+		t.Errorf("account_type = %d, 期望 NORMAL(%d)", got, int32(native.AccountType_NORMAL))
+	}
+
+	// 幂等：再跑一次不应报错、也不应改动数据
+	if err := migrateAccountTypeDefault(); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Raw("SELECT account_type FROM asset_accounts WHERE id = ?", *acc.Id).Scan(&got).Error; err != nil {
+		t.Fatal(err)
+	}
+	if got != int32(native.AccountType_NORMAL) {
+		t.Errorf("二次迁移后 account_type = %d, 期望 NORMAL(%d)", got, int32(native.AccountType_NORMAL))
+	}
+}
