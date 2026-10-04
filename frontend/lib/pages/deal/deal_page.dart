@@ -46,40 +46,92 @@ class _DealView extends StatelessWidget {
           SnackBar(content: Text(state.error!), backgroundColor: Colors.red),
         );
       },
-      child: Scaffold(
-        appBar: AppBar(title: Text(al.dealTitle)),
-        body: BlocBuilder<DealCubit, DealState>(
-          builder: (context, state) {
-            if (state.isLoading && state.entries.isEmpty) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            return Column(
-              children: [
-                _SummaryCard(state: state),
-                _FilterBar(state: state),
-                Expanded(
-                  child: state.entries.isEmpty
-                      ? Center(child: Text(al.noData))
-                      : RefreshIndicator(
-                          onRefresh: () => context.read<DealCubit>().load(),
-                          child: ListView.builder(
-                            padding: const EdgeInsets.only(bottom: 80),
-                            itemCount: state.entries.length,
-                            itemBuilder: (context, index) =>
-                                _EntryTile(entry: state.entries[index]),
-                          ),
-                        ),
-                ),
+      child: BlocBuilder<DealCubit, DealState>(
+        builder: (context, state) {
+          return Scaffold(
+            appBar: AppBar(
+              title: Text(state.activeGroup == null
+                  ? al.dealTitle
+                  : _groupTitle(al, state.activeGroup!)),
+              leading: state.activeGroup == null
+                  ? null
+                  : IconButton(
+                      icon: const Icon(Icons.arrow_back),
+                      onPressed: () => context.read<DealCubit>().closeGroup(),
+                    ),
+              actions: [
+                if (state.activeGroup != null)
+                  TextButton.icon(
+                    icon: const Icon(Icons.done_all, size: 18),
+                    label: Text(al.dealMergeSettle),
+                    onPressed: () =>
+                        _showMergeSettlementDialog(context, state.activeGroup!),
+                  ),
               ],
-            );
-          },
-        ),
-        bottomNavigationBar: _bottomNav(context, al),
-        floatingActionButton: FloatingActionButton(
-          onPressed: () => _showEntryForm(context),
-          child: const Icon(Icons.add),
-        ),
+            ),
+            body: _body(context, state, al),
+            bottomNavigationBar: _bottomNav(context, al),
+            floatingActionButton: FloatingActionButton(
+              onPressed: () => _showEntryForm(context),
+              child: const Icon(Icons.add),
+            ),
+          );
+        },
       ),
+    );
+  }
+
+  Widget _body(BuildContext context, DealState state, AppLocalizations al) {
+    if (state.isLoading && !_hasContent(state)) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    return Column(
+      children: [
+        _SummaryCard(state: state),
+        if (state.activeGroup == null) _FilterBar(state: state),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: () => state.activeGroup == null
+                ? context.read<DealCubit>().load()
+                : context.read<DealCubit>().openGroup(state.activeGroup!),
+            child: state.activeGroup == null
+                ? _groupList(context, state, al)
+                : _entryList(context, state, al),
+          ),
+        ),
+      ],
+    );
+  }
+
+  bool _hasContent(DealState state) => state.activeGroup == null
+      ? state.groups.isNotEmpty
+      : state.entries.isNotEmpty;
+
+  Widget _groupList(BuildContext context, DealState state, AppLocalizations al) {
+    if (state.groups.isEmpty) {
+      return ListView(children: [
+        const SizedBox(height: 120),
+        Center(child: Text(al.noData)),
+      ]);
+    }
+    return ListView.builder(
+      padding: const EdgeInsets.only(bottom: 80),
+      itemCount: state.groups.length,
+      itemBuilder: (context, index) => _GroupTile(group: state.groups[index]),
+    );
+  }
+
+  Widget _entryList(BuildContext context, DealState state, AppLocalizations al) {
+    if (state.entries.isEmpty) {
+      return ListView(children: [
+        const SizedBox(height: 120),
+        Center(child: Text(al.noData)),
+      ]);
+    }
+    return ListView.builder(
+      padding: const EdgeInsets.only(bottom: 80),
+      itemCount: state.entries.length,
+      itemBuilder: (context, index) => _EntryTile(entry: state.entries[index]),
     );
   }
 
@@ -217,18 +269,101 @@ class _FilterBar extends StatelessWidget {
           const SizedBox(width: 8),
           Container(width: 1, height: 20, color: Colors.grey.shade300),
           const SizedBox(width: 8),
-          chip(al.dealAll, state.filterStatus == null,
-              () => cubit.filterByStatus(null)),
-          chip(al.dealStatusOpen, state.filterStatus == DealStatus.OPEN,
-              () => cubit.filterByStatus(DealStatus.OPEN)),
-          chip(al.dealStatusPartial, state.filterStatus == DealStatus.PARTIAL,
-              () => cubit.filterByStatus(DealStatus.PARTIAL)),
-          chip(al.dealStatusSettled, state.filterStatus == DealStatus.SETTLED,
-              () => cubit.filterByStatus(DealStatus.SETTLED)),
+          // 默认只看未结清；已结清的要显式打开才出现
+          chip(al.dealShowSettled, state.includeSettled,
+              () => cubit.toggleIncludeSettled(!state.includeSettled)),
         ],
       ),
     );
   }
+}
+
+// ---------------- 分组（往来账户 + 方向 + 场景）----------------
+
+class _GroupTile extends StatelessWidget {
+  final DealEntryGroup group;
+
+  const _GroupTile({required this.group});
+
+  bool get _isReceivable => group.direction == DealDirection.RECEIVABLE;
+
+  @override
+  Widget build(BuildContext context) {
+    final al = AppLocalizations.of(context)!;
+    final cubit = context.read<DealCubit>();
+    final count = group.count.toInt();
+    final openCount = group.openCount.toInt();
+    final remaining = group.totalRemaining.toInt();
+
+    // 只有一条的分组直接按明细展示，不用点进去
+    if (count == 1 && group.hasSingle()) {
+      return _EntryTile(entry: group.single);
+    }
+
+    final name = group.hasAssetAccountName() && group.assetAccountName.isNotEmpty
+        ? group.assetAccountName
+        : _kindLabel(al, group.kind);
+    final kindLabel = _groupKindLabel(al, group);
+    final range = group.hasEarliestDate() && group.hasLatestDate()
+        ? '${group.earliestDate} ~ ${group.latestDate}'
+        : '';
+
+    return ListTile(
+      leading: Icon(
+        _isReceivable ? Icons.call_received : Icons.call_made,
+        color: _isReceivable ? Colors.green : Colors.deepOrange,
+      ),
+      title: Row(
+        children: [
+          Expanded(
+            child: Text(name, overflow: TextOverflow.ellipsis),
+          ),
+          Text('¥${_fmt(remaining)}',
+              style: const TextStyle(fontWeight: FontWeight.bold)),
+        ],
+      ),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            [
+              if (kindLabel.isNotEmpty) kindLabel,
+              _isReceivable ? al.dealReceivable : al.dealPayable,
+              al.dealGroupCount(count, openCount),
+            ].join(' · '),
+            style: const TextStyle(fontSize: 12),
+          ),
+          if (range.isNotEmpty)
+            Text(range, style: const TextStyle(fontSize: 11, color: Colors.grey)),
+        ],
+      ),
+      trailing: TextButton(
+        style: TextButton.styleFrom(
+          padding: EdgeInsets.zero,
+          minimumSize: const Size(0, 28),
+        ),
+        onPressed: () => _showMergeSettlementDialog(context, group),
+        child: Text(al.dealMergeSettle),
+      ),
+      onTap: () => cubit.openGroup(group),
+    );
+  }
+}
+
+String _groupTitle(AppLocalizations al, DealEntryGroup group) {
+  final name = group.hasAssetAccountName() && group.assetAccountName.isNotEmpty
+      ? group.assetAccountName
+      : _kindLabel(al, group.kind);
+  final kindLabel = _groupKindLabel(al, group);
+  return kindLabel.isEmpty ? name : '$name · $kindLabel';
+}
+
+/// 组内只有一种场景时显示场景名；混合场景（服务端 kind 未回填）返回空串
+String _groupKindLabel(AppLocalizations al, DealEntryGroup group) {
+  if (!group.hasKind() || group.kind == DealKind.DEAL_KIND_UNSPECIFIED) {
+    return '';
+  }
+  return _kindLabel(al, group.kind);
 }
 
 // ---------------- 列表项 ----------------
@@ -304,7 +439,7 @@ class _EntryTile extends StatelessWidget {
                 padding: EdgeInsets.zero,
                 minimumSize: const Size(0, 28),
               ),
-              onPressed: () => _showSettlementDialog(context, entry),
+              onPressed: () => _showEntrySettlementDialog(context, entry),
               child: Text(al.dealSettle),
             ),
         ],
@@ -634,24 +769,66 @@ Future<String?> _pickDate(BuildContext context, String? current) async {
       '${picked.month.toString().padLeft(2, '0')}-'
       '${picked.day.toString().padLeft(2, '0')}';
 }
-
 // ---------------- 结算核销 ----------------
 
-/// 结算核销弹窗：一次资金流动冲抵一条或多条往来事项
-void _showSettlementDialog(BuildContext context, DealEntryItem entry) {
+/// 单笔结算：只核销这一条事项
+///
+/// 以前这里打开的是「合并结算」弹窗（列出同方向所有未结清事项并按 FIFO 预填），
+/// 于是「点某笔结算」经常把钱填到了别的（更早的）账上——入口语义丢失。
+void _showEntrySettlementDialog(BuildContext context, DealEntryItem entry) {
+  _showSettlementDialog(context,
+      direction: entry.direction,
+      scopeEntry: entry,
+      defaultAmount: entry.remaining.toInt(),
+      scopeAccountId: entry.hasAssetAccountId() ? entry.assetAccountId.toInt() : null,
+      title: AppLocalizations.of(context)!.dealSettlementTitle);
+}
+
+/// 合并结算：一次资金流动冲抵某个往来账户在指定周期内的多笔事项
+///
+/// 信用卡还款就靠它：输入账单金额即可，自动按发生日期从早到晚核销，
+/// 不需要逐条勾选（一个月上百笔根本点不过来）。
+void _showMergeSettlementDialog(BuildContext context, DealEntryGroup group) {
+  _showSettlementDialog(context,
+      direction: group.direction,
+      scopeAccountId: group.assetAccountId.toInt(),
+      defaultAmount: group.totalRemaining.toInt(),
+      dateFrom: group.hasEarliestDate() ? group.earliestDate : null,
+      dateTo: group.hasLatestDate() ? group.latestDate : null,
+      title: '${_groupTitle(AppLocalizations.of(context)!, group)} · '
+          '${AppLocalizations.of(context)!.dealMergeSettle}');
+}
+
+/// 结算弹窗（单笔 / 合并共用）
+///
+/// [scopeEntry] 非空 = 单笔结算；否则按 [scopeAccountId] + [dateFrom]~[dateTo] 圈定范围。
+void _showSettlementDialog(
+  BuildContext context, {
+  required DealDirection direction,
+  required int defaultAmount,
+  required String title,
+  DealEntryItem? scopeEntry,
+  int? scopeAccountId,
+  String? dateFrom,
+  String? dateTo,
+}) {
   final al = AppLocalizations.of(context)!;
   final cubit = context.read<DealCubit>();
   final repo = context.read<ServerRepository>();
-  final direction = entry.direction;
   final isReceivable = direction == DealDirection.RECEIVABLE;
+  final single = scopeEntry != null;
 
   showDialog(
     context: context,
-    builder: (ctx) => FutureBuilder(
-      future: Future.wait([
-        repo.assetAccountList(),
-        repo.dealEntryList(direction: direction, pageSize: 200),
-      ]),
+    builder: (ctx) => FutureBuilder<_SettleDialogData>(
+      future: _loadSettleData(
+        repo,
+        single: single,
+        direction: direction,
+        accountId: scopeAccountId,
+        dateFrom: dateFrom,
+        dateTo: dateTo,
+      ),
       builder: (ctx, snapshot) {
         if (!snapshot.hasData) {
           return const AlertDialog(
@@ -660,36 +837,30 @@ void _showSettlementDialog(BuildContext context, DealEntryItem entry) {
                 child: Center(child: CircularProgressIndicator())),
           );
         }
-        final accounts =
-            (snapshot.data![0].data as AssetAccountListRespData?)?.list ?? [];
-        final allEntries =
-            (snapshot.data![1].data as DealEntryListRespData?)?.list ?? [];
-        // 只保留未结清的事项，按发生日期 FIFO
-        final open = allEntries
-            .where((e) => e.remaining.toInt() > 0)
-            .toList()
-          ..sort((a, b) => a.recordDate.compareTo(b.recordDate));
+        final accounts = snapshot.data!.accounts;
+        final open = snapshot.data!.open;
 
-        final amountCtrl = TextEditingController(
-            text: _fmt(entry.remaining.toInt()));
+        final amountCtrl =
+            TextEditingController(text: _fmt(defaultAmount));
         final feeCtrl = TextEditingController(text: '0');
         var settleAccountId =
             accounts.isNotEmpty ? accounts.first.id.toInt() : null;
         var recordDate = _todayStr();
+        var autoFifo = true;
+        final allocated = <int, int>{for (final e in open) e.id.toInt(): 0};
+
         // 先用后付账户的还款走转账式结算
         int? transferAccountId;
-        if (entry.hasAssetAccountId()) {
+        final transferCandidate =
+            single ? scopeAccountId : scopeAccountId;
+        if (transferCandidate != null) {
           final acc = accounts
-              .where((a) => a.id.toInt() == entry.assetAccountId.toInt())
+              .where((a) => a.id.toInt() == transferCandidate)
               .firstOrNull;
           if (acc != null && acc.accountType == AccountType.DEAL) {
             transferAccountId = acc.id.toInt();
           }
         }
-
-        final allocated = <int, int>{
-          for (final e in open) e.id.toInt(): 0,
-        };
 
         void fifoPrefill(int total) {
           int left = total;
@@ -705,41 +876,51 @@ void _showSettlementDialog(BuildContext context, DealEntryItem entry) {
           }
         }
 
-        fifoPrefill(_parseAmount(amountCtrl.text) ?? 0);
-
         return StatefulBuilder(
           builder: (ctx, setDialogState) {
             final total = _parseAmount(amountCtrl.text) ?? 0;
             final fee = _parseAmount(feeCtrl.text) ?? 0;
-            final allocSum =
-                allocated.values.fold<int>(0, (a, b) => a + b);
-            final unallocated = total - allocSum - fee;
+            final allocSum = allocated.values.fold<int>(0, (a, b) => a + b);
             final canSubmit = total > 0 &&
                 settleAccountId != null &&
-                allocSum + fee == total;
+                (autoFifo || allocSum + fee == total);
 
             return AlertDialog(
-              title: Text(al.dealSettlementTitle),
+              title: Text(title),
               content: SizedBox(
-                width: 400,
+                width: 420,
                 child: SingleChildScrollView(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '${isReceivable ? al.dealReceivable : al.dealPayable} · ¥${_fmt(total)}',
+                        '${isReceivable ? al.dealReceivable : al.dealPayable} · '
+                        '${single ? (scopeEntry.counterparty.isNotEmpty ? scopeEntry.counterparty : _kindLabel(al, scopeEntry.kind)) : al.dealMergeSettle}',
                         style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
+                      if (single)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(
+                            '${scopeEntry.recordDate} · ${al.dealRemaining} ¥${_fmt(scopeEntry.remaining.toInt())}',
+                            style: const TextStyle(
+                                fontSize: 12, color: Colors.grey),
+                          ),
+                        ),
                       const SizedBox(height: 12),
                       TextField(
                         controller: amountCtrl,
                         keyboardType: const TextInputType.numberWithOptions(
                             decimal: true),
                         decoration: InputDecoration(
-                            labelText: al.dealAmount, prefixText: '¥ '),
-                        onChanged: (v) => setDialogState(() {
-                          fifoPrefill(_parseAmount(v) ?? 0);
+                          labelText: al.dealSettlementAmount,
+                          prefixText: '¥ ',
+                        ),
+                        onChanged: (_) => setDialogState(() {
+                          if (!single && !autoFifo) {
+                            fifoPrefill(_parseAmount(amountCtrl.text) ?? 0);
+                          }
                         }),
                       ),
                       const SizedBox(height: 12),
@@ -748,7 +929,9 @@ void _showSettlementDialog(BuildContext context, DealEntryItem entry) {
                         keyboardType: const TextInputType.numberWithOptions(
                             decimal: true),
                         decoration: InputDecoration(
-                            labelText: al.dealFee, prefixText: '¥ '),
+                          labelText: al.dealSettlementFee,
+                          prefixText: '¥ ',
+                        ),
                         onChanged: (_) => setDialogState(() {}),
                       ),
                       const SizedBox(height: 12),
@@ -770,7 +953,8 @@ void _showSettlementDialog(BuildContext context, DealEntryItem entry) {
                         contentPadding: EdgeInsets.zero,
                         title: Text(al.dealDate),
                         subtitle: Text(recordDate),
-                        trailing: const Icon(Icons.calendar_today, size: 18),
+                        trailing:
+                            const Icon(Icons.calendar_today, size: 18),
                         onTap: () async {
                           final picked = await _pickDate(ctx, recordDate);
                           if (picked != null) {
@@ -778,72 +962,127 @@ void _showSettlementDialog(BuildContext context, DealEntryItem entry) {
                           }
                         },
                       ),
-                      const Divider(),
-                      Text(al.dealSettlementHistory,
+                      if (!single) ...[
+                        const Divider(),
+                        SegmentedButton<bool>(
+                          segments: [
+                            ButtonSegment(
+                                value: true,
+                                label: Text(al.dealAutoFifo,
+                                    style: const TextStyle(fontSize: 12))),
+                            ButtonSegment(
+                                value: false,
+                                label: Text(al.dealManualAllocate,
+                                    style: const TextStyle(fontSize: 12))),
+                          ],
+                          selected: {autoFifo},
+                          onSelectionChanged: (sel) => setDialogState(() {
+                            autoFifo = sel.first;
+                            if (autoFifo) {
+                              for (final k in allocated.keys) {
+                                allocated[k] = 0;
+                              }
+                            } else {
+                              fifoPrefill(_parseAmount(amountCtrl.text) ?? 0);
+                            }
+                          }),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          autoFifo ? al.dealAutoFifoHint : al.dealManualAllocate,
                           style: const TextStyle(
-                              fontSize: 12, color: Colors.grey)),
-                      const SizedBox(height: 4),
-                      ...open.map((e) {
-                        final id = e.id.toInt();
-                        return Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 4),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      e.hasCounterparty() &&
-                                              e.counterparty.isNotEmpty
-                                          ? e.counterparty
-                                          : _kindLabel(al, e.kind),
-                                      style: const TextStyle(fontSize: 13),
-                                    ),
-                                    Text(
-                                      '${e.recordDate} · ${al.dealRemaining} ¥${_fmt(e.remaining.toInt())}',
-                                      style: const TextStyle(
-                                          fontSize: 11, color: Colors.grey),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              SizedBox(
-                                width: 110,
-                                child: TextFormField(
-                                  initialValue:
-                                      allocated[id] == 0 ? '' : _fmt(allocated[id]!),
-                                  keyboardType:
-                                      const TextInputType.numberWithOptions(
-                                          decimal: true),
-                                  decoration: const InputDecoration(
-                                      isDense: true,
-                                      prefixText: '¥ '),
-                                  onChanged: (v) => setDialogState(() {
-                                    allocated[id] = _parseAmount(v) ?? 0;
-                                  }),
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                      }),
-                      const SizedBox(height: 8),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text('${al.dealAllocated} ¥${_fmt(allocSum)}',
-                              style: const TextStyle(fontSize: 12)),
-                          Text(
-                            '${al.dealUnallocated} ¥${_fmt(unallocated)}',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color:
-                                  unallocated == 0 ? Colors.green : Colors.red,
+                              fontSize: 11, color: Colors.grey),
+                        ),
+                      ],
+                      if (!single && !autoFifo) ...[
+                        const Divider(),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text('${al.dealSettlementDetail} (${open.length})',
+                                style: const TextStyle(
+                                    fontSize: 12, color: Colors.grey)),
+                            TextButton(
+                              onPressed: () => setDialogState(() {
+                                for (final e in open) {
+                                  allocated[e.id.toInt()] = e.remaining.toInt();
+                                }
+                                final sum = allocated.values
+                                    .fold<int>(0, (a, b) => a + b);
+                                amountCtrl.text = _fmt(sum + fee);
+                              }),
+                              child: Text(al.dealAllocateAll),
                             ),
-                          ),
-                        ],
-                      ),
+                          ],
+                        ),
+                        ...open.map((e) {
+                          final id = e.id.toInt();
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 4),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        e.counterparty.isNotEmpty
+                                            ? e.counterparty
+                                            : _kindLabel(al, e.kind),
+                                        style: const TextStyle(fontSize: 13),
+                                      ),
+                                      Text(
+                                        '${e.recordDate} · ${al.dealRemaining} ¥${_fmt(e.remaining.toInt())}',
+                                        style: const TextStyle(
+                                            fontSize: 11, color: Colors.grey),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                SizedBox(
+                                  width: 110,
+                                  child: TextFormField(
+                                    initialValue: allocated[id] == 0
+                                        ? ''
+                                        : _fmt(allocated[id]!),
+                                    keyboardType:
+                                        const TextInputType.numberWithOptions(
+                                            decimal: true),
+                                    decoration: const InputDecoration(
+                                        isDense: true, prefixText: '¥ '),
+                                    onChanged: (v) => setDialogState(() {
+                                      allocated[id] = _parseAmount(v) ?? 0;
+                                    }),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        }),
+                      ],
+                      const SizedBox(height: 8),
+                      if (!autoFifo || single)
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text('${al.dealAllocated} ¥${_fmt(allocSum)}',
+                                style: const TextStyle(fontSize: 12)),
+                            Text(
+                              '${al.dealUnallocated} ¥${_fmt(total - allocSum - fee)}',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: total - allocSum - fee == 0
+                                    ? Colors.green
+                                    : Colors.red,
+                              ),
+                            ),
+                          ],
+                        )
+                      else
+                        Text(al.dealAutoFifoHint,
+                            style: const TextStyle(
+                                fontSize: 12, color: Colors.grey)),
                     ],
                   ),
                 ),
@@ -855,13 +1094,21 @@ void _showSettlementDialog(BuildContext context, DealEntryItem entry) {
                 TextButton(
                   onPressed: canSubmit
                       ? () {
-                          final allocations = allocated.entries
-                              .where((e) => e.value > 0)
-                              .map((e) => DealAllocationInput(
-                                    entryId: e.key,
-                                    amount: Int64(e.value),
-                                  ))
-                              .toList();
+                          final allocations = autoFifo
+                              ? <DealAllocationInput>[]
+                              : allocated.entries
+                                  .where((e) => e.value > 0)
+                                  .map((e) => DealAllocationInput(
+                                        entryId: e.key,
+                                        amount: Int64(e.value),
+                                      ))
+                                  .toList();
+                          final scope = DealSettleScope(
+                            entryId: single ? scopeEntry.id.toInt() : null,
+                            assetAccountId: single ? null : scopeAccountId,
+                            dateFrom: single ? null : dateFrom,
+                            dateTo: single ? null : dateTo,
+                          );
                           cubit.createSettlement(
                             direction: direction,
                             amount: total,
@@ -870,6 +1117,8 @@ void _showSettlementDialog(BuildContext context, DealEntryItem entry) {
                             fee: fee,
                             transferAccountId: transferAccountId,
                             recordDate: recordDate,
+                            autoFifo: autoFifo,
+                            scope: scope,
                           );
                           Navigator.pop(ctx);
                         }
@@ -967,4 +1216,42 @@ void _confirmDeleteSettlement(
       ],
     ),
   );
+}
+
+// ---------------- 结算弹窗的数据加载 ----------------
+
+/// 结算弹窗需要的数据（账户列表 + 可选的手动核销明细）
+class _SettleDialogData {
+  final List<AssetAccount> accounts;
+  final List<DealEntryItem> open;
+
+  _SettleDialogData(this.accounts, this.open);
+}
+
+/// 单笔结算不拉明细列表（省一次请求）；合并结算才拉，按发生日期升序
+Future<_SettleDialogData> _loadSettleData(
+  ServerRepository repo, {
+  required bool single,
+  DealDirection? direction,
+  int? accountId,
+  String? dateFrom,
+  String? dateTo,
+}) async {
+  final accRes = await repo.assetAccountList();
+  final accounts = accRes.data?.list ?? const <AssetAccount>[];
+  if (single) {
+    return _SettleDialogData(accounts, const []);
+  }
+  final res = await repo.dealEntryList(
+    direction: direction,
+    assetAccountId: accountId,
+    dateFrom: dateFrom,
+    dateTo: dateTo,
+    pageSize: 200,
+  );
+  final open = (res.data?.list ?? const <DealEntryItem>[])
+      .where((e) => e.remaining.toInt() > 0)
+      .toList()
+    ..sort((a, b) => a.recordDate.compareTo(b.recordDate));
+  return _SettleDialogData(accounts, open);
 }

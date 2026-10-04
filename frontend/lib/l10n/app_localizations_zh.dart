@@ -410,6 +410,38 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get dealMergeSettle => '合并结算';
+
+  @override
+  String get dealShowSettled => '显示已结清';
+
+  @override
+  String dealGroupCount(int count, int open) {
+    return '$count 笔 · $open 笔未结清';
+  }
+
+  @override
+  String get dealSettlementAmount => '结算金额';
+
+  @override
+  String get dealSettlementFee => '其中利息/手续费';
+
+  @override
+  String get dealAutoFifo => '自动核销（最早优先）';
+
+  @override
+  String get dealAutoFifoHint => '按发生日期从早到晚自动冲抵，无需逐条填写';
+
+  @override
+  String get dealManualAllocate => '手动指定';
+
+  @override
+  String get dealSettlementDetail => '逐条核销';
+
+  @override
+  String get dealAllocateAll => '全部核销';
+
+  @override
   String get dealSettle => '结算';
 
   @override

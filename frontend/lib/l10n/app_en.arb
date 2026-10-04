@@ -140,6 +140,17 @@
       }
     }
   },
+  "dealMergeSettle": "Settle multiple",
+  "dealShowSettled": "Show settled",
+  "dealGroupCount": "{count} items · {open} open",
+  "@dealGroupCount": {"placeholders": {"count": {"type": "int"}, "open": {"type": "int"}}},
+  "dealSettlementAmount": "Settlement amount",
+  "dealSettlementFee": "Of which interest/fee",
+  "dealAutoFifo": "Auto allocate (oldest first)",
+  "dealAutoFifoHint": "Write off from the earliest record automatically",
+  "dealManualAllocate": "Allocate manually",
+  "dealSettlementDetail": "Per-item allocation",
+  "dealAllocateAll": "Allocate all",
   "dealSettle": "Settle",
   "dealSettlementTitle": "Settle / Allocate",
   "dealSettleAccount": "Settlement Account",

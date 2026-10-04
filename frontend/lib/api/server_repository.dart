@@ -672,6 +672,10 @@ class ServerRepository {
     DealDirection? direction,
     DealStatus? status,
     DealKind? kind,
+    int? assetAccountId,
+    String? dateFrom,
+    String? dateTo,
+    bool? includeSettled,
     int page = 1,
     int pageSize = 50,
   }) async {
@@ -681,10 +685,35 @@ class ServerRepository {
         direction: direction,
         status: status,
         kind: kind,
+        assetAccountId: assetAccountId,
+        dateFrom: dateFrom,
+        dateTo: dateTo,
+        includeSettled: includeSettled,
         page: page,
         pageSize: pageSize,
       ),
       DealEntryListRespData(),
+    );
+  }
+
+  /// 往来页折叠视图：按「往来账户 + 方向 + 场景」聚合
+  Future<ApiResult<DealEntryGroupListRespData>> dealEntryGroupList({
+    DealDirection? direction,
+    int? assetAccountId,
+    String? dateFrom,
+    String? dateTo,
+    bool? includeSettled,
+  }) async {
+    return _post(
+      'native.DealService/DealEntryGroupList',
+      DealEntryGroupListReq(
+        direction: direction,
+        assetAccountId: assetAccountId,
+        dateFrom: dateFrom,
+        dateTo: dateTo,
+        includeSettled: includeSettled,
+      ),
+      DealEntryGroupListRespData(),
     );
   }
 
@@ -750,15 +779,22 @@ class ServerRepository {
     );
   }
 
+  /// 创建结算单
+  ///
+  /// 两种模式二选一：
+  ///  - [autoFifo] = true：按 [scope] 圈定范围后自动核销，[allocations] 会被忽略；
+  ///  - [autoFifo] = false：必须传 [allocations]，且「核销本金 + fee」必须等于 [amount]。
   Future<ApiResult<void>> dealSettlementCreate({
     required DealDirection direction,
     required int amount,
     required int assetAccountId,
-    required List<DealAllocationInput> allocations,
+    List<DealAllocationInput> allocations = const [],
     int fee = 0,
     int? transferAccountId,
     String? recordDate,
     String? note,
+    bool autoFifo = false,
+    DealSettleScope? scope,
   }) async {
     return _postVoid(
       'native.DealService/DealSettlementCreate',
@@ -771,6 +807,8 @@ class ServerRepository {
         recordDate: recordDate,
         note: note,
         allocations: allocations,
+        autoFifo: autoFifo,
+        scope: scope,
       ),
     );
   }

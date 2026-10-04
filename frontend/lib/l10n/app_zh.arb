@@ -140,6 +140,17 @@
       }
     }
   },
+  "dealMergeSettle": "合并结算",
+  "dealShowSettled": "显示已结清",
+  "dealGroupCount": "{count} 笔 · {open} 笔未结清",
+  "@dealGroupCount": {"placeholders": {"count": {"type": "int"}, "open": {"type": "int"}}},
+  "dealSettlementAmount": "结算金额",
+  "dealSettlementFee": "其中利息/手续费",
+  "dealAutoFifo": "自动核销（最早优先）",
+  "dealAutoFifoHint": "按发生日期从早到晚自动冲抵，无需逐条填写",
+  "dealManualAllocate": "手动指定",
+  "dealSettlementDetail": "逐条核销",
+  "dealAllocateAll": "全部核销",
   "dealSettle": "结算",
   "dealSettlementTitle": "结算核销",
   "dealSettleAccount": "结算账户",

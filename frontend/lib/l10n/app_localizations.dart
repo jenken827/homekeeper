@@ -896,6 +896,66 @@ abstract class AppLocalizations {
   /// **'已挂 {days} 天'**
   String dealAgeDays(int days);
 
+  /// No description provided for @dealMergeSettle.
+  ///
+  /// In zh, this message translates to:
+  /// **'合并结算'**
+  String get dealMergeSettle;
+
+  /// No description provided for @dealShowSettled.
+  ///
+  /// In zh, this message translates to:
+  /// **'显示已结清'**
+  String get dealShowSettled;
+
+  /// No description provided for @dealGroupCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 笔 · {open} 笔未结清'**
+  String dealGroupCount(int count, int open);
+
+  /// No description provided for @dealSettlementAmount.
+  ///
+  /// In zh, this message translates to:
+  /// **'结算金额'**
+  String get dealSettlementAmount;
+
+  /// No description provided for @dealSettlementFee.
+  ///
+  /// In zh, this message translates to:
+  /// **'其中利息/手续费'**
+  String get dealSettlementFee;
+
+  /// No description provided for @dealAutoFifo.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动核销（最早优先）'**
+  String get dealAutoFifo;
+
+  /// No description provided for @dealAutoFifoHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'按发生日期从早到晚自动冲抵，无需逐条填写'**
+  String get dealAutoFifoHint;
+
+  /// No description provided for @dealManualAllocate.
+  ///
+  /// In zh, this message translates to:
+  /// **'手动指定'**
+  String get dealManualAllocate;
+
+  /// No description provided for @dealSettlementDetail.
+  ///
+  /// In zh, this message translates to:
+  /// **'逐条核销'**
+  String get dealSettlementDetail;
+
+  /// No description provided for @dealAllocateAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部核销'**
+  String get dealAllocateAll;
+
   /// No description provided for @dealSettle.
   ///
   /// In zh, this message translates to:

@@ -414,6 +414,39 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get dealMergeSettle => 'Settle multiple';
+
+  @override
+  String get dealShowSettled => 'Show settled';
+
+  @override
+  String dealGroupCount(int count, int open) {
+    return '$count items · $open open';
+  }
+
+  @override
+  String get dealSettlementAmount => 'Settlement amount';
+
+  @override
+  String get dealSettlementFee => 'Of which interest/fee';
+
+  @override
+  String get dealAutoFifo => 'Auto allocate (oldest first)';
+
+  @override
+  String get dealAutoFifoHint =>
+      'Write off from the earliest record automatically';
+
+  @override
+  String get dealManualAllocate => 'Allocate manually';
+
+  @override
+  String get dealSettlementDetail => 'Per-item allocation';
+
+  @override
+  String get dealAllocateAll => 'Allocate all';
+
+  @override
   String get dealSettle => 'Settle';
 
   @override
