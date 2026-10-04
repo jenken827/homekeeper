@@ -2,6 +2,17 @@
 
 set -e
 
+# ============================================================
+# 构建目标配置
+# ============================================================
+
+# Android APK 只发 arm64-v8a。
+#
+# 这里用 flutter 的 --target-platform 取值（android-arm / android-arm64 / android-x64），
+# 逗号分隔可放开多 ABI；产物名里的 ABI 后缀由 Flutter 自己决定（arm64-v8a 等）。
+# 只保留 arm64：armeabi-v7a / x86_64 用不上，编译它们纯属浪费构建时间和产物空间。
+TARGET_ABIS="android-arm64"
+
 # 显示帮助信息
 show_help() {
     cat << EOF
@@ -20,7 +31,7 @@ show_help() {
   help         显示此帮助信息
 
 平台 (仅用于 build 和 all 命令):
-  android      构建 Android APK
+  android      构建 Android APK（只出 arm64-v8a，见 TARGET_ABIS）
   ios          构建 iOS
   windows      构建 Windows 应用
   macos        构建 macOS 应用
@@ -58,6 +69,8 @@ show_help() {
 注意:
   - 只有在执行 'build' 或 'all' 命令时才会自动更新构建号
   - 如果不指定平台，默认构建 Android APK
+  - Android APK 只编译并发布 arm64-v8a（TARGET_ABIS，位于脚本开头），
+    不会产出 armeabi-v7a / x86_64；构建前会清掉上次残留的 APK，避免旧包被贴上新的版本号
   - 'add' 命令支持添加多个包，如: $0 add dio hive
   - Web 端登录与原生一致（普通 HTTP 请求），无 OAuth 跳转/redirect_uri；
     PWA 安装与 flutter_secure_storage 都要求 HTTPS（localhost 除外）
@@ -335,12 +348,21 @@ build_android_apk() {
 
     echo "📦 构建 Android APK..."
     echo "版本信息: ${VERSION}_${BUILD_NUMBER}"
+    echo "目标 ABI: ${TARGET_ABIS}"
 
-    # 执行构建（使用 ABI 拆分减小体积）
-    puro flutter build apk --release --split-per-abi --no-tree-shake-icons --target-platform android-arm64
-
-    # 查找所有生成的APK文件（split-per-abi 会生成多个）
     local APK_DIR="build/app/outputs/flutter-apk"
+
+    # 先清掉上一次的产物。
+    #
+    # Flutter 不会删除本次未构建的 ABI 留下的旧 APK，而下面的重命名循环是按目录 glob 的，
+    # 会把陈年旧包贴上今天的版本号+commit 一起发出去（实测 armeabi-v7a / x86_64 的包
+    # 从 7 月起一直是同一份字节，却被标成每次新构建的产物）。清干净后循环只会看到本次产物。
+    rm -f "$APK_DIR"/app-*-release.apk "$APK_DIR"/app-*-release.apk.sha1
+
+    # 执行构建（使用 ABI 拆分减小体积；目标 ABI 见 TARGET_ABIS）
+    puro flutter build apk --release --split-per-abi --no-tree-shake-icons --target-platform "$TARGET_ABIS"
+
+    # 查找本次生成的APK文件（split-per-abi 每个 ABI 一个）
     local found=0
 
     for apk in "$APK_DIR"/app-*-release.apk; do
