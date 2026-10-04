@@ -467,26 +467,6 @@ func DealEntryListByIds(userId string, ids []uint32) ([]*native.DealEntryORM, er
 	return list, nil
 }
 
-// DealMirrorExists 该交易是否已经有往来镜像（事项或结算单）
-//
-// 用于历史补建时判断幂等：已有镜像的交易一律跳过。
-func DealMirrorExists(transactionId uint32) (bool, error) {
-	var n int64
-	if err := db.Model(&native.DealEntryORM{}).
-		Where("transaction_id = ?", transactionId).Count(&n).Error; err != nil {
-		return false, err
-	}
-	if n > 0 {
-		return true, nil
-	}
-	if err := db.Model(&native.DealSettlementORM{}).
-		Where("principal_transaction_id = ? OR fee_transaction_id = ?", transactionId, transactionId).
-		Count(&n).Error; err != nil {
-		return false, err
-	}
-	return n > 0, nil
-}
-
 // DealAccountIds 取全部往来型账户 id
 func DealAccountIds() ([]uint32, error) {
 	var ids []uint32

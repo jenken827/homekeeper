@@ -41,13 +41,19 @@ func BackfillDealMirrors() {
 		if t.Id == nil {
 			continue
 		}
-		exists, err := db.DealMirrorExists(*t.Id)
+		// 用「该交易需要的镜像是否都在」判断，而不是「有没有镜像」：
+		// 往来型账户之间的转账需要两侧，老数据可能只镜像了一侧，只看有无会漏补。
+		userId := ""
+		if t.UserId != nil {
+			userId = *t.UserId
+		}
+		complete, err := dealMirrorCompleteTx(db.GetDB(), userId, t)
 		if err != nil {
 			llog.L().Warnf("backfill deal mirrors: check transaction %d: %v", *t.Id, err)
 			failed++
 			continue
 		}
-		if exists {
+		if complete {
 			skipped++
 			continue
 		}
@@ -65,5 +71,44 @@ func BackfillDealMirrors() {
 	if created > 0 || failed > 0 {
 		llog.L().Infof("backfilled %d deal mirrors from historical transactions (skipped %d, failed %d)",
 			created, skipped, failed)
+	}
+
+	if created > 0 {
+		reallocateMirrorSettlements()
+	}
+}
+
+// reallocateMirrorSettlements 补建出事项后，把此前「没核销完」的镜像结算单按发生日期顺序重跑 FIFO
+//
+// 场景：先用信用卡还了先用后付，早期实现只在先用后付侧建了结算单、信用卡侧漏记欠款，
+// 于是那笔还款有一部分核销不掉。补上漏记的事项后重跑，账就对上了。
+// 按 record_date 升序重放，保证后面的结算单看到的是前面已经核销完的状态。
+func reallocateMirrorSettlements() {
+	var settlements []*native.DealSettlementORM
+	if err := db.GetDB().
+		Where("principal_transaction_id IS NOT NULL AND principal_transaction_id > 0").
+		Order("record_date ASC, id ASC").
+		Find(&settlements).Error; err != nil {
+		llog.L().Warnf("backfill deal mirrors: query mirror settlements: %v", err)
+		return
+	}
+
+	reallocated := 0
+	for _, s := range settlements {
+		if s.Id == nil || s.UserId == nil || *s.UserId == "" {
+			continue
+		}
+		err := db.GetDB().Transaction(func(tx *gorm.DB) error {
+			return reallocateSettlementTx(tx, *s.UserId, s)
+		})
+		if err != nil {
+			// 含利息/手续费的结算单不自动重算，跳过即可
+			llog.L().Warnf("backfill deal mirrors: reallocate settlement %d: %v", *s.Id, err)
+			continue
+		}
+		reallocated++
+	}
+	if reallocated > 0 {
+		llog.L().Infof("reallocated %d mirror settlements after backfill", reallocated)
 	}
 }

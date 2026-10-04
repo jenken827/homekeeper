@@ -915,3 +915,280 @@ func TestBackfillDealMirrorsIsIdempotent(t *testing.T) {
 		t.Errorf("事项数 = %d, 期望 1（补建必须幂等）", total)
 	}
 }
+
+// ---------------- 往来型账户之间的转账：两侧都要镜像 ----------------
+
+// newTransfer 建一笔转账交易（走 services，会触发镜像）
+func newTransfer(t *testing.T, from, to uint32, amount int64, date string) uint32 {
+	t.Helper()
+	id, err := TransactionCreate(context.Background(), testUser, &native.TransactionCreateReq{
+		Type:              native.TransactionType_TRANSFER.Enum(),
+		Amount:            servicesInt64Ptr(amount),
+		AssetAccountId:    &from,
+		TransferAccountId: &to,
+		RecordDate:        &date,
+	})
+	if err != nil {
+		t.Fatalf("创建转账失败: %v", err)
+	}
+	return id
+}
+
+func entryByTransaction(t *testing.T, txId uint32) *native.DealEntryORM {
+	t.Helper()
+	e, err := db.DealEntryGetByTransactionId(txId, testUser)
+	if err != nil {
+		return nil
+	}
+	return e
+}
+
+func settlementByTransaction(t *testing.T, txId uint32) *native.DealSettlementORM {
+	t.Helper()
+	s, err := db.DealSettlementGetByTransactionIdTx(db.GetDB(), txId)
+	if err != nil {
+		return nil
+	}
+	return s
+}
+
+// TestTransferBetweenDealAccountsMirrorsBothSides
+//
+// 用信用卡还先用后付：信用卡欠款要增加（事项），先用后付欠款要减少（结算）。
+// 早期实现只镜像转入方，信用卡那侧漏记。
+func TestTransferBetweenDealAccountsMirrorsBothSides(t *testing.T) {
+	setupDealTest(t)
+	cardAcc := newAccount(t, "招商信用卡", native.AccountType_DEAL)
+	payLaterAcc := newAccount(t, "拼多多先用后付", native.AccountType_DEAL)
+
+	// 先用后付先有一笔消费
+	d := native.DealDirection_PAYABLE
+	k := native.DealKind_PAY_LATER
+	amt := int64(8514)
+	if _, err := DealEntryCreate(context.Background(), testUser, &native.DealEntryCreateReq{
+		Direction: &d, Kind: &k, Amount: &amt, AssetAccountId: &payLaterAcc,
+		Counterparty: servicesStrPtr("给建恒衡买玩具"), RecordDate: servicesStrPtr("2026-05-16"),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// 信用卡替先用后付还款
+	txId := newTransfer(t, cardAcc, payLaterAcc, 8514, "2026-05-26")
+
+	// 信用卡侧：欠款增加 -> 事项
+	entry := entryByTransaction(t, txId)
+	if entry == nil {
+		t.Fatal("信用卡侧应生成一条往来事项（欠款增加）")
+	}
+	if entry.AssetAccountId == nil || *entry.AssetAccountId != cardAcc {
+		t.Errorf("事项应挂在信用卡上, 实际 %v", entry.AssetAccountId)
+	}
+	if entry.Amount == nil || *entry.Amount != 8514 {
+		t.Errorf("事项金额 = %v, 期望 8514", entry.Amount)
+	}
+
+	// 先用后付侧：欠款减少 -> 结算，且 FIFO 冲掉那笔消费
+	settlement := settlementByTransaction(t, txId)
+	if settlement == nil {
+		t.Fatal("先用后付侧应生成一张结算单（欠款减少）")
+	}
+	if settlement.TransferAccountId == nil || *settlement.TransferAccountId != payLaterAcc {
+		t.Errorf("结算单被冲抵账户 = %v, 期望 %d", settlement.TransferAccountId, payLaterAcc)
+	}
+
+	// 先用后付的那笔消费应被冲平
+	group, e := DealEntryGroupList(context.Background(), testUser, &native.DealEntryGroupListReq{
+		AssetAccountId: &payLaterAcc,
+	})
+	if e != nil {
+		t.Fatal(e)
+	}
+	if len(group.List) != 0 {
+		t.Errorf("先用后付应已结清（分组默认不展示已结清）, 实际还有 %d 个分组", len(group.List))
+	}
+}
+
+// TestTransferBetweenDealAccountsDeleteRemovesBothSides 删除交易要撤掉两侧镜像
+func TestTransferBetweenDealAccountsDeleteRemovesBothSides(t *testing.T) {
+	ctx := setupDealTest(t)
+	cardAcc := newAccount(t, "招商信用卡", native.AccountType_DEAL)
+	payLaterAcc := newAccount(t, "拼多多先用后付", native.AccountType_DEAL)
+
+	d := native.DealDirection_PAYABLE
+	k := native.DealKind_PAY_LATER
+	amt := int64(8514)
+	if _, err := DealEntryCreate(ctx, testUser, &native.DealEntryCreateReq{
+		Direction: &d, Kind: &k, Amount: &amt, AssetAccountId: &payLaterAcc,
+		Counterparty: servicesStrPtr("玩具"), RecordDate: servicesStrPtr("2026-05-16"),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	txId := newTransfer(t, cardAcc, payLaterAcc, 8514, "2026-05-26")
+	if entryByTransaction(t, txId) == nil || settlementByTransaction(t, txId) == nil {
+		t.Fatal("前置条件不成立：两侧镜像都应存在")
+	}
+
+	if err := TransactionDelete(ctx, testUser, &native.TransactionDeleteReq{Id: &txId}); err != nil {
+		t.Fatalf("删除转账失败: %v", err)
+	}
+	if entryByTransaction(t, txId) != nil {
+		t.Error("删除后信用卡侧的事项应被撤掉")
+	}
+	if settlementByTransaction(t, txId) != nil {
+		t.Error("删除后先用后付侧的结算单应被撤掉")
+	}
+}
+
+// TestTransferBetweenDealAccountsEditUpdatesBothSides 编辑交易要原地更新两侧
+func TestTransferBetweenDealAccountsEditUpdatesBothSides(t *testing.T) {
+	ctx := setupDealTest(t)
+	cardAcc := newAccount(t, "招商信用卡", native.AccountType_DEAL)
+	payLaterAcc := newAccount(t, "拼多多先用后付", native.AccountType_DEAL)
+
+	d := native.DealDirection_PAYABLE
+	k := native.DealKind_PAY_LATER
+	amt := int64(8514)
+	if _, err := DealEntryCreate(ctx, testUser, &native.DealEntryCreateReq{
+		Direction: &d, Kind: &k, Amount: &amt, AssetAccountId: &payLaterAcc,
+		Counterparty: servicesStrPtr("玩具"), RecordDate: servicesStrPtr("2026-05-16"),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	txId := newTransfer(t, cardAcc, payLaterAcc, 8514, "2026-05-26")
+
+	newAmount := int64(9000)
+	if err := TransactionUpdate(ctx, testUser, &native.TransactionUpdateReq{
+		Id:     &txId,
+		Amount: &newAmount,
+	}); err != nil {
+		t.Fatalf("编辑转账失败: %v", err)
+	}
+
+	entry := entryByTransaction(t, txId)
+	if entry == nil {
+		t.Fatal("编辑后信用卡侧事项不该消失")
+	}
+	if entry.Amount == nil || *entry.Amount != 9000 {
+		t.Errorf("编辑后事项金额 = %v, 期望 9000", entry.Amount)
+	}
+	settlement := settlementByTransaction(t, txId)
+	if settlement == nil {
+		t.Fatal("编辑后结算单不该消失")
+	}
+	if settlement.Amount == nil || *settlement.Amount != 9000 {
+		t.Errorf("编辑后结算金额 = %v, 期望 9000", settlement.Amount)
+	}
+}
+
+// TestBackfillFillsMissingSecondSide 老数据只有一侧时，补建要把缺的一侧补上
+func TestBackfillFillsMissingSecondSide(t *testing.T) {
+	setupDealTest(t)
+	cardAcc := newAccount(t, "招商信用卡", native.AccountType_DEAL)
+	payLaterAcc := newAccount(t, "拼多多先用后付", native.AccountType_DEAL)
+
+	d := native.DealDirection_PAYABLE
+	k := native.DealKind_PAY_LATER
+	amt := int64(8514)
+	if _, err := DealEntryCreate(context.Background(), testUser, &native.DealEntryCreateReq{
+		Direction: &d, Kind: &k, Amount: &amt, AssetAccountId: &payLaterAcc,
+		Counterparty: servicesStrPtr("玩具"), RecordDate: servicesStrPtr("2026-05-16"),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	txId := newTransfer(t, cardAcc, payLaterAcc, 8514, "2026-05-26")
+
+	// 模拟老数据：把信用卡侧的事项删掉，只留结算单
+	if e := entryByTransaction(t, txId); e != nil {
+		if err := db.DealEntryDeleteTx(db.GetDB(), *e.Id, testUser); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if entryByTransaction(t, txId) != nil {
+		t.Fatal("前置条件不成立：事项应已删除")
+	}
+	if settlementByTransaction(t, txId) == nil {
+		t.Fatal("前置条件不成立：结算单应还在")
+	}
+
+	BackfillDealMirrors()
+
+	if entryByTransaction(t, txId) == nil {
+		t.Error("补建后应把缺失的信用卡侧事项补上")
+	}
+	if settlementByTransaction(t, txId) == nil {
+		t.Error("补建不该动已存在的结算单")
+	}
+}
+
+// TestBackfillReallocatesPreviouslyShortSettlement 补建出漏记的事项后，
+// 此前核销不完的镜像结算单要能补齐
+//
+// 复刻线上场景：信用卡替先用后付还款时信用卡侧漏记了欠款，
+// 导致信用卡后来的一笔还款有一部分怎么都核销不掉。
+func TestBackfillReallocatesPreviouslyShortSettlement(t *testing.T) {
+	setupDealTest(t)
+	cardAcc := newAccount(t, "招商信用卡", native.AccountType_DEAL)
+	payLaterAcc := newAccount(t, "拼多多先用后付", native.AccountType_DEAL)
+
+	d := native.DealDirection_PAYABLE
+	k := native.DealKind_PAY_LATER
+	payLaterAmt := int64(8514)
+	if _, err := DealEntryCreate(context.Background(), testUser, &native.DealEntryCreateReq{
+		Direction: &d, Kind: &k, Amount: &payLaterAmt, AssetAccountId: &payLaterAcc,
+		Counterparty: servicesStrPtr("玩具"), RecordDate: servicesStrPtr("2026-05-16"),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// 信用卡替先用后付还款（会在信用卡侧生成 8514 的事项）
+	transferTx := newTransfer(t, cardAcc, payLaterAcc, 8514, "2026-05-26")
+	cardEntry := entryByTransaction(t, transferTx)
+	if cardEntry == nil {
+		t.Fatal("前置条件不成立：信用卡侧应有事项")
+	}
+	// 模拟老数据：删掉信用卡侧漏记的事项
+	if err := db.DealEntryDeleteTx(db.GetDB(), *cardEntry.Id, testUser); err != nil {
+		t.Fatal(err)
+	}
+
+	// 信用卡自己再消费 5000
+	cardAmt := int64(5000)
+	if _, err := DealEntryCreate(context.Background(), testUser, &native.DealEntryCreateReq{
+		Direction: &d, Kind: &k, Amount: &cardAmt, AssetAccountId: &cardAcc,
+		Counterparty: servicesStrPtr("加油"), RecordDate: servicesStrPtr("2026-06-01"),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// 还信用卡 10000：此时信用卡只认得 5000 欠款，会有 5000 核销不掉
+	repayTx := newTransfer(t, payLaterAcc, cardAcc, 10000, "2026-06-10")
+	shortSettlement := settlementByTransaction(t, repayTx)
+	if shortSettlement == nil {
+		t.Fatal("前置条件不成立：信用卡侧应有结算单")
+	}
+	var shortAlloc int64
+	if err := db.GetDB().Model(&native.DealAllocationORM{}).
+		Where("settlement_id = ?", *shortSettlement.Id).
+		Select("COALESCE(SUM(amount),0)").Scan(&shortAlloc).Error; err != nil {
+		t.Fatal(err)
+	}
+	if shortAlloc != 5000 {
+		t.Fatalf("前置条件不成立：期望只核销 5000, 实际 %d", shortAlloc)
+	}
+
+	BackfillDealMirrors()
+
+	// 补上 8514 的事项后，那笔还款应能核销满 10000
+	if entryByTransaction(t, transferTx) == nil {
+		t.Fatal("补建后信用卡侧的事项应被补上")
+	}
+	var fullAlloc int64
+	if err := db.GetDB().Model(&native.DealAllocationORM{}).
+		Where("settlement_id = ?", *shortSettlement.Id).
+		Select("COALESCE(SUM(amount),0)").Scan(&fullAlloc).Error; err != nil {
+		t.Fatal(err)
+	}
+	if fullAlloc != 10000 {
+		t.Errorf("补建后核销合计 = %d, 期望 10000（此前核销不完的部分应被补齐）", fullAlloc)
+	}
+}

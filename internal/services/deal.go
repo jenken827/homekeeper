@@ -1018,6 +1018,11 @@ func syncDealMirrorOnTransactionTx(tx *gorm.DB, t *native.TransactionORM, action
 		return removeDealMirrorTx(tx, userId, *t.Id)
 	}
 
+	plan, err := dealMirrorPlanTx(tx, userId, t)
+	if err != nil {
+		return err
+	}
+
 	// 已有镜像 -> 原地更新，绝不删重建（删重建会连往来事项/结算一起丢掉）
 	entry, eerr := db.DealEntryGetByTransactionIdTx(tx, *t.Id)
 	if eerr != nil && !errors.Is(eerr, gorm.ErrRecordNotFound) {
@@ -1027,123 +1032,266 @@ func syncDealMirrorOnTransactionTx(tx *gorm.DB, t *native.TransactionORM, action
 	if serr != nil && !errors.Is(serr, gorm.ErrRecordNotFound) {
 		return serr
 	}
-	if entry != nil || settlement != nil {
-		return updateDealMirrorTx(tx, userId, t, entry, settlement)
-	}
 
-	// 新建镜像（只对往来型账户生效）
-	mirror, accountId, counterparty, err := dealMirrorKindTx(tx, userId, t)
-	if err != nil || mirror == "" {
-		return err
+	// 交易方向变了（支出<->收入、或者换了转账目标）等于换了一笔账，明确拒绝而不是悄悄改错
+	if entry != nil && !plan.HasEntry && plan.HasSettlement {
+		return errors.New("交易方向已变化，会改变往来性质；请删除该交易后重新记账")
+	}
+	if settlement != nil && !plan.HasSettlement && plan.HasEntry {
+		return errors.New("交易方向已变化，会改变往来性质；请删除该交易后重新记账")
 	}
 
 	amount := int64(0)
 	if t.Amount != nil {
 		amount = *t.Amount
 	}
-	if amount <= 0 {
-		return nil
-	}
 	recordDate := time.Now()
 	if t.RecordDate != nil {
 		recordDate = *t.RecordDate
 	}
 
-	switch mirror {
-	case "entry":
-		entry := &native.DealEntryORM{
-			Direction:      servicesInt32Ptr(int32(native.DealDirection_PAYABLE)),
-			Kind:           servicesInt32Ptr(int32(native.DealKind_PAY_LATER)),
-			Counterparty:   &counterparty,
-			Amount:         &amount,
-			AssetAccountId: &accountId,
-			TransactionId:  t.Id,
-			RecordDate:     &recordDate,
-			Note:           t.Note,
-			UserId:         &userId,
+	// 往来型账户之间的转账两侧都要记：缺哪侧补哪侧，已有的原地更新。
+	// 老数据可能只有一侧（早期实现只镜像了转入方），所以这里不能只看「有没有镜像」。
+	if entry != nil {
+		if err := updateDealEntryMirrorTx(tx, userId, t, entry, amount, recordDate); err != nil {
+			return err
 		}
-		return db.DealEntryCreateTx(tx, entry)
+	} else if plan.HasEntry {
+		if amount <= 0 {
+			return nil
+		}
+		if err := createDealEntryMirrorTx(tx, userId, t, plan, amount, recordDate); err != nil {
+			return err
+		}
+	}
 
-	case "settlement":
-		// 结算账户：转账时为转出账户；否则就是该往来账户本身
-		settleAccount := accountId
-		transferAccount := uint32(0)
-		if t.Type != nil && *t.Type == int32(native.TransactionType_TRANSFER) {
-			if t.AssetAccountId != nil {
-				settleAccount = *t.AssetAccountId
-			}
-			transferAccount = accountId
+	if settlement != nil {
+		return updateDealSettlementMirrorTx(tx, userId, t, settlement, amount, recordDate)
+	}
+	if plan.HasSettlement {
+		if amount <= 0 {
+			return nil
 		}
-		_, err := createSettlementTx(tx, userId, settlementInput{
-			Direction:             native.DealDirection_PAYABLE,
-			Amount:                amount,
-			Fee:                   0,
-			AccountId:             settleAccount,
-			TransferAccountId:     transferAccount,
-			RecordDate:            recordDate,
-			Note:                  t.Note,
-			AutoFifo:              true,
-			// 只冲抵这个往来账户自己的账，别去动别的账户（如个人借款）
-			FifoScope:             db.DealEntryFilter{AssetAccountId: &accountId},
-			AsOf:                  &recordDate,
-			ExistingPrincipalTxId: *t.Id,
-		})
-		return err
+		return createDealSettlementMirrorTx(tx, userId, t, plan, amount, recordDate)
 	}
 	return nil
 }
 
-// updateDealMirrorTx 交易被编辑后，原地同步它对应的往来事项 / 结算单
+// dealMirrorPlan 一条交易应产生的往来镜像
 //
-// 不能删了重建：那会把往来事项（连同它的核销关系）或结算单一起丢掉。
-func updateDealMirrorTx(tx *gorm.DB, userId string, t *native.TransactionORM,
-	entry *native.DealEntryORM, settlement *native.DealSettlementORM) error {
+// 两侧可以同时成立：**往来型账户之间的转账**（如用信用卡还先用后付）既让转出账户
+// 欠款增加（事项），又让转入账户欠款减少（结算）。早期实现只返回一种，导致
+// 信用卡少记了这笔欠款（见 排错记录 §4.13）。
+type dealMirrorPlan struct {
+	HasEntry          bool
+	EntryAccountId    uint32 // 欠款增加的往来账户
+	EntryCounterparty string
 
-	amount := int64(0)
-	if t.Amount != nil {
-		amount = *t.Amount
+	HasSettlement     bool
+	SettleAccountId   uint32 // 出钱的账户（转账时是转出账户）
+	SettleTransferId  uint32 // 被冲抵的往来账户；0 表示就是 SettleAccountId 本身
+	SettleCounterparty string
+}
+
+// dealMirrorPlanTx 判断交易需要哪些镜像
+func dealMirrorPlanTx(tx *gorm.DB, userId string, t *native.TransactionORM) (dealMirrorPlan, error) {
+	var plan dealMirrorPlan
+
+	isDeal := func(accountId uint32) (bool, string) {
+		if accountId == 0 {
+			return false, ""
+		}
+		acc, err := db.AssetAccountGetByIdTx(tx, accountId, userId)
+		if err != nil {
+			return false, ""
+		}
+		if acc.AccountType != nil && *acc.AccountType == int32(native.AccountType_DEAL) {
+			name := ""
+			if acc.Name != nil {
+				name = *acc.Name
+			}
+			return true, name
+		}
+		return false, ""
 	}
+
+	txType := native.TransactionType_TRANSACTION_TYPE_UNSPECIFIED
+	if t.Type != nil {
+		txType = native.TransactionType(*t.Type)
+	}
+	assetId := uint32(0)
+	if t.AssetAccountId != nil {
+		assetId = *t.AssetAccountId
+	}
+	transferId := uint32(0)
+	if t.TransferAccountId != nil {
+		transferId = *t.TransferAccountId
+	}
+
+	assetIsDeal, assetName := isDeal(assetId)
+	transferIsDeal, transferName := isDeal(transferId)
+
+	// 转入往来型账户 = 还款（欠款减少），优先判断
+	if txType == native.TransactionType_TRANSFER && transferIsDeal {
+		plan.HasSettlement = true
+		plan.SettleAccountId = assetId
+		plan.SettleTransferId = transferId
+		plan.SettleCounterparty = transferName
+	}
+
+	if assetIsDeal {
+		switch txType {
+		case native.TransactionType_EXPENSE:
+			// 消费：欠款增加
+			plan.HasEntry = true
+			plan.EntryAccountId = assetId
+			plan.EntryCounterparty = assetName
+		case native.TransactionType_INCOME:
+			// 退款/直接还款：欠款减少，结算账户就是该往来账户本身
+			if !plan.HasSettlement {
+				plan.HasSettlement = true
+				plan.SettleAccountId = assetId
+				plan.SettleTransferId = 0
+				plan.SettleCounterparty = assetName
+			}
+		case native.TransactionType_TRANSFER:
+			// 从往来型账户转出（取现 / 还另一个往来账户）：欠款增加
+			plan.HasEntry = true
+			plan.EntryAccountId = assetId
+			plan.EntryCounterparty = assetName
+		}
+	}
+	return plan, nil
+}
+
+// dealMirrorCompleteTx 该交易需要的镜像是否都已存在（补建用，避免漏补一侧）
+func dealMirrorCompleteTx(tx *gorm.DB, userId string, t *native.TransactionORM) (bool, error) {
+	plan, err := dealMirrorPlanTx(tx, userId, t)
+	if err != nil {
+		return false, err
+	}
+	if !plan.HasEntry && !plan.HasSettlement {
+		return true, nil
+	}
+	if plan.HasEntry {
+		if _, err := db.DealEntryGetByTransactionIdTx(tx, *t.Id); err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return false, nil
+			}
+			return false, err
+		}
+	}
+	if plan.HasSettlement {
+		if _, err := db.DealSettlementGetByTransactionIdTx(tx, *t.Id); err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return false, nil
+			}
+			return false, err
+		}
+	}
+	return true, nil
+}
+
+// createDealEntryMirrorTx 建「欠款增加」侧的事项
+func createDealEntryMirrorTx(tx *gorm.DB, userId string, t *native.TransactionORM,
+	plan dealMirrorPlan, amount int64, recordDate time.Time) error {
+
+	counterparty := plan.EntryCounterparty
+	entry := &native.DealEntryORM{
+		Direction:      servicesInt32Ptr(int32(native.DealDirection_PAYABLE)),
+		Kind:           servicesInt32Ptr(int32(native.DealKind_PAY_LATER)),
+		Counterparty:   &counterparty,
+		Amount:         &amount,
+		AssetAccountId: &plan.EntryAccountId,
+		TransactionId:  t.Id,
+		RecordDate:     &recordDate,
+		Note:           t.Note,
+		UserId:         &userId,
+	}
+	return db.DealEntryCreateTx(tx, entry)
+}
+
+// createDealSettlementMirrorTx 建「欠款减少」侧的结算单（自动 FIFO 核销）
+func createDealSettlementMirrorTx(tx *gorm.DB, userId string, t *native.TransactionORM,
+	plan dealMirrorPlan, amount int64, recordDate time.Time) error {
+
+	// 只冲抵这个往来账户自己的账，别去动别的账户（如个人借款）
+	scopeAccount := plan.SettleTransferId
+	if scopeAccount == 0 {
+		scopeAccount = plan.SettleAccountId
+	}
+	_, err := createSettlementTx(tx, userId, settlementInput{
+		Direction:             native.DealDirection_PAYABLE,
+		Amount:                amount,
+		Fee:                   0,
+		AccountId:             plan.SettleAccountId,
+		TransferAccountId:     plan.SettleTransferId,
+		RecordDate:            recordDate,
+		Note:                  t.Note,
+		AutoFifo:              true,
+		FifoScope:             db.DealEntryFilter{AssetAccountId: &scopeAccount},
+		AsOf:                  &recordDate,
+		ExistingPrincipalTxId: *t.Id,
+	})
+	return err
+}
+
+// updateDealEntryMirrorTx 交易被编辑后，原地更新它对应的事项
+func updateDealEntryMirrorTx(tx *gorm.DB, userId string, t *native.TransactionORM,
+	entry *native.DealEntryORM, amount int64, recordDate time.Time) error {
+
 	if amount <= 0 {
 		return errors.New("交易金额必须为正")
 	}
-	recordDate := time.Now()
-	if t.RecordDate != nil {
-		recordDate = *t.RecordDate
+	sum, err := db.DealAllocationSumTx(tx, *entry.Id)
+	if err != nil {
+		return err
 	}
-
-	// 交易方向变了（往来账户上支出<->收入）等于换了一笔账，明确拒绝而不是悄悄改错
-	if kind, _, _, err := dealMirrorKindTx(tx, userId, t); err == nil && kind != "" {
-		if entry != nil && kind != "entry" {
-			return errors.New("交易方向已变化，会改变往来性质；请删除该交易后重新记账")
-		}
-		if settlement != nil && kind != "settlement" {
-			return errors.New("交易方向已变化，会改变往来性质；请删除该交易后重新记账")
-		}
+	if amount < sum.Amount+sum.WriteOff {
+		return errors.New("金额不能小于该往来事项的已核销合计（含减免）")
 	}
-
-	if entry != nil {
-		sum, err := db.DealAllocationSumTx(tx, *entry.Id)
-		if err != nil {
-			return err
-		}
-		if amount < sum.Amount+sum.WriteOff {
-			return errors.New("金额不能小于该往来事项的已核销合计（含减免）")
-		}
-		updates := &native.DealEntryORM{
-			Id:         entry.Id,
-			Amount:     &amount,
-			RecordDate: &recordDate,
-			Note:       t.Note,
-		}
-		if t.AssetAccountId != nil {
-			updates.AssetAccountId = t.AssetAccountId
-		}
-		return db.DealEntryUpdateTx(tx, updates)
+	updates := &native.DealEntryORM{
+		Id:         entry.Id,
+		Amount:     &amount,
+		RecordDate: &recordDate,
+		Note:       t.Note,
 	}
+	if t.AssetAccountId != nil {
+		updates.AssetAccountId = t.AssetAccountId
+	}
+	return db.DealEntryUpdateTx(tx, updates)
+}
 
-	// 结算单：含利息/手续费的不自动重算，避免破坏「核销本金 + fee = 结算金额」
+// updateDealSettlementMirrorTx 交易被编辑后，原地重算它对应的结算单核销
+func updateDealSettlementMirrorTx(tx *gorm.DB, userId string, t *native.TransactionORM,
+	settlement *native.DealSettlementORM, amount int64, recordDate time.Time) error {
+
+	if amount <= 0 {
+		return errors.New("交易金额必须为正")
+	}
+	if err := tx.Model(&native.DealSettlementORM{}).Where("id = ?", *settlement.Id).
+		Updates(map[string]any{
+			"amount":      amount,
+			"record_date": recordDate,
+			"note":        t.Note,
+		}).Error; err != nil {
+		return err
+	}
+	settlement.Amount = &amount
+	settlement.RecordDate = &recordDate
+	return reallocateSettlementTx(tx, userId, settlement)
+}
+
+// reallocateSettlementTx 按结算单当前的金额/日期重跑 FIFO 核销（不动金额本身）
+//
+// 用在两个地方：交易被编辑后原地重算；历史补建后把此前「没核销完」的结算单补齐。
+func reallocateSettlementTx(tx *gorm.DB, userId string, settlement *native.DealSettlementORM) error {
+	// 含利息/手续费的不自动重算，避免破坏「核销本金 + fee = 结算金额」
 	if settlement.Fee != nil && *settlement.Fee != 0 {
 		return errors.New("该结算单含利息/手续费，请在「往来」中调整")
+	}
+	if settlement.Amount == nil || *settlement.Amount <= 0 || settlement.Id == nil {
+		return nil
 	}
 	if err := db.DealAllocationDeleteBySettlementTx(tx, *settlement.Id); err != nil {
 		return err
@@ -1154,7 +1302,7 @@ func updateDealMirrorTx(tx *gorm.DB, userId string, t *native.TransactionORM,
 		scope.AssetAccountId = &acc
 	}
 	scope.AsOf = settlement.RecordDate
-	allocations, err := fifoAllocateTx(tx, userId, scope, amount)
+	allocations, err := fifoAllocateTx(tx, userId, scope, *settlement.Amount)
 	if err != nil {
 		return err
 	}
@@ -1170,15 +1318,10 @@ func updateDealMirrorTx(tx *gorm.DB, userId string, t *native.TransactionORM,
 			return err
 		}
 	}
-	return tx.Model(&native.DealSettlementORM{}).Where("id = ?", *settlement.Id).
-		Updates(map[string]any{
-			"amount":      amount,
-			"record_date": recordDate,
-			"note":        t.Note,
-		}).Error
+	return nil
 }
 
-// removeDealMirrorTx 删除交易对应的往来镜像（重建/删除交易时调用）
+// removeDealMirrorTx 删除交易对应的往来镜像（两侧都要撤）
 func removeDealMirrorTx(tx *gorm.DB, userId string, transactionId uint32) error {
 	// 利息/手续费交易属于某张结算单，不能单独删除，否则结算单会留下悬挂引用
 	if s, err := db.DealSettlementGetByFeeTransactionIdTx(tx, transactionId); err == nil {
@@ -1218,60 +1361,6 @@ func removeDealMirrorTx(tx *gorm.DB, userId string, transactionId uint32) error 
 		return err
 	}
 	return nil
-}
-
-// dealMirrorKindTx 判断交易是否需要镜像、镜像成什么
-//
-// 返回 "entry"（欠款增加）/ "settlement"（欠款减少）/ ""（无需镜像）
-func dealMirrorKindTx(tx *gorm.DB, userId string, t *native.TransactionORM) (string, uint32, string, error) {
-	isDeal := func(accountId uint32) (bool, string) {
-		if accountId == 0 {
-			return false, ""
-		}
-		acc, err := db.AssetAccountGetByIdTx(tx, accountId, userId)
-		if err != nil {
-			return false, ""
-		}
-		if acc.AccountType != nil && *acc.AccountType == int32(native.AccountType_DEAL) {
-			name := ""
-			if acc.Name != nil {
-				name = *acc.Name
-			}
-			return true, name
-		}
-		return false, ""
-	}
-
-	txType := native.TransactionType_TRANSACTION_TYPE_UNSPECIFIED
-	if t.Type != nil {
-		txType = native.TransactionType(*t.Type)
-	}
-	assetId := uint32(0)
-	if t.AssetAccountId != nil {
-		assetId = *t.AssetAccountId
-	}
-	transferId := uint32(0)
-	if t.TransferAccountId != nil {
-		transferId = *t.TransferAccountId
-	}
-
-	// 转入先用后付账户 = 还款（欠款减少），优先判断
-	if txType == native.TransactionType_TRANSFER && transferId > 0 {
-		if ok, name := isDeal(transferId); ok {
-			return "settlement", transferId, name, nil
-		}
-	}
-	if ok, name := isDeal(assetId); ok {
-		switch txType {
-		case native.TransactionType_EXPENSE:
-			return "entry", assetId, name, nil // 消费：欠款增加
-		case native.TransactionType_INCOME:
-			return "settlement", assetId, name, nil // 退款/还款：欠款减少
-		case native.TransactionType_TRANSFER:
-			return "entry", assetId, name, nil // 从先用后付账户转出（取现）：欠款增加
-		}
-	}
-	return "", 0, "", nil
 }
 
 // ---------- 小工具 ----------
