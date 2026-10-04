@@ -20,9 +20,21 @@ func legacyUserIDModels() []any {
 	}
 }
 
-// UserCreate 创建用户
+// UserCreate 创建用户，并在同一事务内为该用户生成一份常用分类
+//
+// 分类不再有「系统预设」，每个用户创建时拿到自己的一份（可自由编辑/删除）。
 func UserCreate(u *native.UserORM) error {
-	return db.Create(u).Error
+	return db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(u).Error; err != nil {
+			return err
+		}
+		if u.Id == nil {
+			return nil
+		}
+		userId := strconv.FormatUint(uint64(*u.Id), 10)
+		_, err := ensureDefaultCategoriesTx(tx, userId)
+		return err
+	})
 }
 
 // UserGetByUsername 按用户名查询用户
@@ -43,7 +55,7 @@ func UserGetById(id uint32) (*native.UserORM, error) {
 	return &u, nil
 }
 
-// UserCount 用户总数（不含软删除）
+// UserCount 用户总数
 func UserCount() (int64, error) {
 	var total int64
 	if err := db.Model(&native.UserORM{}).Count(&total).Error; err != nil {
@@ -80,21 +92,19 @@ func UserDelete(id uint32) error {
 	return db.Delete(&native.UserORM{}, id).Error
 }
 
-// UserPurgeData 硬删除某用户的全部业务数据（含软删除行与标签关联表），返回各表删除行数
-//
-// 系统预设数据（categories.user_id 为空）不受影响。
+// UserPurgeData 硬删除某用户的全部业务数据（含标签关联表），返回各表删除行数
 func UserPurgeData(userId string) (map[string]int64, error) {
 	counts := make(map[string]int64)
 
 	err := db.Transaction(func(tx *gorm.DB) error {
 		// 关联表没有 user_id，需先按业务主键收集再清理
 		var txIds []uint32
-		if err := tx.Unscoped().Model(&native.TransactionORM{}).
+		if err := tx.Model(&native.TransactionORM{}).
 			Where("user_id = ?", userId).Pluck("id", &txIds).Error; err != nil {
 			return err
 		}
 		var taskIds []uint32
-		if err := tx.Unscoped().Model(&native.RecurringTaskORM{}).
+		if err := tx.Model(&native.RecurringTaskORM{}).
 			Where("user_id = ?", userId).Pluck("id", &taskIds).Error; err != nil {
 			return err
 		}
@@ -128,7 +138,7 @@ func UserPurgeData(userId string) (map[string]int64, error) {
 			{"asset_accounts", &native.AssetAccountORM{}},
 		}
 		for _, t := range targets {
-			res := tx.Unscoped().Where("user_id = ?", userId).Delete(t.model)
+			res := tx.Where("user_id = ?", userId).Delete(t.model)
 			if res.Error != nil {
 				return res.Error
 			}
@@ -147,8 +157,7 @@ func UserPurgeData(userId string) (map[string]int64, error) {
 
 // AdoptLegacyData 把历史数据挂到指定用户上
 //
-// 只处理 user_id 不属于任何现存用户的行（含软删除行），系统预设数据的空 user_id 不受影响。
-// 返回被改挂的行数。
+// 只处理 user_id 不属于任何现存用户的行，返回被改挂的行数。
 func AdoptLegacyData(newUserId uint32) (int64, error) {
 	var total int64
 
@@ -165,7 +174,7 @@ func AdoptLegacyData(newUserId uint32) (int64, error) {
 		newId := strconv.FormatUint(uint64(newUserId), 10)
 		for _, model := range legacyUserIDModels() {
 			var legacyIds []string
-			if err := tx.Unscoped().Model(model).
+			if err := tx.Model(model).
 				Distinct("user_id").
 				Where("user_id <> ''").
 				Pluck("user_id", &legacyIds).Error; err != nil {
@@ -175,7 +184,7 @@ func AdoptLegacyData(newUserId uint32) (int64, error) {
 				if _, ok := known[old]; ok {
 					continue
 				}
-				res := tx.Unscoped().Model(model).
+				res := tx.Model(model).
 					Where("user_id = ?", old).
 					Update("user_id", newId)
 				if res.Error != nil {

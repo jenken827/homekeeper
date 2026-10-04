@@ -23,7 +23,8 @@ var usernamePattern = regexp.MustCompile(`^[a-zA-Z0-9_-]{3,32}$`)
 
 // UserCreate 创建本地用户
 //
-// 若这是首个用户，会自动接管旧认证体系遗留的历史数据，返回接管行数。
+// 创建时会在同一事务内为该用户生成一份常用分类（原「系统分类」）。
+// 若这是首个用户，还会自动接管旧认证体系遗留的历史数据，返回接管行数。
 func UserCreate(username, password, nickname string) (*native.UserORM, int64, *models.Err) {
 	username = strings.TrimSpace(username)
 	if !usernamePattern.MatchString(username) {
@@ -204,7 +205,7 @@ func UserResetPassword(username, newPassword string) *models.Err {
 // UserDelete 删除用户并清理其全部业务数据（硬删除）
 //
 // 删除最后一个用户需要 force=true，避免把自己锁在门外。
-// 返回被删除的用户与各表清理行数（含软删除行与标签关联表）。
+// 返回被删除的用户与各表清理行数（含标签关联表）。
 func UserDelete(username string, force bool) (*native.UserORM, map[string]int64, *models.Err) {
 	username = strings.TrimSpace(username)
 

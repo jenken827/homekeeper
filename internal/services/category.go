@@ -14,17 +14,12 @@ func CategoryCreate(ctx context.Context, userId string, req *native.CategoryCrea
 	if req.Name == nil || req.GetName() == "" {
 		return 0, &models.Err{E: errors.New("name is required"), C: native.RespCode_PARAMS_ERROR}
 	}
-	if req.Type == nil || *req.Type == native.TransactionType_TRANSACTION_TYPE_UNSPECIFIED {
-		return 0, &models.Err{E: errors.New("type is required"), C: native.RespCode_PARAMS_ERROR}
-	}
 
 	orm := &native.CategoryORM{
-		Name:     req.Name,
-		Type:     (*int32)(req.Type),
-		Icon:     req.Icon,
-		Color:    req.Color,
-		UserId:   &userId,
-		IsSystem: func() *bool { b := false; return &b }(),
+		Name:   req.Name,
+		Icon:   req.Icon,
+		Color:  req.Color,
+		UserId: &userId,
 	}
 	if err := db.CategoryCreate(orm); err != nil {
 		return 0, &models.Err{E: err, C: native.RespCode_DB_ERROR}
@@ -40,7 +35,7 @@ func CategoryList(ctx context.Context, userId string, req *native.CategoryListRe
 		pageSize = int(req.GetPageSize())
 	}
 
-	list, total, err := db.CategoryList(userId, req.Type, page, pageSize)
+	list, total, err := db.CategoryList(userId, page, pageSize)
 	if err != nil {
 		return nil, 0, &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
@@ -61,18 +56,12 @@ func CategoryUpdate(ctx context.Context, userId string, req *native.CategoryUpda
 		return &models.Err{E: errors.New("id is required"), C: native.RespCode_PARAMS_ERROR}
 	}
 
-	existing, err := db.CategoryGetById(req.GetId(), userId)
-	if err != nil {
+	// CategoryGetById 已按 user_id 过滤，只能改到自己的分类
+	if _, err := db.CategoryGetById(req.GetId(), userId); err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return &models.Err{E: errors.New("category not found"), C: native.RespCode_NOT_FOUND}
 		}
 		return &models.Err{E: err, C: native.RespCode_DB_ERROR}
-	}
-	if existing.IsSystem != nil && *existing.IsSystem {
-		return &models.Err{E: errors.New("cannot update system category"), C: native.RespCode_PERMISSION_DENIED}
-	}
-	if existing.UserId != nil && *existing.UserId != userId {
-		return &models.Err{E: errors.New("permission denied"), C: native.RespCode_PERMISSION_DENIED}
 	}
 
 	orm := &native.CategoryORM{
@@ -92,18 +81,10 @@ func CategoryDelete(ctx context.Context, userId string, req *native.CategoryDele
 		return &models.Err{E: errors.New("id is required"), C: native.RespCode_PARAMS_ERROR}
 	}
 
-	existing, err := db.CategoryGetById(req.GetId(), userId)
-	if err != nil {
+	if err := db.CategoryDelete(req.GetId(), userId); err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return &models.Err{E: errors.New("category not found"), C: native.RespCode_NOT_FOUND}
 		}
-		return &models.Err{E: err, C: native.RespCode_DB_ERROR}
-	}
-	if existing.IsSystem != nil && *existing.IsSystem {
-		return &models.Err{E: errors.New("cannot delete system category"), C: native.RespCode_PERMISSION_DENIED}
-	}
-
-	if err := db.CategoryDelete(req.GetId(), userId); err != nil {
 		return &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
 	return nil

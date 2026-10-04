@@ -95,8 +95,8 @@ func createBorrowLendTransactionTx(tx *gorm.DB, userId string, orm *native.Borro
 		return 0, nil
 	}
 
-	// 查找对应系统分类
-	category, err := db.CategoryGetByName(categoryName, txType)
+	// 查找该用户自己的「出借」/「借入」分类（创建用户时已自动生成）
+	category, err := db.CategoryGetByName(userId, categoryName)
 	if err != nil {
 		return 0, fmt.Errorf("category '%s' not found: %w", categoryName, err)
 	}
@@ -404,7 +404,7 @@ func BorrowLendReturn(ctx context.Context, userId string, req *native.BorrowLend
 				return errors.New("invalid borrow/lend type")
 			}
 
-			category, err := db.CategoryGetByName(categoryName, reverseType)
+			category, err := db.CategoryGetByName(userId, categoryName)
 			if err != nil {
 				return fmt.Errorf("category '%s' not found for return: %w", categoryName, err)
 			}
@@ -687,7 +687,7 @@ func createRepaymentTransactionTx(tx *gorm.DB, userId string, orm *native.Borrow
 		return 0, errors.New("invalid borrow/lend type")
 	}
 
-	category, err := db.CategoryGetByName(categoryName, reverseType)
+	category, err := db.CategoryGetByName(userId, categoryName)
 	if err != nil {
 		return 0, fmt.Errorf("category '%s' not found for return: %w", categoryName, err)
 	}

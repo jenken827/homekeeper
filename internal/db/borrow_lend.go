@@ -124,8 +124,8 @@ func BorrowLendSummary(userId string) (lendOut, borrowed int64, err error) {
 
 	if err := db.Model(&native.BorrowLendORM{}).
 		Select("type, COALESCE(SUM(amount - COALESCE(r.repaid, 0)), 0) as total").
-		Joins("LEFT JOIN (SELECT borrow_lend_id, SUM(amount) AS repaid FROM borrow_lend_repayments WHERE deleted_at IS NULL GROUP BY borrow_lend_id) r ON r.borrow_lend_id = borrow_lends.id").
-		Where("borrow_lends.user_id = ? AND borrow_lends.deleted_at IS NULL", userId).
+		Joins("LEFT JOIN (SELECT borrow_lend_id, SUM(amount) AS repaid FROM borrow_lend_repayments GROUP BY borrow_lend_id) r ON r.borrow_lend_id = borrow_lends.id").
+		Where("borrow_lends.user_id = ?", userId).
 		Group("type").Find(&results).Error; err != nil {
 		return 0, 0, err
 	}

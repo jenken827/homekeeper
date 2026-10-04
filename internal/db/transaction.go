@@ -313,12 +313,12 @@ func TransactionCategoryStats(userId string, year, month int, transactionType na
 			c.name as category_name,
 			COALESCE(SUM(t.amount), 0) as total_amount
 		FROM categories c
-		LEFT JOIN transactions t ON t.category_id = c.id AND t.user_id = ? AND t.record_date >= ? AND t.record_date < ? AND t.type = ? AND t.deleted_at IS NULL
-		WHERE (c.user_id = ? OR c.is_system = ?) AND c.type = ? AND c.deleted_at IS NULL
+		LEFT JOIN transactions t ON t.category_id = c.id AND t.user_id = ? AND t.record_date >= ? AND t.record_date < ? AND t.type = ?
+		WHERE c.user_id = ?
 		GROUP BY c.id, c.name
 		HAVING COALESCE(SUM(t.amount), 0) > 0
 		ORDER BY total_amount DESC
-	`, userId, start, end, transactionType, userId, true, transactionType).Scan(&stats).Error
+	`, userId, start, end, transactionType, userId).Scan(&stats).Error
 
 	if err != nil {
 		return nil, err
@@ -359,8 +359,8 @@ func TransactionAssetAccountStats(userId string, year, month int, transactionTyp
 			a.name as asset_account_name,
 			COALESCE(SUM(t.amount), 0) as total_amount
 		FROM asset_accounts a
-		LEFT JOIN transactions t ON t.asset_account_id = a.id AND t.user_id = ? AND t.record_date >= ? AND t.record_date < ? AND t.type = ? AND t.deleted_at IS NULL
-		WHERE a.user_id = ? AND a.deleted_at IS NULL
+		LEFT JOIN transactions t ON t.asset_account_id = a.id AND t.user_id = ? AND t.record_date >= ? AND t.record_date < ? AND t.type = ?
+		WHERE a.user_id = ?
 		GROUP BY a.id, a.name
 		HAVING COALESCE(SUM(t.amount), 0) > 0
 		ORDER BY total_amount DESC
@@ -401,8 +401,8 @@ func TransactionTagStats(userId string, year, month int, transactionType *native
 			t.usage_count
 		FROM tags t
 		LEFT JOIN transaction_tags tt ON tt.tag_id = t.id
-		LEFT JOIN transactions tr ON tr.id = tt.transaction_id AND tr.user_id = ? AND tr.record_date >= ? AND tr.record_date < ? AND tr.deleted_at IS NULL
-		WHERE t.user_id = ? AND t.deleted_at IS NULL
+		LEFT JOIN transactions tr ON tr.id = tt.transaction_id AND tr.user_id = ? AND tr.record_date >= ? AND tr.record_date < ?
+		WHERE t.user_id = ?
 		GROUP BY t.id, t.name, t.usage_count
 	`, userId, start, end, userId)
 
@@ -415,8 +415,8 @@ func TransactionTagStats(userId string, year, month int, transactionType *native
 				t.usage_count
 			FROM tags t
 			LEFT JOIN transaction_tags tt ON tt.tag_id = t.id
-			LEFT JOIN transactions tr ON tr.id = tt.transaction_id AND tr.user_id = ? AND tr.record_date >= ? AND tr.record_date < ? AND tr.type = ? AND tr.deleted_at IS NULL
-			WHERE t.user_id = ? AND t.deleted_at IS NULL
+			LEFT JOIN transactions tr ON tr.id = tt.transaction_id AND tr.user_id = ? AND tr.record_date >= ? AND tr.record_date < ? AND tr.type = ?
+			WHERE t.user_id = ?
 			GROUP BY t.id, t.name, t.usage_count
 		`, userId, start, end, *transactionType, userId)
 	}

@@ -3,6 +3,7 @@ package db
 import (
 	"fmt"
 	"path"
+	"strconv"
 
 	"jenken827.com/jenken827/money-tracker/globals"
 	"jenken827.com/jenken827/money-tracker/internal/config"
@@ -46,74 +47,105 @@ func iconJSON(codePoint int) *string {
 
 // Material Icons codePoint 映射表
 var iconCodePoints = map[string]int{
-	"restaurant":              0xe532,
-	"directions_car":          0xe1d7,
-	"shopping_cart":           0xe59c,
-	"movie":                   0xe40d,
-	"local_hospital":          0xe396,
-	"school":                  0xe559,
-	"home":                    0xe318,
-	"phone":                   0xe4a2,
-	"more_horiz":              0xe402,
-	"account_balance_wallet":  0xe041,
-	"card_giftcard":           0xe13e,
-	"trending_up":             0xe67f,
-	"work":                    0xe6f2,
-	"redeem":                  0xe511,
-	"outbox":                  0xe462,
-	"inbox":                   0xe33a,
-	"send":                    0xe571,
-	"call_received":           0xe12c,
+	"restaurant":             0xe532,
+	"directions_car":         0xe1d7,
+	"shopping_cart":          0xe59c,
+	"movie":                  0xe40d,
+	"local_hospital":         0xe396,
+	"school":                 0xe559,
+	"home":                   0xe318,
+	"phone":                  0xe4a2,
+	"more_horiz":             0xe402,
+	"account_balance_wallet": 0xe041,
+	"card_giftcard":          0xe13e,
+	"trending_up":            0xe67f,
+	"work":                   0xe6f2,
+	"redeem":                 0xe511,
+	"outbox":                 0xe462,
+	"inbox":                  0xe33a,
+	"send":                   0xe571,
+	"call_received":          0xe12c,
 }
 
-// initData 初始化系统预设数据
+// defaultCategory 新用户创建时自动生成的常用分类
+//
+// 分类不再区分收入/支出，这里是原收支两套预设合并去重后的清单。
+// 「出借」「借入」是借贷模块创建交易时按名称查找的分类，必须保留。
+type defaultCategory struct {
+	Name          string
+	IconCodePoint int
+	Color         string
+	SortOrder     int32
+}
+
+var defaultCategories = []defaultCategory{
+	{"餐饮", 0xe532, "#FF5722", 1},
+	{"交通", 0xe1d7, "#2196F3", 2},
+	{"购物", 0xe59c, "#E91E63", 3},
+	{"娱乐", 0xe40d, "#9C27B0", 4},
+	{"医疗", 0xe396, "#F44336", 5},
+	{"教育", 0xe559, "#3F51B5", 6},
+	{"住房", 0xe318, "#795548", 7},
+	{"通讯", 0xe4a2, "#00BCD4", 8},
+	{"其他", 0xe402, "#607D8B", 9},
+	{"工资", 0xe041, "#4CAF50", 10},
+	{"奖金", 0xe13e, "#FF9800", 11},
+	{"投资", 0xe67f, "#673AB7", 12},
+	{"兼职", 0xe6f2, "#009688", 13},
+	{"红包", 0xe511, "#E91E63", 14},
+	{"出借", 0xe462, "#FF9800", 15},
+	{"借入", 0xe33a, "#8BC34A", 16},
+}
+
+// ensureDefaultCategories 确保该用户拥有全部常用分类（按名称查重，可重复调用）
+//
+// 返回「名称 -> 分类 ID」，供历史数据改挂引用使用。
+func ensureDefaultCategories(userId string) (map[string]uint32, error) {
+	return ensureDefaultCategoriesTx(db, userId)
+}
+
+// ensureDefaultCategoriesTx 同上，但使用调用方指定的事务
+//
+// 先一次性取出该用户已有的分类，再补齐缺失的，避免逐个 First() 触发
+// GORM 的 ErrRecordNotFound 错误日志。
+func ensureDefaultCategoriesTx(tx *gorm.DB, userId string) (map[string]uint32, error) {
+	var existing []native.CategoryORM
+	if err := tx.Where("user_id = ?", userId).Find(&existing).Error; err != nil {
+		return nil, err
+	}
+	result := make(map[string]uint32, len(defaultCategories))
+	for i := range existing {
+		if existing[i].Name != nil && existing[i].Id != nil {
+			result[*existing[i].Name] = *existing[i].Id
+		}
+	}
+
+	for _, dc := range defaultCategories {
+		if _, ok := result[dc.Name]; ok {
+			continue
+		}
+		orm := &native.CategoryORM{
+			Name:      strPtr(dc.Name),
+			Icon:      iconJSON(dc.IconCodePoint),
+			Color:     strPtr(dc.Color),
+			SortOrder: int32Ptr(dc.SortOrder),
+			UserId:    &userId,
+		}
+		if err := tx.Create(orm).Error; err != nil {
+			return nil, err
+		}
+		if orm.Id != nil {
+			result[dc.Name] = *orm.Id
+		}
+	}
+	return result, nil
+}
+
+// initData 初始化基础数据
 func initData() error {
-	// 初始化支出分类
-	expenseCategories := []native.CategoryORM{
-		{Name: strPtr("餐饮"), Type: int32Ptr(int32(native.TransactionType_EXPENSE)), Icon: iconJSON(0xe532), Color: strPtr("#FF5722"), SortOrder: int32Ptr(1), IsSystem: boolPtr(true), UserId: strPtr("")},
-		{Name: strPtr("交通"), Type: int32Ptr(int32(native.TransactionType_EXPENSE)), Icon: iconJSON(0xe1d7), Color: strPtr("#2196F3"), SortOrder: int32Ptr(2), IsSystem: boolPtr(true), UserId: strPtr("")},
-		{Name: strPtr("购物"), Type: int32Ptr(int32(native.TransactionType_EXPENSE)), Icon: iconJSON(0xe59c), Color: strPtr("#E91E63"), SortOrder: int32Ptr(3), IsSystem: boolPtr(true), UserId: strPtr("")},
-		{Name: strPtr("娱乐"), Type: int32Ptr(int32(native.TransactionType_EXPENSE)), Icon: iconJSON(0xe40d), Color: strPtr("#9C27B0"), SortOrder: int32Ptr(4), IsSystem: boolPtr(true), UserId: strPtr("")},
-		{Name: strPtr("医疗"), Type: int32Ptr(int32(native.TransactionType_EXPENSE)), Icon: iconJSON(0xe396), Color: strPtr("#F44336"), SortOrder: int32Ptr(5), IsSystem: boolPtr(true), UserId: strPtr("")},
-		{Name: strPtr("教育"), Type: int32Ptr(int32(native.TransactionType_EXPENSE)), Icon: iconJSON(0xe559), Color: strPtr("#3F51B5"), SortOrder: int32Ptr(6), IsSystem: boolPtr(true), UserId: strPtr("")},
-		{Name: strPtr("住房"), Type: int32Ptr(int32(native.TransactionType_EXPENSE)), Icon: iconJSON(0xe318), Color: strPtr("#795548"), SortOrder: int32Ptr(7), IsSystem: boolPtr(true), UserId: strPtr("")},
-		{Name: strPtr("通讯"), Type: int32Ptr(int32(native.TransactionType_EXPENSE)), Icon: iconJSON(0xe4a2), Color: strPtr("#00BCD4"), SortOrder: int32Ptr(8), IsSystem: boolPtr(true), UserId: strPtr("")},
-		{Name: strPtr("其他"), Type: int32Ptr(int32(native.TransactionType_EXPENSE)), Icon: iconJSON(0xe402), Color: strPtr("#607D8B"), SortOrder: int32Ptr(9), IsSystem: boolPtr(true), UserId: strPtr("")},
-		{Name: strPtr("出借"), Type: int32Ptr(int32(native.TransactionType_EXPENSE)), Icon: iconJSON(0xe462), Color: strPtr("#FF9800"), SortOrder: int32Ptr(10), IsSystem: boolPtr(true), UserId: strPtr("")},
-	}
-	for _, c := range expenseCategories {
-		var count int64
-		db.Model(&native.CategoryORM{}).Where("name = ? AND type = ? AND is_system = ?", *c.Name, *c.Type, true).Count(&count)
-		if count == 0 {
-			if err := db.Create(&c).Error; err != nil {
-				return err
-			}
-		}
-	}
-
-	// 初始化收入分类
-	incomeCategories := []native.CategoryORM{
-		{Name: strPtr("工资"), Type: int32Ptr(int32(native.TransactionType_INCOME)), Icon: iconJSON(0xe041), Color: strPtr("#4CAF50"), SortOrder: int32Ptr(1), IsSystem: boolPtr(true), UserId: strPtr("")},
-		{Name: strPtr("奖金"), Type: int32Ptr(int32(native.TransactionType_INCOME)), Icon: iconJSON(0xe13e), Color: strPtr("#FF9800"), SortOrder: int32Ptr(2), IsSystem: boolPtr(true), UserId: strPtr("")},
-		{Name: strPtr("投资"), Type: int32Ptr(int32(native.TransactionType_INCOME)), Icon: iconJSON(0xe67f), Color: strPtr("#673AB7"), SortOrder: int32Ptr(3), IsSystem: boolPtr(true), UserId: strPtr("")},
-		{Name: strPtr("兼职"), Type: int32Ptr(int32(native.TransactionType_INCOME)), Icon: iconJSON(0xe6f2), Color: strPtr("#009688"), SortOrder: int32Ptr(4), IsSystem: boolPtr(true), UserId: strPtr("")},
-		{Name: strPtr("红包"), Type: int32Ptr(int32(native.TransactionType_INCOME)), Icon: iconJSON(0xe511), Color: strPtr("#E91E63"), SortOrder: int32Ptr(5), IsSystem: boolPtr(true), UserId: strPtr("")},
-		{Name: strPtr("其他"), Type: int32Ptr(int32(native.TransactionType_INCOME)), Icon: iconJSON(0xe402), Color: strPtr("#607D8B"), SortOrder: int32Ptr(6), IsSystem: boolPtr(true), UserId: strPtr("")},
-		{Name: strPtr("借入"), Type: int32Ptr(int32(native.TransactionType_INCOME)), Icon: iconJSON(0xe33a), Color: strPtr("#8BC34A"), SortOrder: int32Ptr(7), IsSystem: boolPtr(true), UserId: strPtr("")},
-	}
-	for _, c := range incomeCategories {
-		var count int64
-		db.Model(&native.CategoryORM{}).Where("name = ? AND type = ? AND is_system = ?", *c.Name, *c.Type, true).Count(&count)
-		if count == 0 {
-			if err := db.Create(&c).Error; err != nil {
-				return err
-			}
-		}
-	}
-
-	// 迁移已有分类的图标从字符串名称到 JSON 格式
+	// 分类改为按用户创建（见 UserCreate），此处不再播种全局数据；
+	// 仅保留一次性的图标格式迁移。
 	migrateCategoryIcons()
-
 	return nil
 }
 
@@ -152,7 +184,6 @@ func migrateCategoryIcons() {
 
 func strPtr(s string) *string { return &s }
 func int32Ptr(i int32) *int32 { return &i }
-func boolPtr(b bool) *bool    { return &b }
 
 // Init 初始化数据库
 func Init() {
@@ -206,8 +237,16 @@ func Init() {
 		panic(fmt.Sprintf("failed to migrate database:%s", err.Error()))
 
 	}
+	// 一次性迁移：清理软删除数据、把共享系统分类改为按用户持有，并 DROP 旧列（幂等）
+	if err := migrateLegacyData(); err != nil {
+		panic(fmt.Sprintf("failed to migrate legacy data:%s", err.Error()))
+	}
 	if err := initData(); err != nil {
 		panic(fmt.Sprintf("failed to init data:%s", err.Error()))
+	}
+	migrateAssetAccountBalance()
+	if err := createIndexes(); err != nil {
+		panic(fmt.Sprintf("failed to create indexes:%s", err.Error()))
 	}
 	llog.L().Info("db init success")
 
@@ -220,7 +259,7 @@ func GetDB() *gorm.DB {
 
 // 迁移数据库
 func autoMigrate() error {
-	if err := db.AutoMigrate(
+	return db.AutoMigrate(
 		&native.UserORM{},
 		&native.AssetAccountORM{},
 		&native.CategoryORM{},
@@ -231,11 +270,185 @@ func autoMigrate() error {
 		&native.BorrowLendRepaymentORM{},
 		&TransactionTag{},
 		&RecurringTaskTag{},
-	); err != nil {
+	)
+}
+
+// 曾使用软删除的业务表（按子表 -> 主表顺序，避免留下悬挂引用）
+var softDeleteModels = []struct {
+	table string
+	model any
+}{
+	{"borrow_lend_repayments", &native.BorrowLendRepaymentORM{}},
+	{"borrow_lends", &native.BorrowLendORM{}},
+	{"transactions", &native.TransactionORM{}},
+	{"recurring_tasks", &native.RecurringTaskORM{}},
+	{"tags", &native.TagORM{}},
+	{"categories", &native.CategoryORM{}},
+	{"asset_accounts", &native.AssetAccountORM{}},
+}
+
+// 旧版软删除遗留的索引：DROP COLUMN 前必须先删掉
+// （SQLite 不允许删除被索引引用的列，PostgreSQL 会级联删除但显式删更清晰）
+var legacyIndexes = []string{
+	"idx_transactions_user_record_date",
+	"idx_transactions_user_type",
+	"idx_transactions_category_id",
+	"idx_transactions_asset_account_id",
+	"idx_tags_user_name_live",
+}
+
+// migrateLegacyData 从「软删除 + 全局系统分类」的旧结构迁移到新结构
+//
+// 做三件事（幂等：旧列都不存在时直接返回）：
+//  1. 丢弃所有 deleted_at 非空的行 —— 旧版软删除时已同步反向调整过余额，
+//     让它们重新出现在查询里会导致账目与余额不一致；
+//  2. 把 is_system = true 的全局共享分类改为每个用户各持一份，并把流水/周期性任务
+//     的 category_id 改挂到该用户自己的同名分类上，最后删掉旧共享分类；
+//  3. DROP 掉 type / is_system / deleted_at 这些已废弃的列。
+func migrateLegacyData() error {
+	hasLegacy := db.Migrator().HasColumn(&native.CategoryORM{}, "deleted_at") ||
+		db.Migrator().HasColumn(&native.CategoryORM{}, "is_system") ||
+		db.Migrator().HasColumn(&native.CategoryORM{}, "type") ||
+		db.Migrator().HasColumn(&native.TransactionORM{}, "deleted_at")
+	if !hasLegacy {
+		return nil
+	}
+	llog.L().Info("migrating legacy data: soft delete -> hard delete, system categories -> per-user")
+
+	// 1) 先删索引（必须在 DROP COLUMN 之前）
+	for _, name := range legacyIndexes {
+		if err := db.Exec("DROP INDEX IF EXISTS " + name).Error; err != nil {
+			llog.L().Warnf("drop legacy index %s: %v", name, err)
+		}
+	}
+
+	// 2) 丢弃软删除的行
+	for _, m := range softDeleteModels {
+		if !db.Migrator().HasColumn(m.model, "deleted_at") {
+			continue
+		}
+		res := db.Exec("DELETE FROM " + m.table + " WHERE deleted_at IS NOT NULL")
+		if res.Error != nil {
+			return fmt.Errorf("purge soft-deleted rows of %s: %w", m.table, res.Error)
+		}
+		llog.L().Infof("purged %d soft-deleted rows from %s", res.RowsAffected, m.table)
+	}
+
+	// 3) 清理关联表里的悬挂引用
+	orphanCleanup := []string{
+		"DELETE FROM transaction_tags WHERE transaction_id NOT IN (SELECT id FROM transactions)",
+		"DELETE FROM recurring_task_tags WHERE recurring_task_id NOT IN (SELECT id FROM recurring_tasks)",
+		"DELETE FROM borrow_lend_repayments WHERE borrow_lend_id NOT IN (SELECT id FROM borrow_lends)",
+	}
+	for _, sql := range orphanCleanup {
+		if err := db.Exec(sql).Error; err != nil {
+			return fmt.Errorf("clean orphan rows: %w", err)
+		}
+	}
+
+	// 4) 系统分类改为按用户持有
+	if err := migrateSystemCategories(); err != nil {
 		return err
 	}
-	migrateAssetAccountBalance()
-	return createIndexes()
+
+	// 5) DROP 已废弃的列
+	//
+	// 用裸 SQL 而不是 Migrator().DropColumn：glebarez/sqlite 的 DropColumn 走
+	// recreateTable，在纯 Go 驱动上会静默不生效（实测返回 nil 但列还在）。
+	// SQLite 3.35+ / PostgreSQL 都支持 ALTER TABLE ... DROP COLUMN。
+	dropColumns := []struct {
+		table  string
+		column string
+	}{
+		{"categories", "type"},
+		{"categories", "is_system"},
+		{"categories", "deleted_at"},
+		{"transactions", "deleted_at"},
+		{"tags", "deleted_at"},
+		{"asset_accounts", "deleted_at"},
+		{"recurring_tasks", "deleted_at"},
+		{"borrow_lends", "deleted_at"},
+		{"borrow_lend_repayments", "deleted_at"},
+	}
+	for _, c := range dropColumns {
+		model := modelForTable(c.table)
+		if model == nil || !db.Migrator().HasColumn(model, c.column) {
+			continue
+		}
+		if err := db.Exec("ALTER TABLE " + c.table + " DROP COLUMN " + c.column).Error; err != nil {
+			// 列留着不影响运行（GORM 已不认识它），不让服务起不来
+			llog.L().Warnf("drop legacy column %s.%s: %v", c.table, c.column, err)
+			continue
+		}
+		llog.L().Infof("dropped legacy column %s.%s", c.table, c.column)
+	}
+	llog.L().Info("legacy data migration completed")
+	return nil
+}
+
+// modelForTable 返回表名对应的 ORM 模型（用于 HasColumn 判断）
+func modelForTable(table string) any {
+	for _, m := range softDeleteModels {
+		if m.table == table {
+			return m.model
+		}
+	}
+	return nil
+}
+
+// migrateSystemCategories 把全局共享的系统分类（is_system = true）改为每个用户各持一份
+func migrateSystemCategories() error {
+	if !db.Migrator().HasColumn(&native.CategoryORM{}, "is_system") {
+		return nil
+	}
+	var sysCats []native.CategoryORM
+	if err := db.Where("is_system = ?", true).Find(&sysCats).Error; err != nil {
+		return err
+	}
+	if len(sysCats) == 0 {
+		return nil
+	}
+
+	var users []native.UserORM
+	if err := db.Find(&users).Error; err != nil {
+		return err
+	}
+	for _, u := range users {
+		if u.Id == nil {
+			continue
+		}
+		uid := strconv.FormatUint(uint64(*u.Id), 10)
+		nameToId, err := ensureDefaultCategories(uid)
+		if err != nil {
+			return err
+		}
+		for _, sc := range sysCats {
+			if sc.Id == nil || sc.Name == nil {
+				continue
+			}
+			newId, ok := nameToId[*sc.Name]
+			if !ok {
+				continue
+			}
+			if err := db.Model(&native.TransactionORM{}).
+				Where("user_id = ? AND category_id = ?", uid, *sc.Id).
+				Update("category_id", newId).Error; err != nil {
+				return err
+			}
+			if err := db.Model(&native.RecurringTaskORM{}).
+				Where("user_id = ? AND category_id = ?", uid, *sc.Id).
+				Update("category_id", newId).Error; err != nil {
+				return err
+			}
+		}
+	}
+
+	// 旧共享分类已无引用，删除
+	if err := db.Where("is_system = ?", true).Delete(&native.CategoryORM{}).Error; err != nil {
+		return err
+	}
+	llog.L().Infof("migrated %d system categories to %d users", len(sysCats), len(users))
+	return nil
 }
 
 // migrateAssetAccountBalance 迁移资产账户余额数据
@@ -258,26 +471,24 @@ func migrateAssetAccountBalance() {
 		UPDATE asset_accounts SET
 			income = COALESCE((
 				SELECT SUM(t.amount) FROM transactions t
-				WHERE t.asset_account_id = asset_accounts.id AND t.type = 2 AND t.deleted_at IS NULL
+				WHERE t.asset_account_id = asset_accounts.id AND t.type = 2
 			), 0) + COALESCE((
 				SELECT SUM(t.amount) FROM transactions t
-				WHERE t.transfer_account_id = asset_accounts.id AND t.type = 3 AND t.deleted_at IS NULL
+				WHERE t.transfer_account_id = asset_accounts.id AND t.type = 3
 			), 0),
 			expense = COALESCE((
 				SELECT SUM(t.amount) FROM transactions t
-				WHERE t.asset_account_id = asset_accounts.id AND t.type = 1 AND t.deleted_at IS NULL
+				WHERE t.asset_account_id = asset_accounts.id AND t.type = 1
 			), 0) + COALESCE((
 				SELECT SUM(t.amount) FROM transactions t
-				WHERE t.asset_account_id = asset_accounts.id AND t.type = 3 AND t.deleted_at IS NULL
+				WHERE t.asset_account_id = asset_accounts.id AND t.type = 3
 			), 0)
-		WHERE deleted_at IS NULL
 	`)
 
 	// 修正 current_balance = initial_balance + income - expense
 	db.Exec(`
 		UPDATE asset_accounts SET
 			current_balance = COALESCE(initial_balance, 0) + income - expense
-		WHERE deleted_at IS NULL
 	`)
 
 	llog.L().Info("asset account balance migration completed")
@@ -290,7 +501,7 @@ func RecalculateAssetAccountBalance(userId string) error {
 
 	// 先将所有账户的 income 和 expense 清零
 	err := db.Model(&native.AssetAccountORM{}).
-		Where("user_id = ? AND deleted_at IS NULL", userId).
+		Where("user_id = ?", userId).
 		Updates(map[string]interface{}{
 			"income":  0,
 			"expense": 0,
@@ -304,9 +515,9 @@ func RecalculateAssetAccountBalance(userId string) error {
 		UPDATE asset_accounts SET
 			income = COALESCE((
 				SELECT SUM(t.amount) FROM transactions t
-				WHERE t.asset_account_id = asset_accounts.id AND t.type = 2 AND t.deleted_at IS NULL
+				WHERE t.asset_account_id = asset_accounts.id AND t.type = 2
 			), 0)
-		WHERE user_id = ? AND deleted_at IS NULL
+		WHERE user_id = ?
 	`, userId).Error
 	if err != nil {
 		return err
@@ -317,9 +528,9 @@ func RecalculateAssetAccountBalance(userId string) error {
 		UPDATE asset_accounts SET
 			expense = COALESCE((
 				SELECT SUM(t.amount) FROM transactions t
-				WHERE t.asset_account_id = asset_accounts.id AND t.type = 1 AND t.deleted_at IS NULL
+				WHERE t.asset_account_id = asset_accounts.id AND t.type = 1
 			), 0)
-		WHERE user_id = ? AND deleted_at IS NULL
+		WHERE user_id = ?
 	`, userId).Error
 	if err != nil {
 		return err
@@ -330,9 +541,9 @@ func RecalculateAssetAccountBalance(userId string) error {
 		UPDATE asset_accounts SET
 			expense = expense + COALESCE((
 				SELECT SUM(t.amount) FROM transactions t
-				WHERE t.asset_account_id = asset_accounts.id AND t.type = 3 AND t.deleted_at IS NULL
+				WHERE t.asset_account_id = asset_accounts.id AND t.type = 3
 			), 0)
-		WHERE user_id = ? AND deleted_at IS NULL
+		WHERE user_id = ?
 	`, userId).Error
 	if err != nil {
 		return err
@@ -343,9 +554,9 @@ func RecalculateAssetAccountBalance(userId string) error {
 		UPDATE asset_accounts SET
 			income = income + COALESCE((
 				SELECT SUM(t.amount) FROM transactions t
-				WHERE t.transfer_account_id = asset_accounts.id AND t.type = 3 AND t.deleted_at IS NULL
+				WHERE t.transfer_account_id = asset_accounts.id AND t.type = 3
 			), 0)
-		WHERE user_id = ? AND deleted_at IS NULL
+		WHERE user_id = ?
 	`, userId).Error
 	if err != nil {
 		return err
@@ -364,16 +575,19 @@ func createIndexes() error {
 	}{
 		// transactions 表：统计查询核心索引（user_id + record_date 范围查询）
 		{"idx_transactions_user_record_date", "transactions",
-			"CREATE INDEX IF NOT EXISTS idx_transactions_user_record_date ON transactions(user_id, record_date, deleted_at)"},
+			"CREATE INDEX IF NOT EXISTS idx_transactions_user_record_date ON transactions(user_id, record_date)"},
 		// 按类型筛选统计
 		{"idx_transactions_user_type", "transactions",
-			"CREATE INDEX IF NOT EXISTS idx_transactions_user_type ON transactions(user_id, type, record_date, deleted_at)"},
+			"CREATE INDEX IF NOT EXISTS idx_transactions_user_type ON transactions(user_id, type, record_date)"},
 		// 按分类统计关联
 		{"idx_transactions_category_id", "transactions",
-			"CREATE INDEX IF NOT EXISTS idx_transactions_category_id ON transactions(category_id, user_id, deleted_at)"},
+			"CREATE INDEX IF NOT EXISTS idx_transactions_category_id ON transactions(category_id, user_id)"},
 		// 按资产账户统计关联
 		{"idx_transactions_asset_account_id", "transactions",
-			"CREATE INDEX IF NOT EXISTS idx_transactions_asset_account_id ON transactions(asset_account_id, user_id, deleted_at)"},
+			"CREATE INDEX IF NOT EXISTS idx_transactions_asset_account_id ON transactions(asset_account_id, user_id)"},
+		// categories 表：列表按用户查询并按 sort_order 排序
+		{"idx_categories_user_sort", "categories",
+			"CREATE INDEX IF NOT EXISTS idx_categories_user_sort ON categories(user_id, sort_order)"},
 		// transaction_tags 表：标签统计关联
 		{"idx_transaction_tags_tag_id", "transaction_tags",
 			"CREATE INDEX IF NOT EXISTS idx_transaction_tags_tag_id ON transaction_tags(tag_id)"},
@@ -384,12 +598,9 @@ func createIndexes() error {
 			"CREATE INDEX IF NOT EXISTS idx_recurring_task_tags_tag_id ON recurring_task_tags(tag_id)"},
 		{"idx_recurring_task_tags_task_id", "recurring_task_tags",
 			"CREATE INDEX IF NOT EXISTS idx_recurring_task_tags_task_id ON recurring_task_tags(recurring_task_id)"},
-		// tags 表：同一用户下「未删除」的标签名唯一。
-		// 用部分索引（WHERE deleted_at IS NULL）而不是唯一约束，是为了让软删除的
-		// 旧标签不挡住同名标签的重新创建；库中若已存在重名未删标签，建索引会失败并
-		// 只打 warning，不影响启动。
-		{"idx_tags_user_name_live", "tags",
-			"CREATE UNIQUE INDEX IF NOT EXISTS idx_tags_user_name_live ON tags(user_id, name) WHERE deleted_at IS NULL"},
+		// tags 表：同一用户下标签名唯一（已无软删除，直接建全量唯一索引）
+		{"idx_tags_user_name", "tags",
+			"CREATE UNIQUE INDEX IF NOT EXISTS idx_tags_user_name ON tags(user_id, name)"},
 	}
 	for _, idx := range indexes {
 		if err := db.Exec(idx.SQL).Error; err != nil {

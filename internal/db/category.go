@@ -10,15 +10,12 @@ func CategoryCreate(c *native.CategoryORM) error {
 	return db.Create(c).Error
 }
 
-// CategoryList 获取分类列表
-func CategoryList(userId string, categoryType *native.TransactionType, page, pageSize int) ([]*native.CategoryORM, int64, error) {
+// CategoryList 获取某用户的分类列表
+func CategoryList(userId string, page, pageSize int) ([]*native.CategoryORM, int64, error) {
 	var list []*native.CategoryORM
 	var total int64
 
-	query := db.Model(&native.CategoryORM{}).Where("user_id = ? OR is_system = ?", userId, true)
-	if categoryType != nil && *categoryType != native.TransactionType_TRANSACTION_TYPE_UNSPECIFIED {
-		query = query.Where("type = ?", *categoryType)
-	}
+	query := db.Model(&native.CategoryORM{}).Where("user_id = ?", userId)
 
 	if err := query.Count(&total).Error; err != nil {
 		return nil, 0, err
@@ -35,10 +32,10 @@ func CategoryList(userId string, categoryType *native.TransactionType, page, pag
 	return list, total, nil
 }
 
-// CategoryGetById 根据ID获取分类
+// CategoryGetById 根据 ID 获取当前用户的分类
 func CategoryGetById(id uint32, userId string) (*native.CategoryORM, error) {
 	var c native.CategoryORM
-	if err := db.Where("id = ? AND (user_id = ? OR is_system = ?)", id, userId, true).First(&c).Error; err != nil {
+	if err := db.Where("id = ? AND user_id = ?", id, userId).First(&c).Error; err != nil {
 		return nil, err
 	}
 	return &c, nil
@@ -49,17 +46,17 @@ func CategoryUpdate(c *native.CategoryORM) error {
 	return db.Where("id = ?", c.Id).Updates(c).Error
 }
 
-// CategoryDelete 删除分类：把引用它的流水/周期性任务置为未分类，再软删分类本体
+// CategoryDelete 删除分类（硬删除）：先把引用它的流水/周期性任务置为未分类，再删除分类本体
 //
-// transactions.category_id 与 recurring_tasks.category_id 都是无外键的裸列，软删分类
-// 不会自动断开引用；不置空就会出现「流水显示未分类、但分类统计里仍有这个已删分类」
-// 的不一致，周期性任务自动记账时还会把已删分类重新带回流水。
+// transactions.category_id 与 recurring_tasks.category_id 都是无外键的裸列，
+// 不置空就会出现「流水显示未分类、但分类统计里仍有这个分类」的不一致，
+// 周期性任务自动记账时还会把已删分类重新带回流水。
 //
-// 先确认这条分类可删（属于本人且非系统分类），再清引用：删除 0 行时直接返回，
+// 先确认这条分类属于本人（删除 0 行即返回 ErrRecordNotFound），再清引用，
 // 不会留下「分类还在、引用却被清空」的中间状态。
 func CategoryDelete(id uint32, userId string) error {
 	if err := db.Transaction(func(tx *gorm.DB) error {
-		res := tx.Where("id = ? AND user_id = ? AND is_system = ?", id, userId, false).Delete(&native.CategoryORM{})
+		res := tx.Where("id = ? AND user_id = ?", id, userId).Delete(&native.CategoryORM{})
 		if res.Error != nil {
 			return res.Error
 		}
@@ -77,15 +74,17 @@ func CategoryDelete(id uint32, userId string) error {
 	}); err != nil {
 		return err
 	}
-	// 分类统计受删除影响，立即失效该用户的统计缓存（否则 5 分钟 TTL 内仍可能显示旧数据）
+	// 分类统计受删除影响，立即失效该用户的统计缓存（否则 TTL 内仍可能显示旧数据）
 	ClearUserStatsCache(userId)
 	return nil
 }
 
-// CategoryGetByName 根据名称获取系统分类
-func CategoryGetByName(name string, categoryType native.TransactionType) (*native.CategoryORM, error) {
+// CategoryGetByName 按名称获取当前用户的分类
+//
+// 借贷模块创建「出借」/「借入」交易时用它查找分类。
+func CategoryGetByName(userId, name string) (*native.CategoryORM, error) {
 	var c native.CategoryORM
-	if err := db.Where("name = ? AND type = ? AND is_system = ?", name, categoryType, true).First(&c).Error; err != nil {
+	if err := db.Where("user_id = ? AND name = ?", userId, name).First(&c).Error; err != nil {
 		return nil, err
 	}
 	return &c, nil

@@ -120,7 +120,7 @@ func AssetAccountSummary(userId string) (totalAssets, totalIncome, totalExpense 
 	}
 	err = db.Model(&native.AssetAccountORM{}).
 		Select("COALESCE(SUM(current_balance), 0) as total_assets, COALESCE(SUM(income), 0) as total_income, COALESCE(SUM(expense), 0) as total_expense").
-		Where("user_id = ? AND deleted_at IS NULL", userId).
+		Where("user_id = ?", userId).
 		Scan(&result).Error
 	if err != nil {
 		return 0, 0, 0, nil, err
@@ -128,7 +128,7 @@ func AssetAccountSummary(userId string) (totalAssets, totalIncome, totalExpense 
 
 	// 各账户明细：直接查资产表
 	var list []*native.AssetAccountORM
-	err = db.Where("user_id = ? AND deleted_at IS NULL", userId).
+	err = db.Where("user_id = ?", userId).
 		Order("sort_order ASC, id ASC").
 		Find(&list).Error
 	if err != nil {

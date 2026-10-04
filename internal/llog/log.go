@@ -68,10 +68,16 @@ func getLogLevel(l string) logrus.Level {
 // SetLogLevel 设置日志级别
 func SetLogLevel(l string) {
 	lv := getLogLevel(l)
-	logger.SetLevel(lv)
+	L().SetLevel(lv)
 }
 
 // L 获取日志实例
+//
+// 未调用 Init 时（例如单元测试）惰性创建一个输出到 stderr 的默认实例，避免 nil panic。
 func L() *logrus.Logger {
+	if logger == nil {
+		logger = logrus.New()
+		logger.SetLevel(logrus.InfoLevel)
+	}
 	return logger
 }

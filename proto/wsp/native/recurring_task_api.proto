@@ -19,7 +19,7 @@ message RecurringTask {
   }];
   optional google.protobuf.Timestamp created_at = 2 [(gorm.field).tag = {auto_create_time: true}];
   optional google.protobuf.Timestamp updated_at = 3 [(gorm.field).tag = {auto_update_time: true}];
-  optional google.protobuf.Timestamp deleted_at = 4 [(gorm.field).tag = {type: "deleted_at"}];
+  reserved 4; // deleted_at：已取消软删除
 
   optional string name = 5;                          // 任务名称，如"余额宝收益"
   optional int64 amount = 6;                         // 金额（分）
