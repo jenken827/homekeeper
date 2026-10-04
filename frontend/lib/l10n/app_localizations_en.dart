@@ -376,6 +376,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dealAmount => 'Amount';
 
   @override
+  String get dealEntryAccount => 'Deal account';
+
+  @override
+  String get dealSettledHint => 'Settled';
+
+  @override
+  String get dealSettledAccountLocked =>
+      'This item is settled; its deal account cannot be changed. Delete and recreate it instead.';
+
+  @override
   String get dealAccount => 'Account';
 
   @override

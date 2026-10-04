@@ -824,6 +824,24 @@ abstract class AppLocalizations {
   /// **'金额'**
   String get dealAmount;
 
+  /// No description provided for @dealEntryAccount.
+  ///
+  /// In zh, this message translates to:
+  /// **'往来账户'**
+  String get dealEntryAccount;
+
+  /// No description provided for @dealSettledHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'已被结算核销'**
+  String get dealSettledHint;
+
+  /// No description provided for @dealSettledAccountLocked.
+  ///
+  /// In zh, this message translates to:
+  /// **'该事项已被结算核销，往来账户不可修改；如需调整请删除后重建'**
+  String get dealSettledAccountLocked;
+
   /// No description provided for @dealAccount.
   ///
   /// In zh, this message translates to:

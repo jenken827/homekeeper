@@ -522,6 +522,47 @@ class _EntryTile extends StatelessWidget {
   }
 }
 
+/// 已核销事项的只读提示：显示钱从哪个账户来、冲抵了哪个往来账户
+///
+/// 事项表单里的「往来账户」是这本账挂在哪，不是核销的资金账户，
+/// 两者很容易混淆（曾出现「信用卡自己核销自己」的误判）。
+class _SettledInfo extends StatelessWidget {
+  final int entryId;
+
+  const _SettledInfo({required this.entryId});
+
+  @override
+  Widget build(BuildContext context) {
+    final al = AppLocalizations.of(context)!;
+    final repo = context.read<ServerRepository>();
+    return FutureBuilder(
+      future: repo.dealSettlementList(entryId: entryId),
+      builder: (ctx, snapshot) {
+        final list = snapshot.data?.data?.list ?? const [];
+        if (list.isEmpty) {
+          return const SizedBox.shrink();
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final s in list)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 2),
+                child: Text(
+                  '${al.dealSettledHint}：'
+                  '${s.hasAssetAccountName() ? s.assetAccountName : ''}'
+                  '${s.hasTransferAccountName() ? ' → ${s.transferAccountName}' : ''}'
+                  ' · ¥${_fmt(s.amount.toInt())} · ${s.recordDate}',
+                  style: const TextStyle(fontSize: 11, color: Colors.grey),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
 String _kindLabel(AppLocalizations al, DealKind kind) {
   switch (kind) {
     case DealKind.LOAN:
@@ -572,6 +613,8 @@ void _showEntryForm(BuildContext context, {DealEntryItem? entry}) {
   int? categoryId;
   var recordDate = entry?.recordDate ?? _todayStr();
   String? dueDate = entry != null && entry.hasDueDate() ? entry.dueDate : null;
+  // 已被结算核销（有核销明细）的事项：往来账户锁定
+  final settled = entry != null && entry.allocated.toInt() > 0;
 
   showDialog(
     context: context,
@@ -650,15 +693,28 @@ void _showEntryForm(BuildContext context, {DealEntryItem? entry}) {
                   const SizedBox(height: 12),
                   DropdownButtonFormField<int>(
                     initialValue: accountId,
-                    decoration: InputDecoration(labelText: al.dealAccount),
+                    decoration: InputDecoration(labelText: al.dealEntryAccount),
                     items: accounts
                         .map((a) => DropdownMenuItem<int>(
                               value: a.id.toInt(),
                               child: Text(a.name),
                             ))
                         .toList(),
-                    onChanged: (v) => setDialogState(() => accountId = v),
+                    // 已核销的事项不能换往来账户：结算单记的是「冲抵哪个往来账户」，
+                    // 换了会让核销关系挂到另一本账上
+                    onChanged: settled
+                        ? null
+                        : (v) => setDialogState(() => accountId = v),
                   ),
+                  if (settled) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      al.dealSettledAccountLocked,
+                      style: const TextStyle(fontSize: 11, color: Colors.grey),
+                    ),
+                    const SizedBox(height: 8),
+                    _SettledInfo(entryId: entry.id.toInt()),
+                  ],
                   const SizedBox(height: 12),
                   DropdownButtonFormField<int?>(
                     initialValue: categoryId,
@@ -846,24 +902,28 @@ void _showSettlementDialog(
         final amountCtrl =
             TextEditingController(text: _fmt(defaultAmount));
         final feeCtrl = TextEditingController(text: '0');
-        var settleAccountId =
-            accounts.isNotEmpty ? accounts.first.id.toInt() : null;
         var recordDate = _todayStr();
         var autoFifo = true;
         final allocated = <int, int>{for (final e in open) e.id.toInt(): 0};
 
         // 先用后付账户的还款走转账式结算
         int? transferAccountId;
-        final transferCandidate =
-            single ? scopeAccountId : scopeAccountId;
-        if (transferCandidate != null) {
+        if (scopeAccountId != null) {
           final acc = accounts
-              .where((a) => a.id.toInt() == transferCandidate)
+              .where((a) => a.id.toInt() == scopeAccountId)
               .firstOrNull;
           if (acc != null && acc.accountType == AccountType.DEAL) {
             transferAccountId = acc.id.toInt();
           }
         }
+
+        // 资金账户不能就是被冲抵的那个往来账户（「自己核销自己」没有意义），
+        // 所以从候选里排掉它，默认值也从中取。
+        final settleOptions = accounts
+            .where((a) => a.id.toInt() != transferAccountId)
+            .toList();
+        var settleAccountId =
+            settleOptions.isNotEmpty ? settleOptions.first.id.toInt() : null;
 
         void fifoPrefill(int total) {
           int left = total;
@@ -942,7 +1002,7 @@ void _showSettlementDialog(
                         initialValue: settleAccountId,
                         decoration:
                             InputDecoration(labelText: al.dealSettleAccount),
-                        items: accounts
+                        items: settleOptions
                             .map((a) => DropdownMenuItem<int>(
                                   value: a.id.toInt(),
                                   child: Text(a.name),

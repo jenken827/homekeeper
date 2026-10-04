@@ -462,6 +462,11 @@ func DealEntryUpdate(ctx context.Context, userId string, req *native.DealEntryUp
 	if amount < settled {
 		return errParams("金额不能小于已核销合计（含减免）")
 	}
+	// 已核销的事项不能换往来账户：结算单记的是「冲抵哪个往来账户」，
+	// 换了账户会让核销关系挂到另一本账上（表现为「自己核销自己」这类怪现象）。
+	if settled > 0 && entry.AssetAccountId != nil && accountId != *entry.AssetAccountId {
+		return errParams("该事项已被结算核销，不能更换往来账户；如需调整请删除后重建")
+	}
 
 	updates := &native.DealEntryORM{
 		Id:             entry.Id,
@@ -624,6 +629,12 @@ func DealSettlementCreate(ctx context.Context, userId string, req *native.DealSe
 	}
 	if _, _, e := accountTypeOf(userId, req.GetAssetAccountId()); e != nil {
 		return e
+	}
+	// 资金账户不能就是被冲抵的那个往来账户——「自己核销自己」没有任何意义，
+	// 而且会造出一张资金账户与被冲抵账户相同的结算单。
+	if req.TransferAccountId != nil && *req.TransferAccountId > 0 &&
+		*req.TransferAccountId == req.GetAssetAccountId() {
+		return errParams("结算账户与被冲抵的往来账户不能是同一个账户")
 	}
 
 	in := settlementInput{

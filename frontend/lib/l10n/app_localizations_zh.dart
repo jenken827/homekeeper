@@ -372,6 +372,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get dealAmount => '金额';
 
   @override
+  String get dealEntryAccount => '往来账户';
+
+  @override
+  String get dealSettledHint => '已被结算核销';
+
+  @override
+  String get dealSettledAccountLocked => '该事项已被结算核销，往来账户不可修改；如需调整请删除后重建';
+
+  @override
   String get dealAccount => '账户';
 
   @override

@@ -1349,3 +1349,60 @@ func settlementAllocated(t *testing.T, settlementId uint32) int64 {
 	}
 	return n
 }
+
+// ---------------- 结算账户与已核销事项的约束 ----------------
+
+// TestSettlementRejectsSelfSettle 资金账户不能就是被冲抵的往来账户
+func TestSettlementRejectsSelfSettle(t *testing.T) {
+	ctx := setupDealTest(t)
+	card := newAccount(t, "招商信用卡", native.AccountType_DEAL)
+	newPayableEntry(t, card, "招商信用卡", 10000, "2026-08-01")
+
+	d := native.DealDirection_PAYABLE
+	amount := int64(10000)
+	err := DealSettlementCreate(ctx, testUser, &native.DealSettlementCreateReq{
+		Direction: &d, Amount: &amount,
+		AssetAccountId:     &card, // 资金账户 = 信用卡
+		TransferAccountId:  &card, // 被冲抵账户 = 信用卡
+		AutoFifo:           servicesBoolPtr(true),
+		Scope:              &native.DealSettleScope{AssetAccountId: &card},
+	})
+	if err == nil {
+		t.Fatal("资金账户与被冲抵账户相同时应当报错（不能自己核销自己）")
+	}
+}
+
+// TestSettledEntryCannotChangeAccount 已核销的事项不能换往来账户
+func TestSettledEntryCannotChangeAccount(t *testing.T) {
+	ctx := setupDealTest(t)
+	bank := newAccount(t, "招商银行", native.AccountType_NORMAL)
+	card := newAccount(t, "招商信用卡", native.AccountType_DEAL)
+	other := newAccount(t, "另一张信用卡", native.AccountType_DEAL)
+
+	entryId := newPayableEntry(t, card, "招商信用卡", 10000, "2026-08-01")
+
+	d := native.DealDirection_PAYABLE
+	amount := int64(10000)
+	if err := DealSettlementCreate(ctx, testUser, &native.DealSettlementCreateReq{
+		Direction: &d, Amount: &amount, AssetAccountId: &bank,
+		AutoFifo: servicesBoolPtr(true),
+		Scope:    &native.DealSettleScope{EntryId: &entryId},
+	}); err != nil {
+		t.Fatalf("结算失败: %v", err)
+	}
+
+	// 换往来账户 -> 拒绝
+	if err := DealEntryUpdate(ctx, testUser, &native.DealEntryUpdateReq{
+		Id: &entryId, AssetAccountId: &other,
+	}); err == nil {
+		t.Error("已核销的事项不应允许更换往来账户")
+	}
+
+	// 改备注仍然可以
+	note := "改个备注"
+	if err := DealEntryUpdate(ctx, testUser, &native.DealEntryUpdateReq{
+		Id: &entryId, Note: &note,
+	}); err != nil {
+		t.Errorf("已核销的事项应仍可改备注: %v", err)
+	}
+}
