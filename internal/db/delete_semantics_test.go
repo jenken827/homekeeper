@@ -1,15 +1,11 @@
 package db
 
 import (
-	"fmt"
 	"strconv"
 	"testing"
 	"time"
 
 	"jenken827.com/jenken827/money-tracker/proto/gen/native"
-	"github.com/glebarez/sqlite"
-	"gorm.io/gorm"
-	"gorm.io/gorm/logger"
 )
 
 func mustDate() time.Time { return time.Date(2026, 10, 2, 0, 0, 0, 0, time.Local) }
@@ -17,29 +13,7 @@ func mustDate() time.Time { return time.Date(2026, 10, 2, 0, 0, 0, 0, time.Local
 func setupVerifyDB(t *testing.T) {
 	t.Helper()
 	// 每个用例一个独立的内存库，避免相互串数据
-	dsn := fmt.Sprintf("file:%s?mode=memory&cache=shared", t.Name())
-	g, err := gorm.Open(sqlite.Open(dsn), &gorm.Config{
-		Logger: logger.Default.LogMode(logger.Silent),
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	db = g
-	if err := db.AutoMigrate(
-		&native.UserORM{},
-		&native.AssetAccountORM{},
-		&native.CategoryORM{},
-		&native.TagORM{},
-		&native.TransactionORM{},
-		&native.RecurringTaskORM{},
-		&native.BorrowLendORM{},
-		&native.BorrowLendRepaymentORM{},
-		&TransactionTag{},
-		&RecurringTaskTag{},
-	); err != nil {
-		t.Fatal(err)
-	}
-	if err := createIndexes(); err != nil {
+	if _, err := NewTestDB(t.Name()); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -293,8 +267,6 @@ var legacyColumns = []string{
 	"ALTER TABLE tags ADD COLUMN deleted_at datetime",
 	"ALTER TABLE asset_accounts ADD COLUMN deleted_at datetime",
 	"ALTER TABLE recurring_tasks ADD COLUMN deleted_at datetime",
-	"ALTER TABLE borrow_lends ADD COLUMN deleted_at datetime",
-	"ALTER TABLE borrow_lend_repayments ADD COLUMN deleted_at datetime",
 }
 
 func TestMigrateLegacyData(t *testing.T) {
@@ -424,8 +396,6 @@ func TestMigrateLegacyData(t *testing.T) {
 		{&native.TagORM{}, "deleted_at"},
 		{&native.AssetAccountORM{}, "deleted_at"},
 		{&native.RecurringTaskORM{}, "deleted_at"},
-		{&native.BorrowLendORM{}, "deleted_at"},
-		{&native.BorrowLendRepaymentORM{}, "deleted_at"},
 	}
 	for _, g := range gone {
 		if db.Migrator().HasColumn(g.model, g.column) {

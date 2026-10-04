@@ -15,6 +15,11 @@ func AssetAccountCreate(ctx context.Context, userId string, req *native.AssetAcc
 		return 0, &models.Err{E: errors.New("name is required"), C: native.RespCode_PARAMS_ERROR}
 	}
 
+	accountType := native.AccountType_NORMAL
+	if req.AccountType != nil && *req.AccountType != native.AccountType_ACCOUNT_TYPE_UNSPECIFIED {
+		accountType = req.GetAccountType()
+	}
+
 	orm := &native.AssetAccountORM{
 		Name:           req.Name,
 		Icon:           req.Icon,
@@ -22,6 +27,7 @@ func AssetAccountCreate(ctx context.Context, userId string, req *native.AssetAcc
 		CurrentBalance: req.CurrentBalance,
 		UserId:         &userId,
 		Note:           req.Note,
+		AccountType:    servicesInt32Ptr(int32(accountType)),
 	}
 	if err := db.AssetAccountCreate(orm); err != nil {
 		return 0, &models.Err{E: err, C: native.RespCode_DB_ERROR}
@@ -76,6 +82,9 @@ func AssetAccountUpdate(ctx context.Context, userId string, req *native.AssetAcc
 		Color:          req.Color,
 		CurrentBalance: req.CurrentBalance,
 		Note:           req.Note,
+	}
+	if req.AccountType != nil && *req.AccountType != native.AccountType_ACCOUNT_TYPE_UNSPECIFIED {
+		orm.AccountType = servicesInt32Ptr(int32(req.GetAccountType()))
 	}
 	if err := db.AssetAccountUpdate(orm); err != nil {
 		return &models.Err{E: err, C: native.RespCode_DB_ERROR}

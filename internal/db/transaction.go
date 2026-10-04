@@ -59,6 +59,15 @@ func TransactionGetById(id uint32, userId string) (*native.TransactionORM, error
 	return &t, nil
 }
 
+// TransactionGetByIdTx 根据ID获取交易记录（使用指定事务）
+func TransactionGetByIdTx(tx *gorm.DB, id uint32, userId string) (*native.TransactionORM, error) {
+	var t native.TransactionORM
+	if err := tx.Where("id = ? AND user_id = ?", id, userId).First(&t).Error; err != nil {
+		return nil, err
+	}
+	return &t, nil
+}
+
 // TransactionList 获取交易列表
 func TransactionList(userId string, startDate, endDate *time.Time, transactionType *native.TransactionType, categoryId, assetAccountId *uint32, tagIds []uint32, page, pageSize int) ([]*native.TransactionORM, int64, error) {
 	var list []*native.TransactionORM
@@ -297,6 +306,7 @@ func TransactionSummary(userId string, year, month int, customStart, customEnd *
 	err = db.Model(&native.TransactionORM{}).
 		Select("SUM(CASE WHEN type = ? THEN amount ELSE 0 END) as income, SUM(CASE WHEN type = ? THEN amount ELSE 0 END) as expense", native.TransactionType_INCOME, native.TransactionType_EXPENSE).
 		Where("user_id = ? AND record_date >= ? AND record_date < ?", userId, start, end).
+		Where("COALESCE(exclude_from_stats, false) = false").
 		Scan(&result).Error
 
 	return result.Income, result.Expense, err
@@ -313,7 +323,7 @@ func TransactionCategoryStats(userId string, year, month int, transactionType na
 			c.name as category_name,
 			COALESCE(SUM(t.amount), 0) as total_amount
 		FROM categories c
-		LEFT JOIN transactions t ON t.category_id = c.id AND t.user_id = ? AND t.record_date >= ? AND t.record_date < ? AND t.type = ?
+		LEFT JOIN transactions t ON t.category_id = c.id AND t.user_id = ? AND t.record_date >= ? AND t.record_date < ? AND t.type = ? AND COALESCE(t.exclude_from_stats, false) = false
 		WHERE c.user_id = ?
 		GROUP BY c.id, c.name
 		HAVING COALESCE(SUM(t.amount), 0) > 0
@@ -359,7 +369,7 @@ func TransactionAssetAccountStats(userId string, year, month int, transactionTyp
 			a.name as asset_account_name,
 			COALESCE(SUM(t.amount), 0) as total_amount
 		FROM asset_accounts a
-		LEFT JOIN transactions t ON t.asset_account_id = a.id AND t.user_id = ? AND t.record_date >= ? AND t.record_date < ? AND t.type = ?
+		LEFT JOIN transactions t ON t.asset_account_id = a.id AND t.user_id = ? AND t.record_date >= ? AND t.record_date < ? AND t.type = ? AND COALESCE(t.exclude_from_stats, false) = false
 		WHERE a.user_id = ?
 		GROUP BY a.id, a.name
 		HAVING COALESCE(SUM(t.amount), 0) > 0
@@ -401,7 +411,7 @@ func TransactionTagStats(userId string, year, month int, transactionType *native
 			t.usage_count
 		FROM tags t
 		LEFT JOIN transaction_tags tt ON tt.tag_id = t.id
-		LEFT JOIN transactions tr ON tr.id = tt.transaction_id AND tr.user_id = ? AND tr.record_date >= ? AND tr.record_date < ?
+		LEFT JOIN transactions tr ON tr.id = tt.transaction_id AND tr.user_id = ? AND tr.record_date >= ? AND tr.record_date < ? AND COALESCE(tr.exclude_from_stats, false) = false
 		WHERE t.user_id = ?
 		GROUP BY t.id, t.name, t.usage_count
 	`, userId, start, end, userId)
@@ -415,7 +425,7 @@ func TransactionTagStats(userId string, year, month int, transactionType *native
 				t.usage_count
 			FROM tags t
 			LEFT JOIN transaction_tags tt ON tt.tag_id = t.id
-			LEFT JOIN transactions tr ON tr.id = tt.transaction_id AND tr.user_id = ? AND tr.record_date >= ? AND tr.record_date < ? AND tr.type = ?
+			LEFT JOIN transactions tr ON tr.id = tt.transaction_id AND tr.user_id = ? AND tr.record_date >= ? AND tr.record_date < ? AND tr.type = ? AND COALESCE(tr.exclude_from_stats, false) = false
 			WHERE t.user_id = ?
 			GROUP BY t.id, t.name, t.usage_count
 		`, userId, start, end, *transactionType, userId)

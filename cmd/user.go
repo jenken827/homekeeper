@@ -179,7 +179,7 @@ var userDeleteCmd = &cobra.Command{
 		var total int64
 		for _, name := range []string{
 			"transactions", "asset_accounts", "categories", "tags",
-			"recurring_tasks", "borrow_lends", "borrow_lend_repayments",
+			"recurring_tasks", "deal_entries", "deal_settlements", "deal_allocations",
 			"transaction_tags", "recurring_task_tags",
 		} {
 			if n := counts[name]; n > 0 {

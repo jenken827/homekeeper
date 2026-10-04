@@ -1,0 +1,1097 @@
+package services
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"jenken827.com/jenken827/money-tracker/internal/db"
+	"jenken827.com/jenken827/money-tracker/internal/models"
+	"jenken827.com/jenken827/money-tracker/proto/gen/native"
+	"jenken827.com/jenken827/money-tracker/utils"
+	"gorm.io/gorm"
+)
+
+// ============================================================
+// 往来：事项（发生） / 结算（资金流动） / 核销明细
+//
+// 核心规则
+//   - 往来型账户（DEAL，先用后付类）余额可为负，余额变动即欠款增减：
+//     支出 -> 欠款增加 -> 生成 DealEntry(应付)；转入/收入 -> 欠款减少 -> 生成 DealSettlement
+//   - 普通账户上的往来事项：应收 -> 支出交易，应付 -> 收入交易，均不计入收支统计
+//   - 往来型账户上的发生交易是真实消费 -> 计入收支统计
+//   - 所有结算交易不计入收支统计；利息/手续费单独一笔且计入统计
+//   - 结算单的关联只存在 deal 侧（deal_entries.transaction_id /
+//     deal_settlements.principal_transaction_id），交易侧不冗余存储
+// ============================================================
+
+func errParams(msg string) *models.Err {
+	return &models.Err{E: errors.New(msg), C: native.RespCode_PARAMS_ERROR}
+}
+
+func errNotFound(msg string) *models.Err {
+	return &models.Err{E: errors.New(msg), C: native.RespCode_NOT_FOUND}
+}
+
+func errDB(err error) *models.Err {
+	return &models.Err{E: err, C: native.RespCode_DB_ERROR}
+}
+
+func parseDateOrNow(s string) time.Time {
+	if s != "" {
+		if t, err := utils.ParseFlexibleDate(s); err == nil {
+			return t
+		}
+	}
+	return time.Now()
+}
+
+func parseOptionalDate(s string) *time.Time {
+	if s == "" {
+		return nil
+	}
+	if t, err := utils.ParseFlexibleDate(s); err == nil {
+		return &t
+	}
+	return nil
+}
+
+func servicesInt32Ptr(v int32) *int32 { return &v }
+func servicesInt64Ptr(v int64) *int64 { return &v }
+func servicesBoolPtr(v bool) *bool    { return &v }
+
+// accountTypeOf 读取账户类型，账户不存在返回错误
+func accountTypeOf(userId string, accountId uint32) (native.AccountType, *string, *models.Err) {
+	acc, err := db.AssetAccountGetById(accountId, userId)
+	if err != nil {
+		return native.AccountType_ACCOUNT_TYPE_UNSPECIFIED, nil, errNotFound("asset account not found")
+	}
+	t := native.AccountType_NORMAL
+	if acc.AccountType != nil {
+		t = native.AccountType(*acc.AccountType)
+	}
+	return t, acc.Name, nil
+}
+
+// occurrenceTxType 往来事项「发生」时的交易类型
+//
+//	普通账户 + 应收（出借/垫付）-> 支出（钱出去）
+//	普通账户 + 应付（借入）    -> 收入（钱进来）
+//	往来型账户（先用后付）      -> 支出（欠款增加，钱没出但账要记）
+func occurrenceTxType(accountType native.AccountType, direction native.DealDirection) native.TransactionType {
+	if accountType == native.AccountType_DEAL {
+		return native.TransactionType_EXPENSE
+	}
+	if direction == native.DealDirection_RECEIVABLE {
+		return native.TransactionType_EXPENSE
+	}
+	return native.TransactionType_INCOME
+}
+
+// settlementTxType 结算「本金」的交易类型
+func settlementTxType(direction native.DealDirection) native.TransactionType {
+	if direction == native.DealDirection_RECEIVABLE {
+		return native.TransactionType_INCOME // 收回欠款
+	}
+	return native.TransactionType_EXPENSE // 偿还欠款
+}
+
+// createDealTransactionTx 在指定事务里建一笔交易
+func createDealTransactionTx(tx *gorm.DB, userId string, txType native.TransactionType, amount int64,
+	accountId, transferAccountId, categoryId uint32, recordDate time.Time, note *string, exclude bool) (*uint32, error) {
+
+	t := &native.TransactionORM{
+		Amount:           &amount,
+		Type:             servicesInt32Ptr(int32(txType)),
+		AssetAccountId:   &accountId,
+		UserId:           &userId,
+		RecordDate:       &recordDate,
+		Note:             note,
+		ExcludeFromStats: &exclude,
+	}
+	if transferAccountId > 0 {
+		t.TransferAccountId = &transferAccountId
+	}
+	if categoryId > 0 {
+		t.CategoryId = &categoryId
+	}
+	if err := db.TransactionCreateTx(tx, t, nil); err != nil {
+		return nil, err
+	}
+	return t.Id, nil
+}
+
+// ---------- 往来事项 ----------
+
+func DealEntryCreate(ctx context.Context, userId string, req *native.DealEntryCreateReq) (uint32, *models.Err) {
+	if req.Amount == nil || req.GetAmount() <= 0 {
+		return 0, errParams("amount is required and must be positive")
+	}
+	if req.Direction == nil || req.GetDirection() == native.DealDirection_DEAL_DIRECTION_UNSPECIFIED {
+		return 0, errParams("direction is required")
+	}
+	if req.AssetAccountId == nil || req.GetAssetAccountId() == 0 {
+		return 0, errParams("asset_account_id is required")
+	}
+
+	accountType, accountName, e := accountTypeOf(userId, req.GetAssetAccountId())
+	if e != nil {
+		return 0, e
+	}
+	if accountType == native.AccountType_DEAL && req.GetDirection() != native.DealDirection_PAYABLE {
+		return 0, errParams("往来型账户（先用后付）只能是应付")
+	}
+
+	kind := req.GetKind()
+	if kind == native.DealKind_DEAL_KIND_UNSPECIFIED {
+		kind = native.DealKind_OTHER
+	}
+	direction := req.GetDirection()
+	recordDate := parseDateOrNow(req.GetRecordDate())
+
+	entry := &native.DealEntryORM{
+		Direction:      servicesInt32Ptr(int32(direction)),
+		Kind:           servicesInt32Ptr(int32(kind)),
+		Counterparty:   req.Counterparty,
+		Amount:         req.Amount,
+		AssetAccountId: req.AssetAccountId,
+		RecordDate:     &recordDate,
+		DueDate:        parseOptionalDate(req.GetDueDate()),
+		Note:           req.Note,
+		UserId:         &userId,
+	}
+	if entry.Counterparty == nil || *entry.Counterparty == "" {
+		entry.Counterparty = accountName
+	}
+
+	txType := occurrenceTxType(accountType, direction)
+	exclude := accountType != native.AccountType_DEAL
+
+	err := db.GetDB().Transaction(func(tx *gorm.DB) error {
+		txId, err := createDealTransactionTx(tx, userId, txType, req.GetAmount(),
+			req.GetAssetAccountId(), 0, req.GetCategoryId(), recordDate, req.Note, exclude)
+		if err != nil {
+			return err
+		}
+		entry.TransactionId = txId
+		return db.DealEntryCreateTx(tx, entry)
+	})
+	if err != nil {
+		return 0, errDB(err)
+	}
+	return *entry.Id, nil
+}
+
+func DealEntryList(ctx context.Context, userId string, req *native.DealEntryListReq) (*native.DealEntryListRespData, *models.Err) {
+	page := 1
+	pageSize := 50
+	if req.Page != nil && req.PageSize != nil {
+		page = int(req.GetPage())
+		pageSize = int(req.GetPageSize())
+	}
+	if page <= 0 {
+		page = 1
+	}
+	if pageSize <= 0 || pageSize > 200 {
+		pageSize = 50
+	}
+
+	var direction *native.DealDirection
+	if req.Direction != nil && *req.Direction != native.DealDirection_DEAL_DIRECTION_UNSPECIFIED {
+		direction = req.Direction
+	}
+	var status *native.DealStatus
+	if req.Status != nil && *req.Status != native.DealStatus_DEAL_STATUS_UNSPECIFIED {
+		status = req.Status
+	}
+	var kind *native.DealKind
+	if req.Kind != nil && *req.Kind != native.DealKind_DEAL_KIND_UNSPECIFIED {
+		kind = req.Kind
+	}
+
+	list, total, err := db.DealEntryList(userId, direction, status, kind, page, pageSize)
+	if err != nil {
+		return nil, errDB(err)
+	}
+
+	ids := make([]uint32, 0, len(list))
+	for _, e := range list {
+		ids = append(ids, *e.Id)
+	}
+	sums, err := db.DealAllocationSumByEntries(ids)
+	if err != nil {
+		return nil, errDB(err)
+	}
+
+	// 账户名缓存，避免逐条查询
+	accountNames := make(map[uint32]string)
+	now := time.Now()
+	items := make([]*native.DealEntryItem, 0, len(list))
+	for _, e := range list {
+		sum := sums[*e.Id]
+		amount := int64(0)
+		if e.Amount != nil {
+			amount = *e.Amount
+		}
+		remaining := amount - sum.Amount - sum.WriteOff
+		if remaining < 0 {
+			remaining = 0
+		}
+		item := &native.DealEntryItem{
+			Id:             e.Id,
+			Direction:      (*native.DealDirection)(e.Direction),
+			Kind:           (*native.DealKind)(e.Kind),
+			Counterparty:   e.Counterparty,
+			Amount:         e.Amount,
+			AssetAccountId: e.AssetAccountId,
+			RecordDate:     formatDatePtr(e.RecordDate),
+			DueDate:        formatDatePtr(e.DueDate),
+			Note:           e.Note,
+			Allocated:      servicesInt64Ptr(sum.Amount),
+			WriteOffTotal:  servicesInt64Ptr(sum.WriteOff),
+			Remaining:      servicesInt64Ptr(remaining),
+			Status:         servicesDealStatus(amount, remaining).Enum(),
+			TransactionId:  e.TransactionId,
+		}
+		if e.AssetAccountId != nil && *e.AssetAccountId > 0 {
+			name, ok := accountNames[*e.AssetAccountId]
+			if !ok {
+				if acc, err := db.AssetAccountGetById(*e.AssetAccountId, userId); err == nil && acc.Name != nil {
+					name = *acc.Name
+				}
+				accountNames[*e.AssetAccountId] = name
+			}
+			if name != "" {
+				item.AssetAccountName = &name
+			}
+		}
+		if e.RecordDate != nil {
+			days := int32(now.Sub(*e.RecordDate).Hours() / 24)
+			if days < 0 {
+				days = 0
+			}
+			item.DaysOpen = &days
+		}
+		items = append(items, item)
+	}
+
+	total32 := int32(total)
+	return &native.DealEntryListRespData{List: items, Total: &total32}, nil
+}
+
+func DealEntryUpdate(ctx context.Context, userId string, req *native.DealEntryUpdateReq) *models.Err {
+	if req.Id == nil || *req.Id == 0 {
+		return errParams("id is required")
+	}
+	entry, err := db.DealEntryGetById(req.GetId(), userId)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return errNotFound("deal entry not found")
+		}
+		return errDB(err)
+	}
+
+	// 合并新值
+	amount := int64(0)
+	if entry.Amount != nil {
+		amount = *entry.Amount
+	}
+	if req.Amount != nil {
+		if req.GetAmount() <= 0 {
+			return errParams("amount must be positive")
+		}
+		amount = req.GetAmount()
+	}
+	accountId := uint32(0)
+	if entry.AssetAccountId != nil {
+		accountId = *entry.AssetAccountId
+	}
+	if req.AssetAccountId != nil && req.GetAssetAccountId() > 0 {
+		accountId = req.GetAssetAccountId()
+	}
+	recordDate := time.Now()
+	if entry.RecordDate != nil {
+		recordDate = *entry.RecordDate
+	}
+	if req.GetRecordDate() != "" {
+		recordDate = parseDateOrNow(req.GetRecordDate())
+	}
+	note := entry.Note
+	if req.Note != nil {
+		note = req.Note
+	}
+
+	accountType, accountName, e := accountTypeOf(userId, accountId)
+	if e != nil {
+		return e
+	}
+	// 改动后的金额不能小于已核销
+	sums, err := db.DealAllocationSumByEntries([]uint32{*entry.Id})
+	if err != nil {
+		return errDB(err)
+	}
+	settled := sums[*entry.Id].Amount + sums[*entry.Id].WriteOff
+	if amount < settled {
+		return errParams("金额不能小于已核销合计（含减免）")
+	}
+
+	updates := &native.DealEntryORM{
+		Id:             entry.Id,
+		Amount:         &amount,
+		AssetAccountId: &accountId,
+		RecordDate:     &recordDate,
+		Note:           note,
+	}
+	if req.Kind != nil && *req.Kind != native.DealKind_DEAL_KIND_UNSPECIFIED {
+		updates.Kind = (*int32)(req.Kind)
+	}
+	if req.Counterparty != nil {
+		updates.Counterparty = req.Counterparty
+	}
+	if req.GetDueDate() != "" {
+		updates.DueDate = parseOptionalDate(req.GetDueDate())
+	}
+
+	txType := occurrenceTxType(accountType, native.DealDirection(*entry.Direction))
+	exclude := accountType != native.AccountType_DEAL
+
+	err = db.GetDB().Transaction(func(tx *gorm.DB) error {
+		if err := db.DealEntryUpdateTx(tx, updates); err != nil {
+			return err
+		}
+		// 同步发生交易
+		if entry.TransactionId != nil && *entry.TransactionId > 0 {
+			ref := &native.TransactionORM{
+				Id:               entry.TransactionId,
+				Amount:           &amount,
+				Type:             servicesInt32Ptr(int32(txType)),
+				AssetAccountId:   &accountId,
+				RecordDate:       &recordDate,
+				Note:             note,
+				ExcludeFromStats: &exclude,
+			}
+			if req.CategoryId != nil && req.GetCategoryId() > 0 {
+				ref.CategoryId = req.CategoryId
+			}
+			return db.TransactionUpdateTx(tx, ref, nil)
+		}
+		return nil
+	})
+	if err != nil {
+		return errDB(err)
+	}
+	_ = accountName
+	return nil
+}
+
+func DealEntryDelete(ctx context.Context, userId string, req *native.DealEntryDeleteReq) *models.Err {
+	if req.Id == nil || *req.Id == 0 {
+		return errParams("id is required")
+	}
+	entry, err := db.DealEntryGetById(req.GetId(), userId)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return errNotFound("deal entry not found")
+		}
+		return errDB(err)
+	}
+	// 已被结算核销的事项不允许直接删除，避免留下无核销的结算单
+	sums, err := db.DealAllocationSumByEntries([]uint32{*entry.Id})
+	if err != nil {
+		return errDB(err)
+	}
+	if s := sums[*entry.Id]; s.Amount > 0 || s.WriteOff > 0 {
+		return errParams("该往来事项已被结算核销，请先删除对应的结算记录")
+	}
+
+	err = db.GetDB().Transaction(func(tx *gorm.DB) error {
+		if entry.TransactionId != nil && *entry.TransactionId > 0 {
+			if err := db.TransactionDeleteTx(tx, *entry.TransactionId, userId); err != nil {
+				return err
+			}
+		}
+		return db.DealEntryDeleteTx(tx, *entry.Id, userId)
+	})
+	if err != nil {
+		return errDB(err)
+	}
+	return nil
+}
+
+// ---------- 结算 ----------
+
+// allocationInput 一条核销输入
+type allocationInput struct {
+	EntryId  uint32
+	Amount   int64
+	WriteOff int64
+}
+
+// settlementInput 建结算单的参数（RPC 与自动镜像共用）
+type settlementInput struct {
+	Direction             native.DealDirection
+	Amount                int64
+	Fee                   int64
+	AccountId             uint32
+	TransferAccountId     uint32
+	RecordDate            time.Time
+	Note                  *string
+	Allocations           []allocationInput
+	AutoFifo              bool  // 未指定核销时按发生日期自动分配
+	ExistingPrincipalTxId uint32 // 已有本金交易（流水页镜像场景）
+	RequireFullyAllocated bool  // RPC 场景要求金额全部核销
+}
+
+func DealSettlementCreate(ctx context.Context, userId string, req *native.DealSettlementCreateReq) *models.Err {
+	if req.Direction == nil || req.GetDirection() == native.DealDirection_DEAL_DIRECTION_UNSPECIFIED {
+		return errParams("direction is required")
+	}
+	if req.Amount == nil || req.GetAmount() <= 0 {
+		return errParams("amount is required and must be positive")
+	}
+	if req.AssetAccountId == nil || req.GetAssetAccountId() == 0 {
+		return errParams("asset_account_id is required")
+	}
+	if req.GetFee() < 0 {
+		return errParams("fee must not be negative")
+	}
+	if _, _, e := accountTypeOf(userId, req.GetAssetAccountId()); e != nil {
+		return e
+	}
+
+	in := settlementInput{
+		Direction:             req.GetDirection(),
+		Amount:                req.GetAmount(),
+		Fee:                   req.GetFee(),
+		AccountId:             req.GetAssetAccountId(),
+		TransferAccountId:     req.GetTransferAccountId(),
+		RecordDate:            parseDateOrNow(req.GetRecordDate()),
+		Note:                  req.Note,
+		RequireFullyAllocated: true,
+	}
+	for _, a := range req.Allocations {
+		if a.EntryId == nil || *a.EntryId == 0 {
+			return errParams("allocation.entry_id is required")
+		}
+		in.Allocations = append(in.Allocations, allocationInput{
+			EntryId:  a.GetEntryId(),
+			Amount:   a.GetAmount(),
+			WriteOff: a.GetWriteOff(),
+		})
+	}
+
+	err := db.GetDB().Transaction(func(tx *gorm.DB) error {
+		_, err := createSettlementTx(tx, userId, in)
+		return err
+	})
+	if err != nil {
+		return errDB(err)
+	}
+	return nil
+}
+
+// createSettlementTx 建结算单 + 本金/利息交易 + 核销明细（在指定事务内）
+func createSettlementTx(tx *gorm.DB, userId string, in settlementInput) (*native.DealSettlementORM, error) {
+	allocations := in.Allocations
+	if in.AutoFifo {
+		var err error
+		allocations, err = fifoAllocateTx(tx, userId, in.Direction, in.Amount)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	var allocated int64
+	for _, a := range allocations {
+		if a.Amount < 0 || a.WriteOff < 0 {
+			return nil, errors.New("核销金额不能为负")
+		}
+		allocated += a.Amount
+	}
+	if allocated+in.Fee > in.Amount {
+		return nil, errors.New("核销本金 + 利息不能超过结算金额")
+	}
+	if in.RequireFullyAllocated && allocated+in.Fee != in.Amount {
+		return nil, errors.New("结算金额必须全部核销（核销本金 + 利息 = 结算金额）")
+	}
+
+	// 逐条校验事项归属、方向与可核销余额
+	for _, a := range allocations {
+		entry, err := db.DealEntryGetByIdTx(tx, a.EntryId)
+		if err != nil {
+			return nil, errors.New("核销的往来事项不存在")
+		}
+		if entry.UserId == nil || *entry.UserId != userId {
+			return nil, errors.New("核销的往来事项不属于当前用户")
+		}
+		if entry.Direction == nil || native.DealDirection(*entry.Direction) != in.Direction {
+			return nil, errors.New("结算方向与往来事项方向不一致")
+		}
+		amount := int64(0)
+		if entry.Amount != nil {
+			amount = *entry.Amount
+		}
+		sum, err := db.DealAllocationSumTx(tx, a.EntryId)
+		if err != nil {
+			return nil, err
+		}
+		if a.Amount+a.WriteOff > amount-sum.Amount-sum.WriteOff {
+			return nil, errors.New("核销金额超过该往来事项的剩余未结金额")
+		}
+	}
+
+	direction := in.Direction
+	settlement := &native.DealSettlementORM{
+		Direction:         servicesInt32Ptr(int32(direction)),
+		Amount:            &in.Amount,
+		Fee:               servicesInt64Ptr(in.Fee),
+		AssetAccountId:    &in.AccountId,
+		RecordDate:        &in.RecordDate,
+		Note:              in.Note,
+		UserId:            &userId,
+	}
+	if in.TransferAccountId > 0 {
+		settlement.TransferAccountId = &in.TransferAccountId
+	}
+	if err := db.DealSettlementCreateTx(tx, settlement); err != nil {
+		return nil, err
+	}
+
+	// 本金交易
+	if in.ExistingPrincipalTxId > 0 {
+		if err := tx.Model(&native.TransactionORM{}).Where("id = ?", in.ExistingPrincipalTxId).
+			Update("exclude_from_stats", true).Error; err != nil {
+			return nil, err
+		}
+		settlement.PrincipalTransactionId = &in.ExistingPrincipalTxId
+	} else if allocated > 0 {
+		txType := settlementTxType(direction)
+		var txId *uint32
+		var err error
+		if in.TransferAccountId > 0 {
+			// 转账式结算：从结算账户转到先用后付账户
+			txId, err = createDealTransactionTx(tx, userId, native.TransactionType_TRANSFER, allocated,
+				in.AccountId, in.TransferAccountId, 0, in.RecordDate, in.Note, true)
+		} else {
+			txId, err = createDealTransactionTx(tx, userId, txType, allocated,
+				in.AccountId, 0, 0, in.RecordDate, in.Note, true)
+		}
+		if err != nil {
+			return nil, err
+		}
+		settlement.PrincipalTransactionId = txId
+	}
+	if settlement.PrincipalTransactionId != nil {
+		if err := tx.Model(&native.DealSettlementORM{}).Where("id = ?", *settlement.Id).
+			Update("principal_transaction_id", *settlement.PrincipalTransactionId).Error; err != nil {
+			return nil, err
+		}
+	}
+
+	// 利息/手续费：单独一笔，计入收支统计
+	if in.Fee > 0 {
+		feeType := settlementTxType(direction)
+		feeTxId, err := createDealTransactionTx(tx, userId, feeType, in.Fee,
+			in.AccountId, 0, 0, in.RecordDate, servicesStrPtr("往来利息/手续费"), false)
+		if err != nil {
+			return nil, err
+		}
+		settlement.FeeTransactionId = feeTxId
+		if err := tx.Model(&native.DealSettlementORM{}).Where("id = ?", *settlement.Id).
+			Update("fee_transaction_id", *feeTxId).Error; err != nil {
+			return nil, err
+		}
+	}
+
+	// 核销明细
+	for _, a := range allocations {
+		allocation := &native.DealAllocationORM{
+			SettlementId: settlement.Id,
+			EntryId:      &a.EntryId,
+			Amount:       &a.Amount,
+			WriteOff:     &a.WriteOff,
+			UserId:       &userId,
+		}
+		if err := db.DealAllocationCreateTx(tx, allocation); err != nil {
+			return nil, err
+		}
+	}
+	return settlement, nil
+}
+
+// fifoAllocateTx 按发生日期把金额分配到未结清事项（自动核销）
+func fifoAllocateTx(tx *gorm.DB, userId string, direction native.DealDirection, amount int64) ([]allocationInput, error) {
+	entries, err := db.DealEntryListOpenTx(tx, userId, direction)
+	if err != nil {
+		return nil, err
+	}
+	left := amount
+	var result []allocationInput
+	for _, e := range entries {
+		if left <= 0 {
+			break
+		}
+		sum, err := db.DealAllocationSumTx(tx, *e.Id)
+		if err != nil {
+			return nil, err
+		}
+		entryAmount := int64(0)
+		if e.Amount != nil {
+			entryAmount = *e.Amount
+		}
+		remaining := entryAmount - sum.Amount - sum.WriteOff
+		if remaining <= 0 {
+			continue
+		}
+		use := remaining
+		if use > left {
+			use = left
+		}
+		result = append(result, allocationInput{EntryId: *e.Id, Amount: use})
+		left -= use
+	}
+	return result, nil
+}
+
+func DealSettlementList(ctx context.Context, userId string, req *native.DealSettlementListReq) (*native.DealSettlementListRespData, *models.Err) {
+	page := 1
+	pageSize := 50
+	if req.Page != nil && req.PageSize != nil {
+		page = int(req.GetPage())
+		pageSize = int(req.GetPageSize())
+	}
+	if page <= 0 {
+		page = 1
+	}
+	if pageSize <= 0 || pageSize > 200 {
+		pageSize = 50
+	}
+
+	var entryId *uint32
+	if req.EntryId != nil && *req.EntryId > 0 {
+		entryId = req.EntryId
+	}
+	var direction *native.DealDirection
+	if req.Direction != nil && *req.Direction != native.DealDirection_DEAL_DIRECTION_UNSPECIFIED {
+		direction = req.Direction
+	}
+
+	list, total, err := db.DealSettlementList(userId, entryId, direction, page, pageSize)
+	if err != nil {
+		return nil, errDB(err)
+	}
+
+	ids := make([]uint32, 0, len(list))
+	for _, s := range list {
+		ids = append(ids, *s.Id)
+	}
+	allocations, err := db.DealAllocationListBySettlements(ids)
+	if err != nil {
+		return nil, errDB(err)
+	}
+	bySettlement := make(map[uint32][]*native.DealAllocationORM)
+	for _, a := range allocations {
+		bySettlement[*a.SettlementId] = append(bySettlement[*a.SettlementId], a)
+	}
+
+	accountNames := make(map[uint32]string)
+	nameOf := func(id uint32) string {
+		if id == 0 {
+			return ""
+		}
+		if n, ok := accountNames[id]; ok {
+			return n
+		}
+		n := ""
+		if acc, err := db.AssetAccountGetById(id, userId); err == nil && acc.Name != nil {
+			n = *acc.Name
+		}
+		accountNames[id] = n
+		return n
+	}
+
+	items := make([]*native.DealSettlementItem, 0, len(list))
+	for _, s := range list {
+		item := &native.DealSettlementItem{
+			Id:             s.Id,
+			Direction:      (*native.DealDirection)(s.Direction),
+			Amount:         s.Amount,
+			Fee:            s.Fee,
+			AssetAccountId: s.AssetAccountId,
+			RecordDate:     formatDatePtr(s.RecordDate),
+			Note:           s.Note,
+		}
+		if s.AssetAccountId != nil {
+			if n := nameOf(*s.AssetAccountId); n != "" {
+				item.AssetAccountName = &n
+			}
+		}
+		if s.TransferAccountId != nil {
+			item.TransferAccountId = s.TransferAccountId
+			if n := nameOf(*s.TransferAccountId); n != "" {
+				item.TransferAccountName = &n
+			}
+		}
+		for _, a := range bySettlement[*s.Id] {
+			ai := &native.DealAllocationItem{
+				Id:       a.Id,
+				EntryId:  a.EntryId,
+				Amount:   a.Amount,
+				WriteOff: a.WriteOff,
+			}
+			if a.EntryId != nil {
+				if e, err := db.DealEntryGetById(*a.EntryId, userId); err == nil {
+					ai.EntryCounterparty = e.Counterparty
+				}
+			}
+			item.Allocations = append(item.Allocations, ai)
+		}
+		items = append(items, item)
+	}
+
+	total32 := int32(total)
+	return &native.DealSettlementListRespData{List: items, Total: &total32}, nil
+}
+
+func DealSettlementDelete(ctx context.Context, userId string, req *native.DealSettlementDeleteReq) *models.Err {
+	if req.Id == nil || *req.Id == 0 {
+		return errParams("id is required")
+	}
+	settlement, err := db.DealSettlementGetById(req.GetId(), userId)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return errNotFound("deal settlement not found")
+		}
+		return errDB(err)
+	}
+
+	err = db.GetDB().Transaction(func(tx *gorm.DB) error {
+		if err := db.DealAllocationDeleteBySettlementTx(tx, *settlement.Id); err != nil {
+			return err
+		}
+		for _, txId := range []*uint32{settlement.PrincipalTransactionId, settlement.FeeTransactionId} {
+			if txId != nil && *txId > 0 {
+				if err := db.TransactionDeleteTx(tx, *txId, userId); err != nil {
+					return err
+				}
+			}
+		}
+		return db.DealSettlementDeleteTx(tx, *settlement.Id, userId)
+	})
+	if err != nil {
+		return errDB(err)
+	}
+	return nil
+}
+
+func DealSummary(ctx context.Context, userId string) (*native.DealSummaryRespData, *models.Err) {
+	receivable, payable, openCount, overdue, err := db.DealSummary(userId, time.Now())
+	if err != nil {
+		return nil, errDB(err)
+	}
+	open32 := int32(openCount)
+	overdue32 := int32(overdue)
+	return &native.DealSummaryRespData{
+		TotalReceivable: &receivable,
+		TotalPayable:    &payable,
+		OpenCount:       &open32,
+		OverdueCount:    &overdue32,
+	}, nil
+}
+
+// ---------- 与交易的双向镜像 ----------
+
+// syncDealMirrorOnTransactionTx 流水页写交易时维护往来镜像（在交易事务内调用）
+//
+// action: "create" / "update" / "delete"
+// 只对往来型账户（DEAL）生效：
+//
+//	支出（欠款增加） -> 往来事项(应付)
+//	转入/收入（欠款减少） -> 结算单 + FIFO 核销
+func syncDealMirrorOnTransactionTx(tx *gorm.DB, t *native.TransactionORM, action string) error {
+	if t.Id == nil {
+		return nil
+	}
+	userId := ""
+	if t.UserId != nil {
+		userId = *t.UserId
+	}
+	if userId == "" {
+		return nil
+	}
+
+	// 删除交易 -> 撤掉镜像
+	if action == "delete" {
+		return removeDealMirrorTx(tx, userId, *t.Id)
+	}
+
+	// 已有镜像 -> 原地更新，绝不删重建（删重建会连往来事项/结算一起丢掉）
+	entry, eerr := db.DealEntryGetByTransactionIdTx(tx, *t.Id)
+	if eerr != nil && !errors.Is(eerr, gorm.ErrRecordNotFound) {
+		return eerr
+	}
+	settlement, serr := db.DealSettlementGetByTransactionIdTx(tx, *t.Id)
+	if serr != nil && !errors.Is(serr, gorm.ErrRecordNotFound) {
+		return serr
+	}
+	if entry != nil || settlement != nil {
+		return updateDealMirrorTx(tx, userId, t, entry, settlement)
+	}
+
+	// 新建镜像（只对往来型账户生效）
+	mirror, accountId, counterparty, err := dealMirrorKindTx(tx, userId, t)
+	if err != nil || mirror == "" {
+		return err
+	}
+
+	amount := int64(0)
+	if t.Amount != nil {
+		amount = *t.Amount
+	}
+	if amount <= 0 {
+		return nil
+	}
+	recordDate := time.Now()
+	if t.RecordDate != nil {
+		recordDate = *t.RecordDate
+	}
+
+	switch mirror {
+	case "entry":
+		entry := &native.DealEntryORM{
+			Direction:      servicesInt32Ptr(int32(native.DealDirection_PAYABLE)),
+			Kind:           servicesInt32Ptr(int32(native.DealKind_PAY_LATER)),
+			Counterparty:   &counterparty,
+			Amount:         &amount,
+			AssetAccountId: &accountId,
+			TransactionId:  t.Id,
+			RecordDate:     &recordDate,
+			Note:           t.Note,
+			UserId:         &userId,
+		}
+		return db.DealEntryCreateTx(tx, entry)
+
+	case "settlement":
+		// 结算账户：转账时为转出账户；否则就是该往来账户本身
+		settleAccount := accountId
+		transferAccount := uint32(0)
+		if t.Type != nil && *t.Type == int32(native.TransactionType_TRANSFER) {
+			if t.AssetAccountId != nil {
+				settleAccount = *t.AssetAccountId
+			}
+			transferAccount = accountId
+		}
+		_, err := createSettlementTx(tx, userId, settlementInput{
+			Direction:             native.DealDirection_PAYABLE,
+			Amount:                amount,
+			Fee:                   0,
+			AccountId:             settleAccount,
+			TransferAccountId:     transferAccount,
+			RecordDate:            recordDate,
+			Note:                  t.Note,
+			AutoFifo:              true,
+			ExistingPrincipalTxId: *t.Id,
+		})
+		return err
+	}
+	return nil
+}
+
+// updateDealMirrorTx 交易被编辑后，原地同步它对应的往来事项 / 结算单
+//
+// 不能删了重建：那会把往来事项（连同它的核销关系）或结算单一起丢掉。
+func updateDealMirrorTx(tx *gorm.DB, userId string, t *native.TransactionORM,
+	entry *native.DealEntryORM, settlement *native.DealSettlementORM) error {
+
+	amount := int64(0)
+	if t.Amount != nil {
+		amount = *t.Amount
+	}
+	if amount <= 0 {
+		return errors.New("交易金额必须为正")
+	}
+	recordDate := time.Now()
+	if t.RecordDate != nil {
+		recordDate = *t.RecordDate
+	}
+
+	// 交易方向变了（往来账户上支出<->收入）等于换了一笔账，明确拒绝而不是悄悄改错
+	if kind, _, _, err := dealMirrorKindTx(tx, userId, t); err == nil && kind != "" {
+		if entry != nil && kind != "entry" {
+			return errors.New("交易方向已变化，会改变往来性质；请删除该交易后重新记账")
+		}
+		if settlement != nil && kind != "settlement" {
+			return errors.New("交易方向已变化，会改变往来性质；请删除该交易后重新记账")
+		}
+	}
+
+	if entry != nil {
+		sum, err := db.DealAllocationSumTx(tx, *entry.Id)
+		if err != nil {
+			return err
+		}
+		if amount < sum.Amount+sum.WriteOff {
+			return errors.New("金额不能小于该往来事项的已核销合计（含减免）")
+		}
+		updates := &native.DealEntryORM{
+			Id:         entry.Id,
+			Amount:     &amount,
+			RecordDate: &recordDate,
+			Note:       t.Note,
+		}
+		if t.AssetAccountId != nil {
+			updates.AssetAccountId = t.AssetAccountId
+		}
+		return db.DealEntryUpdateTx(tx, updates)
+	}
+
+	// 结算单：含利息/手续费的不自动重算，避免破坏「核销本金 + fee = 结算金额」
+	if settlement.Fee != nil && *settlement.Fee != 0 {
+		return errors.New("该结算单含利息/手续费，请在「往来」中调整")
+	}
+	if err := db.DealAllocationDeleteBySettlementTx(tx, *settlement.Id); err != nil {
+		return err
+	}
+	allocations, err := fifoAllocateTx(tx, userId, native.DealDirection(*settlement.Direction), amount)
+	if err != nil {
+		return err
+	}
+	for _, a := range allocations {
+		allocation := &native.DealAllocationORM{
+			SettlementId: settlement.Id,
+			EntryId:      &a.EntryId,
+			Amount:       &a.Amount,
+			WriteOff:     &a.WriteOff,
+			UserId:       &userId,
+		}
+		if err := db.DealAllocationCreateTx(tx, allocation); err != nil {
+			return err
+		}
+	}
+	return tx.Model(&native.DealSettlementORM{}).Where("id = ?", *settlement.Id).
+		Updates(map[string]any{
+			"amount":      amount,
+			"record_date": recordDate,
+			"note":        t.Note,
+		}).Error
+}
+
+// removeDealMirrorTx 删除交易对应的往来镜像（重建/删除交易时调用）
+func removeDealMirrorTx(tx *gorm.DB, userId string, transactionId uint32) error {
+	// 利息/手续费交易属于某张结算单，不能单独删除，否则结算单会留下悬挂引用
+	if s, err := db.DealSettlementGetByFeeTransactionIdTx(tx, transactionId); err == nil {
+		return fmt.Errorf("这是结算单 #%d 的利息/手续费交易，请在「往来」中删除整张结算单", *s.Id)
+	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return err
+	}
+
+	if entry, err := db.DealEntryGetByTransactionIdTx(tx, transactionId); err == nil {
+		sum, err := db.DealAllocationSumTx(tx, *entry.Id)
+		if err != nil {
+			return err
+		}
+		if sum.Amount > 0 || sum.WriteOff > 0 {
+			return errors.New("该笔交易对应的往来事项已被结算核销，请先在「往来」中删除结算记录")
+		}
+		if err := db.DealEntryDeleteTx(tx, *entry.Id, userId); err != nil {
+			return err
+		}
+	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return err
+	}
+
+	if settlement, err := db.DealSettlementGetByTransactionIdTx(tx, transactionId); err == nil {
+		if err := db.DealAllocationDeleteBySettlementTx(tx, *settlement.Id); err != nil {
+			return err
+		}
+		if settlement.FeeTransactionId != nil && *settlement.FeeTransactionId > 0 {
+			if err := db.TransactionDeleteTx(tx, *settlement.FeeTransactionId, userId); err != nil {
+				return err
+			}
+		}
+		if err := db.DealSettlementDeleteTx(tx, *settlement.Id, userId); err != nil {
+			return err
+		}
+	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return err
+	}
+	return nil
+}
+
+// dealMirrorKindTx 判断交易是否需要镜像、镜像成什么
+//
+// 返回 "entry"（欠款增加）/ "settlement"（欠款减少）/ ""（无需镜像）
+func dealMirrorKindTx(tx *gorm.DB, userId string, t *native.TransactionORM) (string, uint32, string, error) {
+	isDeal := func(accountId uint32) (bool, string) {
+		if accountId == 0 {
+			return false, ""
+		}
+		acc, err := db.AssetAccountGetByIdTx(tx, accountId, userId)
+		if err != nil {
+			return false, ""
+		}
+		if acc.AccountType != nil && *acc.AccountType == int32(native.AccountType_DEAL) {
+			name := ""
+			if acc.Name != nil {
+				name = *acc.Name
+			}
+			return true, name
+		}
+		return false, ""
+	}
+
+	txType := native.TransactionType_TRANSACTION_TYPE_UNSPECIFIED
+	if t.Type != nil {
+		txType = native.TransactionType(*t.Type)
+	}
+	assetId := uint32(0)
+	if t.AssetAccountId != nil {
+		assetId = *t.AssetAccountId
+	}
+	transferId := uint32(0)
+	if t.TransferAccountId != nil {
+		transferId = *t.TransferAccountId
+	}
+
+	// 转入先用后付账户 = 还款（欠款减少），优先判断
+	if txType == native.TransactionType_TRANSFER && transferId > 0 {
+		if ok, name := isDeal(transferId); ok {
+			return "settlement", transferId, name, nil
+		}
+	}
+	if ok, name := isDeal(assetId); ok {
+		switch txType {
+		case native.TransactionType_EXPENSE:
+			return "entry", assetId, name, nil // 消费：欠款增加
+		case native.TransactionType_INCOME:
+			return "settlement", assetId, name, nil // 退款/还款：欠款减少
+		case native.TransactionType_TRANSFER:
+			return "entry", assetId, name, nil // 从先用后付账户转出（取现）：欠款增加
+		}
+	}
+	return "", 0, "", nil
+}
+
+// ---------- 小工具 ----------
+
+func formatDatePtr(t *time.Time) *string {
+	if t == nil {
+		return nil
+	}
+	s := t.Format("2006-01-02")
+	return &s
+}
+
+func servicesStrPtr(s string) *string { return &s }
+
+func servicesDealStatus(amount, remaining int64) native.DealStatus {
+	switch {
+	case remaining <= 0:
+		return native.DealStatus_SETTLED
+	case remaining < amount:
+		return native.DealStatus_PARTIAL
+	default:
+		return native.DealStatus_OPEN
+	}
+}

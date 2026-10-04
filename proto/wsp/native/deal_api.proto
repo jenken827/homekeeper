@@ -1,0 +1,228 @@
+syntax = "proto3";
+
+package native;
+
+import "native/common.proto";
+import "native/enum.proto";
+import "gorm/gorm.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "jenken827.com/jenken827/money-tracker/proto/gen/native";
+
+// ============================================================
+// 往来（需要前后呼应的挂账）：借贷、垫付报销、先用后付（信用卡/白条）
+//
+// 一次「发生」= DealEntry；一次「资金流动」= DealSettlement；
+// 结算单通过 DealAllocation 核销一条或多条事项 —— 因此
+// 多对一（多次借款一次偿还）、一对多（一次借款分次偿还）、多对多都能表达。
+//
+// 结算单的 amount 是实际资金流动总额，核销总额是冲抵本金的合计，
+// 差额即利息/手续费（fee）；allocation.write_off 用于减免结清。
+// ============================================================
+
+// DealEntry 往来事项：一次「发生」
+message DealEntry {
+  option (gorm.opts).ormable = true;
+
+  optional uint32 id = 1 [(gorm.field).tag = {
+    primary_key: true
+    auto_increment: true
+  }];
+  optional google.protobuf.Timestamp created_at = 2 [(gorm.field).tag = {auto_create_time: true}];
+  optional google.protobuf.Timestamp updated_at = 3 [(gorm.field).tag = {auto_update_time: true}];
+
+  optional DealDirection direction = 5;                 // 应收（别人欠我）/ 应付（我欠别人）
+  optional DealKind kind = 6;                           // 场景：借贷/垫付报销/先用后付/其他
+  optional string counterparty = 7;                     // 对方
+  optional int64 amount = 8;                            // 事项金额（分）
+  optional uint32 asset_account_id = 9;                 // 发生账户
+  optional uint32 transaction_id = 10;                  // 发生时生成的交易（镜像，1:1）
+  optional google.protobuf.Timestamp record_date = 11;  // 发生日期
+  optional google.protobuf.Timestamp due_date = 12;     // 约定结清日期（可选，用于逾期提醒）
+  optional string note = 13;
+  optional string user_id = 14;
+}
+
+// DealSettlement 结算单：一次「资金流动」
+message DealSettlement {
+  option (gorm.opts).ormable = true;
+
+  optional uint32 id = 1 [(gorm.field).tag = {
+    primary_key: true
+    auto_increment: true
+  }];
+  optional google.protobuf.Timestamp created_at = 2 [(gorm.field).tag = {auto_create_time: true}];
+  optional google.protobuf.Timestamp updated_at = 3 [(gorm.field).tag = {auto_update_time: true}];
+
+  optional DealDirection direction = 5;                 // 结算方向（与所核销事项一致）
+  optional int64 amount = 6;                            // 实际资金流动总额（分）
+  optional int64 fee = 7;                               // 利息/手续费（分，正数；= amount - 核销本金合计）
+  optional uint32 asset_account_id = 8;                 // 结算账户（收/付款账户）
+  optional uint32 transfer_account_id = 9;              // 转账式结算的目标账户（先用后付还款）
+  optional uint32 principal_transaction_id = 10;        // 本金交易（镜像，1:1）
+  optional uint32 fee_transaction_id = 11;              // 利息交易（fee > 0 时生成）
+  optional google.protobuf.Timestamp record_date = 12;
+  optional string note = 13;
+  optional string user_id = 14;
+}
+
+// DealAllocation 核销明细：结算单 × 往来事项 × 金额
+message DealAllocation {
+  option (gorm.opts).ormable = true;
+
+  optional uint32 id = 1 [(gorm.field).tag = {
+    primary_key: true
+    auto_increment: true
+  }];
+  optional google.protobuf.Timestamp created_at = 2 [(gorm.field).tag = {auto_create_time: true}];
+  optional google.protobuf.Timestamp updated_at = 3 [(gorm.field).tag = {auto_update_time: true}];
+
+  optional uint32 settlement_id = 5;
+  optional uint32 entry_id = 6;
+  optional int64 amount = 7;      // 本次冲抵本金（分）
+  optional int64 write_off = 8;   // 本次减免本金（分，不占用资金）
+  optional string user_id = 9;
+}
+
+// ---------- 往来事项 ----------
+
+message DealEntryCreateReq {
+  optional DealDirection direction = 1;
+  optional DealKind kind = 2;
+  optional string counterparty = 3;
+  optional int64 amount = 4;
+  optional uint32 asset_account_id = 5;
+  optional string record_date = 6;
+  optional string due_date = 7;
+  optional string note = 8;
+  optional uint32 category_id = 9; // 发生交易的分类（先用后付消费建议必填）
+}
+
+message DealEntryUpdateReq {
+  optional uint32 id = 1;
+  optional DealKind kind = 2;
+  optional string counterparty = 3;
+  optional int64 amount = 4;
+  optional uint32 asset_account_id = 5;
+  optional string record_date = 6;
+  optional string due_date = 7;
+  optional string note = 8;
+  optional uint32 category_id = 9;
+  // direction 不可改：翻转方向等于换一笔账，请删除后重建
+}
+
+message DealEntryDeleteReq {
+  optional uint32 id = 1;
+}
+
+message DealEntryListReq {
+  optional DealDirection direction = 1; // 筛选方向，不传返回全部
+  optional DealStatus status = 2;       // 筛选结清状态，不传返回全部
+  optional DealKind kind = 3;
+  optional int32 page = 4;
+  optional int32 page_size = 5;
+}
+
+message DealEntryItem {
+  optional uint32 id = 1;
+  optional DealDirection direction = 2;
+  optional DealKind kind = 3;
+  optional string counterparty = 4;
+  optional int64 amount = 5;
+  optional uint32 asset_account_id = 6;
+  optional string asset_account_name = 7;
+  optional string record_date = 8;
+  optional string due_date = 9;
+  optional string note = 10;
+  optional int64 allocated = 11;        // 已冲抵本金合计
+  optional int64 write_off_total = 12;  // 已减免合计
+  optional int64 remaining = 13;        // 剩余未结金额
+  optional DealStatus status = 14;      // 派生状态
+  optional int32 days_open = 15;        // 账龄（天，从发生日期算）
+  optional uint32 transaction_id = 16;  // 关联交易
+}
+
+message DealEntryListRespData {
+  repeated DealEntryItem list = 1;
+  optional int32 total = 2;
+}
+
+// ---------- 结算 ----------
+
+// DealAllocationInput 核销输入（创建结算单时逐条指定）
+message DealAllocationInput {
+  optional uint32 entry_id = 1;
+  optional int64 amount = 2;     // 冲抵本金
+  optional int64 write_off = 3;  // 减免本金
+}
+
+message DealSettlementCreateReq {
+  optional DealDirection direction = 1;
+  optional int64 amount = 2;                // 实际资金流动总额
+  optional int64 fee = 3;                   // 利息/手续费（= amount - 核销本金合计）
+  optional uint32 asset_account_id = 4;     // 结算账户
+  optional uint32 transfer_account_id = 5;  // 转账式结算目标账户（先用后付还款）
+  optional string record_date = 6;
+  optional string note = 7;
+  repeated DealAllocationInput allocations = 8;
+}
+
+message DealSettlementDeleteReq {
+  optional uint32 id = 1;
+}
+
+message DealSettlementListReq {
+  optional uint32 entry_id = 1;         // 查某条事项的结算记录
+  optional DealDirection direction = 2;
+  optional int32 page = 3;
+  optional int32 page_size = 4;
+}
+
+message DealAllocationItem {
+  optional uint32 id = 1;
+  optional uint32 entry_id = 2;
+  optional string entry_counterparty = 3;
+  optional int64 amount = 4;
+  optional int64 write_off = 5;
+}
+
+message DealSettlementItem {
+  optional uint32 id = 1;
+  optional DealDirection direction = 2;
+  optional int64 amount = 3;
+  optional int64 fee = 4;
+  optional uint32 asset_account_id = 5;
+  optional string asset_account_name = 6;
+  optional uint32 transfer_account_id = 7;
+  optional string transfer_account_name = 8;
+  optional string record_date = 9;
+  optional string note = 10;
+  repeated DealAllocationItem allocations = 11;
+}
+
+message DealSettlementListRespData {
+  repeated DealSettlementItem list = 1;
+  optional int32 total = 2;
+}
+
+// ---------- 汇总 ----------
+
+message DealSummaryReq {}
+
+message DealSummaryRespData {
+  optional int64 total_receivable = 1; // 未结清应收合计（分）
+  optional int64 total_payable = 2;    // 未结清应付合计（分）
+  optional int32 open_count = 3;       // 未结清事项数
+  optional int32 overdue_count = 4;    // 逾期未结清数
+}
+
+service DealService {
+  rpc DealEntryCreate(DealEntryCreateReq) returns (BaseResp);
+  rpc DealEntryList(DealEntryListReq) returns (BaseResp);
+  rpc DealEntryUpdate(DealEntryUpdateReq) returns (BaseResp);
+  rpc DealEntryDelete(DealEntryDeleteReq) returns (BaseResp);
+  rpc DealSettlementCreate(DealSettlementCreateReq) returns (BaseResp);
+  rpc DealSettlementList(DealSettlementListReq) returns (BaseResp);
+  rpc DealSettlementDelete(DealSettlementDeleteReq) returns (BaseResp);
+  rpc DealSummary(DealSummaryReq) returns (BaseResp);
+}

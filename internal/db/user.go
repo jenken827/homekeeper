@@ -15,8 +15,9 @@ func legacyUserIDModels() []any {
 		&native.CategoryORM{},
 		&native.TagORM{},
 		&native.RecurringTaskORM{},
-		&native.BorrowLendORM{},
-		&native.BorrowLendRepaymentORM{},
+		&native.DealEntryORM{},
+		&native.DealSettlementORM{},
+		&native.DealAllocationORM{},
 	}
 }
 
@@ -124,13 +125,14 @@ func UserPurgeData(userId string) (map[string]int64, error) {
 			counts["recurring_task_tags"] = res.RowsAffected
 		}
 
-		// 先删子表（借贷归还）再删主表，避免留下悬挂引用
+		// 先删子表（核销明细 -> 结算单/往来事项）再删主表，避免留下悬挂引用
 		targets := []struct {
 			name  string
 			model any
 		}{
-			{"borrow_lend_repayments", &native.BorrowLendRepaymentORM{}},
-			{"borrow_lends", &native.BorrowLendORM{}},
+			{"deal_allocations", &native.DealAllocationORM{}},
+			{"deal_settlements", &native.DealSettlementORM{}},
+			{"deal_entries", &native.DealEntryORM{}},
 			{"transactions", &native.TransactionORM{}},
 			{"recurring_tasks", &native.RecurringTaskORM{}},
 			{"tags", &native.TagORM{}},

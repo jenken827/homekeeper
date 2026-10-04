@@ -30,6 +30,7 @@ message AssetAccount {
   optional string note = 11;
   optional int64 income = 12;
   optional int64 expense = 13;
+  optional AccountType account_type = 14; // 账户类型：普通 / 往来（先用后付类，余额可为负）
 }
 
 // AssetAccountCreateReq 创建资产账户请求
@@ -39,6 +40,7 @@ message AssetAccountCreateReq {
   optional string color = 3;
   optional int64 current_balance = 4;
   optional string note = 5;
+  optional AccountType account_type = 6;
 }
 
 // AssetAccountUpdateReq 更新资产账户请求
@@ -49,6 +51,7 @@ message AssetAccountUpdateReq {
   optional string color = 4;
   optional int64 current_balance = 5;
   optional string note = 6;
+  optional AccountType account_type = 7;
 }
 
 // AssetAccountDeleteReq 删除资产账户请求

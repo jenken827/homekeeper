@@ -266,20 +266,22 @@ func autoMigrate() error {
 		&native.TagORM{},
 		&native.TransactionORM{},
 		&native.RecurringTaskORM{},
-		&native.BorrowLendORM{},
-		&native.BorrowLendRepaymentORM{},
+		&native.DealEntryORM{},
+		&native.DealSettlementORM{},
+		&native.DealAllocationORM{},
 		&TransactionTag{},
 		&RecurringTaskTag{},
 	)
 }
 
 // 曾使用软删除的业务表（按子表 -> 主表顺序，避免留下悬挂引用）
+//
+// 旧的 borrow_lends / borrow_lend_repayments 不在这里：它们整体迁移到往来三表后会被 DROP，
+// 见 migrateBorrowLendToDeal。
 var softDeleteModels = []struct {
 	table string
 	model any
 }{
-	{"borrow_lend_repayments", &native.BorrowLendRepaymentORM{}},
-	{"borrow_lends", &native.BorrowLendORM{}},
 	{"transactions", &native.TransactionORM{}},
 	{"recurring_tasks", &native.RecurringTaskORM{}},
 	{"tags", &native.TagORM{}},
@@ -297,7 +299,17 @@ var legacyIndexes = []string{
 	"idx_tags_user_name_live",
 }
 
-// migrateLegacyData 从「软删除 + 全局系统分类」的旧结构迁移到新结构
+// migrateLegacyData 一次性迁移入口（幂等）
+//
+// 分两段：软删除/系统分类 -> 硬删除/按用户分类；旧「借还」两表 -> 往来三表。
+func migrateLegacyData() error {
+	if err := migrateSoftDeleteAndCategories(); err != nil {
+		return err
+	}
+	return migrateBorrowLendToDeal()
+}
+
+// migrateSoftDeleteAndCategories 从「软删除 + 全局系统分类」的旧结构迁移到新结构
 //
 // 做三件事（幂等：旧列都不存在时直接返回）：
 //  1. 丢弃所有 deleted_at 非空的行 —— 旧版软删除时已同步反向调整过余额，
@@ -305,7 +317,7 @@ var legacyIndexes = []string{
 //  2. 把 is_system = true 的全局共享分类改为每个用户各持一份，并把流水/周期性任务
 //     的 category_id 改挂到该用户自己的同名分类上，最后删掉旧共享分类；
 //  3. DROP 掉 type / is_system / deleted_at 这些已废弃的列。
-func migrateLegacyData() error {
+func migrateSoftDeleteAndCategories() error {
 	hasLegacy := db.Migrator().HasColumn(&native.CategoryORM{}, "deleted_at") ||
 		db.Migrator().HasColumn(&native.CategoryORM{}, "is_system") ||
 		db.Migrator().HasColumn(&native.CategoryORM{}, "type") ||
@@ -338,7 +350,6 @@ func migrateLegacyData() error {
 	orphanCleanup := []string{
 		"DELETE FROM transaction_tags WHERE transaction_id NOT IN (SELECT id FROM transactions)",
 		"DELETE FROM recurring_task_tags WHERE recurring_task_id NOT IN (SELECT id FROM recurring_tasks)",
-		"DELETE FROM borrow_lend_repayments WHERE borrow_lend_id NOT IN (SELECT id FROM borrow_lends)",
 	}
 	for _, sql := range orphanCleanup {
 		if err := db.Exec(sql).Error; err != nil {
@@ -367,8 +378,6 @@ func migrateLegacyData() error {
 		{"tags", "deleted_at"},
 		{"asset_accounts", "deleted_at"},
 		{"recurring_tasks", "deleted_at"},
-		{"borrow_lends", "deleted_at"},
-		{"borrow_lend_repayments", "deleted_at"},
 	}
 	for _, c := range dropColumns {
 		model := modelForTable(c.table)
@@ -601,6 +610,22 @@ func createIndexes() error {
 		// tags 表：同一用户下标签名唯一（已无软删除，直接建全量唯一索引）
 		{"idx_tags_user_name", "tags",
 			"CREATE UNIQUE INDEX IF NOT EXISTS idx_tags_user_name ON tags(user_id, name)"},
+		// deal_entries 表：按用户 + 方向 + 发生日期查未结清事项与汇总
+		{"idx_deal_entries_user_direction", "deal_entries",
+			"CREATE INDEX IF NOT EXISTS idx_deal_entries_user_direction ON deal_entries(user_id, direction, record_date)"},
+		// 由交易反查镜像的往来事项 / 结算单
+		{"idx_deal_entries_transaction", "deal_entries",
+			"CREATE INDEX IF NOT EXISTS idx_deal_entries_transaction ON deal_entries(transaction_id)"},
+		{"idx_deal_settlements_principal_transaction", "deal_settlements",
+			"CREATE INDEX IF NOT EXISTS idx_deal_settlements_principal_transaction ON deal_settlements(principal_transaction_id)"},
+		// deal_settlements 表
+		{"idx_deal_settlements_user", "deal_settlements",
+			"CREATE INDEX IF NOT EXISTS idx_deal_settlements_user ON deal_settlements(user_id, record_date)"},
+		// deal_allocations 表：按结算单 / 按事项统计核销额
+		{"idx_deal_allocations_settlement", "deal_allocations",
+			"CREATE INDEX IF NOT EXISTS idx_deal_allocations_settlement ON deal_allocations(settlement_id)"},
+		{"idx_deal_allocations_entry", "deal_allocations",
+			"CREATE INDEX IF NOT EXISTS idx_deal_allocations_entry ON deal_allocations(entry_id)"},
 	}
 	for _, idx := range indexes {
 		if err := db.Exec(idx.SQL).Error; err != nil {

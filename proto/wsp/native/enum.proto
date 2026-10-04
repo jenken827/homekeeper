@@ -27,4 +27,37 @@ enum TransactionType {
   TRANSFER = 3; // 内部转账
 }
 
+// AccountType 资产账户类型
+//
+// 为避免管理负担，目前只区分两种；银行卡/数字账户/投资账户等都算 NORMAL。
+enum AccountType {
+  ACCOUNT_TYPE_UNSPECIFIED = 0;
+  NORMAL = 1; // 普通账户：银行卡、支付宝/微信等数字账户、投资账户…
+  DEAL = 2;   // 往来账户：先用后付类（信用卡、京东白条、拼多多先用后付…）
+}
+
+// DealDirection 往来方向
+enum DealDirection {
+  DEAL_DIRECTION_UNSPECIFIED = 0;
+  RECEIVABLE = 1; // 应收：别人欠我（出借、垫付）
+  PAYABLE = 2;    // 应付：我欠别人（借入、信用卡消费）
+}
+
+// DealKind 往来场景
+enum DealKind {
+  DEAL_KIND_UNSPECIFIED = 0;
+  LOAN = 1;     // 借贷（借出/借入）
+  ADVANCE = 2;  // 垫付报销
+  PAY_LATER = 3; // 先用后付（信用卡/白条/先用后付）
+  OTHER = 4;    // 其他
+}
+
+// DealStatus 往来事项结清状态（派生，不落库）
+enum DealStatus {
+  DEAL_STATUS_UNSPECIFIED = 0;
+  OPEN = 1;     // 未结清
+  PARTIAL = 2;  // 部分结清
+  SETTLED = 3;  // 已结清
+}
+
 

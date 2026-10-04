@@ -31,6 +31,9 @@ message Transaction {
   optional string note = 11;                         // 备注
   optional uint32 transfer_account_id = 12;          // 转账对方账户ID（仅转账类型使用）
   optional string location = 13;                     // 位置描述（用户输入文本）
+  optional bool exclude_from_stats = 14;             // true = 不计入收支统计（往来本金与结算）
+  // 注：交易与往来事项/结算的关联只存在 deal 侧（deal_entries.transaction_id /
+  // deal_settlements.principal_transaction_id），避免两处冗余状态漂移。
 }
 
 // TransactionCreateReq 创建交易请求
@@ -99,6 +102,7 @@ message TransactionItem {
   optional uint32 transfer_account_id = 13;  // 转账对方账户ID
   optional string transfer_account_name = 14; // 转账对方账户名称
   optional string location = 15;  // 位置描述（用户输入文本）
+  optional bool exclude_from_stats = 16;       // true = 不计入收支统计
 }
 
 // TransactionListRespData 交易列表响应数据

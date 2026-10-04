@@ -41,6 +41,18 @@ func AssetAccountGetById(id uint32, userId string) (*native.AssetAccountORM, err
 	return &a, nil
 }
 
+// AssetAccountGetByIdTx 根据ID获取资产账户（使用指定事务）
+//
+// 事务内必须用这个版本：glebarez/sqlite 是共享缓存单写连接，
+// 事务开着时再用全局 db 查询会自锁死。
+func AssetAccountGetByIdTx(tx *gorm.DB, id uint32, userId string) (*native.AssetAccountORM, error) {
+	var a native.AssetAccountORM
+	if err := tx.Where("id = ? AND user_id = ?", id, userId).First(&a).Error; err != nil {
+		return nil, err
+	}
+	return &a, nil
+}
+
 // AssetAccountUpdate 更新资产账户
 func AssetAccountUpdate(a *native.AssetAccountORM) error {
 	return db.Where("id = ?", a.Id).Updates(a).Error

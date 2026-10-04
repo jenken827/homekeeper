@@ -79,7 +79,14 @@ func TransactionCreate(ctx context.Context, userId string, req *native.Transacti
 		tagIds = req.TagIds
 	}
 
-	if err := db.TransactionCreate(orm, tagIds); err != nil {
+	err = db.GetDB().Transaction(func(tx *gorm.DB) error {
+		if err := db.TransactionCreateTx(tx, orm, tagIds); err != nil {
+			return err
+		}
+		// 往来型账户上的交易自动镜像为往来事项/结算
+		return syncDealMirrorOnTransactionTx(tx, orm, "create")
+	})
+	if err != nil {
 		return 0, &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
 	return *orm.Id, nil
@@ -184,7 +191,18 @@ func TransactionUpdate(ctx context.Context, userId string, req *native.Transacti
 		tagIds = req.TagIds
 	}
 
-	if err := db.TransactionUpdate(orm, tagIds); err != nil {
+	err = db.GetDB().Transaction(func(tx *gorm.DB) error {
+		if err := db.TransactionUpdateTx(tx, orm, tagIds); err != nil {
+			return err
+		}
+		// 取更新后的最终状态，重建往来镜像（避免镜像与交易漂移）
+		final, err := db.TransactionGetByIdTx(tx, req.GetId(), userId)
+		if err != nil {
+			return err
+		}
+		return syncDealMirrorOnTransactionTx(tx, final, "update")
+	})
+	if err != nil {
 		return &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
 	return nil
@@ -195,7 +213,7 @@ func TransactionDelete(ctx context.Context, userId string, req *native.Transacti
 		return &models.Err{E: errors.New("id is required"), C: native.RespCode_PARAMS_ERROR}
 	}
 
-	_, err := db.TransactionGetById(req.GetId(), userId)
+	existing, err := db.TransactionGetById(req.GetId(), userId)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return &models.Err{E: errors.New("transaction not found"), C: native.RespCode_NOT_FOUND}
@@ -203,7 +221,14 @@ func TransactionDelete(ctx context.Context, userId string, req *native.Transacti
 		return &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
 
-	if err := db.TransactionDelete(req.GetId(), userId); err != nil {
+	err = db.GetDB().Transaction(func(tx *gorm.DB) error {
+		// 先撤掉往来镜像（若该交易是往来账户上的消费/还款）
+		if err := syncDealMirrorOnTransactionTx(tx, existing, "delete"); err != nil {
+			return err
+		}
+		return db.TransactionDeleteTx(tx, req.GetId(), userId)
+	})
+	if err != nil {
 		return &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
 	return nil
