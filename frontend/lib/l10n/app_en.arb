@@ -158,6 +158,7 @@
   "dealFee": "Interest / Fee",
   "dealAll": "All",
   "dealSettlementHistory": "Settlements",
+  "dealDeleteEntrySettledHint": "This item has been settled. Deleting it will unbind it from the settlement and re-run the allocation for that settlement (the settlement amount stays the same; the credit goes to other open items).",
   "dealDeleteEntryHint": "Deleting removes this deal and its originating transaction. Settled deals require deleting the settlement first.",
   "dealDeleteSettlementHint": "Deleting reverses this settlement and its transactions; the related deals become open again.",
   "dealSummaryReceivable": "Total Receivable",

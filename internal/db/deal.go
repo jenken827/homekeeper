@@ -308,6 +308,31 @@ func DealAllocationEntryIdsBySettlement(settlementId uint32) ([]uint32, error) {
 	return ids, nil
 }
 
+// DealAllocationSettlementIdsByEntryTx 列出核销过某事项的结算单 id（去重）
+//
+// 删除已核销的事项前要先知道「删了它会影响哪几张结算单」，删完再逐张重跑 FIFO。
+func DealAllocationSettlementIdsByEntryTx(tx *gorm.DB, entryId uint32) ([]uint32, error) {
+	var ids []uint32
+	if err := tx.Model(&native.DealAllocationORM{}).
+		Where("entry_id = ?", entryId).
+		Distinct().Pluck("settlement_id", &ids).Error; err != nil {
+		return nil, err
+	}
+	return ids, nil
+}
+
+// DealSettlementListByIdsTx 按 id 批量取结算单（使用指定事务）
+func DealSettlementListByIdsTx(tx *gorm.DB, ids []uint32) ([]*native.DealSettlementORM, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	var list []*native.DealSettlementORM
+	if err := tx.Where("id IN ?", ids).Find(&list).Error; err != nil {
+		return nil, err
+	}
+	return list, nil
+}
+
 // DealAllocationDeleteByEntryTx 删除某事项的全部核销明细（使用指定事务）
 func DealAllocationDeleteByEntryTx(tx *gorm.DB, entryId uint32, userId string) error {
 	return tx.Where("entry_id = ? AND user_id = ?", entryId, userId).

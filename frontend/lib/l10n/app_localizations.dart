@@ -998,6 +998,12 @@ abstract class AppLocalizations {
   /// **'结算记录'**
   String get dealSettlementHistory;
 
+  /// No description provided for @dealDeleteEntrySettledHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'该事项已被结算核销：删除后会先把它从结算单里解绑，再自动重新核销那张结算单（结算金额不变，核销额度会让给其他未结清事项）。'**
+  String get dealDeleteEntrySettledHint;
+
   /// No description provided for @dealDeleteEntryHint.
   ///
   /// In zh, this message translates to:

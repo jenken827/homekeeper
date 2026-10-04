@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"sort"
 	"errors"
 	"fmt"
 	"time"
@@ -522,25 +523,62 @@ func DealEntryDelete(ctx context.Context, userId string, req *native.DealEntryDe
 		}
 		return errDB(err)
 	}
-	// 已被结算核销的事项不允许直接删除，避免留下无核销的结算单
-	sums, err := db.DealAllocationSumByEntries([]uint32{*entry.Id})
-	if err != nil {
-		return errDB(err)
-	}
-	if s := sums[*entry.Id]; s.Amount > 0 || s.WriteOff > 0 {
-		return errParams("该往来事项已被结算核销，请先删除对应的结算记录")
-	}
-
+	// 已被结算核销的事项也可以删：先把它的核销明细摘掉（结算单变成「有未匹配」），
+	// 删完再对受影响的结算单重跑一次 FIFO。
+	//
+	// 早期实现是硬拒绝（「请先删除对应的结算记录」），逼得用户为了改一笔错账
+	// 去撤销整张结算单——连里面那笔真实转账也一起删了，很容易再错一次。
 	err = db.GetDB().Transaction(func(tx *gorm.DB) error {
+		settlementIds, err := db.DealAllocationSettlementIdsByEntryTx(tx, *entry.Id)
+		if err != nil {
+			return err
+		}
+		if err := db.DealAllocationDeleteByEntryTx(tx, *entry.Id, userId); err != nil {
+			return err
+		}
 		if entry.TransactionId != nil && *entry.TransactionId > 0 {
 			if err := db.TransactionDeleteTx(tx, *entry.TransactionId, userId); err != nil {
 				return err
 			}
 		}
-		return db.DealEntryDeleteTx(tx, *entry.Id, userId)
+		if err := db.DealEntryDeleteTx(tx, *entry.Id, userId); err != nil {
+			return err
+		}
+		return reallocateSettlementsByIds(tx, userId, settlementIds)
 	})
 	if err != nil {
 		return errDB(err)
+	}
+	return nil
+}
+
+// reallocateSettlementsByIds 按发生日期升序重跑若干结算单的 FIFO 核销
+//
+// 删掉一条已核销的事项后调用：该事项原本占用的核销额度要还给别的未结清事项。
+// 含利息/手续费的结算单不自动重算（会破坏「核销本金 + fee = 结算金额」），
+// 保持「有未匹配」状态由用户手动处理，不阻断删除本身。
+func reallocateSettlementsByIds(tx *gorm.DB, userId string, ids []uint32) error {
+	list, err := db.DealSettlementListByIdsTx(tx, ids)
+	if err != nil {
+		return err
+	}
+	sort.Slice(list, func(i, j int) bool {
+		a, b := list[i], list[j]
+		if a.RecordDate == nil || b.RecordDate == nil {
+			return false
+		}
+		if a.RecordDate.Equal(*b.RecordDate) {
+			return *a.Id < *b.Id
+		}
+		return a.RecordDate.Before(*b.RecordDate)
+	})
+	for _, s := range list {
+		if s.Fee != nil && *s.Fee != 0 {
+			continue
+		}
+		if err := reallocateSettlementTx(tx, userId, s); err != nil {
+			return err
+		}
 	}
 	return nil
 }

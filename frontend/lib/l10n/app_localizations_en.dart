@@ -468,6 +468,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dealSettlementHistory => 'Settlements';
 
   @override
+  String get dealDeleteEntrySettledHint =>
+      'This item has been settled. Deleting it will unbind it from the settlement and re-run the allocation for that settlement (the settlement amount stays the same; the credit goes to other open items).';
+
+  @override
   String get dealDeleteEntryHint =>
       'Deleting removes this deal and its originating transaction. Settled deals require deleting the settlement first.';
 

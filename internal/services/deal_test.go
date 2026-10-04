@@ -344,14 +344,23 @@ func TestSettlementRequiresFullAllocation(t *testing.T) {
 }
 
 // 已核销的事项不允许直接删除
-func TestDealEntryDeleteBlockedWhenSettled(t *testing.T) {
+// 已核销的事项可以删：先解绑它的核销明细，删完自动重跑受影响结算单的 FIFO
+func TestDealEntryDeleteUnbindsAndReallocates(t *testing.T) {
 	ctx := setupDealTest(t)
 	acc := newAccount(t, "储蓄卡", native.AccountType_NORMAL)
-
-	amount := int64(1000)
 	receivable := native.DealDirection_RECEIVABLE
-	entryId, err := DealEntryCreate(ctx, testUser, &native.DealEntryCreateReq{
-		Direction: &receivable, Amount: &amount, AssetAccountId: &acc, RecordDate: servicesStrPtr("2026-01-01"),
+
+	// 两笔应收：先还掉最早那笔，剩第二笔
+	early := int64(1000)
+	late := int64(2000)
+	e1, err := DealEntryCreate(ctx, testUser, &native.DealEntryCreateReq{
+		Direction: &receivable, Amount: &early, AssetAccountId: &acc, RecordDate: servicesStrPtr("2026-01-01"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e2, err := DealEntryCreate(ctx, testUser, &native.DealEntryCreateReq{
+		Direction: &receivable, Amount: &late, AssetAccountId: &acc, RecordDate: servicesStrPtr("2026-02-01"),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -360,13 +369,36 @@ func TestDealEntryDeleteBlockedWhenSettled(t *testing.T) {
 	allocAmount := int64(1000)
 	if err := DealSettlementCreate(ctx, testUser, &native.DealSettlementCreateReq{
 		Direction: &receivable, Amount: &total, AssetAccountId: &acc,
-		Allocations: []*native.DealAllocationInput{{EntryId: &entryId, Amount: &allocAmount}},
+		Allocations: []*native.DealAllocationInput{{EntryId: &e1, Amount: &allocAmount}},
 	}); err != nil {
 		t.Fatal(err)
 	}
+	if got := entryRemaining(t, e1); got != 0 {
+		t.Fatalf("前置条件不成立：e1 应已结清, 实际剩余 %d", got)
+	}
 
-	if err := DealEntryDelete(ctx, testUser, &native.DealEntryDeleteReq{Id: &entryId}); err == nil {
-		t.Error("已核销的往来事项应当禁止直接删除")
+	// 删掉 e1（已核销）——不应被拒绝
+	if err := DealEntryDelete(ctx, testUser, &native.DealEntryDeleteReq{Id: &e1}); err != nil {
+		t.Fatalf("已核销的事项应当可以删除（解绑后重核销）: %v", err)
+	}
+
+	if _, err := db.DealEntryGetById(e1, testUser); err == nil {
+		t.Error("e1 应已被删除")
+	}
+
+	// 结算单金额不变，核销额度应重新落到 e2 上
+	sList, _, listErr := db.DealSettlementList(testUser, nil, &receivable, 1, 10)
+	if listErr != nil {
+		t.Fatal(listErr)
+	}
+	if len(sList) != 1 {
+		t.Fatalf("结算单数 = %d, 期望 1", len(sList))
+	}
+	if got := settlementAllocated(t, *sList[0].Id); got != 1000 {
+		t.Errorf("重新核销后已核销 = %d, 期望 1000（应落到 e2 上）", got)
+	}
+	if got := entryRemaining(t, e2); got != 1000 {
+		t.Errorf("e2 剩余 = %d, 期望 1000（被 1000 冲抵）", got)
 	}
 }
 

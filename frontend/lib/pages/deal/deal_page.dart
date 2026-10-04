@@ -502,7 +502,10 @@ class _EntryTile extends StatelessWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(al.delete),
-        content: Text(al.dealDeleteEntryHint),
+        // 已核销的事项：删除会先解绑核销，再自动重跑受影响结算单的 FIFO
+        content: Text(entry.allocated.toInt() > 0
+            ? '${al.dealDeleteEntryHint}\n\n${al.dealDeleteEntrySettledHint}'
+            : al.dealDeleteEntryHint),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx), child: Text(al.cancel)),

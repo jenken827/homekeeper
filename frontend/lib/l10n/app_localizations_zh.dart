@@ -463,6 +463,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get dealSettlementHistory => '结算记录';
 
   @override
+  String get dealDeleteEntrySettledHint =>
+      '该事项已被结算核销：删除后会先把它从结算单里解绑，再自动重新核销那张结算单（结算金额不变，核销额度会让给其他未结清事项）。';
+
+  @override
   String get dealDeleteEntryHint => '删除后该往来事项与它的发生交易都会消失；已结算的需先删除结算记录';
 
   @override
