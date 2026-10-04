@@ -1473,3 +1473,43 @@ func TestEditSettlementTransactionKeepsAllocation(t *testing.T) {
 		t.Errorf("本金交易分类 = %v, 期望 %d", tr.CategoryId, catId)
 	}
 }
+
+// TestSelfHealBrokenSettlement 自愈：核销被清空的镜像结算单，重启后能自动恢复
+func TestSelfHealBrokenSettlement(t *testing.T) {
+	ctx := setupDealTest(t)
+	dealAcc := newAccount(t, "支付宝", native.AccountType_NORMAL)
+	fundAcc := newAccount(t, "招商银行7535", native.AccountType_NORMAL)
+	entryId := newPayableEntry(t, dealAcc, "路", 500000, "2026-06-01")
+
+	d := native.DealDirection_PAYABLE
+	amount := int64(500000)
+	if err := DealSettlementCreate(ctx, testUser, &native.DealSettlementCreateReq{
+		Direction: &d, Amount: &amount, AssetAccountId: &fundAcc,
+		AutoFifo: servicesBoolPtr(true),
+		Scope:    &native.DealSettleScope{AssetAccountId: &dealAcc},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	sList, _, listErr := db.DealSettlementList(testUser, nil, &d, 1, 10)
+	if listErr != nil {
+		t.Fatal(listErr)
+	}
+	sid := *sList[0].Id
+
+	// 模拟历史损坏：把核销明细清掉（早期范围圈错就会造成这个结果）
+	if err := db.DealAllocationDeleteBySettlementTx(db.GetDB(), sid); err != nil {
+		t.Fatal(err)
+	}
+	if got := settlementAllocated(t, sid); got != 0 {
+		t.Fatalf("前置条件不成立：已核销 = %d, 期望 0", got)
+	}
+
+	ReallocateBrokenMirrorSettlements()
+
+	if got := settlementAllocated(t, sid); got != 500000 {
+		t.Errorf("自愈后已核销 = %d, 期望 500000", got)
+	}
+	if got := entryRemaining(t, entryId); got != 0 {
+		t.Errorf("自愈后事项剩余 = %d, 期望 0", got)
+	}
+}

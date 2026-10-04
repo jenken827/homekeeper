@@ -29,6 +29,8 @@ func Init() {
 	// 放在 db.Init 之后：镜像逻辑属于业务层（services 依赖 db），
 	// 塞进 db 包的迁移里会形成循环依赖。
 	services.BackfillDealMirrors()
+	// 自愈：核销对不上的镜像结算单重跑一遍（正常启动是零开销）
+	services.ReallocateBrokenMirrorSettlements()
 
 	// 初始化缓存
 	// cache.Init()
