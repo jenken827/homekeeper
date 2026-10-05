@@ -190,6 +190,7 @@ class _RecurringTasksViewState extends State<_RecurringTasksView> {
                           controller: nameCtrl,
                           decoration: InputDecoration(labelText: al.recurringName),
                         ),
+                        const SizedBox(height: 12),
                         TextField(
                           controller: amountCtrl,
                           decoration: InputDecoration(
@@ -200,6 +201,7 @@ class _RecurringTasksViewState extends State<_RecurringTasksView> {
                             decimal: true,
                           ),
                         ),
+                        const SizedBox(height: 12),
                         DropdownButtonFormField<TransactionType>(
                           initialValue: selectedType,
                           decoration: InputDecoration(labelText: al.recurringType),
@@ -217,6 +219,7 @@ class _RecurringTasksViewState extends State<_RecurringTasksView> {
                             setDialogState(() => selectedType = v!);
                           },
                         ),
+                        const SizedBox(height: 12),
                         DropdownButtonFormField<int>(
                           initialValue: categories.any(
                                   (c) => c.id.toInt() == selectedCategoryId)
@@ -233,6 +236,7 @@ class _RecurringTasksViewState extends State<_RecurringTasksView> {
                             setDialogState(() => selectedCategoryId = v);
                           },
                         ),
+                        const SizedBox(height: 12),
                         DropdownButtonFormField<int>(
                           initialValue: accounts.any(
                                   (a) => a.id.toInt() == selectedAccountId)
@@ -249,6 +253,7 @@ class _RecurringTasksViewState extends State<_RecurringTasksView> {
                             setDialogState(() => selectedAccountId = v);
                           },
                         ),
+                        const SizedBox(height: 12),
                         DropdownButtonFormField<String>(
                           initialValue: selectedCron,
                           decoration: InputDecoration(labelText: al.recurringCron),
@@ -261,7 +266,8 @@ class _RecurringTasksViewState extends State<_RecurringTasksView> {
                             setDialogState(() => selectedCron = v!);
                           },
                         ),
-                        if (selectedCron == 'weekly')
+                        if (selectedCron == 'weekly') ...[
+                          const SizedBox(height: 12),
                           DropdownButtonFormField<int>(
                             initialValue: selectedWeekday,
                             decoration: InputDecoration(labelText: al.statsMonth),
@@ -276,7 +282,9 @@ class _RecurringTasksViewState extends State<_RecurringTasksView> {
                               setDialogState(() => selectedWeekday = v!);
                             },
                           ),
-                        if (selectedCron == 'monthly')
+                        ],
+                        if (selectedCron == 'monthly') ...[
+                          const SizedBox(height: 12),
                           DropdownButtonFormField<int>(
                             initialValue: selectedMonthDay,
                             decoration: InputDecoration(labelText: al.transactionDate),
@@ -291,6 +299,8 @@ class _RecurringTasksViewState extends State<_RecurringTasksView> {
                               setDialogState(() => selectedMonthDay = v!);
                             },
                           ),
+                        ],
+                        const SizedBox(height: 12),
                         ListTile(
                           contentPadding: EdgeInsets.zero,
                           title: Text(al.recurringCron),
@@ -312,6 +322,7 @@ class _RecurringTasksViewState extends State<_RecurringTasksView> {
                             }
                           },
                         ),
+                        const SizedBox(height: 12),
                         TextField(
                           controller: noteCtrl,
                           decoration: InputDecoration(labelText: al.transactionNote),
