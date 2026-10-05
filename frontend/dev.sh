@@ -27,6 +27,7 @@ show_help() {
   build_runner 执行 build_runner 代码生成
   web-fonts    同步 Web 字体回退分片（Flutter 升级后需要执行一次）
   build        执行 Flutter 构建（会自动更新构建号）
+  bump         递增版本号（patch +1），提交前先跑这个
   all          执行所有任务（默认行为）
   help         显示此帮助信息
 
@@ -109,6 +110,48 @@ check_flutter_commands() {
 }
 
 # 更新版本构建号
+# 递增版本号：patch +1，构建号保持 +1
+#
+# 版本规则（frontend/pubspec.yaml 的 version: X.Y.Z+N）：
+#   - 只递增 patch：1.0.N → 1.0.(N+1)，minor/major 由人决定
+#   - 构建号 N 固定写 1；dev.sh build 会临时换成 +YYYYMMDD
+#     （Android versionCode 需要单调递增的整数），构建后还原
+#   - APK 文件名 = money_tracker_<X.Y.Z>_<YYYYMMDD>-<commit>_<abi>.apk
+bump_version() {
+    if [[ ! -f "pubspec.yaml" ]]; then
+        echo "❌ 错误: pubspec.yaml文件未找到"
+        exit 1
+    fi
+
+    # 一次 sed 同时取出 semver 与构建号
+    local CUR SEMVER BUILD MAJOR REST MINOR PATCH NEW_VERSION
+    CUR=$(sed -n -E 's/^version: ([0-9]+\.[0-9]+\.[0-9]+)(\+[0-9a-zA-Z_.+-]+)?$/\1 \2/p' pubspec.yaml | head -1)
+    if [[ -z "$CUR" ]]; then
+        echo "❌ 错误: 无法从 pubspec.yaml 读取版本号（应形如 1.0.3+1）"
+        exit 1
+    fi
+    SEMVER="${CUR%% *}"
+    BUILD="${CUR##* }"
+    BUILD="${BUILD#+}"
+    [[ -z "$BUILD" ]] && BUILD=1
+
+    MAJOR="${SEMVER%%.*}"
+    REST="${SEMVER#*.}"
+    MINOR="${REST%%.*}"
+    PATCH="${REST##*.}"
+    NEW_VERSION="${MAJOR}.${MINOR}.$((PATCH + 1))+${BUILD}"
+
+    # 用 -E (ERE) 标准量词：BRE 的 \( 后跟 \+ 是 POSIX 未定义行为（见 排错记录 §2.3）
+    sed -i -E "s/^version: [0-9]+\.[0-9]+\.[0-9]+(\+[0-9a-zA-Z_.+-]+)?$/version: ${NEW_VERSION}/" pubspec.yaml
+
+    if grep -q "^version: ${NEW_VERSION}$" pubspec.yaml; then
+        echo "✅ 版本号: ${SEMVER}+${BUILD} → ${NEW_VERSION}"
+    else
+        echo "❌ 版本号更新失败"
+        exit 1
+    fi
+}
+
 update_build_number() {
     echo "🔧 开始更新构建号..."
 
@@ -651,6 +694,10 @@ case "$ACTION" in
     web-fonts)
         check_flutter_commands
         sync_web_fallback_fonts
+        ;;
+
+    bump)
+        bump_version
         ;;
 
     build)
