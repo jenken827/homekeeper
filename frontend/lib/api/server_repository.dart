@@ -429,6 +429,25 @@ class ServerRepository {
     );
   }
 
+  /// 收支趋势（折线图数据）
+  ///
+  /// [granularity] 由前端按展示规则决定：月度视图/≤60 天按天，年度/＞60 天按月。
+  Future<ApiResult<TransactionTrendRespData>> transactionTrend({
+    required String startDate,
+    required String endDate,
+    TrendGranularity granularity = TrendGranularity.TREND_DAY,
+  }) async {
+    return _post(
+      'native.TransactionService/TransactionTrend',
+      TransactionTrendReq(
+        startDate: startDate,
+        endDate: endDate,
+        granularity: granularity,
+      ),
+      TransactionTrendRespData(),
+    );
+  }
+
   // ========== RecurringTask API ==========
 
   Future<ApiResult<RecurringTaskListRespData>> recurringTaskList({

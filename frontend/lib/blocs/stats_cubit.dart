@@ -1,3 +1,4 @@
+import 'package:fixnum/fixnum.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:money_tracker/api/server_repository.dart';
@@ -28,6 +29,10 @@ class StatsState {
   final List<CategoryStat> categoryStats;
   final List<AssetAccountStat> accountStats;
   final List<TagStat> tagStats;
+
+  /// 折线图数据（已按展示粒度补齐空档）
+  final List<TransactionTrendPoint> trend;
+  final TrendGranularity trendGranularity;
   final String? error;
 
   StatsState({
@@ -42,6 +47,8 @@ class StatsState {
     this.categoryStats = const [],
     this.accountStats = const [],
     this.tagStats = const [],
+    this.trend = const [],
+    this.trendGranularity = TrendGranularity.TREND_DAY,
     this.error,
   }) : currentMonth = currentMonth ?? DateTime.now();
 
@@ -57,6 +64,8 @@ class StatsState {
     List<CategoryStat>? categoryStats,
     List<AssetAccountStat>? accountStats,
     List<TagStat>? tagStats,
+    List<TransactionTrendPoint>? trend,
+    TrendGranularity? trendGranularity,
     String? error,
   }) {
     return StatsState(
@@ -71,6 +80,8 @@ class StatsState {
       categoryStats: categoryStats ?? this.categoryStats,
       accountStats: accountStats ?? this.accountStats,
       tagStats: tagStats ?? this.tagStats,
+      trend: trend ?? this.trend,
+      trendGranularity: trendGranularity ?? this.trendGranularity,
       error: error,
     );
   }
@@ -96,11 +107,24 @@ class StatsCubit extends Cubit<StatsState> {
         }
         final startDate = DateFormat('yyyy-MM-dd').format(state.customStartDate!);
         final endDate = DateFormat('yyyy-MM-dd').format(state.customEndDate!);
-        final batchRes = await _repo.transactionStatsBatch(
+        final granularity = _granularityFor(
+          yearly: false,
+          start: state.customStartDate,
+          end: state.customEndDate,
+        );
+        // 两个请求并行发出，别串行等
+        final batchFuture = _repo.transactionStatsBatch(
           startDate: startDate,
           endDate: endDate,
           categoryStatsType: state.categoryStatsType,
         );
+        final trendFuture = _repo.transactionTrend(
+          startDate: startDate,
+          endDate: endDate,
+          granularity: granularity,
+        );
+        final batchRes = await batchFuture;
+        final trendRes = await trendFuture;
         
         if (!batchRes.success) {
           emit(state.copyWith(
@@ -117,16 +141,37 @@ class StatsCubit extends Cubit<StatsState> {
           categoryStats: batchData?.categoryStats ?? [],
           accountStats: batchData?.accountStats ?? [],
           tagStats: batchData?.tagStats ?? [],
+          trend: _fillGaps(
+            trendRes.data?.points ?? const [],
+            state.customStartDate!,
+            state.customEndDate!,
+            granularity,
+          ),
+          trendGranularity: granularity,
         ));
       } else {
         // 按月/年模式
         final year = state.currentMonth.year;
         final month = state.isYearly ? null : state.currentMonth.month;
-        final batchRes = await _repo.transactionStatsBatch(
+        final rangeStart = state.isYearly
+            ? DateTime(year, 1, 1)
+            : DateTime(year, state.currentMonth.month, 1);
+        final rangeEnd = state.isYearly
+            ? DateTime(year, 12, 31)
+            : DateTime(year, state.currentMonth.month + 1, 0);
+        final granularity = _granularityFor(yearly: state.isYearly);
+        final batchFuture = _repo.transactionStatsBatch(
           year: year,
           month: month,
           categoryStatsType: state.categoryStatsType,
         );
+        final trendFuture = _repo.transactionTrend(
+          startDate: DateFormat('yyyy-MM-dd').format(rangeStart),
+          endDate: DateFormat('yyyy-MM-dd').format(rangeEnd),
+          granularity: granularity,
+        );
+        final batchRes = await batchFuture;
+        final trendRes = await trendFuture;
         
         if (!batchRes.success) {
           emit(state.copyWith(
@@ -143,6 +188,13 @@ class StatsCubit extends Cubit<StatsState> {
           categoryStats: batchData?.categoryStats ?? [],
           accountStats: batchData?.accountStats ?? [],
           tagStats: batchData?.tagStats ?? [],
+          trend: _fillGaps(
+            trendRes.data?.points ?? const [],
+            rangeStart,
+            rangeEnd,
+            granularity,
+          ),
+          trendGranularity: granularity,
         ));
       }
     } catch (e) {
@@ -200,4 +252,54 @@ class StatsCubit extends Cubit<StatsState> {
     emit(state.copyWith(categoryStatsType: type));
     load();
   }
+}
+
+/// 折线图粒度规则（用户口径）：
+/// - 月度视图 → 按天；年度视图 → 按月
+/// - 自定义区间：> 60 天按月，≤ 60 天按天
+TrendGranularity _granularityFor({
+  required bool yearly,
+  DateTime? start,
+  DateTime? end,
+}) {
+  if (start != null && end != null) {
+    final days = end.difference(start).inDays + 1;
+    return days > 60
+        ? TrendGranularity.TREND_MONTH
+        : TrendGranularity.TREND_DAY;
+  }
+  return yearly ? TrendGranularity.TREND_MONTH : TrendGranularity.TREND_DAY;
+}
+
+/// 把后端返回的稀疏点补齐成连续序列（没流水的日子补 0），折线才不会断
+List<TransactionTrendPoint> _fillGaps(
+  List<TransactionTrendPoint> points,
+  DateTime start,
+  DateTime end,
+  TrendGranularity granularity,
+) {
+  final byLabel = {for (final p in points) p.label: p};
+  final out = <TransactionTrendPoint>[];
+
+  if (granularity == TrendGranularity.TREND_MONTH) {
+    var cur = DateTime(start.year, start.month, 1);
+    final last = DateTime(end.year, end.month, 1);
+    while (!cur.isAfter(last)) {
+      final label = DateFormat('yyyy-MM').format(cur);
+      out.add(byLabel[label] ??
+          TransactionTrendPoint(label: label, income: Int64(0), expense: Int64(0)));
+      cur = DateTime(cur.year, cur.month + 1, 1);
+    }
+  } else {
+    var cur = DateTime(start.year, start.month, start.day);
+    final last = DateTime(end.year, end.month, end.day);
+    while (!cur.isAfter(last)) {
+      final label = DateFormat('yyyy-MM-dd').format(cur);
+      out.add(byLabel[label] ??
+          TransactionTrendPoint(label: label, income: Int64(0), expense: Int64(0)));
+      // 用构造函数而不是 add(Duration(days:1))，避免夏令时下跳日
+      cur = DateTime(cur.year, cur.month, cur.day + 1);
+    }
+  }
+  return out;
 }

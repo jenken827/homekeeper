@@ -252,6 +252,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get statsYear => '年';
 
   @override
+  String get statsTrendTitle => '收支趋势';
+
+  @override
+  String get statsTrendByDay => '按天';
+
+  @override
+  String get statsTrendByMonth => '按月';
+
+  @override
   String get statsIncome => '收入';
 
   @override

@@ -584,6 +584,24 @@ abstract class AppLocalizations {
   /// **'年'**
   String get statsYear;
 
+  /// No description provided for @statsTrendTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'收支趋势'**
+  String get statsTrendTitle;
+
+  /// No description provided for @statsTrendByDay.
+  ///
+  /// In zh, this message translates to:
+  /// **'按天'**
+  String get statsTrendByDay;
+
+  /// No description provided for @statsTrendByMonth.
+  ///
+  /// In zh, this message translates to:
+  /// **'按月'**
+  String get statsTrendByMonth;
+
   /// No description provided for @statsIncome.
   ///
   /// In zh, this message translates to:

@@ -140,3 +140,15 @@ func (s *TransactionServer) TransactionStatsBatch(ctx context.Context, req *conn
 	}
 	return response.SuccessResp(data)
 }
+
+func (s *TransactionServer) TransactionTrend(ctx context.Context, req *connect.Request[native.TransactionTrendReq]) (*connect.Response[native.BaseResp], error) {
+	userId := getUserId(ctx)
+	if userId == "" {
+		return response.ErrResp(&models.Err{E: errors.New("no user"), C: native.RespCode_TOKEN_INVALID})
+	}
+	data, err := services.TransactionTrend(ctx, userId, req.Msg)
+	if err != nil {
+		return response.ErrResp(err)
+	}
+	return response.SuccessResp(data)
+}

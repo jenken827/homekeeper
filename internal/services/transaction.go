@@ -449,3 +449,64 @@ func buildTransactionItem(ctx context.Context, t *native.TransactionORM) (*nativ
 
 	return item, nil
 }
+
+// TransactionTrend 收支趋势（折线图数据）
+//
+// 前端按展示规则决定粒度：月度视图/≤60 天用按天，年度/＞60 天用按月。
+func TransactionTrend(ctx context.Context, userId string, req *native.TransactionTrendReq) (*native.TransactionTrendRespData, *models.Err) {
+	start, err := parseTrendDate(req.GetStartDate())
+	if err != nil {
+		return nil, &models.Err{E: errors.New("start_date 必须是 YYYY-MM-DD"), C: native.RespCode_PARAMS_ERROR}
+	}
+	end, err := parseTrendDate(req.GetEndDate())
+	if err != nil {
+		return nil, &models.Err{E: errors.New("end_date 必须是 YYYY-MM-DD"), C: native.RespCode_PARAMS_ERROR}
+	}
+	if end.Before(start) {
+		return nil, &models.Err{E: errors.New("end_date 不能早于 start_date"), C: native.RespCode_PARAMS_ERROR}
+	}
+
+	granularity := req.GetGranularity()
+	if granularity == native.TrendGranularity_TREND_GRANULARITY_UNSPECIFIED {
+		granularity = native.TrendGranularity_TREND_DAY
+	}
+	byMonth := granularity == native.TrendGranularity_TREND_MONTH
+
+	// end 是含的日期，查询用左闭右开
+	rows, dbErr := db.TransactionTrend(userId, start, end.AddDate(0, 0, 1), byMonth)
+	if dbErr != nil {
+		return nil, &models.Err{E: dbErr, C: native.RespCode_DB_ERROR}
+	}
+
+	points := make([]*native.TransactionTrendPoint, 0, len(rows))
+	var totalIncome, totalExpense, maxValue int64
+	for _, r := range rows {
+		label := r.Label
+		points = append(points, &native.TransactionTrendPoint{
+			Label:   &label,
+			Income:  &r.Income,
+			Expense: &r.Expense,
+		})
+		totalIncome += r.Income
+		totalExpense += r.Expense
+		if r.Income > maxValue {
+			maxValue = r.Income
+		}
+		if r.Expense > maxValue {
+			maxValue = r.Expense
+		}
+	}
+
+	return &native.TransactionTrendRespData{
+		Points:       points,
+		TotalIncome:  &totalIncome,
+		TotalExpense: &totalExpense,
+		Granularity:  granularity.Enum(),
+		MaxValue:     &maxValue,
+	}, nil
+}
+
+// parseTrendDate 解析 YYYY-MM-DD
+func parseTrendDate(s string) (time.Time, error) {
+	return time.ParseInLocation("2006-01-02", s, time.Local)
+}

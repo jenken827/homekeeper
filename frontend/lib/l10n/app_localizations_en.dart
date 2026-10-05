@@ -256,6 +256,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get statsYear => 'Year';
 
   @override
+  String get statsTrendTitle => 'Trend';
+
+  @override
+  String get statsTrendByDay => 'daily';
+
+  @override
+  String get statsTrendByMonth => 'monthly';
+
+  @override
   String get statsIncome => 'Income';
 
   @override

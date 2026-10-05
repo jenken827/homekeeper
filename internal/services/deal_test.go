@@ -1513,3 +1513,106 @@ func TestSelfHealBrokenSettlement(t *testing.T) {
 		t.Errorf("自愈后事项剩余 = %d, 期望 0", got)
 	}
 }
+
+// ---------------- 收支趋势 ----------------
+
+// TestTransactionTrendGranularity 按天/按月聚合，且排除不计入统计的交易
+func TestTransactionTrendGranularity(t *testing.T) {
+	ctx := setupDealTest(t)
+	acc := newAccount(t, "储蓄卡", native.AccountType_NORMAL)
+
+	// 10-01 支出 100；10-01 收入 500；10-03 支出 200；11-05 支出 300
+	cat := newCategory(t, "餐饮")
+	mk := func(txType native.TransactionType, amount int64, date string) {
+		if _, err := TransactionCreate(ctx, testUser, &native.TransactionCreateReq{
+			Type: txType.Enum(), Amount: servicesInt64Ptr(amount),
+			AssetAccountId: &acc, CategoryId: &cat, RecordDate: &date,
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mk(native.TransactionType_EXPENSE, 100, "2026-10-01")
+	mk(native.TransactionType_INCOME, 500, "2026-10-01")
+	mk(native.TransactionType_EXPENSE, 200, "2026-10-03")
+	mk(native.TransactionType_EXPENSE, 300, "2026-11-05")
+
+	// 按天
+	from, to := "2026-10-01", "2026-11-30"
+	day, e := TransactionTrend(ctx, testUser, &native.TransactionTrendReq{
+		StartDate: &from, EndDate: &to,
+		Granularity: native.TrendGranularity_TREND_DAY.Enum(),
+	})
+	if e != nil {
+		t.Fatal(e)
+	}
+	if len(day.Points) != 3 {
+		t.Fatalf("按天点数 = %d, 期望 3（只有有流水的日子）", len(day.Points))
+	}
+	if day.Points[0].GetLabel() != "2026-10-01" || day.Points[0].GetExpense() != 100 ||
+		day.Points[0].GetIncome() != 500 {
+		t.Errorf("首点 = %s 收 %d 支 %d", day.Points[0].GetLabel(),
+			day.Points[0].GetIncome(), day.Points[0].GetExpense())
+	}
+	if day.GetTotalIncome() != 500 || day.GetTotalExpense() != 600 {
+		t.Errorf("合计 收 %d 支 %d, 期望 500 / 600", day.GetTotalIncome(), day.GetTotalExpense())
+	}
+	if day.GetMaxValue() != 500 {
+		t.Errorf("最大值 = %d, 期望 500", day.GetMaxValue())
+	}
+
+	// 按月
+	month, e := TransactionTrend(ctx, testUser, &native.TransactionTrendReq{
+		StartDate: &from, EndDate: &to,
+		Granularity: native.TrendGranularity_TREND_MONTH.Enum(),
+	})
+	if e != nil {
+		t.Fatal(e)
+	}
+	if len(month.Points) != 2 {
+		t.Fatalf("按月点数 = %d, 期望 2", len(month.Points))
+	}
+	if month.Points[0].GetLabel() != "2026-10" || month.Points[0].GetExpense() != 300 {
+		t.Errorf("10 月 = %s 支 %d, 期望 2026-10 / 300",
+			month.Points[0].GetLabel(), month.Points[0].GetExpense())
+	}
+}
+
+// TestTransactionTrendExcludesNonStats 不计入统计的交易（往来本金/结算）不该出现在趋势里
+func TestTransactionTrendExcludesNonStats(t *testing.T) {
+	ctx := setupDealTest(t)
+	acc := newAccount(t, "储蓄卡", native.AccountType_NORMAL)
+	from, to := "2026-10-01", "2026-10-31"
+
+	// 借出一笔：发生交易会被标记为不计入统计
+	amount := int64(10000)
+	direction := native.DealDirection_RECEIVABLE
+	if _, err := DealEntryCreate(ctx, testUser, &native.DealEntryCreateReq{
+		Direction: &direction, Amount: &amount, AssetAccountId: &acc,
+		Counterparty: servicesStrPtr("张三"), RecordDate: servicesStrPtr("2026-10-05"),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	// 另有一笔正常支出
+	date := "2026-10-06"
+	cat := newCategory(t, "餐饮")
+	if _, err := TransactionCreate(ctx, testUser, &native.TransactionCreateReq{
+		Type: native.TransactionType_EXPENSE.Enum(), Amount: servicesInt64Ptr(777),
+		AssetAccountId: &acc, CategoryId: &cat, RecordDate: &date,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	trend, e := TransactionTrend(ctx, testUser, &native.TransactionTrendReq{
+		StartDate: &from, EndDate: &to,
+		Granularity: native.TrendGranularity_TREND_DAY.Enum(),
+	})
+	if e != nil {
+		t.Fatal(e)
+	}
+	if trend.GetTotalExpense() != 777 {
+		t.Errorf("支出合计 = %d, 期望 777（往来本金不该计入）", trend.GetTotalExpense())
+	}
+	if len(trend.Points) != 1 || trend.Points[0].GetLabel() != "2026-10-06" {
+		t.Errorf("应只有 10-06 一个点, 实际 %d 个", len(trend.Points))
+	}
+}

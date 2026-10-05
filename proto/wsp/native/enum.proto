@@ -61,3 +61,10 @@ enum DealStatus {
 }
 
 
+
+// TrendGranularity 收支趋势的聚合粒度
+enum TrendGranularity {
+  TREND_GRANULARITY_UNSPECIFIED = 0;
+  TREND_DAY = 1;   // 按天（月度视图、60 天以内的自定义区间）
+  TREND_MONTH = 2; // 按月（年度视图、超过 60 天的自定义区间）
+}

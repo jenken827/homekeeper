@@ -193,6 +193,27 @@ message TransactionStatsBatchReq {
 }
 
 // TransactionStatsBatchRespData 统计批量查询响应
+// TransactionTrendReq 收支趋势（折线图数据）
+message TransactionTrendReq {
+  optional string start_date = 1;              // YYYY-MM-DD（含）
+  optional string end_date = 2;                // YYYY-MM-DD（含）
+  optional TrendGranularity granularity = 3;   // 不传按天
+}
+
+message TransactionTrendPoint {
+  optional string label = 1;   // 按天 "2026-10-05"；按月 "2026-10"
+  optional int64 income = 2;   // 分
+  optional int64 expense = 3;  // 分
+}
+
+message TransactionTrendRespData {
+  repeated TransactionTrendPoint points = 1;
+  optional int64 total_income = 2;
+  optional int64 total_expense = 3;
+  optional TrendGranularity granularity = 4;
+  optional int64 max_value = 5; // 单点最大值，方便前端定纵轴
+}
+
 message TransactionStatsBatchRespData {
   optional TransactionSummaryRespData summary = 1;
   repeated CategoryStat category_stats = 2;
@@ -211,4 +232,5 @@ service TransactionService {
   rpc TransactionAssetAccountStats(TransactionAssetAccountStatsReq) returns (BaseResp);
   rpc TransactionTagStats(TransactionTagStatsReq) returns (BaseResp);
   rpc TransactionStatsBatch(TransactionStatsBatchReq) returns (BaseResp);
+  rpc TransactionTrend(TransactionTrendReq) returns (BaseResp);
 }

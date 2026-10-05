@@ -1,6 +1,7 @@
 package db
 
 import (
+	"sort"
 	"time"
 
 	"jenken827.com/jenken827/money-tracker/proto/gen/native"
@@ -458,4 +459,71 @@ func GetTransactionTagIds(transactionId uint32) ([]uint32, error) {
 		ids[i] = t.TagId
 	}
 	return ids, nil
+}
+
+// TransactionTrendRow 趋势查询的一行（按天或按月聚合）
+type TransactionTrendRow struct {
+	Label   string
+	Income  int64
+	Expense int64
+}
+
+// TransactionTrend 按天/按月聚合收支，用于统计页折线图
+//
+// 与 TransactionSummary 同一口径：只算 income/expense，
+// 并且必须排除 exclude_from_stats（往来本金/结算不计入收支）。
+//
+// **分桶在 Go 里按本地时区做**，不用 SQL 的日期函数：数据库存的是时间点，
+// SQL 的 to_char / strftime 会按「数据库会话时区」截断，本地 10-01 00:00(+08)
+// 会被算成 09-30，按天/按月都会错位（见 排错记录 §4.16）。
+func TransactionTrend(userId string, start, end time.Time, byMonth bool) ([]TransactionTrendRow, error) {
+	var rows []struct {
+		RecordDate time.Time
+		Type       int32
+		Amount     int64
+	}
+	if err := db.Model(&native.TransactionORM{}).
+		Select("record_date, type, amount").
+		Where("user_id = ? AND record_date >= ? AND record_date < ?", userId, start, end).
+		Where("COALESCE(exclude_from_stats, false) = false").
+		Find(&rows).Error; err != nil {
+		return nil, err
+	}
+
+	type agg struct{ income, expense int64 }
+	buckets := make(map[string]*agg, 64)
+	for _, r := range rows {
+		label := r.RecordDate.In(time.Local).Format("2006-01-02")
+		if byMonth {
+			label = r.RecordDate.In(time.Local).Format("2006-01")
+		}
+		a, ok := buckets[label]
+		if !ok {
+			a = &agg{}
+			buckets[label] = a
+		}
+		switch native.TransactionType(r.Type) {
+		case native.TransactionType_INCOME:
+			a.income += r.Amount
+		case native.TransactionType_EXPENSE:
+			a.expense += r.Amount
+		}
+	}
+
+	// 标签是 ISO 格式，字典序即时间序
+	labels := make([]string, 0, len(buckets))
+	for label := range buckets {
+		labels = append(labels, label)
+	}
+	sort.Strings(labels)
+
+	out := make([]TransactionTrendRow, 0, len(labels))
+	for _, label := range labels {
+		out = append(out, TransactionTrendRow{
+			Label:   label,
+			Income:  buckets[label].income,
+			Expense: buckets[label].expense,
+		})
+	}
+	return out, nil
 }
