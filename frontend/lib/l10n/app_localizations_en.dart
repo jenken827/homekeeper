@@ -598,6 +598,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get recurringCron => 'Schedule';
 
   @override
+  String get recurringWeekday => 'Weekday';
+
+  @override
+  String get recurringMonthDay => 'Day of Month';
+
+  @override
+  String get recurringTime => 'Run Time';
+
+  @override
   String get recurringEnabled => 'Enabled';
 
   @override

@@ -180,6 +180,11 @@ class _RecurringTasksViewState extends State<_RecurringTasksView> {
                 final timeLabel =
                     '${selectedHour.toString().padLeft(2, '0')}:${selectedMinute.toString().padLeft(2, '0')}';
 
+                // weekly:N 的 N 是 ISO 星期（1=周一 … 7=周日）；
+                // MaterialLocalizations.narrowWeekdays 下标 0 是周日，故取 (N % 7)
+                final narrowWeekdays =
+                    MaterialLocalizations.of(ctx).narrowWeekdays;
+
                 return AlertDialog(
                   title: Text(isEdit ? al.recurringEdit : al.recurringAdd),
                   content: SingleChildScrollView(
@@ -270,12 +275,12 @@ class _RecurringTasksViewState extends State<_RecurringTasksView> {
                           const SizedBox(height: 12),
                           DropdownButtonFormField<int>(
                             initialValue: selectedWeekday,
-                            decoration: InputDecoration(labelText: al.statsMonth),
+                            decoration: InputDecoration(labelText: al.recurringWeekday),
                             items: List.generate(
                               7,
                               (i) => DropdownMenuItem<int>(
                                 value: i + 1,
-                                child: Text('Day ${i + 1}'),
+                                child: Text(narrowWeekdays[(i + 1) % 7]),
                               ),
                             ),
                             onChanged: (v) {
@@ -287,7 +292,7 @@ class _RecurringTasksViewState extends State<_RecurringTasksView> {
                           const SizedBox(height: 12),
                           DropdownButtonFormField<int>(
                             initialValue: selectedMonthDay,
-                            decoration: InputDecoration(labelText: al.transactionDate),
+                            decoration: InputDecoration(labelText: al.recurringMonthDay),
                             items: List.generate(
                               31,
                               (i) => DropdownMenuItem<int>(
@@ -303,7 +308,7 @@ class _RecurringTasksViewState extends State<_RecurringTasksView> {
                         const SizedBox(height: 12),
                         ListTile(
                           contentPadding: EdgeInsets.zero,
-                          title: Text(al.recurringCron),
+                          title: Text(al.recurringTime),
                           trailing: Text(
                             timeLabel,
                             style: Theme.of(ctx).textTheme.titleMedium,

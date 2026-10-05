@@ -588,6 +588,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get recurringCron => '执行周期';
 
   @override
+  String get recurringWeekday => '星期';
+
+  @override
+  String get recurringMonthDay => '每月几号';
+
+  @override
+  String get recurringTime => '执行时间';
+
+  @override
   String get recurringEnabled => '启用';
 
   @override

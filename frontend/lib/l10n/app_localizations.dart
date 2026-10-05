@@ -1244,6 +1244,24 @@ abstract class AppLocalizations {
   /// **'执行周期'**
   String get recurringCron;
 
+  /// No description provided for @recurringWeekday.
+  ///
+  /// In zh, this message translates to:
+  /// **'星期'**
+  String get recurringWeekday;
+
+  /// No description provided for @recurringMonthDay.
+  ///
+  /// In zh, this message translates to:
+  /// **'每月几号'**
+  String get recurringMonthDay;
+
+  /// No description provided for @recurringTime.
+  ///
+  /// In zh, this message translates to:
+  /// **'执行时间'**
+  String get recurringTime;
+
   /// No description provided for @recurringEnabled.
   ///
   /// In zh, this message translates to:
