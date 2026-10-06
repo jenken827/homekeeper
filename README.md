@@ -311,35 +311,25 @@ grep -o '"useLocalCanvasKit":true' build/web/flutter_bootstrap.js
 - **统计口径**：先用后付消费是真实消费 → 计入收支；借贷/垫付的本金与所有结算交易 → 不计入；
   利息/手续费 → 计入。
 
-## 部署（本机实际拓扑）
+## 部署
 
-后端二进制与数据目录：`<服务目录: money-tracker>`（supervisord 程序 `money-tracker`，`-d ./data`）。
-前端静态产物：`<服务目录: money-tracker-web>`（由 `rsync -a --delete` 同步自 `frontend/build/web`）。
+后端是一个二进制（数据目录用 `-d` 指定），前端是纯静态站点（`frontend/build/web`）。
+**具体部署在哪台机器、域名与端口是什么、入口怎么串 —— 见项目文档**
+（与本项目同名的那份）；这里只留与机器无关的流程与坑。
 
-| 入口 | 链路 | 域名 |
-|------|------|------|
-| 内网 Web（Tailscale） | Caddy(`<静态服务配置>`, :443) → 静态目录 | `<域名>` |
-| 公网 Web | frps(<服务器 IP>:443) → frpc → 本地 Caddy `http://:8099` → 静态目录 | `<域名>` |
-| 内网 API | Caddy(:443) → `localhost:10998` | `<域名>` |
-| 公网 API | frps → frpc → `localhost:10998` | `<域名>` |
-
-发布流程：
+发布前端（`<站点目录>` 由项目文档给出）：
 
 ```bash
 cd frontend
-WEB_API_BASE_URL=https://<域名> WEB_WASM=1 bash dev.sh build web
-rsync -a --delete build/web/ <服务目录: money-tracker-web>/
+WEB_API_BASE_URL=<公网 API 地址> WEB_WASM=1 bash dev.sh build web
+rsync -a --delete build/web/ <站点目录>/
 ```
-
-> 历史上 Web 的 `:8099` 由 supervisord 程序 `money-tracker-web` 单独跑一个 Caddy 进程，
-> 现该程序已 `.disabled`，`:8099` 站点块已并入系统 Caddyfile（迁移脚本见
-> `<服务目录: money-tracker-web-caddy>/`）。管理前端静态服务只需重载系统 Caddy，不必再动 supervisor。
 
 **两个易踩的坑**（详见 排错记录）：
 
-1. Caddy 站点地址按 **Host** 匹配，`127.0.0.1:8099` 只匹配 Host 恰为该值的请求，
-   而 frp 转发时带的是域名，必须写成 `http://:8099` + `bind 127.0.0.1`（否则得到「空 200」）；
-2. frpc 未开 admin API（7400），改 `frpc.toml` 后需 `supervisorctl restart frpc`
+1. Caddy 站点地址按 **Host** 匹配，`127.0.0.1:<端口>` 只匹配 Host 恰为该值的请求，
+   而 frp 转发时带的是域名，必须写成 `http://:<端口>` + `bind 127.0.0.1`（否则得到「空 200」）；
+2. frpc 未开 admin API，改 `frpc.toml` 后需 `supervisorctl restart frpc`
    （会短暂中断所有隧道），改前先 `frpc verify -c frpc.toml` 校验、并保留 `.bak` 以便回滚。
 
 ## 已知限制
