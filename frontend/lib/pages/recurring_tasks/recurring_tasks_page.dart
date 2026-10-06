@@ -425,31 +425,35 @@ class _TaskTile extends StatelessWidget {
 
   const _TaskTile({required this.task, required this.onEdit});
 
-  String _cronLabel(String cron) {
+  /// 把 cron 表达式渲染成可读文案。
+  ///
+  /// `weekly:N` 的 N 是 ISO 星期（1=周一 … 7=周日），而
+  /// `MaterialLocalizations.narrowWeekdays` 下标 0 是周日，故取 `N % 7`。
+  String _cronLabel(BuildContext context, String cron) {
+    final al = AppLocalizations.of(context)!;
     final (cronPart, hour, minute) = _parseCron(cron);
     final timeStr =
         '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
 
-    String periodLabel;
-    switch (cronPart) {
-      case 'daily':
-        periodLabel = 'Daily';
-      case 'weekly':
-        periodLabel = 'Weekly';
-      case 'monthly':
-        periodLabel = 'Monthly';
-      default:
-        if (cronPart.startsWith('weekly:')) {
-          final n = int.tryParse(cronPart.substring(7)) ?? 1;
-          periodLabel = 'Weekly Day $n';
-        } else if (cronPart.startsWith('monthly:')) {
-          final n = int.tryParse(cronPart.substring(8)) ?? 1;
-          periodLabel = 'Monthly $n';
-        } else {
-          periodLabel = cronPart;
-        }
+    if (cronPart.startsWith('weekly:')) {
+      final n = int.tryParse(cronPart.substring(7)) ?? 1;
+      final narrow = MaterialLocalizations.of(context).narrowWeekdays;
+      return al.recurringCronWeekly(narrow[n % 7], timeStr);
     }
-    return '$periodLabel $timeStr';
+    if (cronPart.startsWith('monthly:')) {
+      final n = int.tryParse(cronPart.substring(8)) ?? 1;
+      return al.recurringCronMonthly(n, timeStr);
+    }
+    switch (cronPart) {
+      case 'weekly':
+        // 不带 N 时后端默认周一（calcNextRun 里 weekday := time.Monday）
+        final narrow = MaterialLocalizations.of(context).narrowWeekdays;
+        return al.recurringCronWeekly(narrow[1], timeStr);
+      case 'monthly':
+        return al.recurringCronMonthly(1, timeStr);
+      default:
+        return al.recurringCronDaily(timeStr);
+    }
   }
 
   static (String, int, int) _parseCron(String cron) {
@@ -504,7 +508,7 @@ class _TaskTile extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '${_cronLabel(task.cronExpr)} · ${isExpense ? al.transactionTypeExpense : al.transactionTypeIncome}',
+                '${_cronLabel(context, task.cronExpr)} · ${isExpense ? al.transactionTypeExpense : al.transactionTypeIncome}',
               ),
               if (task.tagIds.isNotEmpty)
                 Padding(

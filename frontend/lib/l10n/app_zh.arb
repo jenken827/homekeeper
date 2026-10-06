@@ -204,6 +204,26 @@
   "recurringTime": "执行时间",
   "recurringEnabled": "启用",
   "recurringRunNow": "立即执行",
+  "recurringCronDaily": "每天 {time}",
+  "@recurringCronDaily": {
+    "placeholders": {
+      "time": {"type": "String"}
+    }
+  },
+  "recurringCronWeekly": "每周{weekday} {time}",
+  "@recurringCronWeekly": {
+    "placeholders": {
+      "weekday": {"type": "String"},
+      "time": {"type": "String"}
+    }
+  },
+  "recurringCronMonthly": "每月{day}日 {time}",
+  "@recurringCronMonthly": {
+    "placeholders": {
+      "day": {"type": "int"},
+      "time": {"type": "String"}
+    }
+  },
   "loginWelcome": "欢迎",
   "loginSubtitle": "登录以继续",
   "loginButton": "登录",

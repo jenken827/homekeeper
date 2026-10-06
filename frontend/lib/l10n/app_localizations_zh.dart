@@ -603,6 +603,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get recurringRunNow => '立即执行';
 
   @override
+  String recurringCronDaily(String time) {
+    return '每天 $time';
+  }
+
+  @override
+  String recurringCronWeekly(String weekday, String time) {
+    return '每周$weekday $time';
+  }
+
+  @override
+  String recurringCronMonthly(int day, String time) {
+    return '每月$day日 $time';
+  }
+
+  @override
   String get loginWelcome => '欢迎';
 
   @override

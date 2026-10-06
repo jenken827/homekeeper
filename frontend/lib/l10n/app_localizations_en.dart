@@ -613,6 +613,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get recurringRunNow => 'Run Now';
 
   @override
+  String recurringCronDaily(String time) {
+    return 'Daily at $time';
+  }
+
+  @override
+  String recurringCronWeekly(String weekday, String time) {
+    return 'Weekly on $weekday at $time';
+  }
+
+  @override
+  String recurringCronMonthly(int day, String time) {
+    return 'Monthly on day $day at $time';
+  }
+
+  @override
   String get loginWelcome => 'Welcome';
 
   @override
