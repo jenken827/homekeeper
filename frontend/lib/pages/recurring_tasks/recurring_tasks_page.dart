@@ -263,9 +263,15 @@ class _RecurringTasksViewState extends State<_RecurringTasksView> {
                           initialValue: selectedCron,
                           decoration: InputDecoration(labelText: al.recurringCron),
                           items: [
-                            DropdownMenuItem(value: 'daily', child: Text('Daily')),
-                            DropdownMenuItem(value: 'weekly', child: Text('Weekly')),
-                            DropdownMenuItem(value: 'monthly', child: Text('Monthly')),
+                            DropdownMenuItem(
+                                value: 'daily',
+                                child: Text(al.recurringPeriodDaily)),
+                            DropdownMenuItem(
+                                value: 'weekly',
+                                child: Text(al.recurringPeriodWeekly)),
+                            DropdownMenuItem(
+                                value: 'monthly',
+                                child: Text(al.recurringPeriodMonthly)),
                           ],
                           onChanged: (v) {
                             setDialogState(() => selectedCron = v!);

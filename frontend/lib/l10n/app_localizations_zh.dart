@@ -618,6 +618,15 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get recurringPeriodDaily => '每天';
+
+  @override
+  String get recurringPeriodWeekly => '每周';
+
+  @override
+  String get recurringPeriodMonthly => '每月';
+
+  @override
   String get loginWelcome => '欢迎';
 
   @override

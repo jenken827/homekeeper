@@ -1292,6 +1292,24 @@ abstract class AppLocalizations {
   /// **'每月{day}日 {time}'**
   String recurringCronMonthly(int day, String time);
 
+  /// No description provided for @recurringPeriodDaily.
+  ///
+  /// In zh, this message translates to:
+  /// **'每天'**
+  String get recurringPeriodDaily;
+
+  /// No description provided for @recurringPeriodWeekly.
+  ///
+  /// In zh, this message translates to:
+  /// **'每周'**
+  String get recurringPeriodWeekly;
+
+  /// No description provided for @recurringPeriodMonthly.
+  ///
+  /// In zh, this message translates to:
+  /// **'每月'**
+  String get recurringPeriodMonthly;
+
   /// No description provided for @loginWelcome.
   ///
   /// In zh, this message translates to:

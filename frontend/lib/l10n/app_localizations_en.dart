@@ -628,6 +628,15 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get recurringPeriodDaily => 'Daily';
+
+  @override
+  String get recurringPeriodWeekly => 'Weekly';
+
+  @override
+  String get recurringPeriodMonthly => 'Monthly';
+
+  @override
   String get loginWelcome => 'Welcome';
 
   @override

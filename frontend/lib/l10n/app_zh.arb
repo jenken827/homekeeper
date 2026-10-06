@@ -224,6 +224,9 @@
       "time": {"type": "String"}
     }
   },
+  "recurringPeriodDaily": "每天",
+  "recurringPeriodWeekly": "每周",
+  "recurringPeriodMonthly": "每月",
   "loginWelcome": "欢迎",
   "loginSubtitle": "登录以继续",
   "loginButton": "登录",
