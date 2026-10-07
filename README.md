@@ -160,8 +160,11 @@ bash dev.sh get
 2. 生成图标包（flutter_iconpicker 依赖，发布包内图标包是空的）：
 
 ```bash
-puro flutter pub run flutter_iconpicker:generate_packs -p material,fontAwesomeIcons
+puro flutter pub run flutter_iconpicker:generate_packs -p material
 ```
+
+> **只生成 `material`**：FontAwesome 图标包在 Flutter 3.44+ 上编译不过（见 排错记录），
+> 而界面里本来就只用 Material 图标（各调用点都是 `iconPackModes: [IconPack.material]`）。
 
 3. 生成代码（Hive 适配器、go_router 路由的 `*.g.dart` 未入库，新克隆必须先执行）：
 
@@ -329,8 +332,8 @@ rsync -a --delete build/web/ <站点目录>/
 
 1. Caddy 站点地址按 **Host** 匹配，`127.0.0.1:<端口>` 只匹配 Host 恰为该值的请求，
    而 frp 转发时带的是域名，必须写成 `http://:<端口>` + `bind 127.0.0.1`（否则得到「空 200」）；
-2. frpc 未开 admin API，改 `frpc.toml` 后需 `supervisorctl restart frpc`
-   （会短暂中断所有隧道），改前先 `frpc verify -c frpc.toml` 校验、并保留 `.bak` 以便回滚。
+2. 穿透服务未开 admin API，改其配置后需重启（会短暂中断所有隧道）；
+   **服务名与配置文件位置见项目文档**。改前先校验语法、并保留 `.bak` 以便回滚。
 
 ## 已知限制
 

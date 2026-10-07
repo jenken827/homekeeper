@@ -12,3 +12,6 @@ frontend/pubspec.lock
 /money-tracker
 /pfm
 /coverage.out
+
+# 交付安装包（不进版本控制）
+/release/

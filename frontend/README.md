@@ -86,9 +86,15 @@ bash dev.sh get
 `flutter_iconpicker` 发布包内的图标包是空 Map，首次开发前必须生成：
 
 ```bash
-puro flutter pub run flutter_iconpicker:generate_packs -p material,fontAwesomeIcons
+puro flutter pub run flutter_iconpicker:generate_packs -p material
 ```
 
+> **只生成 `material`，不要带 `fontAwesomeIcons`**：FontAwesome 图标包依赖
+> `font_awesome_flutter` 10.x，而 Flutter 3.44+ 把 `IconData` 标成了 `final class`，
+> 带上它整个前端编译不过（界面里也只用 Material 图标）。
+> 该命令会先把所有包重置为空 Map 再生成，所以重跑一次 `-p material` 即可清掉历史遗留的
+> FontAwesome 包。
+>
 > 必须用 `puro flutter pub run`，不能用 `dart run`；升级 Flutter 或 iconpicker 后需重新执行
 > （图标 codePoint 与生成时的 SDK 版本绑定）。详见 排错记录。
 

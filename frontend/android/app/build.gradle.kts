@@ -2,8 +2,10 @@ import java.util.Properties
 
 plugins {
     id("com.android.application")
-    id("kotlin-android")
-    // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
+    // ⚠️ 这里**故意不写** id("kotlin-android")：android.builtInKotlin=false 时
+    // Flutter Gradle 插件会自己给本项目应用 KGP，手写反而会触发 Flutter 的
+    // "applies the Kotlin Gradle Plugin" 警告（见 开发规范 §4）。
+    // The Flutter Gradle Plugin must be applied after the Android Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
 
@@ -23,13 +25,9 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_17.toString()
-    }
-
     defaultConfig {
         applicationId = "com.shifangyuan.money_tracker"
-        minSdk = 24
+        minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
@@ -53,6 +51,14 @@ android {
                 signingConfigs.getByName("debug")
             }
         }
+    }
+}
+
+// AGP 9 里 android {} 内的 kotlinOptions 已废弃，jvmTarget 改在最外层写，
+// 与 compileOptions 的 Java 17 对齐（Flutter 3.47 模板的写法）。
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
     }
 }
 
