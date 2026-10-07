@@ -912,7 +912,8 @@ void _showSettlementDialog(
         int? categoryId;
         final allocated = <int, int>{for (final e in open) e.id.toInt(): 0};
 
-        // 先用后付账户的还款走转账式结算
+        // 结算某个往来型账户（先用后付）时走转账式结算：生成的是一笔转账，
+        // 分类对它没有意义，所以不显示分类下拉；只有利息/手续费那笔是真正的流水。
         int? transferAccountId;
         if (scopeAccountId != null) {
           final acc = accounts
@@ -950,6 +951,8 @@ void _showSettlementDialog(
             final total = _parseAmount(amountCtrl.text) ?? 0;
             final fee = _parseAmount(feeCtrl.text) ?? 0;
             final allocSum = allocated.values.fold<int>(0, (a, b) => a + b);
+            // 转账式结算没有「本金流水」，分类只对利息/手续费那笔有意义
+            final needCategory = transferAccountId == null || fee > 0;
             final canSubmit = total > 0 &&
                 settleAccountId != null &&
                 (autoFifo || allocSum + fee == total);
@@ -1003,25 +1006,28 @@ void _showSettlementDialog(
                         ),
                         onChanged: (_) => setDialogState(() {}),
                       ),
-                      const SizedBox(height: 12),
-                      DropdownButtonFormField<int?>(
-                        initialValue: categoryId,
-                        decoration: InputDecoration(
-                          labelText: al.dealSettlementCategory,
-                          helperText: al.dealSettlementCategoryHint,
-                          helperMaxLines: 2,
+                      if (needCategory) ...[
+                        const SizedBox(height: 12),
+                        DropdownButtonFormField<int?>(
+                          initialValue: categoryId,
+                          decoration: InputDecoration(
+                            labelText: al.dealSettlementCategory,
+                            helperText: al.dealSettlementCategoryHint,
+                            helperMaxLines: 2,
+                          ),
+                          items: [
+                            DropdownMenuItem<int?>(
+                                value: null,
+                                child: Text(al.transactionUnspecified)),
+                            ...categories.map((c) => DropdownMenuItem<int?>(
+                                  value: c.id.toInt(),
+                                  child: Text(c.name),
+                                )),
+                          ],
+                          onChanged: (v) =>
+                              setDialogState(() => categoryId = v),
                         ),
-                        items: [
-                          DropdownMenuItem<int?>(
-                              value: null, child: Text(al.transactionUnspecified)),
-                          ...categories.map((c) => DropdownMenuItem<int?>(
-                                value: c.id.toInt(),
-                                child: Text(c.name),
-                              )),
-                        ],
-                        onChanged: (v) =>
-                            setDialogState(() => categoryId = v),
-                      ),
+                      ],
                       const SizedBox(height: 12),
                       DropdownButtonFormField<int>(
                         initialValue: settleAccountId,
@@ -1207,7 +1213,7 @@ void _showSettlementDialog(
                             recordDate: recordDate,
                             autoFifo: autoFifo,
                             scope: scope,
-                            categoryId: categoryId,
+                            categoryId: needCategory ? categoryId : null,
                           );
                           Navigator.pop(ctx);
                         }
