@@ -99,9 +99,9 @@ func settlementTxType(direction native.DealDirection) native.TransactionType {
 	return native.TransactionType_EXPENSE // 偿还欠款
 }
 
-// createDealTransactionTx 在指定事务里建一笔交易
+// createDealTransactionTx 在指定事务里建一笔交易，返回建好的 ORM（调用方可能要补镜像）
 func createDealTransactionTx(tx *gorm.DB, userId string, txType native.TransactionType, amount int64,
-	accountId, transferAccountId, categoryId uint32, recordDate time.Time, note *string, exclude bool) (*uint32, error) {
+	accountId, transferAccountId, categoryId uint32, recordDate time.Time, note *string, exclude bool) (*native.TransactionORM, error) {
 
 	t := &native.TransactionORM{
 		Amount:           &amount,
@@ -121,7 +121,7 @@ func createDealTransactionTx(tx *gorm.DB, userId string, txType native.Transacti
 	if err := db.TransactionCreateTx(tx, t, nil); err != nil {
 		return nil, err
 	}
-	return t.Id, nil
+	return t, nil
 }
 
 // ---------- 往来事项 ----------
@@ -171,12 +171,12 @@ func DealEntryCreate(ctx context.Context, userId string, req *native.DealEntryCr
 	exclude := accountType != native.AccountType_DEAL
 
 	err := db.GetDB().Transaction(func(tx *gorm.DB) error {
-		txId, err := createDealTransactionTx(tx, userId, txType, req.GetAmount(),
+		tr, err := createDealTransactionTx(tx, userId, txType, req.GetAmount(),
 			req.GetAssetAccountId(), 0, req.GetCategoryId(), recordDate, req.Note, exclude)
 		if err != nil {
 			return err
 		}
-		entry.TransactionId = txId
+		entry.TransactionId = tr.Id
 		return db.DealEntryCreateTx(tx, entry)
 	})
 	if err != nil {
@@ -817,17 +817,7 @@ func createSettlementTx(tx *gorm.DB, userId string, in settlementInput) (*native
 		}
 		settlement.PrincipalTransactionId = &in.ExistingPrincipalTxId
 	} else if allocated > 0 {
-		txType := settlementTxType(direction)
-		var txId *uint32
-		var err error
-		if in.TransferAccountId > 0 {
-			// 转账式结算：从结算账户转到先用后付账户
-			txId, err = createDealTransactionTx(tx, userId, native.TransactionType_TRANSFER, allocated,
-				in.AccountId, in.TransferAccountId, in.CategoryId, in.RecordDate, in.Note, true)
-		} else {
-			txId, err = createDealTransactionTx(tx, userId, txType, allocated,
-				in.AccountId, 0, in.CategoryId, in.RecordDate, in.Note, true)
-		}
+		txId, err := createPrincipalTransactionTx(tx, userId, in, allocated)
 		if err != nil {
 			return nil, err
 		}
@@ -843,14 +833,14 @@ func createSettlementTx(tx *gorm.DB, userId string, in settlementInput) (*native
 	// 利息/手续费：单独一笔，计入收支统计
 	if in.Fee > 0 {
 		feeType := settlementTxType(direction)
-		feeTxId, err := createDealTransactionTx(tx, userId, feeType, in.Fee,
+		feeTx, err := createDealTransactionTx(tx, userId, feeType, in.Fee,
 			in.AccountId, 0, in.CategoryId, in.RecordDate, servicesStrPtr("往来利息/手续费"), false)
 		if err != nil {
 			return nil, err
 		}
-		settlement.FeeTransactionId = feeTxId
+		settlement.FeeTransactionId = feeTx.Id
 		if err := tx.Model(&native.DealSettlementORM{}).Where("id = ?", *settlement.Id).
-			Update("fee_transaction_id", *feeTxId).Error; err != nil {
+			Update("fee_transaction_id", *feeTx.Id).Error; err != nil {
 			return nil, err
 		}
 	}
@@ -869,6 +859,69 @@ func createSettlementTx(tx *gorm.DB, userId string, in settlementInput) (*native
 		}
 	}
 	return settlement, nil
+}
+
+// createPrincipalTransactionTx 建结算单的本金交易，返回交易 id
+//
+// 转账式结算（如用信用卡还先用后付）生成的是**转账**；分类对它没有意义，
+// 所以不写分类（利息/手续费那笔才是收支流水）。
+func createPrincipalTransactionTx(tx *gorm.DB, userId string, in settlementInput,
+	allocated int64) (*uint32, error) {
+
+	if in.TransferAccountId > 0 {
+		tr, err := createDealTransactionTx(tx, userId, native.TransactionType_TRANSFER, allocated,
+			in.AccountId, in.TransferAccountId, 0, in.RecordDate, in.Note, true)
+		if err != nil {
+			return nil, err
+		}
+		// 资金账户本身也是往来型账户（信用卡还先用后付）时，它这侧也要记欠款：
+		// 结算单只覆盖了被冲抵账户那一侧（见 排错记录 §4.17）。
+		if err := createFundingEntryMirrorTx(tx, userId, tr); err != nil {
+			return nil, err
+		}
+		return tr.Id, nil
+	}
+	tr, err := createDealTransactionTx(tx, userId, settlementTxType(in.Direction), allocated,
+		in.AccountId, 0, in.CategoryId, in.RecordDate, in.Note, true)
+	if err != nil {
+		return nil, err
+	}
+	return tr.Id, nil
+}
+
+// createFundingEntryMirrorTx 补记「资金账户」这一侧的欠款事项
+//
+// 只补事项侧，**不能**直接走 syncDealMirrorOnTransactionTx：结算侧正是调用方
+// 刚建的那张结算单，再走一遍完整镜像会把它按交易重新核销，含手续费时还会
+// 破坏「核销本金 + 手续费 = 结算金额」的约束。
+func createFundingEntryMirrorTx(tx *gorm.DB, userId string, t *native.TransactionORM) error {
+	if t.Id == nil {
+		return nil
+	}
+	plan, err := dealMirrorPlanTx(tx, userId, t)
+	if err != nil {
+		return err
+	}
+	if !plan.HasEntry {
+		return nil
+	}
+	if _, err := db.DealEntryGetByTransactionIdTx(tx, *t.Id); err == nil {
+		return nil // 已有镜像，别重复建
+	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return err
+	}
+	amount := int64(0)
+	if t.Amount != nil {
+		amount = *t.Amount
+	}
+	if amount <= 0 {
+		return nil
+	}
+	recordDate := time.Now()
+	if t.RecordDate != nil {
+		recordDate = *t.RecordDate
+	}
+	return createDealEntryMirrorTx(tx, userId, t, plan, amount, recordDate)
 }
 
 // fifoAllocateTx 按发生日期把金额分配到未结清事项（自动核销）

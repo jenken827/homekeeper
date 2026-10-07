@@ -1474,6 +1474,73 @@ func TestEditSettlementTransactionKeepsAllocation(t *testing.T) {
 	}
 }
 
+// TestSettlementBetweenDealAccountsMirrorsFundingSide 回归（排错记录 §4.17）
+//
+// 用信用卡还「拼多多先用后付」：结算弹窗走的是 createSettlementTx，它只建了
+// 先用后付那侧的结算单，**信用卡侧（资金账户）漏记欠款**——之后结算信用卡时
+// 会少扣这笔钱。断言信用卡侧必须补出事项，且后续还款能核销掉它。
+func TestSettlementBetweenDealAccountsMirrorsFundingSide(t *testing.T) {
+	ctx := setupDealTest(t)
+	cardAcc := newAccount(t, "招商信用卡", native.AccountType_DEAL)
+	payLaterAcc := newAccount(t, "拼多多先用后付", native.AccountType_DEAL)
+
+	entryId := newPayableEntry(t, payLaterAcc, "拼多多先用后付", 3000, "2026-09-01")
+
+	d := native.DealDirection_PAYABLE
+	amount := int64(3000)
+	if err := DealSettlementCreate(ctx, testUser, &native.DealSettlementCreateReq{
+		Direction: &d, Amount: &amount, AssetAccountId: &cardAcc,
+		TransferAccountId: &payLaterAcc,
+		AutoFifo:          servicesBoolPtr(true),
+		Scope:             &native.DealSettleScope{AssetAccountId: &payLaterAcc},
+	}); err != nil {
+		t.Fatalf("结算失败: %v", err)
+	}
+	if got := entryRemaining(t, entryId); got != 0 {
+		t.Fatalf("前置条件不成立：先用后付应已结清, 实际剩余 %d", got)
+	}
+
+	// 这次结算生成的本金交易就是「信用卡 -> 先用后付」的转账
+	sList, _, err := db.DealSettlementList(testUser, nil, &d, 1, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(sList) != 1 || sList[0].PrincipalTransactionId == nil {
+		t.Fatal("前置条件不成立：应有一张带本金交易的结算单")
+	}
+	txId := *sList[0].PrincipalTransactionId
+	tr := transactionById(t, txId)
+	if tr.Type == nil || native.TransactionType(*tr.Type) != native.TransactionType_TRANSFER {
+		t.Fatalf("本金交易应为转账, 实际 %v", tr.Type)
+	}
+
+	// 信用卡侧：欠款增加 -> 必须有一条事项
+	entry := entryByTransaction(t, txId)
+	if entry == nil {
+		t.Fatal("信用卡侧漏记了欠款事项（资金账户也是往来型账户）")
+	}
+	if entry.AssetAccountId == nil || *entry.AssetAccountId != cardAcc {
+		t.Errorf("事项应挂在信用卡上, 实际 %v", entry.AssetAccountId)
+	}
+	if entry.Amount == nil || *entry.Amount != 3000 {
+		t.Errorf("事项金额 = %v, 期望 3000", entry.Amount)
+	}
+
+	// 之后用储蓄卡结算信用卡时，这 30 元必须能被核销掉
+	bank := newAccount(t, "招商银行", native.AccountType_NORMAL)
+	if err := DealSettlementCreate(ctx, testUser, &native.DealSettlementCreateReq{
+		Direction: &d, Amount: &amount, AssetAccountId: &bank,
+		TransferAccountId: &cardAcc,
+		AutoFifo:          servicesBoolPtr(true),
+		Scope:             &native.DealSettleScope{AssetAccountId: &cardAcc},
+	}); err != nil {
+		t.Fatalf("结算信用卡失败: %v", err)
+	}
+	if got := entryRemaining(t, *entry.Id); got != 0 {
+		t.Errorf("信用卡事项剩余 = %d, 期望 0（少记的那笔应能被核销）", got)
+	}
+}
+
 // TestSelfHealBrokenSettlement 自愈：核销被清空的镜像结算单，重启后能自动恢复
 func TestSelfHealBrokenSettlement(t *testing.T) {
 	ctx := setupDealTest(t)
