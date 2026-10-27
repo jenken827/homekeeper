@@ -2,8 +2,8 @@
 
 个人记账应用的 Flutter 前端项目，支持 Android、iOS、Windows、macOS、Linux 及 Web（PWA）多端运行。
 
-> 后端与整体说明见 [../README.md](../README.md)，设计见 设计说明，
-> 排错见 排错记录（尤其 Web 构建与图标选择器章节）。
+> 后端与整体说明见 [../README.md](../README.md)，设计见设计说明，
+> 排错见排错记录（尤其 Web 构建与图标选择器章节）。
 
 ## 核心依赖
 
@@ -96,7 +96,7 @@ puro flutter pub run flutter_iconpicker:generate_packs -p material
 > FontAwesome 包。
 >
 > 必须用 `puro flutter pub run`，不能用 `dart run`；升级 Flutter 或 iconpicker 后需重新执行
-> （图标 codePoint 与生成时的 SDK 版本绑定）。详见 排错记录。
+> （图标 codePoint 与生成时的 SDK 版本绑定）。详见排错记录 §1.5。
 
 ### 生成代码
 
@@ -125,7 +125,7 @@ bash dev.sh build windows  # Windows
 
 构建发布版时会附加 `--no-tree-shake-icons`，避免字体树摇优化导致图标字体缺失。
 构建结束后 dev.sh 会还原 `pubspec.yaml` 与关于页占位符；**若还原失败会静默残留**，
-请用 `git diff --stat` 检查（见 排错记录）。
+请用 `git diff --stat` 检查（见排错记录 §2.1）。
 
 ### Web 构建与「零 gstatic」依赖
 
@@ -165,7 +165,7 @@ python3 tools/sync_web_fallback_fonts.py --all   # 需要日/韩/繁体等时：
 调用方必须检查 `.success`，页面用 `BlocListener` + `listenWhen` 统一弹错误提示。
 
 **漏检会导致「操作失败但界面照常关闭」的假成功。** 详细模式与示例见
-排错记录。
+排错记录 §1.1 / §1.2。
 
 ## 图标序列化说明
 

@@ -8,9 +8,7 @@
 | 文档 | 内容 |
 |------|------|
 | **README.md**（本文） | 项目概况、功能、快速开始、配置、部署 |
-| 开发规范 | 面向 agent 的开发规范与 SOP（铁律、目录职责、变更流程） |
-| 设计说明 | 架构、数据模型、接口契约、前端页面、技术决策 |
-| 排错记录 | 排错手册（现象/根因/定位/修复），**按标题 grep** |
+| `开发规范` / `设计说明` / `排错记录` | 开发规范、设计方案、排错手册 —— 在**项目文档**（与本项目同名的那份），不在本仓库 |
 | [frontend/README.md](frontend/README.md) | 前端目录与构建细节补充 |
 
 ## 技术栈
@@ -103,7 +101,7 @@ money-tracker/
 └── main.go                   # 后端入口
 ```
 
-> 完整目录职责与数据模型见 设计说明。
+> 完整目录职责与数据模型见设计说明。
 
 ## 快速开始
 
@@ -163,7 +161,7 @@ bash dev.sh get
 puro flutter pub run flutter_iconpicker:generate_packs -p material
 ```
 
-> **只生成 `material`**：FontAwesome 图标包在 Flutter 3.44+ 上编译不过（见 排错记录），
+> **只生成 `material`**：FontAwesome 图标包在 Flutter 3.44+ 上编译不过（见排错记录 §1.5），
 > 而界面里本来就只用 Material 图标（各调用点都是 `iconPackModes: [IconPack.material]`）。
 
 3. 生成代码（Hive 适配器、go_router 路由的 `*.g.dart` 未入库，新克隆必须先执行）：
@@ -285,7 +283,7 @@ grep -o '"useLocalCanvasKit":true' build/web/flutter_bootstrap.js
 - **删除即清理**：所有业务表都是**硬删除**（无软删除、无回收站）。`user delete` 会在一个事务里硬删除
   该用户的全部业务数据（交易/账户/分类/标签/周期任务/往来事项/结算/核销 + 标签关联表），并清空其统计缓存，
   **不可恢复**；只按该用户的 `user_id` 匹配。
-- **一次性结构迁移**：从旧版本升级时启动会自动完成迁移（幂等），细节见 设计说明：
+- **一次性结构迁移**：从旧版本升级时启动会自动完成迁移（幂等），细节见设计说明 §6.12：
   丢弃 `deleted_at` 非空的历史软删行、把共享系统分类改为每个用户各持一份并改挂引用、
   DROP 掉 `type` / `is_system` / `deleted_at` 列；旧 `borrow_lends` / `borrow_lend_repayments`
   会迁移到往来三表并 DROP 旧表。
@@ -329,7 +327,7 @@ WEB_API_BASE_URL=<公网 API 地址> WEB_WASM=1 bash dev.sh build web
 rsync -a --delete build/web/ <站点目录>/
 ```
 
-**两个易踩的坑**（详见 排错记录）：
+**两个易踩的坑**（详见排错记录 §3）：
 
 1. Caddy 站点地址按 **Host** 匹配，`127.0.0.1:<端口>` 只匹配 Host 恰为该值的请求，
    而 frp 转发时带的是域名，必须写成 `http://:<端口>` + `bind 127.0.0.1`（否则得到「空 200」）；
@@ -339,7 +337,7 @@ rsync -a --delete build/web/ <站点目录>/
 ## 已知限制
 
 - Web 端沿用移动端布局（底部导航），暂未做宽屏 `NavigationRail` 响应式改造
-- 未实现预算、多币种、数据导出/备份、图片附件（见 设计说明）
+- 未实现预算、多币种、数据导出/备份、图片附件（见设计说明 §1.4）
 - 首页 `/home` 为遗留页面，已注册路由但不在导航中
 
 ## 许可证
