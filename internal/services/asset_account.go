@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"jenken827.com/jenken827/money-tracker/internal/db"
+	"jenken827.com/jenken827/money-tracker/internal/entity"
 	"jenken827.com/jenken827/money-tracker/internal/models"
 	"jenken827.com/jenken827/money-tracker/proto/gen/native"
 	"gorm.io/gorm"
@@ -20,7 +21,7 @@ func AssetAccountCreate(ctx context.Context, userId string, req *native.AssetAcc
 		accountType = req.GetAccountType()
 	}
 
-	orm := &native.AssetAccountORM{
+	orm := &entity.AssetAccountORM{
 		Name:           req.Name,
 		Icon:           req.Icon,
 		Color:          req.Color,
@@ -54,7 +55,7 @@ func AssetAccountList(ctx context.Context, userId string, req *native.AssetAccou
 		if err != nil {
 			return nil, 0, &models.Err{E: err, C: native.RespCode_INTERNAL_ERROR}
 		}
-		result[i] = &pb
+		result[i] = pb
 	}
 	return result, total, nil
 }
@@ -75,7 +76,7 @@ func AssetAccountUpdate(ctx context.Context, userId string, req *native.AssetAcc
 		return &models.Err{E: errors.New("permission denied"), C: native.RespCode_PERMISSION_DENIED}
 	}
 
-	orm := &native.AssetAccountORM{
+	orm := &entity.AssetAccountORM{
 		Id:             req.Id,
 		Name:           req.Name,
 		Icon:           req.Icon,

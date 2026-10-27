@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"jenken827.com/jenken827/money-tracker/internal/db"
+	"jenken827.com/jenken827/money-tracker/internal/entity"
 	"jenken827.com/jenken827/money-tracker/internal/models"
 	"jenken827.com/jenken827/money-tracker/proto/gen/native"
 	"gorm.io/gorm"
@@ -15,7 +16,7 @@ func CategoryCreate(ctx context.Context, userId string, req *native.CategoryCrea
 		return 0, &models.Err{E: errors.New("name is required"), C: native.RespCode_PARAMS_ERROR}
 	}
 
-	orm := &native.CategoryORM{
+	orm := &entity.CategoryORM{
 		Name:   req.Name,
 		Icon:   req.Icon,
 		Color:  req.Color,
@@ -46,7 +47,7 @@ func CategoryList(ctx context.Context, userId string, req *native.CategoryListRe
 		if err != nil {
 			return nil, 0, &models.Err{E: err, C: native.RespCode_INTERNAL_ERROR}
 		}
-		result[i] = &pb
+		result[i] = pb
 	}
 	return result, total, nil
 }
@@ -64,7 +65,7 @@ func CategoryUpdate(ctx context.Context, userId string, req *native.CategoryUpda
 		return &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
 
-	orm := &native.CategoryORM{
+	orm := &entity.CategoryORM{
 		Id:    req.Id,
 		Name:  req.Name,
 		Icon:  req.Icon,

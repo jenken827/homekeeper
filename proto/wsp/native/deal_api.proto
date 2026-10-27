@@ -4,8 +4,8 @@ package native;
 
 import "native/common.proto";
 import "native/enum.proto";
-import "gorm/gorm.proto";
 import "google/protobuf/timestamp.proto";
+import "sgorm/options.proto";
 
 option go_package = "jenken827.com/jenken827/money-tracker/proto/gen/native";
 
@@ -22,69 +22,60 @@ option go_package = "jenken827.com/jenken827/money-tracker/proto/gen/native";
 
 // DealEntry 往来事项：一次「发生」
 message DealEntry {
-  option (gorm.opts).ormable = true;
+  option (sgorm.opts).ormable = true;
 
-  optional uint32 id = 1 [(gorm.field).tag = {
-    primary_key: true
-    auto_increment: true
-  }];
-  optional google.protobuf.Timestamp created_at = 2 [(gorm.field).tag = {auto_create_time: true}];
-  optional google.protobuf.Timestamp updated_at = 3 [(gorm.field).tag = {auto_update_time: true}];
+  optional uint32 id = 1 [(sgorm.field).tag = {primary_key: true, auto_increment: true}];
+  optional google.protobuf.Timestamp created_at = 2 [(sgorm.field).tag = {auto_create_time: true}];
+  optional google.protobuf.Timestamp updated_at = 3 [(sgorm.field).tag = {auto_update_time: true}];
 
-  optional DealDirection direction = 5;                 // 应收（别人欠我）/ 应付（我欠别人）
-  optional DealKind kind = 6;                           // 场景：借贷/垫付报销/先用后付/其他
-  optional string counterparty = 7;                     // 对方
-  optional int64 amount = 8;                            // 事项金额（分）
-  optional uint32 asset_account_id = 9;                 // 发生账户
-  optional uint32 transaction_id = 10;                  // 发生时生成的交易（镜像，1:1）
-  optional google.protobuf.Timestamp record_date = 11;  // 发生日期
-  optional google.protobuf.Timestamp due_date = 12;     // 约定结清日期（可选，用于逾期提醒）
-  optional string note = 13;
-  optional string user_id = 14;
+  optional DealDirection direction = 4;                 // 应收（别人欠我）/ 应付（我欠别人）
+  optional DealKind kind = 5;                           // 场景：借贷/垫付报销/先用后付/其他
+  optional string counterparty = 6;                     // 对方
+  optional int64 amount = 7;                            // 事项金额（分）
+  optional uint32 asset_account_id = 8;                 // 发生账户
+  optional uint32 transaction_id = 9;                  // 发生时生成的交易（镜像，1:1）
+  optional google.protobuf.Timestamp record_date = 10;  // 发生日期
+  optional google.protobuf.Timestamp due_date = 11;     // 约定结清日期（可选，用于逾期提醒）
+  optional string note = 12;
+  optional string user_id = 13;
 }
 
 // DealSettlement 结算单：一次「资金流动」
 message DealSettlement {
-  option (gorm.opts).ormable = true;
+  option (sgorm.opts).ormable = true;
 
-  optional uint32 id = 1 [(gorm.field).tag = {
-    primary_key: true
-    auto_increment: true
-  }];
-  optional google.protobuf.Timestamp created_at = 2 [(gorm.field).tag = {auto_create_time: true}];
-  optional google.protobuf.Timestamp updated_at = 3 [(gorm.field).tag = {auto_update_time: true}];
+  optional uint32 id = 1 [(sgorm.field).tag = {primary_key: true, auto_increment: true}];
+  optional google.protobuf.Timestamp created_at = 2 [(sgorm.field).tag = {auto_create_time: true}];
+  optional google.protobuf.Timestamp updated_at = 3 [(sgorm.field).tag = {auto_update_time: true}];
 
-  optional DealDirection direction = 5;                 // 结算方向（与所核销事项一致）
-  optional int64 amount = 6;                            // 实际资金流动总额（分）
-  optional int64 fee = 7;                               // 利息/手续费（分，正数；= amount - 核销本金合计）
-  optional uint32 asset_account_id = 8;                 // 结算账户（收/付款账户）
-  optional uint32 transfer_account_id = 9;              // 转账式结算的目标账户（先用后付还款）
-  optional uint32 principal_transaction_id = 10;        // 本金交易（镜像，1:1）
-  optional uint32 fee_transaction_id = 11;              // 利息交易（fee > 0 时生成）
-  optional google.protobuf.Timestamp record_date = 12;
-  optional string note = 13;
-  optional string user_id = 14;
+  optional DealDirection direction = 4;                 // 结算方向（与所核销事项一致）
+  optional int64 amount = 5;                            // 实际资金流动总额（分）
+  optional int64 fee = 6;                               // 利息/手续费（分，正数；= amount - 核销本金合计）
+  optional uint32 asset_account_id = 7;                 // 结算账户（收/付款账户）
+  optional uint32 transfer_account_id = 8;              // 转账式结算的目标账户（先用后付还款）
+  optional uint32 principal_transaction_id = 9;        // 本金交易（镜像，1:1）
+  optional uint32 fee_transaction_id = 10;              // 利息交易（fee > 0 时生成）
+  optional google.protobuf.Timestamp record_date = 11;
+  optional string note = 12;
+  optional string user_id = 13;
   // 被冲抵的往来账户：这张结算单冲的是哪个账户的账。
   // 核销范围必须靠它还原——只按「资金账户」猜是错的（见 排错记录 §4.15）。
-  optional uint32 deal_account_id = 15;
+  optional uint32 deal_account_id = 14;
 }
 
 // DealAllocation 核销明细：结算单 × 往来事项 × 金额
 message DealAllocation {
-  option (gorm.opts).ormable = true;
+  option (sgorm.opts).ormable = true;
 
-  optional uint32 id = 1 [(gorm.field).tag = {
-    primary_key: true
-    auto_increment: true
-  }];
-  optional google.protobuf.Timestamp created_at = 2 [(gorm.field).tag = {auto_create_time: true}];
-  optional google.protobuf.Timestamp updated_at = 3 [(gorm.field).tag = {auto_update_time: true}];
+  optional uint32 id = 1 [(sgorm.field).tag = {primary_key: true, auto_increment: true}];
+  optional google.protobuf.Timestamp created_at = 2 [(sgorm.field).tag = {auto_create_time: true}];
+  optional google.protobuf.Timestamp updated_at = 3 [(sgorm.field).tag = {auto_update_time: true}];
 
-  optional uint32 settlement_id = 5;
-  optional uint32 entry_id = 6;
-  optional int64 amount = 7;      // 本次冲抵本金（分）
-  optional int64 write_off = 8;   // 本次减免本金（分，不占用资金）
-  optional string user_id = 9;
+  optional uint32 settlement_id = 4;
+  optional uint32 entry_id = 5;
+  optional int64 amount = 6;      // 本次冲抵本金（分）
+  optional int64 write_off = 7;   // 本次减免本金（分，不占用资金）
+  optional string user_id = 8;
 }
 
 // ---------- 往来事项 ----------

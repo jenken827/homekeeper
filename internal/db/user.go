@@ -3,28 +3,28 @@ package db
 import (
 	"strconv"
 
-	"jenken827.com/jenken827/money-tracker/proto/gen/native"
+	"jenken827.com/jenken827/money-tracker/internal/entity"
 	"gorm.io/gorm"
 )
 
 // legacyUserIDModels 带 user_id 列的业务表，用于历史数据接管
 func legacyUserIDModels() []any {
 	return []any{
-		&native.TransactionORM{},
-		&native.AssetAccountORM{},
-		&native.CategoryORM{},
-		&native.TagORM{},
-		&native.RecurringTaskORM{},
-		&native.DealEntryORM{},
-		&native.DealSettlementORM{},
-		&native.DealAllocationORM{},
+		&entity.TransactionORM{},
+		&entity.AssetAccountORM{},
+		&entity.CategoryORM{},
+		&entity.TagORM{},
+		&entity.RecurringTaskORM{},
+		&entity.DealEntryORM{},
+		&entity.DealSettlementORM{},
+		&entity.DealAllocationORM{},
 	}
 }
 
 // UserCreate 创建用户，并在同一事务内为该用户生成一份常用分类
 //
 // 分类不再有「系统预设」，每个用户创建时拿到自己的一份（可自由编辑/删除）。
-func UserCreate(u *native.UserORM) error {
+func UserCreate(u *entity.UserORM) error {
 	return db.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Create(u).Error; err != nil {
 			return err
@@ -39,8 +39,8 @@ func UserCreate(u *native.UserORM) error {
 }
 
 // UserGetByUsername 按用户名查询用户
-func UserGetByUsername(username string) (*native.UserORM, error) {
-	var u native.UserORM
+func UserGetByUsername(username string) (*entity.UserORM, error) {
+	var u entity.UserORM
 	if err := db.Where("username = ?", username).First(&u).Error; err != nil {
 		return nil, err
 	}
@@ -48,8 +48,8 @@ func UserGetByUsername(username string) (*native.UserORM, error) {
 }
 
 // UserGetById 按 ID 查询用户
-func UserGetById(id uint32) (*native.UserORM, error) {
-	var u native.UserORM
+func UserGetById(id uint32) (*entity.UserORM, error) {
+	var u entity.UserORM
 	if err := db.Where("id = ?", id).First(&u).Error; err != nil {
 		return nil, err
 	}
@@ -59,7 +59,7 @@ func UserGetById(id uint32) (*native.UserORM, error) {
 // UserCount 用户总数
 func UserCount() (int64, error) {
 	var total int64
-	if err := db.Model(&native.UserORM{}).Count(&total).Error; err != nil {
+	if err := db.Model(&entity.UserORM{}).Count(&total).Error; err != nil {
 		return 0, err
 	}
 	return total, nil
@@ -69,7 +69,7 @@ func UserCount() (int64, error) {
 //
 // 递增版本号会让该用户此前签发的所有 token 立即失效（改密码/重置密码后调用）。
 func UserUpdatePassword(id uint32, passwordHash string) error {
-	return db.Model(&native.UserORM{}).Where("id = ?", id).
+	return db.Model(&entity.UserORM{}).Where("id = ?", id).
 		Updates(map[string]any{
 			"password_hash": passwordHash,
 			"token_version": gorm.Expr("COALESCE(token_version, 0) + 1"),
@@ -78,7 +78,7 @@ func UserUpdatePassword(id uint32, passwordHash string) error {
 
 // UserTokenVersion 读取用户的 token_version（NULL 视为 0）
 func UserTokenVersion(id uint32) (uint32, error) {
-	var u native.UserORM
+	var u entity.UserORM
 	if err := db.Select("token_version").Where("id = ?", id).First(&u).Error; err != nil {
 		return 0, err
 	}
@@ -90,7 +90,7 @@ func UserTokenVersion(id uint32) (uint32, error) {
 
 // UserDelete 删除用户（硬删除：users 表不使用软删除，删除后可复用同名用户名）
 func UserDelete(id uint32) error {
-	return db.Delete(&native.UserORM{}, id).Error
+	return db.Delete(&entity.UserORM{}, id).Error
 }
 
 // UserPurgeData 硬删除某用户的全部业务数据（含标签关联表），返回各表删除行数
@@ -100,12 +100,12 @@ func UserPurgeData(userId string) (map[string]int64, error) {
 	err := db.Transaction(func(tx *gorm.DB) error {
 		// 关联表没有 user_id，需先按业务主键收集再清理
 		var txIds []uint32
-		if err := tx.Model(&native.TransactionORM{}).
+		if err := tx.Model(&entity.TransactionORM{}).
 			Where("user_id = ?", userId).Pluck("id", &txIds).Error; err != nil {
 			return err
 		}
 		var taskIds []uint32
-		if err := tx.Model(&native.RecurringTaskORM{}).
+		if err := tx.Model(&entity.RecurringTaskORM{}).
 			Where("user_id = ?", userId).Pluck("id", &taskIds).Error; err != nil {
 			return err
 		}
@@ -130,14 +130,14 @@ func UserPurgeData(userId string) (map[string]int64, error) {
 			name  string
 			model any
 		}{
-			{"deal_allocations", &native.DealAllocationORM{}},
-			{"deal_settlements", &native.DealSettlementORM{}},
-			{"deal_entries", &native.DealEntryORM{}},
-			{"transactions", &native.TransactionORM{}},
-			{"recurring_tasks", &native.RecurringTaskORM{}},
-			{"tags", &native.TagORM{}},
-			{"categories", &native.CategoryORM{}},
-			{"asset_accounts", &native.AssetAccountORM{}},
+			{"deal_allocations", &entity.DealAllocationORM{}},
+			{"deal_settlements", &entity.DealSettlementORM{}},
+			{"deal_entries", &entity.DealEntryORM{}},
+			{"transactions", &entity.TransactionORM{}},
+			{"recurring_tasks", &entity.RecurringTaskORM{}},
+			{"tags", &entity.TagORM{}},
+			{"categories", &entity.CategoryORM{}},
+			{"asset_accounts", &entity.AssetAccountORM{}},
 		}
 		for _, t := range targets {
 			res := tx.Where("user_id = ?", userId).Delete(t.model)
@@ -165,7 +165,7 @@ func AdoptLegacyData(newUserId uint32) (int64, error) {
 
 	err := db.Transaction(func(tx *gorm.DB) error {
 		var ids []uint32
-		if err := tx.Model(&native.UserORM{}).Pluck("id", &ids).Error; err != nil {
+		if err := tx.Model(&entity.UserORM{}).Pluck("id", &ids).Error; err != nil {
 			return err
 		}
 		known := make(map[string]struct{}, len(ids))

@@ -4,33 +4,29 @@ package native;
 
 import "native/common.proto";
 import "native/enum.proto";
-import "gorm/gorm.proto";
 import "google/protobuf/timestamp.proto";
+import "sgorm/options.proto";
 
 option go_package = "jenken827.com/jenken827/money-tracker/proto/gen/native";
 
 // AssetAccount 资产账户表
 message AssetAccount {
-  option (gorm.opts).ormable = true;
+  option (sgorm.opts).ormable = true;
 
-  optional uint32 id = 1 [(gorm.field).tag = {
-    primary_key: true
-    auto_increment: true
-  }];
-  optional google.protobuf.Timestamp created_at = 2 [(gorm.field).tag = {auto_create_time: true}];
-  optional google.protobuf.Timestamp updated_at = 3 [(gorm.field).tag = {auto_update_time: true}];
-  reserved 4; // deleted_at：已取消软删除
+  optional uint32 id = 1 [(sgorm.field).tag = {primary_key: true, auto_increment: true}];
+  optional google.protobuf.Timestamp created_at = 2 [(sgorm.field).tag = {auto_create_time: true}];
+  optional google.protobuf.Timestamp updated_at = 3 [(sgorm.field).tag = {auto_update_time: true}];
 
-  optional string name = 5;
-  optional string icon = 6;
-  optional string color = 7;
-  optional int64 current_balance = 8;
-  optional int32 sort_order = 9;
-  optional string user_id = 10;
-  optional string note = 11;
-  optional int64 income = 12;
-  optional int64 expense = 13;
-  optional AccountType account_type = 14; // 账户类型：普通 / 往来（先用后付类，余额可为负）
+  optional string name = 4;
+  optional string icon = 5;
+  optional string color = 6;
+  optional int64 current_balance = 7;
+  optional int32 sort_order = 8;
+  optional string user_id = 9;
+  optional string note = 10;
+  optional int64 income = 11;
+  optional int64 expense = 12;
+  optional AccountType account_type = 13; // 账户类型：普通 / 往来（先用后付类，余额可为负）
 }
 
 // AssetAccountCreateReq 创建资产账户请求

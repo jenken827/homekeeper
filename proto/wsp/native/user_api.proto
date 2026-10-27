@@ -3,31 +3,28 @@ syntax = "proto3";
 package native;
 
 import "native/common.proto";
-import "gorm/gorm.proto";
 import "google/protobuf/timestamp.proto";
+import "sgorm/options.proto";
 
 option go_package = "jenken827.com/jenken827/money-tracker/proto/gen/native";
 
 // User 用户表（本地账号，替代 Casdoor）
 // 说明：刻意不使用软删除，删除账号后需要能复用同名用户名
 message User {
-  option (gorm.opts).ormable = true;
+  option (sgorm.opts).ormable = true;
 
-  optional uint32 id = 1 [(gorm.field).tag = {
-    primary_key: true
-    auto_increment: true
-  }];
-  optional google.protobuf.Timestamp created_at = 2 [(gorm.field).tag = {auto_create_time: true}];
-  optional google.protobuf.Timestamp updated_at = 3 [(gorm.field).tag = {auto_update_time: true}];
+  optional uint32 id = 1 [(sgorm.field).tag = {primary_key: true, auto_increment: true}];
+  optional google.protobuf.Timestamp created_at = 2 [(sgorm.field).tag = {auto_create_time: true}];
+  optional google.protobuf.Timestamp updated_at = 3 [(sgorm.field).tag = {auto_update_time: true}];
 
-  optional string username = 5 [(gorm.field).tag = {unique_index: "idx_users_username"}];
-  optional string password_hash = 6;
-  optional string nickname = 7;
-  optional string email = 8;
-  optional string avatar = 9;
-  optional bool disabled = 10;
+  optional string username = 4 [(sgorm.field).tag = {unique_index: "idx_users_username"}];
+  optional string password_hash = 5;
+  optional string nickname = 6;
+  optional string email = 7;
+  optional string avatar = 8;
+  optional bool disabled = 9;
   // token_version 递增即可让该用户已签发的 token 全部失效（改密码/重置密码时 +1）
-  optional uint32 token_version = 11;
+  optional uint32 token_version = 10;
 }
 
 // UserInfo 用户信息（对外返回，不含密码哈希）

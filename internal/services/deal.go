@@ -2,12 +2,13 @@ package services
 
 import (
 	"context"
-	"sort"
 	"errors"
 	"fmt"
+	"sort"
 	"time"
 
 	"jenken827.com/jenken827/money-tracker/internal/db"
+	"jenken827.com/jenken827/money-tracker/internal/entity"
 	"jenken827.com/jenken827/money-tracker/internal/llog"
 	"jenken827.com/jenken827/money-tracker/internal/models"
 	"jenken827.com/jenken827/money-tracker/proto/gen/native"
@@ -101,9 +102,9 @@ func settlementTxType(direction native.DealDirection) native.TransactionType {
 
 // createDealTransactionTx 在指定事务里建一笔交易，返回建好的 ORM（调用方可能要补镜像）
 func createDealTransactionTx(tx *gorm.DB, userId string, txType native.TransactionType, amount int64,
-	accountId, transferAccountId, categoryId uint32, recordDate time.Time, note *string, exclude bool) (*native.TransactionORM, error) {
+	accountId, transferAccountId, categoryId uint32, recordDate time.Time, note *string, exclude bool) (*entity.TransactionORM, error) {
 
-	t := &native.TransactionORM{
+	t := &entity.TransactionORM{
 		Amount:           &amount,
 		Type:             servicesInt32Ptr(int32(txType)),
 		AssetAccountId:   &accountId,
@@ -152,7 +153,7 @@ func DealEntryCreate(ctx context.Context, userId string, req *native.DealEntryCr
 	direction := req.GetDirection()
 	recordDate := parseDateOrNow(req.GetRecordDate())
 
-	entry := &native.DealEntryORM{
+	entry := &entity.DealEntryORM{
 		Direction:      servicesInt32Ptr(int32(direction)),
 		Kind:           servicesInt32Ptr(int32(kind)),
 		Counterparty:   req.Counterparty,
@@ -321,7 +322,7 @@ func dealEntryFilterFrom(direction *native.DealDirection, status *native.DealSta
 }
 
 // buildDealEntryItems 把 ORM 列表转成带核销进度/状态/账龄的展示项
-func buildDealEntryItems(userId string, list []*native.DealEntryORM) ([]*native.DealEntryItem, error) {
+func buildDealEntryItems(userId string, list []*entity.DealEntryORM) ([]*native.DealEntryItem, error) {
 	ids := make([]uint32, 0, len(list))
 	for _, e := range list {
 		ids = append(ids, *e.Id)
@@ -474,7 +475,7 @@ func DealEntryUpdate(ctx context.Context, userId string, req *native.DealEntryUp
 		return errParams("该事项已被结算核销，不能更换往来账户；如需调整请删除后重建")
 	}
 
-	updates := &native.DealEntryORM{
+	updates := &entity.DealEntryORM{
 		Id:             entry.Id,
 		Amount:         &amount,
 		AssetAccountId: &accountId,
@@ -500,7 +501,7 @@ func DealEntryUpdate(ctx context.Context, userId string, req *native.DealEntryUp
 		}
 		// 同步发生交易
 		if entry.TransactionId != nil && *entry.TransactionId > 0 {
-			ref := &native.TransactionORM{
+			ref := &entity.TransactionORM{
 				Id:               entry.TransactionId,
 				Amount:           &amount,
 				Type:             servicesInt32Ptr(int32(txType)),
@@ -613,12 +614,12 @@ type settlementInput struct {
 	RecordDate            time.Time
 	Note                  *string
 	Allocations           []allocationInput
-	CategoryId            uint32           // 自动生成的本金/利息交易的分类
-	AutoFifo              bool             // 未指定核销时按发生日期自动分配
+	CategoryId            uint32             // 自动生成的本金/利息交易的分类
+	AutoFifo              bool               // 未指定核销时按发生日期自动分配
 	FifoScope             db.DealEntryFilter // 自动核销的圈定范围（账户/日期/单条）
-	AsOf                  *time.Time        // 历史回放：只冲抵发生日期不晚于该时刻的事项
-	ExistingPrincipalTxId uint32           // 已有本金交易（流水页镜像场景）
-	RequireFullyAllocated bool             // RPC 场景要求金额全部核销
+	AsOf                  *time.Time         // 历史回放：只冲抵发生日期不晚于该时刻的事项
+	ExistingPrincipalTxId uint32             // 已有本金交易（流水页镜像场景）
+	RequireFullyAllocated bool               // RPC 场景要求金额全部核销
 }
 
 func DealSettlementCreate(ctx context.Context, userId string, req *native.DealSettlementCreateReq) *models.Err {
@@ -718,7 +719,7 @@ func fifoScopeFrom(s *native.DealSettleScope, direction native.DealDirection) (d
 }
 
 // createSettlementTx 建结算单 + 本金/利息交易 + 核销明细（在指定事务内）
-func createSettlementTx(tx *gorm.DB, userId string, in settlementInput) (*native.DealSettlementORM, error) {
+func createSettlementTx(tx *gorm.DB, userId string, in settlementInput) (*entity.DealSettlementORM, error) {
 	allocations := in.Allocations
 	if in.AutoFifo {
 		scope := in.FifoScope
@@ -788,14 +789,14 @@ func createSettlementTx(tx *gorm.DB, userId string, in settlementInput) (*native
 	}
 
 	direction := in.Direction
-	settlement := &native.DealSettlementORM{
-		Direction:         servicesInt32Ptr(int32(direction)),
-		Amount:            &in.Amount,
-		Fee:               servicesInt64Ptr(in.Fee),
-		AssetAccountId:    &in.AccountId,
-		RecordDate:        &in.RecordDate,
-		Note:              in.Note,
-		UserId:            &userId,
+	settlement := &entity.DealSettlementORM{
+		Direction:      servicesInt32Ptr(int32(direction)),
+		Amount:         &in.Amount,
+		Fee:            servicesInt64Ptr(in.Fee),
+		AssetAccountId: &in.AccountId,
+		RecordDate:     &in.RecordDate,
+		Note:           in.Note,
+		UserId:         &userId,
 	}
 	if in.TransferAccountId > 0 {
 		settlement.TransferAccountId = &in.TransferAccountId
@@ -811,7 +812,7 @@ func createSettlementTx(tx *gorm.DB, userId string, in settlementInput) (*native
 
 	// 本金交易
 	if in.ExistingPrincipalTxId > 0 {
-		if err := tx.Model(&native.TransactionORM{}).Where("id = ?", in.ExistingPrincipalTxId).
+		if err := tx.Model(&entity.TransactionORM{}).Where("id = ?", in.ExistingPrincipalTxId).
 			Update("exclude_from_stats", true).Error; err != nil {
 			return nil, err
 		}
@@ -824,7 +825,7 @@ func createSettlementTx(tx *gorm.DB, userId string, in settlementInput) (*native
 		settlement.PrincipalTransactionId = txId
 	}
 	if settlement.PrincipalTransactionId != nil {
-		if err := tx.Model(&native.DealSettlementORM{}).Where("id = ?", *settlement.Id).
+		if err := tx.Model(&entity.DealSettlementORM{}).Where("id = ?", *settlement.Id).
 			Update("principal_transaction_id", *settlement.PrincipalTransactionId).Error; err != nil {
 			return nil, err
 		}
@@ -839,7 +840,7 @@ func createSettlementTx(tx *gorm.DB, userId string, in settlementInput) (*native
 			return nil, err
 		}
 		settlement.FeeTransactionId = feeTx.Id
-		if err := tx.Model(&native.DealSettlementORM{}).Where("id = ?", *settlement.Id).
+		if err := tx.Model(&entity.DealSettlementORM{}).Where("id = ?", *settlement.Id).
 			Update("fee_transaction_id", *feeTx.Id).Error; err != nil {
 			return nil, err
 		}
@@ -847,7 +848,7 @@ func createSettlementTx(tx *gorm.DB, userId string, in settlementInput) (*native
 
 	// 核销明细
 	for _, a := range allocations {
-		allocation := &native.DealAllocationORM{
+		allocation := &entity.DealAllocationORM{
 			SettlementId: settlement.Id,
 			EntryId:      &a.EntryId,
 			Amount:       &a.Amount,
@@ -894,7 +895,7 @@ func createPrincipalTransactionTx(tx *gorm.DB, userId string, in settlementInput
 // 只补事项侧，**不能**直接走 syncDealMirrorOnTransactionTx：结算侧正是调用方
 // 刚建的那张结算单，再走一遍完整镜像会把它按交易重新核销，含手续费时还会
 // 破坏「核销本金 + 手续费 = 结算金额」的约束。
-func createFundingEntryMirrorTx(tx *gorm.DB, userId string, t *native.TransactionORM) error {
+func createFundingEntryMirrorTx(tx *gorm.DB, userId string, t *entity.TransactionORM) error {
 	if t.Id == nil {
 		return nil
 	}
@@ -997,7 +998,7 @@ func DealSettlementList(ctx context.Context, userId string, req *native.DealSett
 	if err != nil {
 		return nil, errDB(err)
 	}
-	bySettlement := make(map[uint32][]*native.DealAllocationORM)
+	bySettlement := make(map[uint32][]*entity.DealAllocationORM)
 	for _, a := range allocations {
 		bySettlement[*a.SettlementId] = append(bySettlement[*a.SettlementId], a)
 	}
@@ -1123,7 +1124,7 @@ func DealSummary(ctx context.Context, userId string) (*native.DealSummaryRespDat
 //
 //	支出（欠款增加） -> 往来事项(应付)
 //	转入/收入（欠款减少） -> 结算单 + FIFO 核销
-func syncDealMirrorOnTransactionTx(tx *gorm.DB, t *native.TransactionORM, action string) error {
+func syncDealMirrorOnTransactionTx(tx *gorm.DB, t *entity.TransactionORM, action string) error {
 	if t.Id == nil {
 		return nil
 	}
@@ -1209,14 +1210,14 @@ type dealMirrorPlan struct {
 	EntryAccountId    uint32 // 欠款增加的往来账户
 	EntryCounterparty string
 
-	HasSettlement     bool
-	SettleAccountId   uint32 // 出钱的账户（转账时是转出账户）
-	SettleTransferId  uint32 // 被冲抵的往来账户；0 表示就是 SettleAccountId 本身
+	HasSettlement      bool
+	SettleAccountId    uint32 // 出钱的账户（转账时是转出账户）
+	SettleTransferId   uint32 // 被冲抵的往来账户；0 表示就是 SettleAccountId 本身
 	SettleCounterparty string
 }
 
 // dealMirrorPlanTx 判断交易需要哪些镜像
-func dealMirrorPlanTx(tx *gorm.DB, userId string, t *native.TransactionORM) (dealMirrorPlan, error) {
+func dealMirrorPlanTx(tx *gorm.DB, userId string, t *entity.TransactionORM) (dealMirrorPlan, error) {
 	var plan dealMirrorPlan
 
 	isDeal := func(accountId uint32) (bool, string) {
@@ -1287,7 +1288,7 @@ func dealMirrorPlanTx(tx *gorm.DB, userId string, t *native.TransactionORM) (dea
 }
 
 // dealMirrorCompleteTx 该交易需要的镜像是否都已存在（补建用，避免漏补一侧）
-func dealMirrorCompleteTx(tx *gorm.DB, userId string, t *native.TransactionORM) (bool, error) {
+func dealMirrorCompleteTx(tx *gorm.DB, userId string, t *entity.TransactionORM) (bool, error) {
 	plan, err := dealMirrorPlanTx(tx, userId, t)
 	if err != nil {
 		return false, err
@@ -1315,11 +1316,11 @@ func dealMirrorCompleteTx(tx *gorm.DB, userId string, t *native.TransactionORM) 
 }
 
 // createDealEntryMirrorTx 建「欠款增加」侧的事项
-func createDealEntryMirrorTx(tx *gorm.DB, userId string, t *native.TransactionORM,
+func createDealEntryMirrorTx(tx *gorm.DB, userId string, t *entity.TransactionORM,
 	plan dealMirrorPlan, amount int64, recordDate time.Time) error {
 
 	counterparty := plan.EntryCounterparty
-	entry := &native.DealEntryORM{
+	entry := &entity.DealEntryORM{
 		Direction:      servicesInt32Ptr(int32(native.DealDirection_PAYABLE)),
 		Kind:           servicesInt32Ptr(int32(native.DealKind_PAY_LATER)),
 		Counterparty:   &counterparty,
@@ -1334,7 +1335,7 @@ func createDealEntryMirrorTx(tx *gorm.DB, userId string, t *native.TransactionOR
 }
 
 // createDealSettlementMirrorTx 建「欠款减少」侧的结算单（自动 FIFO 核销）
-func createDealSettlementMirrorTx(tx *gorm.DB, userId string, t *native.TransactionORM,
+func createDealSettlementMirrorTx(tx *gorm.DB, userId string, t *entity.TransactionORM,
 	plan dealMirrorPlan, amount int64, recordDate time.Time) error {
 
 	// 只冲抵这个往来账户自己的账，别去动别的账户（如个人借款）
@@ -1359,8 +1360,8 @@ func createDealSettlementMirrorTx(tx *gorm.DB, userId string, t *native.Transact
 }
 
 // updateDealEntryMirrorTx 交易被编辑后，原地更新它对应的事项
-func updateDealEntryMirrorTx(tx *gorm.DB, userId string, t *native.TransactionORM,
-	entry *native.DealEntryORM, amount int64, recordDate time.Time) error {
+func updateDealEntryMirrorTx(tx *gorm.DB, userId string, t *entity.TransactionORM,
+	entry *entity.DealEntryORM, amount int64, recordDate time.Time) error {
 
 	if amount <= 0 {
 		return errors.New("交易金额必须为正")
@@ -1372,7 +1373,7 @@ func updateDealEntryMirrorTx(tx *gorm.DB, userId string, t *native.TransactionOR
 	if amount < sum.Amount+sum.WriteOff {
 		return errors.New("金额不能小于该往来事项的已核销合计（含减免）")
 	}
-	updates := &native.DealEntryORM{
+	updates := &entity.DealEntryORM{
 		Id:         entry.Id,
 		Amount:     &amount,
 		RecordDate: &recordDate,
@@ -1385,13 +1386,13 @@ func updateDealEntryMirrorTx(tx *gorm.DB, userId string, t *native.TransactionOR
 }
 
 // updateDealSettlementMirrorTx 交易被编辑后，原地重算它对应的结算单核销
-func updateDealSettlementMirrorTx(tx *gorm.DB, userId string, t *native.TransactionORM,
-	settlement *native.DealSettlementORM, amount int64, recordDate time.Time) error {
+func updateDealSettlementMirrorTx(tx *gorm.DB, userId string, t *entity.TransactionORM,
+	settlement *entity.DealSettlementORM, amount int64, recordDate time.Time) error {
 
 	if amount <= 0 {
 		return errors.New("交易金额必须为正")
 	}
-	if err := tx.Model(&native.DealSettlementORM{}).Where("id = ?", *settlement.Id).
+	if err := tx.Model(&entity.DealSettlementORM{}).Where("id = ?", *settlement.Id).
 		Updates(map[string]any{
 			"amount":      amount,
 			"record_date": recordDate,
@@ -1407,7 +1408,7 @@ func updateDealSettlementMirrorTx(tx *gorm.DB, userId string, t *native.Transact
 // reallocateSettlementTx 按结算单当前的金额/日期重跑 FIFO 核销（不动金额本身）
 //
 // 用在两个地方：交易被编辑后原地重算；历史补建后把此前「没核销完」的结算单补齐。
-func reallocateSettlementTx(tx *gorm.DB, userId string, settlement *native.DealSettlementORM) error {
+func reallocateSettlementTx(tx *gorm.DB, userId string, settlement *entity.DealSettlementORM) error {
 	// 含利息/手续费的不自动重算，避免破坏「核销本金 + fee = 结算金额」
 	if settlement.Fee != nil && *settlement.Fee != 0 {
 		return errors.New("该结算单含利息/手续费，请在「往来」中调整")
@@ -1435,7 +1436,7 @@ func reallocateSettlementTx(tx *gorm.DB, userId string, settlement *native.DealS
 		return err
 	}
 	for _, a := range allocations {
-		allocation := &native.DealAllocationORM{
+		allocation := &entity.DealAllocationORM{
 			SettlementId: settlement.Id,
 			EntryId:      &a.EntryId,
 			Amount:       &a.Amount,
@@ -1497,7 +1498,7 @@ func removeDealMirrorTx(tx *gorm.DB, userId string, transactionId uint32) error 
 //
 // 转账式结算（还信用卡）里往来账户是 transfer_account_id，
 // 非转账式（退款/直接还款）就是 asset_account_id 本身。
-func dealAccountOfSettlement(s *native.DealSettlementORM) uint32 {
+func dealAccountOfSettlement(s *entity.DealSettlementORM) uint32 {
 	if acc := settleScopeAccountOf(s); acc > 0 {
 		return acc
 	}
@@ -1512,7 +1513,7 @@ func dealAccountOfSettlement(s *native.DealSettlementORM) uint32 {
 //
 // 认不出来就返回 0，调用方应当跳过而不是拿资金账户去凑——那正是
 // 「编辑一笔流水把已结清的欠款弄活了」的根因（见 排错记录 §4.15）。
-func settleScopeAccountOf(s *native.DealSettlementORM) uint32 {
+func settleScopeAccountOf(s *entity.DealSettlementORM) uint32 {
 	if s.DealAccountId != nil && *s.DealAccountId > 0 {
 		return *s.DealAccountId
 	}

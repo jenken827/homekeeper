@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"jenken827.com/jenken827/money-tracker/internal/db"
+	"jenken827.com/jenken827/money-tracker/internal/entity"
 	"jenken827.com/jenken827/money-tracker/internal/models"
 	"jenken827.com/jenken827/money-tracker/proto/gen/native"
 	"gorm.io/gorm"
@@ -19,10 +20,10 @@ func TagCreate(ctx context.Context, userId string, req *native.TagCreateReq) (*n
 	existing, err := db.TagGetByName(req.GetName(), userId)
 	if err == nil && existing != nil {
 		pb, _ := existing.ToPB(ctx)
-		return &pb, nil
+		return pb, nil
 	}
 
-	orm := &native.TagORM{
+	orm := &entity.TagORM{
 		Name:       req.Name,
 		Color:      req.Color,
 		UserId:     &userId,
@@ -32,12 +33,12 @@ func TagCreate(ctx context.Context, userId string, req *native.TagCreateReq) (*n
 		// 并发下可能撞上 (user_id, name) 部分唯一索引：回查一次，按「同名标签复用」处理
 		if existing, e := db.TagGetByName(req.GetName(), userId); e == nil && existing != nil {
 			pb, _ := existing.ToPB(ctx)
-			return &pb, nil
+			return pb, nil
 		}
 		return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
 	pb, _ := orm.ToPB(ctx)
-	return &pb, nil
+	return pb, nil
 }
 
 func TagList(ctx context.Context, userId string, req *native.TagListReq) ([]*native.Tag, int64, *models.Err) {
@@ -59,7 +60,7 @@ func TagList(ctx context.Context, userId string, req *native.TagListReq) ([]*nat
 		if err != nil {
 			return nil, 0, &models.Err{E: err, C: native.RespCode_INTERNAL_ERROR}
 		}
-		result[i] = &pb
+		result[i] = pb
 	}
 	return result, total, nil
 }

@@ -1,21 +1,21 @@
 package db
 
 import (
-	"jenken827.com/jenken827/money-tracker/proto/gen/native"
+	"jenken827.com/jenken827/money-tracker/internal/entity"
 	"gorm.io/gorm"
 )
 
 // CategoryCreate 创建分类
-func CategoryCreate(c *native.CategoryORM) error {
+func CategoryCreate(c *entity.CategoryORM) error {
 	return db.Create(c).Error
 }
 
 // CategoryList 获取某用户的分类列表
-func CategoryList(userId string, page, pageSize int) ([]*native.CategoryORM, int64, error) {
-	var list []*native.CategoryORM
+func CategoryList(userId string, page, pageSize int) ([]*entity.CategoryORM, int64, error) {
+	var list []*entity.CategoryORM
 	var total int64
 
-	query := db.Model(&native.CategoryORM{}).Where("user_id = ?", userId)
+	query := db.Model(&entity.CategoryORM{}).Where("user_id = ?", userId)
 
 	if err := query.Count(&total).Error; err != nil {
 		return nil, 0, err
@@ -33,8 +33,8 @@ func CategoryList(userId string, page, pageSize int) ([]*native.CategoryORM, int
 }
 
 // CategoryGetById 根据 ID 获取当前用户的分类
-func CategoryGetById(id uint32, userId string) (*native.CategoryORM, error) {
-	var c native.CategoryORM
+func CategoryGetById(id uint32, userId string) (*entity.CategoryORM, error) {
+	var c entity.CategoryORM
 	if err := db.Where("id = ? AND user_id = ?", id, userId).First(&c).Error; err != nil {
 		return nil, err
 	}
@@ -42,7 +42,7 @@ func CategoryGetById(id uint32, userId string) (*native.CategoryORM, error) {
 }
 
 // CategoryUpdate 更新分类
-func CategoryUpdate(c *native.CategoryORM) error {
+func CategoryUpdate(c *entity.CategoryORM) error {
 	return db.Where("id = ?", c.Id).Updates(c).Error
 }
 
@@ -56,19 +56,19 @@ func CategoryUpdate(c *native.CategoryORM) error {
 // 不会留下「分类还在、引用却被清空」的中间状态。
 func CategoryDelete(id uint32, userId string) error {
 	if err := db.Transaction(func(tx *gorm.DB) error {
-		res := tx.Where("id = ? AND user_id = ?", id, userId).Delete(&native.CategoryORM{})
+		res := tx.Where("id = ? AND user_id = ?", id, userId).Delete(&entity.CategoryORM{})
 		if res.Error != nil {
 			return res.Error
 		}
 		if res.RowsAffected == 0 {
 			return gorm.ErrRecordNotFound
 		}
-		if err := tx.Model(&native.TransactionORM{}).
+		if err := tx.Model(&entity.TransactionORM{}).
 			Where("category_id = ? AND user_id = ?", id, userId).
 			Update("category_id", gorm.Expr("NULL")).Error; err != nil {
 			return err
 		}
-		return tx.Model(&native.RecurringTaskORM{}).
+		return tx.Model(&entity.RecurringTaskORM{}).
 			Where("category_id = ? AND user_id = ?", id, userId).
 			Update("category_id", gorm.Expr("NULL")).Error
 	}); err != nil {
@@ -82,8 +82,8 @@ func CategoryDelete(id uint32, userId string) error {
 // CategoryGetByName 按名称获取当前用户的分类
 //
 // 借贷模块创建「出借」/「借入」交易时用它查找分类。
-func CategoryGetByName(userId, name string) (*native.CategoryORM, error) {
-	var c native.CategoryORM
+func CategoryGetByName(userId, name string) (*entity.CategoryORM, error) {
+	var c entity.CategoryORM
 	if err := db.Where("user_id = ? AND name = ?", userId, name).First(&c).Error; err != nil {
 		return nil, err
 	}

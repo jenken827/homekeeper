@@ -2,8 +2,8 @@ package services
 
 import (
 	"jenken827.com/jenken827/money-tracker/internal/db"
+	"jenken827.com/jenken827/money-tracker/internal/entity"
 	"jenken827.com/jenken827/money-tracker/internal/llog"
-	"jenken827.com/jenken827/money-tracker/proto/gen/native"
 	"gorm.io/gorm"
 )
 
@@ -27,7 +27,7 @@ func BackfillDealMirrors() {
 	}
 
 	// 候选交易：账户本身是往来型（消费/退款/取现），或转账目标是往来型（还款）
-	var txs []*native.TransactionORM
+	var txs []*entity.TransactionORM
 	if err := db.GetDB().
 		Where("asset_account_id IN ? OR transfer_account_id IN ?", accountIds, accountIds).
 		Order("record_date ASC, id ASC").
@@ -84,7 +84,7 @@ func BackfillDealMirrors() {
 // 于是那笔还款有一部分核销不掉。补上漏记的事项后重跑，账就对上了。
 // 按 record_date 升序重放，保证后面的结算单看到的是前面已经核销完的状态。
 func reallocateMirrorSettlements() {
-	var settlements []*native.DealSettlementORM
+	var settlements []*entity.DealSettlementORM
 	if err := db.GetDB().
 		Where("principal_transaction_id IS NOT NULL AND principal_transaction_id > 0").
 		Order("record_date ASC, id ASC").
@@ -119,7 +119,7 @@ func reallocateMirrorSettlements() {
 // 补好 deal_account_id 之后重启即可自动恢复，不需要人工去编辑某笔交易来触发。
 // 已经对得上的结算单一律跳过，所以正常启动是零开销。
 func ReallocateBrokenMirrorSettlements() {
-	var settlements []*native.DealSettlementORM
+	var settlements []*entity.DealSettlementORM
 	if err := db.GetDB().
 		Where("principal_transaction_id IS NOT NULL AND principal_transaction_id > 0").
 		Order("record_date ASC, id ASC").
@@ -137,7 +137,7 @@ func ReallocateBrokenMirrorSettlements() {
 			continue // 含利息/手续费的不自动重算
 		}
 		var got int64
-		if err := db.GetDB().Model(&native.DealAllocationORM{}).
+		if err := db.GetDB().Model(&entity.DealAllocationORM{}).
 			Where("settlement_id = ?", *s.Id).
 			Select("COALESCE(SUM(amount),0)").Scan(&got).Error; err != nil {
 			llog.L().Warnf("self-heal: sum allocations of settlement %d: %v", *s.Id, err)

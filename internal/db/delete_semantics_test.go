@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"jenken827.com/jenken827/money-tracker/proto/gen/native"
+	"jenken827.com/jenken827/money-tracker/internal/entity"
 )
 
 func mustDate() time.Time { return time.Date(2026, 10, 2, 0, 0, 0, 0, time.Local) }
@@ -35,15 +35,15 @@ func TestVerifyTagDelete(t *testing.T) {
 	setupVerifyDB(t)
 	const uid = "u1"
 
-	tag := &native.TagORM{Name: ptr("旅游"), UserId: ptr(uid), UsageCount: ptr(uint32(2))}
+	tag := &entity.TagORM{Name: ptr("旅游"), UserId: ptr(uid), UsageCount: ptr(uint32(2))}
 	if err := TagCreate(tag); err != nil {
 		t.Fatal(err)
 	}
-	tx := &native.TransactionORM{Amount: ptr(int64(100)), Type: ptr(int32(1)), UserId: ptr(uid), RecordDate: ptr(mustDate())}
+	tx := &entity.TransactionORM{Amount: ptr(int64(100)), Type: ptr(int32(1)), UserId: ptr(uid), RecordDate: ptr(mustDate())}
 	if err := db.Create(tx).Error; err != nil {
 		t.Fatal(err)
 	}
-	task := &native.RecurringTaskORM{Name: ptr("房租"), UserId: ptr(uid), Amount: ptr(int64(1)), Type: ptr(int32(1))}
+	task := &entity.RecurringTaskORM{Name: ptr("房租"), UserId: ptr(uid), Amount: ptr(int64(1)), Type: ptr(int32(1))}
 	if err := db.Create(task).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -64,26 +64,26 @@ func TestVerifyTagDelete(t *testing.T) {
 		t.Errorf("recurring_task_tags 未清理, 剩 %d 行", n)
 	}
 	// 硬删除：标签本体不应再存在
-	var got native.TagORM
+	var got entity.TagORM
 	if err := db.First(&got, *tag.Id).Error; err == nil {
 		t.Error("标签未被硬删除")
 	}
-	if n := countRows(t, &native.TransactionORM{}); n != 1 {
+	if n := countRows(t, &entity.TransactionORM{}); n != 1 {
 		t.Errorf("流水被误删, 剩 %d 行", n)
 	}
 	if _, ok := getCache(cacheKey(uid, "summary", 2026, 10)); ok {
 		t.Error("统计缓存未失效")
 	}
 	// 硬删除后可以重新创建同名标签
-	if err := TagCreate(&native.TagORM{Name: ptr("旅游"), UserId: ptr(uid), UsageCount: ptr(uint32(0))}); err != nil {
+	if err := TagCreate(&entity.TagORM{Name: ptr("旅游"), UserId: ptr(uid), UsageCount: ptr(uint32(0))}); err != nil {
 		t.Errorf("重建同名标签失败: %v", err)
 	}
 	// 同用户下标签名必须唯一
-	if err := TagCreate(&native.TagORM{Name: ptr("旅游"), UserId: ptr(uid), UsageCount: ptr(uint32(0))}); err == nil {
+	if err := TagCreate(&entity.TagORM{Name: ptr("旅游"), UserId: ptr(uid), UsageCount: ptr(uint32(0))}); err == nil {
 		t.Error("(user_id,name) 唯一索引未生效：插入了重复标签")
 	}
 	// 其他用户不受影响
-	if err := TagCreate(&native.TagORM{Name: ptr("旅游"), UserId: ptr("u2"), UsageCount: ptr(uint32(0))}); err != nil {
+	if err := TagCreate(&entity.TagORM{Name: ptr("旅游"), UserId: ptr("u2"), UsageCount: ptr(uint32(0))}); err != nil {
 		t.Errorf("其他用户建同名标签失败: %v", err)
 	}
 }
@@ -92,11 +92,11 @@ func TestVerifyTagDelete(t *testing.T) {
 func TestVerifyTagDeleteRejectsOtherUser(t *testing.T) {
 	setupVerifyDB(t)
 
-	tag := &native.TagORM{Name: ptr("旅游"), UserId: ptr("u1"), UsageCount: ptr(uint32(1))}
+	tag := &entity.TagORM{Name: ptr("旅游"), UserId: ptr("u1"), UsageCount: ptr(uint32(1))}
 	if err := TagCreate(tag); err != nil {
 		t.Fatal(err)
 	}
-	tx := &native.TransactionORM{Amount: ptr(int64(100)), Type: ptr(int32(1)), UserId: ptr("u1"), RecordDate: ptr(mustDate())}
+	tx := &entity.TransactionORM{Amount: ptr(int64(100)), Type: ptr(int32(1)), UserId: ptr("u1"), RecordDate: ptr(mustDate())}
 	if err := db.Create(tx).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +110,7 @@ func TestVerifyTagDeleteRejectsOtherUser(t *testing.T) {
 	if n := countRows(t, &TransactionTag{}); n != 1 {
 		t.Errorf("他人 userId 调用后关联被误删, 剩 %d 行", n)
 	}
-	var got native.TagORM
+	var got entity.TagORM
 	if err := db.First(&got, *tag.Id).Error; err != nil {
 		t.Errorf("标签被误删: %v", err)
 	}
@@ -122,20 +122,20 @@ func TestVerifyCategoryDelete(t *testing.T) {
 	setupVerifyDB(t)
 	const uid = "u1"
 
-	cat := &native.CategoryORM{Name: ptr("餐饮"), UserId: ptr(uid)}
+	cat := &entity.CategoryORM{Name: ptr("餐饮"), UserId: ptr(uid)}
 	if err := CategoryCreate(cat); err != nil {
 		t.Fatal(err)
 	}
-	tx := &native.TransactionORM{Amount: ptr(int64(50)), Type: ptr(int32(1)), UserId: ptr(uid), CategoryId: cat.Id, RecordDate: ptr(mustDate())}
+	tx := &entity.TransactionORM{Amount: ptr(int64(50)), Type: ptr(int32(1)), UserId: ptr(uid), CategoryId: cat.Id, RecordDate: ptr(mustDate())}
 	if err := db.Create(tx).Error; err != nil {
 		t.Fatal(err)
 	}
-	task := &native.RecurringTaskORM{Name: ptr("午饭"), UserId: ptr(uid), CategoryId: cat.Id, Amount: ptr(int64(1)), Type: ptr(int32(1))}
+	task := &entity.RecurringTaskORM{Name: ptr("午饭"), UserId: ptr(uid), CategoryId: cat.Id, Amount: ptr(int64(1)), Type: ptr(int32(1))}
 	if err := db.Create(task).Error; err != nil {
 		t.Fatal(err)
 	}
 	// 其他用户引用同一 category_id（历史遗留的异常数据）不应被牵连
-	other := &native.TransactionORM{Amount: ptr(int64(7)), Type: ptr(int32(1)), UserId: ptr("u2"), CategoryId: cat.Id, RecordDate: ptr(mustDate())}
+	other := &entity.TransactionORM{Amount: ptr(int64(7)), Type: ptr(int32(1)), UserId: ptr("u2"), CategoryId: cat.Id, RecordDate: ptr(mustDate())}
 	db.Create(other)
 
 	setCache(cacheKey(uid, "batch", 2026, 10), "stale")
@@ -144,23 +144,23 @@ func TestVerifyCategoryDelete(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	var got native.TransactionORM
+	var got entity.TransactionORM
 	db.First(&got, *tx.Id)
 	if got.CategoryId != nil {
 		t.Errorf("流水的 category_id 未置空: %v", *got.CategoryId)
 	}
-	var gotTask native.RecurringTaskORM
+	var gotTask entity.RecurringTaskORM
 	db.First(&gotTask, *task.Id)
 	if gotTask.CategoryId != nil {
 		t.Errorf("周期性任务的 category_id 未置空: %v", *gotTask.CategoryId)
 	}
-	var gotOther native.TransactionORM
+	var gotOther entity.TransactionORM
 	db.First(&gotOther, *other.Id)
 	if gotOther.CategoryId == nil || *gotOther.CategoryId != *cat.Id {
 		t.Error("其他用户的流水被误改")
 	}
 	// 硬删除：分类本体不应再存在
-	var gotCat native.CategoryORM
+	var gotCat entity.CategoryORM
 	if err := db.First(&gotCat, *cat.Id).Error; err == nil {
 		t.Error("分类未被硬删除")
 	}
@@ -173,11 +173,11 @@ func TestVerifyCategoryDelete(t *testing.T) {
 func TestVerifyCategoryDeleteRejectsOtherUser(t *testing.T) {
 	setupVerifyDB(t)
 
-	cat := &native.CategoryORM{Name: ptr("餐饮"), UserId: ptr("u1")}
+	cat := &entity.CategoryORM{Name: ptr("餐饮"), UserId: ptr("u1")}
 	if err := CategoryCreate(cat); err != nil {
 		t.Fatal(err)
 	}
-	tx := &native.TransactionORM{Amount: ptr(int64(50)), Type: ptr(int32(1)), UserId: ptr("u1"), CategoryId: cat.Id, RecordDate: ptr(mustDate())}
+	tx := &entity.TransactionORM{Amount: ptr(int64(50)), Type: ptr(int32(1)), UserId: ptr("u1"), CategoryId: cat.Id, RecordDate: ptr(mustDate())}
 	if err := db.Create(tx).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -185,12 +185,12 @@ func TestVerifyCategoryDeleteRejectsOtherUser(t *testing.T) {
 	if err := CategoryDelete(*cat.Id, "u2"); err == nil {
 		t.Error("他人 userId 删除分类应当报错")
 	}
-	var got native.TransactionORM
+	var got entity.TransactionORM
 	db.First(&got, *tx.Id)
 	if got.CategoryId == nil || *got.CategoryId != *cat.Id {
 		t.Error("删除失败后，流水的 category_id 被误清空")
 	}
-	var gotCat native.CategoryORM
+	var gotCat entity.CategoryORM
 	if err := db.First(&gotCat, *cat.Id).Error; err != nil {
 		t.Errorf("分类被误删: %v", err)
 	}
@@ -209,7 +209,7 @@ func TestEnsureDefaultCategories(t *testing.T) {
 		t.Errorf("期望 %d 个常用分类, 实际 %d", len(defaultCategories), len(created))
 	}
 	want := int64(len(defaultCategories))
-	if n := countRows(t, &native.CategoryORM{}); n != want {
+	if n := countRows(t, &entity.CategoryORM{}); n != want {
 		t.Errorf("u1 分类数 = %d, 期望 %d", n, want)
 	}
 
@@ -217,7 +217,7 @@ func TestEnsureDefaultCategories(t *testing.T) {
 	if _, err := ensureDefaultCategories("u1"); err != nil {
 		t.Fatal(err)
 	}
-	if n := countRows(t, &native.CategoryORM{}); n != want {
+	if n := countRows(t, &entity.CategoryORM{}); n != want {
 		t.Errorf("重复调用后 u1 分类数 = %d, 期望 %d", n, want)
 	}
 
@@ -226,7 +226,7 @@ func TestEnsureDefaultCategories(t *testing.T) {
 		t.Fatal(err)
 	}
 	var u1Count int64
-	db.Model(&native.CategoryORM{}).Where("user_id = ?", "u1").Count(&u1Count)
+	db.Model(&entity.CategoryORM{}).Where("user_id = ?", "u1").Count(&u1Count)
 	if u1Count != want {
 		t.Errorf("u2 生成分类后 u1 分类数被影响: %d", u1Count)
 	}
@@ -241,7 +241,7 @@ func TestEnsureDefaultCategories(t *testing.T) {
 func TestUserCreateCreatesDefaultCategories(t *testing.T) {
 	setupVerifyDB(t)
 
-	u := &native.UserORM{Username: ptr("alice")}
+	u := &entity.UserORM{Username: ptr("alice")}
 	if err := UserCreate(u); err != nil {
 		t.Fatal(err)
 	}
@@ -250,7 +250,7 @@ func TestUserCreateCreatesDefaultCategories(t *testing.T) {
 	}
 	uid := strconv.FormatUint(uint64(*u.Id), 10)
 	var n int64
-	db.Model(&native.CategoryORM{}).Where("user_id = ?", uid).Count(&n)
+	db.Model(&entity.CategoryORM{}).Where("user_id = ?", uid).Count(&n)
 	if n != int64(len(defaultCategories)) {
 		t.Errorf("新用户分类数 = %d, 期望 %d", n, len(defaultCategories))
 	}
@@ -279,7 +279,7 @@ func TestMigrateLegacyData(t *testing.T) {
 	}
 
 	// 一个用户
-	u := &native.UserORM{Username: ptr("alice")}
+	u := &entity.UserORM{Username: ptr("alice")}
 	if err := db.Create(u).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -379,7 +379,7 @@ func TestMigrateLegacyData(t *testing.T) {
 	}
 	// 用户拿到完整的一份常用分类
 	var userCatCount int64
-	db.Model(&native.CategoryORM{}).Where("user_id = ?", uid).Count(&userCatCount)
+	db.Model(&entity.CategoryORM{}).Where("user_id = ?", uid).Count(&userCatCount)
 	if userCatCount != int64(len(defaultCategories)) {
 		t.Errorf("迁移后用户分类数 = %d, 期望 %d", userCatCount, len(defaultCategories))
 	}
@@ -389,13 +389,13 @@ func TestMigrateLegacyData(t *testing.T) {
 		model  any
 		column string
 	}{
-		{&native.CategoryORM{}, "type"},
-		{&native.CategoryORM{}, "is_system"},
-		{&native.CategoryORM{}, "deleted_at"},
-		{&native.TransactionORM{}, "deleted_at"},
-		{&native.TagORM{}, "deleted_at"},
-		{&native.AssetAccountORM{}, "deleted_at"},
-		{&native.RecurringTaskORM{}, "deleted_at"},
+		{&entity.CategoryORM{}, "type"},
+		{&entity.CategoryORM{}, "is_system"},
+		{&entity.CategoryORM{}, "deleted_at"},
+		{&entity.TransactionORM{}, "deleted_at"},
+		{&entity.TagORM{}, "deleted_at"},
+		{&entity.AssetAccountORM{}, "deleted_at"},
+		{&entity.RecurringTaskORM{}, "deleted_at"},
 	}
 	for _, g := range gone {
 		if db.Migrator().HasColumn(g.model, g.column) {

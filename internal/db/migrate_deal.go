@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"jenken827.com/jenken827/money-tracker/internal/entity"
 	"jenken827.com/jenken827/money-tracker/internal/llog"
 	"jenken827.com/jenken827/money-tracker/proto/gen/native"
 	"gorm.io/gorm"
@@ -140,7 +141,7 @@ func migrateOneBorrowLend(old legacyBorrowLendRow, reps []legacyRepaymentRow) er
 		}
 		kind := int32(native.DealKind_LOAN)
 
-		entry := &native.DealEntryORM{
+		entry := &entity.DealEntryORM{
 			Direction:      &direction,
 			Kind:           &kind,
 			Counterparty:   old.Counterparty,
@@ -206,9 +207,9 @@ func migrateOneBorrowLend(old legacyBorrowLendRow, reps []legacyRepaymentRow) er
 
 // createMigratedSettlement 建一张迁移用结算单，并回填交易反查
 func createMigratedSettlement(tx *gorm.DB, direction int32, amount int64, fee int64,
-	accountId *uint32, userId *string, note *string, date *time.Time, txId *uint32) (*native.DealSettlementORM, error) {
+	accountId *uint32, userId *string, note *string, date *time.Time, txId *uint32) (*entity.DealSettlementORM, error) {
 
-	settlement := &native.DealSettlementORM{
+	settlement := &entity.DealSettlementORM{
 		Direction:              &direction,
 		Amount:                 &amount,
 		Fee:                    &fee,
@@ -229,7 +230,7 @@ func createMigratedSettlement(tx *gorm.DB, direction int32, amount int64, fee in
 
 // createMigratedAllocation 建一条核销明细
 func createMigratedAllocation(tx *gorm.DB, settlementId, entryId uint32, amount, writeOff int64, userId *string) error {
-	allocation := &native.DealAllocationORM{
+	allocation := &entity.DealAllocationORM{
 		SettlementId: &settlementId,
 		EntryId:      &entryId,
 		Amount:       &amount,
@@ -244,7 +245,7 @@ func markTransactionAsDeal(tx *gorm.DB, transactionId *uint32) error {
 	if transactionId == nil || *transactionId == 0 {
 		return nil
 	}
-	return tx.Model(&native.TransactionORM{}).Where("id = ?", *transactionId).
+	return tx.Model(&entity.TransactionORM{}).Where("id = ?", *transactionId).
 		Update("exclude_from_stats", true).Error
 }
 
@@ -260,11 +261,11 @@ func markTransactionAsDeal(tx *gorm.DB, transactionId *uint32) error {
 // 都没有就**留 NULL**，绝不退到资金账户——那会把核销范围圈到别的账上。
 // 留 NULL 的结算单在重跑核销时会被跳过，宁可不动也不写错。
 func MigrateSettlementDealAccount() error {
-	if !db.Migrator().HasColumn(&native.DealSettlementORM{}, "deal_account_id") {
+	if !db.Migrator().HasColumn(&entity.DealSettlementORM{}, "deal_account_id") {
 		return nil
 	}
 
-	var settlements []*native.DealSettlementORM
+	var settlements []*entity.DealSettlementORM
 	if err := db.Where("deal_account_id IS NULL").Find(&settlements).Error; err != nil {
 		return fmt.Errorf("query settlements without deal_account_id: %w", err)
 	}
@@ -281,7 +282,7 @@ func MigrateSettlementDealAccount() error {
 		if acc == 0 {
 			continue
 		}
-		if err := db.Model(&native.DealSettlementORM{}).Where("id = ?", *s.Id).
+		if err := db.Model(&entity.DealSettlementORM{}).Where("id = ?", *s.Id).
 			Update("deal_account_id", acc).Error; err != nil {
 			llog.L().Warnf("backfill deal_account_id for settlement %d: %v", *s.Id, err)
 			continue

@@ -21,7 +21,7 @@
 | 通信协议 | ConnectRPC（兼容 gRPC / HTTP / REST，REST 由 Vanguard Transcoder 提供） |
 | ORM | GORM |
 | 数据库 | SQLite（`db.type: sqlite3`，本地默认）／PostgreSQL（本机生产部署） |
-| 接口定义 | Protobuf + protoc-gen-gorm（proto 即 ORM 结构来源） |
+| 接口定义 | Protobuf（`protoc-gen-go` / `protoc-gen-connect-go` / `protoc-gen-sgorm`）；ORM 实体由 proto 生成到 `internal/entity/` |
 | 前端框架 | Flutter（本机 3.38.10 / Dart 3.10.9，经 puro 管理） |
 | 前端状态管理 | flutter_bloc / Cubit |
 | 前端路由 | go_router（代码生成，hash 模式） |

@@ -10,6 +10,7 @@ import (
 
 	"jenken827.com/jenken827/money-tracker/internal/auth"
 	"jenken827.com/jenken827/money-tracker/internal/db"
+	"jenken827.com/jenken827/money-tracker/internal/entity"
 	"jenken827.com/jenken827/money-tracker/internal/llog"
 	"jenken827.com/jenken827/money-tracker/internal/models"
 	"jenken827.com/jenken827/money-tracker/proto/gen/native"
@@ -25,7 +26,7 @@ var usernamePattern = regexp.MustCompile(`^[a-zA-Z0-9_-]{3,32}$`)
 //
 // 创建时会在同一事务内为该用户生成一份常用分类（原「系统分类」）。
 // 若这是首个用户，还会自动接管旧认证体系遗留的历史数据，返回接管行数。
-func UserCreate(username, password, nickname string) (*native.UserORM, int64, *models.Err) {
+func UserCreate(username, password, nickname string) (*entity.UserORM, int64, *models.Err) {
 	username = strings.TrimSpace(username)
 	if !usernamePattern.MatchString(username) {
 		return nil, 0, &models.Err{
@@ -61,7 +62,7 @@ func UserCreate(username, password, nickname string) (*native.UserORM, int64, *m
 	}
 
 	disabled := false
-	orm := &native.UserORM{
+	orm := &entity.UserORM{
 		Username:     &username,
 		PasswordHash: &hash,
 		Nickname:     &nickname,
@@ -206,7 +207,7 @@ func UserResetPassword(username, newPassword string) *models.Err {
 //
 // 删除最后一个用户需要 force=true，避免把自己锁在门外。
 // 返回被删除的用户与各表清理行数（含标签关联表）。
-func UserDelete(username string, force bool) (*native.UserORM, map[string]int64, *models.Err) {
+func UserDelete(username string, force bool) (*entity.UserORM, map[string]int64, *models.Err) {
 	username = strings.TrimSpace(username)
 
 	u, err := db.UserGetByUsername(username)
@@ -244,7 +245,7 @@ func UserDelete(username string, force bool) (*native.UserORM, map[string]int64,
 }
 
 // getUserById 按字符串 user id 查询用户
-func getUserById(userId string) (*native.UserORM, *models.Err) {
+func getUserById(userId string) (*entity.UserORM, *models.Err) {
 	id, err := strconv.ParseUint(userId, 10, 32)
 	if err != nil {
 		return nil, &models.Err{E: errors.New("invalid user id"), C: native.RespCode_TOKEN_INVALID}
@@ -261,7 +262,7 @@ func getUserById(userId string) (*native.UserORM, *models.Err) {
 }
 
 // toUserInfo 转换为对外用户信息（不包含密码哈希）
-func toUserInfo(u *native.UserORM) *native.UserInfo {
+func toUserInfo(u *entity.UserORM) *native.UserInfo {
 	return &native.UserInfo{
 		Id:       u.Id,
 		Username: u.Username,

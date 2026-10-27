@@ -1,18 +1,18 @@
 package db
 
 import (
-	"jenken827.com/jenken827/money-tracker/proto/gen/native"
+	"jenken827.com/jenken827/money-tracker/internal/entity"
 	"gorm.io/gorm"
 )
 
 // TagCreate 创建标签
-func TagCreate(t *native.TagORM) error {
+func TagCreate(t *entity.TagORM) error {
 	return db.Create(t).Error
 }
 
 // TagGetByName 根据名称获取标签
-func TagGetByName(name, userId string) (*native.TagORM, error) {
-	var t native.TagORM
+func TagGetByName(name, userId string) (*entity.TagORM, error) {
+	var t entity.TagORM
 	if err := db.Where("name = ? AND user_id = ?", name, userId).First(&t).Error; err != nil {
 		return nil, err
 	}
@@ -20,11 +20,11 @@ func TagGetByName(name, userId string) (*native.TagORM, error) {
 }
 
 // TagList 获取标签列表
-func TagList(userId string, keyword string, page, pageSize int) ([]*native.TagORM, int64, error) {
-	var list []*native.TagORM
+func TagList(userId string, keyword string, page, pageSize int) ([]*entity.TagORM, int64, error) {
+	var list []*entity.TagORM
 	var total int64
 
-	query := db.Model(&native.TagORM{}).Where("user_id = ?", userId)
+	query := db.Model(&entity.TagORM{}).Where("user_id = ?", userId)
 	if keyword != "" {
 		query = query.Where("name LIKE ?", "%"+keyword+"%")
 	}
@@ -45,8 +45,8 @@ func TagList(userId string, keyword string, page, pageSize int) ([]*native.TagOR
 }
 
 // TagGetById 根据ID获取标签
-func TagGetById(id uint32, userId string) (*native.TagORM, error) {
-	var t native.TagORM
+func TagGetById(id uint32, userId string) (*entity.TagORM, error) {
+	var t entity.TagORM
 	if err := db.Where("id = ? AND user_id = ?", id, userId).First(&t).Error; err != nil {
 		return nil, err
 	}
@@ -62,7 +62,7 @@ func TagGetById(id uint32, userId string) (*native.TagORM, error) {
 // 先按 user_id 确认标签归属，再动关联表：避免调用方传错 id 时误删他人的关联数据。
 func TagDelete(id uint32, userId string) error {
 	if err := db.Transaction(func(tx *gorm.DB) error {
-		var tag native.TagORM
+		var tag entity.TagORM
 		if err := tx.Where("id = ? AND user_id = ?", id, userId).First(&tag).Error; err != nil {
 			return err
 		}
@@ -72,7 +72,7 @@ func TagDelete(id uint32, userId string) error {
 		if err := tx.Where("tag_id = ?", id).Delete(&RecurringTaskTag{}).Error; err != nil {
 			return err
 		}
-		return tx.Where("id = ? AND user_id = ?", id, userId).Delete(&native.TagORM{}).Error
+		return tx.Where("id = ? AND user_id = ?", id, userId).Delete(&entity.TagORM{}).Error
 	}); err != nil {
 		return err
 	}

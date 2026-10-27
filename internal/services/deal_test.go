@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"jenken827.com/jenken827/money-tracker/internal/db"
+	"jenken827.com/jenken827/money-tracker/internal/entity"
 	"jenken827.com/jenken827/money-tracker/proto/gen/native"
 )
 
@@ -24,7 +25,7 @@ func newAccount(t *testing.T, name string, accountType native.AccountType) uint3
 	uid := testUser
 	tp := int32(accountType)
 	zero := int64(0)
-	acc := &native.AssetAccountORM{
+	acc := &entity.AssetAccountORM{
 		Name: &name, UserId: &uid, CurrentBalance: &zero, AccountType: &tp,
 	}
 	if err := db.AssetAccountCreate(acc); err != nil {
@@ -36,7 +37,7 @@ func newAccount(t *testing.T, name string, accountType native.AccountType) uint3
 func newCategory(t *testing.T, name string) uint32 {
 	t.Helper()
 	uid := testUser
-	cat := &native.CategoryORM{Name: &name, UserId: &uid}
+	cat := &entity.CategoryORM{Name: &name, UserId: &uid}
 	if err := db.CategoryCreate(cat); err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +57,7 @@ func entryRemaining(t *testing.T, entryId uint32) int64 {
 	return *entry.Amount - sums[entryId].Amount - sums[entryId].WriteOff
 }
 
-func transactionById(t *testing.T, id uint32) *native.TransactionORM {
+func transactionById(t *testing.T, id uint32) *entity.TransactionORM {
 	t.Helper()
 	tx, err := db.TransactionGetById(id, testUser)
 	if err != nil {
@@ -860,7 +861,7 @@ func rawTx(t *testing.T, accountId uint32, txType native.TransactionType, amount
 		t.Fatal(err)
 	}
 	tp := int32(txType)
-	orm := &native.TransactionORM{
+	orm := &entity.TransactionORM{
 		UserId: &uid, Type: &tp, Amount: &amount,
 		AssetAccountId: &accountId, RecordDate: &d,
 	}
@@ -966,7 +967,7 @@ func newTransfer(t *testing.T, from, to uint32, amount int64, date string) uint3
 	return id
 }
 
-func entryByTransaction(t *testing.T, txId uint32) *native.DealEntryORM {
+func entryByTransaction(t *testing.T, txId uint32) *entity.DealEntryORM {
 	t.Helper()
 	e, err := db.DealEntryGetByTransactionId(txId, testUser)
 	if err != nil {
@@ -975,7 +976,7 @@ func entryByTransaction(t *testing.T, txId uint32) *native.DealEntryORM {
 	return e
 }
 
-func settlementByTransaction(t *testing.T, txId uint32) *native.DealSettlementORM {
+func settlementByTransaction(t *testing.T, txId uint32) *entity.DealSettlementORM {
 	t.Helper()
 	s, err := db.DealSettlementGetByTransactionIdTx(db.GetDB(), txId)
 	if err != nil {
@@ -1199,7 +1200,7 @@ func TestBackfillReallocatesPreviouslyShortSettlement(t *testing.T) {
 		t.Fatal("前置条件不成立：信用卡侧应有结算单")
 	}
 	var shortAlloc int64
-	if err := db.GetDB().Model(&native.DealAllocationORM{}).
+	if err := db.GetDB().Model(&entity.DealAllocationORM{}).
 		Where("settlement_id = ?", *shortSettlement.Id).
 		Select("COALESCE(SUM(amount),0)").Scan(&shortAlloc).Error; err != nil {
 		t.Fatal(err)
@@ -1215,7 +1216,7 @@ func TestBackfillReallocatesPreviouslyShortSettlement(t *testing.T) {
 		t.Fatal("补建后信用卡侧的事项应被补上")
 	}
 	var fullAlloc int64
-	if err := db.GetDB().Model(&native.DealAllocationORM{}).
+	if err := db.GetDB().Model(&entity.DealAllocationORM{}).
 		Where("settlement_id = ?", *shortSettlement.Id).
 		Select("COALESCE(SUM(amount),0)").Scan(&fullAlloc).Error; err != nil {
 		t.Fatal(err)
@@ -1333,7 +1334,7 @@ func TestTransferBeforeConsumptionNotAllocated(t *testing.T) {
 func countTransactions(t *testing.T) int64 {
 	t.Helper()
 	var n int64
-	if err := db.GetDB().Model(&native.TransactionORM{}).Count(&n).Error; err != nil {
+	if err := db.GetDB().Model(&entity.TransactionORM{}).Count(&n).Error; err != nil {
 		t.Fatal(err)
 	}
 	return n
@@ -1342,7 +1343,7 @@ func countTransactions(t *testing.T) int64 {
 func settlementAllocated(t *testing.T, settlementId uint32) int64 {
 	t.Helper()
 	var n int64
-	if err := db.GetDB().Model(&native.DealAllocationORM{}).
+	if err := db.GetDB().Model(&entity.DealAllocationORM{}).
 		Where("settlement_id = ?", settlementId).
 		Select("COALESCE(SUM(amount),0)").Scan(&n).Error; err != nil {
 		t.Fatal(err)
@@ -1362,10 +1363,10 @@ func TestSettlementRejectsSelfSettle(t *testing.T) {
 	amount := int64(10000)
 	err := DealSettlementCreate(ctx, testUser, &native.DealSettlementCreateReq{
 		Direction: &d, Amount: &amount,
-		AssetAccountId:     &card, // 资金账户 = 信用卡
-		TransferAccountId:  &card, // 被冲抵账户 = 信用卡
-		AutoFifo:           servicesBoolPtr(true),
-		Scope:              &native.DealSettleScope{AssetAccountId: &card},
+		AssetAccountId:    &card, // 资金账户 = 信用卡
+		TransferAccountId: &card, // 被冲抵账户 = 信用卡
+		AutoFifo:          servicesBoolPtr(true),
+		Scope:             &native.DealSettleScope{AssetAccountId: &card},
 	})
 	if err == nil {
 		t.Fatal("资金账户与被冲抵账户相同时应当报错（不能自己核销自己）")
@@ -1414,7 +1415,7 @@ func TestSettledEntryCannotChangeAccount(t *testing.T) {
 // 结果一条都核销不到，已经结清的欠款又"活"了回来。
 func TestEditSettlementTransactionKeepsAllocation(t *testing.T) {
 	ctx := setupDealTest(t)
-	dealAcc := newAccount(t, "支付宝", native.AccountType_NORMAL)   // 欠款挂在这
+	dealAcc := newAccount(t, "支付宝", native.AccountType_NORMAL)      // 欠款挂在这
 	fundAcc := newAccount(t, "招商银行7535", native.AccountType_NORMAL) // 钱从这来
 
 	entryId := newPayableEntry(t, dealAcc, "路", 500000, "2026-06-01")

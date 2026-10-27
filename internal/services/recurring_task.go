@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"jenken827.com/jenken827/money-tracker/internal/db"
+	"jenken827.com/jenken827/money-tracker/internal/entity"
 	"jenken827.com/jenken827/money-tracker/internal/models"
 	"jenken827.com/jenken827/money-tracker/proto/gen/native"
 	"gorm.io/gorm"
@@ -141,7 +142,7 @@ func RecurringTaskCreate(ctx context.Context, userId string, req *native.Recurri
 
 	nextRun := calcNextRun(cronExpr)
 
-	orm := &native.RecurringTaskORM{
+	orm := &entity.RecurringTaskORM{
 		Name:           req.Name,
 		Amount:         req.Amount,
 		Type:           (*int32)(req.Type),
@@ -182,7 +183,7 @@ func RecurringTaskList(ctx context.Context, userId string, req *native.Recurring
 		// 填充标签ID
 		tagIds, _ := db.GetRecurringTaskTagIds(*item.Id)
 		pb.TagIds = tagIds
-		result[i] = &pb
+		result[i] = pb
 	}
 	return result, total, nil
 }
@@ -200,7 +201,7 @@ func RecurringTaskUpdate(ctx context.Context, userId string, req *native.Recurri
 		return &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
 
-	orm := &native.RecurringTaskORM{
+	orm := &entity.RecurringTaskORM{
 		Id: existing.Id,
 	}
 	if req.Name != nil {
@@ -280,7 +281,7 @@ func RunRecurringTaskNow(ctx context.Context, userId string, taskId uint32) *mod
 	// 事务：创建交易记录 + 更新执行时间
 	err2 := db.GetDB().Transaction(func(tx *gorm.DB) error {
 		recordDate := time.Now()
-		transaction := &native.TransactionORM{
+		transaction := &entity.TransactionORM{
 			Amount:         task.Amount,
 			Type:           task.Type,
 			CategoryId:     task.CategoryId,

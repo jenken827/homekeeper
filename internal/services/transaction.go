@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"jenken827.com/jenken827/money-tracker/internal/db"
+	"jenken827.com/jenken827/money-tracker/internal/entity"
 	"jenken827.com/jenken827/money-tracker/internal/models"
 	"jenken827.com/jenken827/money-tracker/proto/gen/native"
 	"jenken827.com/jenken827/money-tracker/utils"
@@ -62,7 +63,7 @@ func TransactionCreate(ctx context.Context, userId string, req *native.Transacti
 		}
 	}
 
-	orm := &native.TransactionORM{
+	orm := &entity.TransactionORM{
 		Amount:            req.Amount,
 		Type:              (*int32)(req.Type),
 		CategoryId:        req.CategoryId,
@@ -156,7 +157,7 @@ func TransactionUpdate(ctx context.Context, userId string, req *native.Transacti
 		}
 	}
 
-	orm := &native.TransactionORM{
+	orm := &entity.TransactionORM{
 		Id: existing.Id,
 	}
 	if req.Amount != nil {
@@ -387,7 +388,7 @@ func TransactionStatsBatch(ctx context.Context, userId string, req *native.Trans
 }
 
 // buildTransactionItem 构建交易列表项（含关联信息）
-func buildTransactionItem(ctx context.Context, t *native.TransactionORM) (*native.TransactionItem, error) {
+func buildTransactionItem(ctx context.Context, t *entity.TransactionORM) (*native.TransactionItem, error) {
 	item := &native.TransactionItem{
 		Id:                t.Id,
 		Amount:            t.Amount,
@@ -441,7 +442,7 @@ func buildTransactionItem(ctx context.Context, t *native.TransactionORM) (*nativ
 			tag, err := db.TagGetById(tagId, userId)
 			if err == nil {
 				pb, _ := tag.ToPB(ctx)
-				tags = append(tags, &pb)
+				tags = append(tags, pb)
 			}
 		}
 		item.Tags = tags

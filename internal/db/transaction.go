@@ -4,19 +4,20 @@ import (
 	"sort"
 	"time"
 
+	"jenken827.com/jenken827/money-tracker/internal/entity"
 	"jenken827.com/jenken827/money-tracker/proto/gen/native"
 	"gorm.io/gorm"
 )
 
 // TransactionCreate 创建交易记录
-func TransactionCreate(t *native.TransactionORM, tagIds []uint32) error {
+func TransactionCreate(t *entity.TransactionORM, tagIds []uint32) error {
 	return db.Transaction(func(tx *gorm.DB) error {
 		return TransactionCreateTx(tx, t, tagIds)
 	})
 }
 
 // transactionCreateTx 创建交易记录（使用指定事务）
-func TransactionCreateTx(tx *gorm.DB, t *native.TransactionORM, tagIds []uint32) error {
+func TransactionCreateTx(tx *gorm.DB, t *entity.TransactionORM, tagIds []uint32) error {
 	if err := tx.Create(t).Error; err != nil {
 		return err
 	}
@@ -40,7 +41,7 @@ func TransactionCreateTx(tx *gorm.DB, t *native.TransactionORM, tagIds []uint32)
 				return err
 			}
 		}
-		if err := tx.Model(&native.TagORM{}).Where("id IN ?", tagIds).UpdateColumn("usage_count", gorm.Expr("usage_count + 1")).Error; err != nil {
+		if err := tx.Model(&entity.TagORM{}).Where("id IN ?", tagIds).UpdateColumn("usage_count", gorm.Expr("usage_count + 1")).Error; err != nil {
 			return err
 		}
 	}
@@ -52,8 +53,8 @@ func TransactionCreateTx(tx *gorm.DB, t *native.TransactionORM, tagIds []uint32)
 }
 
 // TransactionGetById 根据ID获取交易记录
-func TransactionGetById(id uint32, userId string) (*native.TransactionORM, error) {
-	var t native.TransactionORM
+func TransactionGetById(id uint32, userId string) (*entity.TransactionORM, error) {
+	var t entity.TransactionORM
 	if err := db.Where("id = ? AND user_id = ?", id, userId).First(&t).Error; err != nil {
 		return nil, err
 	}
@@ -61,8 +62,8 @@ func TransactionGetById(id uint32, userId string) (*native.TransactionORM, error
 }
 
 // TransactionGetByIdTx 根据ID获取交易记录（使用指定事务）
-func TransactionGetByIdTx(tx *gorm.DB, id uint32, userId string) (*native.TransactionORM, error) {
-	var t native.TransactionORM
+func TransactionGetByIdTx(tx *gorm.DB, id uint32, userId string) (*entity.TransactionORM, error) {
+	var t entity.TransactionORM
 	if err := tx.Where("id = ? AND user_id = ?", id, userId).First(&t).Error; err != nil {
 		return nil, err
 	}
@@ -70,11 +71,11 @@ func TransactionGetByIdTx(tx *gorm.DB, id uint32, userId string) (*native.Transa
 }
 
 // TransactionList 获取交易列表
-func TransactionList(userId string, startDate, endDate *time.Time, transactionType *native.TransactionType, categoryId, assetAccountId *uint32, tagIds []uint32, page, pageSize int) ([]*native.TransactionORM, int64, error) {
-	var list []*native.TransactionORM
+func TransactionList(userId string, startDate, endDate *time.Time, transactionType *native.TransactionType, categoryId, assetAccountId *uint32, tagIds []uint32, page, pageSize int) ([]*entity.TransactionORM, int64, error) {
+	var list []*entity.TransactionORM
 	var total int64
 
-	query := db.Model(&native.TransactionORM{}).Where("user_id = ?", userId)
+	query := db.Model(&entity.TransactionORM{}).Where("user_id = ?", userId)
 
 	if startDate != nil {
 		query = query.Where("record_date >= ?", *startDate)
@@ -107,16 +108,16 @@ func TransactionList(userId string, startDate, endDate *time.Time, transactionTy
 }
 
 // TransactionUpdate 更新交易记录
-func TransactionUpdate(t *native.TransactionORM, newTagIds []uint32) error {
+func TransactionUpdate(t *entity.TransactionORM, newTagIds []uint32) error {
 	return db.Transaction(func(tx *gorm.DB) error {
 		return TransactionUpdateTx(tx, t, newTagIds)
 	})
 }
 
 // TransactionUpdateTx 更新交易记录（使用指定事务）
-func TransactionUpdateTx(tx *gorm.DB, t *native.TransactionORM, newTagIds []uint32) error {
+func TransactionUpdateTx(tx *gorm.DB, t *entity.TransactionORM, newTagIds []uint32) error {
 	// 获取旧交易记录（用于撤销资产账户余额影响）
-	var oldTx native.TransactionORM
+	var oldTx entity.TransactionORM
 	if err := tx.Where("id = ?", *t.Id).First(&oldTx).Error; err != nil {
 		return err
 	}
@@ -189,7 +190,7 @@ func TransactionUpdateTx(tx *gorm.DB, t *native.TransactionORM, newTagIds []uint
 		for i, ot := range oldTags {
 			oldTagIds[i] = ot.TagId
 		}
-		if err := tx.Model(&native.TagORM{}).Where("id IN ?", oldTagIds).UpdateColumn("usage_count", gorm.Expr("CASE WHEN usage_count > 0 THEN usage_count - 1 ELSE 0 END")).Error; err != nil {
+		if err := tx.Model(&entity.TagORM{}).Where("id IN ?", oldTagIds).UpdateColumn("usage_count", gorm.Expr("CASE WHEN usage_count > 0 THEN usage_count - 1 ELSE 0 END")).Error; err != nil {
 			return err
 		}
 	}
@@ -201,7 +202,7 @@ func TransactionUpdateTx(tx *gorm.DB, t *native.TransactionORM, newTagIds []uint
 				return err
 			}
 		}
-		if err := tx.Model(&native.TagORM{}).Where("id IN ?", newTagIds).UpdateColumn("usage_count", gorm.Expr("usage_count + 1")).Error; err != nil {
+		if err := tx.Model(&entity.TagORM{}).Where("id IN ?", newTagIds).UpdateColumn("usage_count", gorm.Expr("usage_count + 1")).Error; err != nil {
 			return err
 		}
 	}
@@ -230,7 +231,7 @@ func TransactionDeleteTx(tx *gorm.DB, id uint32, userId string) error {
 	}
 
 	// 获取交易记录（用于缓存失效和撤销账户余额）
-	var txOrm native.TransactionORM
+	var txOrm entity.TransactionORM
 	if err := tx.Where("id = ? AND user_id = ?", id, userId).First(&txOrm).Error; err != nil {
 		return err
 	}
@@ -251,7 +252,7 @@ func TransactionDeleteTx(tx *gorm.DB, id uint32, userId string) error {
 	}
 
 	// 软删除交易
-	if err := tx.Where("id = ? AND user_id = ?", id, userId).Delete(&native.TransactionORM{}).Error; err != nil {
+	if err := tx.Where("id = ? AND user_id = ?", id, userId).Delete(&entity.TransactionORM{}).Error; err != nil {
 		return err
 	}
 
@@ -266,7 +267,7 @@ func TransactionDeleteTx(tx *gorm.DB, id uint32, userId string) error {
 		for i, ot := range oldTags {
 			oldTagIds[i] = ot.TagId
 		}
-		if err := tx.Model(&native.TagORM{}).Where("id IN ?", oldTagIds).UpdateColumn("usage_count", gorm.Expr("CASE WHEN usage_count > 0 THEN usage_count - 1 ELSE 0 END")).Error; err != nil {
+		if err := tx.Model(&entity.TagORM{}).Where("id IN ?", oldTagIds).UpdateColumn("usage_count", gorm.Expr("CASE WHEN usage_count > 0 THEN usage_count - 1 ELSE 0 END")).Error; err != nil {
 			return err
 		}
 	}
@@ -304,7 +305,7 @@ func TransactionSummary(userId string, year, month int, customStart, customEnd *
 		Expense int64
 	}
 
-	err = db.Model(&native.TransactionORM{}).
+	err = db.Model(&entity.TransactionORM{}).
 		Select("SUM(CASE WHEN type = ? THEN amount ELSE 0 END) as income, SUM(CASE WHEN type = ? THEN amount ELSE 0 END) as expense", native.TransactionType_INCOME, native.TransactionType_EXPENSE).
 		Where("user_id = ? AND record_date >= ? AND record_date < ?", userId, start, end).
 		Where("COALESCE(exclude_from_stats, false) = false").
@@ -482,7 +483,7 @@ func TransactionTrend(userId string, start, end time.Time, byMonth bool) ([]Tran
 		Type       int32
 		Amount     int64
 	}
-	if err := db.Model(&native.TransactionORM{}).
+	if err := db.Model(&entity.TransactionORM{}).
 		Select("record_date, type, amount").
 		Where("user_id = ? AND record_date >= ? AND record_date < ?", userId, start, end).
 		Where("COALESCE(exclude_from_stats, false) = false").

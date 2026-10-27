@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"jenken827.com/jenken827/money-tracker/internal/entity"
 	"jenken827.com/jenken827/money-tracker/proto/gen/native"
 	"gorm.io/gorm"
 )
@@ -26,13 +27,13 @@ type DealAllocationSum struct {
 // ---------- DealEntry ----------
 
 // DealEntryCreateTx 创建往来事项（使用指定事务）
-func DealEntryCreateTx(tx *gorm.DB, e *native.DealEntryORM) error {
+func DealEntryCreateTx(tx *gorm.DB, e *entity.DealEntryORM) error {
 	return tx.Create(e).Error
 }
 
 // DealEntryGetById 按 ID 查询当前用户的往来事项
-func DealEntryGetById(id uint32, userId string) (*native.DealEntryORM, error) {
-	var e native.DealEntryORM
+func DealEntryGetById(id uint32, userId string) (*entity.DealEntryORM, error) {
+	var e entity.DealEntryORM
 	if err := db.Where("id = ? AND user_id = ?", id, userId).First(&e).Error; err != nil {
 		return nil, err
 	}
@@ -49,7 +50,7 @@ type DealEntryFilter struct {
 	Status         *native.DealStatus
 	Kind           *native.DealKind
 	AssetAccountId *uint32
-	EntryId        *uint32 // 只针对某一条事项
+	EntryId        *uint32    // 只针对某一条事项
 	DateFrom       *time.Time // 发生日期下界（含）
 	DateTo         *time.Time // 发生日期上界（含）
 	// IncludeSettled 为 false 时排除已结清事项（往来页默认口径）
@@ -113,7 +114,7 @@ func dealEntryQuery(userId string) *gorm.DB {
 	return db.Table("deal_entries AS e").Joins(dealAllocJoin).Where("e.user_id = ?", userId)
 }
 
-func DealEntryList(userId string, f DealEntryFilter, page, pageSize int) ([]*native.DealEntryORM, int64, error) {
+func DealEntryList(userId string, f DealEntryFilter, page, pageSize int) ([]*entity.DealEntryORM, int64, error) {
 	base := f.apply(dealEntryQuery(userId))
 
 	var total int64
@@ -121,7 +122,7 @@ func DealEntryList(userId string, f DealEntryFilter, page, pageSize int) ([]*nat
 		return nil, 0, err
 	}
 
-	var list []*native.DealEntryORM
+	var list []*entity.DealEntryORM
 	q := base.Select("e.*").Order("e.record_date DESC, e.id DESC")
 	if page > 0 && pageSize > 0 {
 		q = q.Offset((page - 1) * pageSize).Limit(pageSize)
@@ -243,25 +244,25 @@ func DealEntryGroupList(userId string, f DealEntryFilter) ([]DealEntryGroupRow, 
 }
 
 // DealEntryUpdateTx 更新往来事项（使用指定事务）
-func DealEntryUpdateTx(tx *gorm.DB, e *native.DealEntryORM) error {
-	return tx.Model(&native.DealEntryORM{}).Where("id = ?", e.Id).Updates(e).Error
+func DealEntryUpdateTx(tx *gorm.DB, e *entity.DealEntryORM) error {
+	return tx.Model(&entity.DealEntryORM{}).Where("id = ?", e.Id).Updates(e).Error
 }
 
 // DealEntryDeleteTx 硬删除往来事项（使用指定事务）
 func DealEntryDeleteTx(tx *gorm.DB, id uint32, userId string) error {
-	return tx.Where("id = ? AND user_id = ?", id, userId).Delete(&native.DealEntryORM{}).Error
+	return tx.Where("id = ? AND user_id = ?", id, userId).Delete(&entity.DealEntryORM{}).Error
 }
 
 // DealEntrySetTransactionIdTx 回填事项关联的发生交易（使用指定事务）
 func DealEntrySetTransactionIdTx(tx *gorm.DB, id, transactionId uint32) error {
-	return tx.Model(&native.DealEntryORM{}).Where("id = ?", id).
+	return tx.Model(&entity.DealEntryORM{}).Where("id = ?", id).
 		Update("transaction_id", transactionId).Error
 }
 
 // ---------- DealAllocation ----------
 
 // DealAllocationCreateTx 创建核销明细（使用指定事务）
-func DealAllocationCreateTx(tx *gorm.DB, a *native.DealAllocationORM) error {
+func DealAllocationCreateTx(tx *gorm.DB, a *entity.DealAllocationORM) error {
 	return tx.Create(a).Error
 }
 
@@ -272,7 +273,7 @@ func DealAllocationSumByEntries(entryIds []uint32) (map[uint32]DealAllocationSum
 		return result, nil
 	}
 	var rows []DealAllocationSum
-	if err := db.Model(&native.DealAllocationORM{}).
+	if err := db.Model(&entity.DealAllocationORM{}).
 		Select("entry_id, COALESCE(SUM(amount), 0) AS amount, COALESCE(SUM(write_off), 0) AS write_off").
 		Where("entry_id IN ?", entryIds).
 		Group("entry_id").
@@ -286,11 +287,11 @@ func DealAllocationSumByEntries(entryIds []uint32) (map[uint32]DealAllocationSum
 }
 
 // DealAllocationListBySettlements 查询若干结算单的核销明细
-func DealAllocationListBySettlements(settlementIds []uint32) ([]*native.DealAllocationORM, error) {
+func DealAllocationListBySettlements(settlementIds []uint32) ([]*entity.DealAllocationORM, error) {
 	if len(settlementIds) == 0 {
 		return nil, nil
 	}
-	var list []*native.DealAllocationORM
+	var list []*entity.DealAllocationORM
 	if err := db.Where("settlement_id IN ?", settlementIds).Find(&list).Error; err != nil {
 		return nil, err
 	}
@@ -300,7 +301,7 @@ func DealAllocationListBySettlements(settlementIds []uint32) ([]*native.DealAllo
 // DealAllocationEntryIdsBySettlement 查询某结算单核销了哪些事项
 func DealAllocationEntryIdsBySettlement(settlementId uint32) ([]uint32, error) {
 	var ids []uint32
-	if err := db.Model(&native.DealAllocationORM{}).
+	if err := db.Model(&entity.DealAllocationORM{}).
 		Where("settlement_id = ?", settlementId).
 		Pluck("entry_id", &ids).Error; err != nil {
 		return nil, err
@@ -313,7 +314,7 @@ func DealAllocationEntryIdsBySettlement(settlementId uint32) ([]uint32, error) {
 // 删除已核销的事项前要先知道「删了它会影响哪几张结算单」，删完再逐张重跑 FIFO。
 func DealAllocationSettlementIdsByEntryTx(tx *gorm.DB, entryId uint32) ([]uint32, error) {
 	var ids []uint32
-	if err := tx.Model(&native.DealAllocationORM{}).
+	if err := tx.Model(&entity.DealAllocationORM{}).
 		Where("entry_id = ?", entryId).
 		Distinct().Pluck("settlement_id", &ids).Error; err != nil {
 		return nil, err
@@ -322,11 +323,11 @@ func DealAllocationSettlementIdsByEntryTx(tx *gorm.DB, entryId uint32) ([]uint32
 }
 
 // DealSettlementListByIdsTx 按 id 批量取结算单（使用指定事务）
-func DealSettlementListByIdsTx(tx *gorm.DB, ids []uint32) ([]*native.DealSettlementORM, error) {
+func DealSettlementListByIdsTx(tx *gorm.DB, ids []uint32) ([]*entity.DealSettlementORM, error) {
 	if len(ids) == 0 {
 		return nil, nil
 	}
-	var list []*native.DealSettlementORM
+	var list []*entity.DealSettlementORM
 	if err := tx.Where("id IN ?", ids).Find(&list).Error; err != nil {
 		return nil, err
 	}
@@ -336,29 +337,29 @@ func DealSettlementListByIdsTx(tx *gorm.DB, ids []uint32) ([]*native.DealSettlem
 // DealAllocationDeleteByEntryTx 删除某事项的全部核销明细（使用指定事务）
 func DealAllocationDeleteByEntryTx(tx *gorm.DB, entryId uint32, userId string) error {
 	return tx.Where("entry_id = ? AND user_id = ?", entryId, userId).
-		Delete(&native.DealAllocationORM{}).Error
+		Delete(&entity.DealAllocationORM{}).Error
 }
 
 // DealAllocationDeleteBySettlementTx 删除某结算单的全部核销明细（使用指定事务）
 func DealAllocationDeleteBySettlementTx(tx *gorm.DB, settlementId uint32) error {
-	return tx.Where("settlement_id = ?", settlementId).Delete(&native.DealAllocationORM{}).Error
+	return tx.Where("settlement_id = ?", settlementId).Delete(&entity.DealAllocationORM{}).Error
 }
 
 // DealAllocationDeleteByEntryTxUnscopedUser 删除某事项的全部核销明细（不校验 user，内部用）
 func DealAllocationDeleteByEntryTxUnscopedUser(tx *gorm.DB, entryId uint32) error {
-	return tx.Where("entry_id = ?", entryId).Delete(&native.DealAllocationORM{}).Error
+	return tx.Where("entry_id = ?", entryId).Delete(&entity.DealAllocationORM{}).Error
 }
 
 // ---------- DealSettlement ----------
 
 // DealSettlementCreateTx 创建结算单（使用指定事务）
-func DealSettlementCreateTx(tx *gorm.DB, s *native.DealSettlementORM) error {
+func DealSettlementCreateTx(tx *gorm.DB, s *entity.DealSettlementORM) error {
 	return tx.Create(s).Error
 }
 
 // DealSettlementGetById 按 ID 查询当前用户的结算单
-func DealSettlementGetById(id uint32, userId string) (*native.DealSettlementORM, error) {
-	var s native.DealSettlementORM
+func DealSettlementGetById(id uint32, userId string) (*entity.DealSettlementORM, error) {
+	var s entity.DealSettlementORM
 	if err := db.Where("id = ? AND user_id = ?", id, userId).First(&s).Error; err != nil {
 		return nil, err
 	}
@@ -367,9 +368,9 @@ func DealSettlementGetById(id uint32, userId string) (*native.DealSettlementORM,
 
 // DealSettlementList 查询结算单列表（可按事项过滤）
 func DealSettlementList(userId string, entryId *uint32, direction *native.DealDirection,
-	page, pageSize int) ([]*native.DealSettlementORM, int64, error) {
+	page, pageSize int) ([]*entity.DealSettlementORM, int64, error) {
 
-	q := db.Model(&native.DealSettlementORM{}).Where("user_id = ?", userId)
+	q := db.Model(&entity.DealSettlementORM{}).Where("user_id = ?", userId)
 	if entryId != nil && *entryId > 0 {
 		q = q.Where("id IN (SELECT settlement_id FROM deal_allocations WHERE entry_id = ?)", *entryId)
 	}
@@ -381,7 +382,7 @@ func DealSettlementList(userId string, entryId *uint32, direction *native.DealDi
 	if err := q.Count(&total).Error; err != nil {
 		return nil, 0, err
 	}
-	var list []*native.DealSettlementORM
+	var list []*entity.DealSettlementORM
 	q = q.Order("record_date DESC, id DESC")
 	if page > 0 && pageSize > 0 {
 		q = q.Offset((page - 1) * pageSize).Limit(pageSize)
@@ -394,7 +395,7 @@ func DealSettlementList(userId string, entryId *uint32, direction *native.DealDi
 
 // DealSettlementDeleteTx 硬删除结算单（使用指定事务）
 func DealSettlementDeleteTx(tx *gorm.DB, id uint32, userId string) error {
-	return tx.Where("id = ? AND user_id = ?", id, userId).Delete(&native.DealSettlementORM{}).Error
+	return tx.Where("id = ? AND user_id = ?", id, userId).Delete(&entity.DealSettlementORM{}).Error
 }
 
 // ---------- 汇总 ----------
@@ -443,8 +444,8 @@ func DealSummary(userId string, now time.Time) (receivable, payable int64, openC
 }
 
 // DealEntryGetByTransactionId 由发生交易反查镜像的往来事项
-func DealEntryGetByTransactionId(transactionId uint32, userId string) (*native.DealEntryORM, error) {
-	var e native.DealEntryORM
+func DealEntryGetByTransactionId(transactionId uint32, userId string) (*entity.DealEntryORM, error) {
+	var e entity.DealEntryORM
 	if err := db.Where("transaction_id = ? AND user_id = ?", transactionId, userId).First(&e).Error; err != nil {
 		return nil, err
 	}
@@ -452,8 +453,8 @@ func DealEntryGetByTransactionId(transactionId uint32, userId string) (*native.D
 }
 
 // DealEntryGetByTransactionIdTx 同上（使用指定事务）
-func DealEntryGetByTransactionIdTx(tx *gorm.DB, transactionId uint32) (*native.DealEntryORM, error) {
-	var e native.DealEntryORM
+func DealEntryGetByTransactionIdTx(tx *gorm.DB, transactionId uint32) (*entity.DealEntryORM, error) {
+	var e entity.DealEntryORM
 	if err := tx.Where("transaction_id = ?", transactionId).First(&e).Error; err != nil {
 		return nil, err
 	}
@@ -461,8 +462,8 @@ func DealEntryGetByTransactionIdTx(tx *gorm.DB, transactionId uint32) (*native.D
 }
 
 // DealSettlementGetByTransactionIdTx 由本金交易反查镜像的结算单（使用指定事务）
-func DealSettlementGetByTransactionIdTx(tx *gorm.DB, transactionId uint32) (*native.DealSettlementORM, error) {
-	var s native.DealSettlementORM
+func DealSettlementGetByTransactionIdTx(tx *gorm.DB, transactionId uint32) (*entity.DealSettlementORM, error) {
+	var s entity.DealSettlementORM
 	if err := tx.Where("principal_transaction_id = ?", transactionId).First(&s).Error; err != nil {
 		return nil, err
 	}
@@ -470,8 +471,8 @@ func DealSettlementGetByTransactionIdTx(tx *gorm.DB, transactionId uint32) (*nat
 }
 
 // DealSettlementGetByFeeTransactionIdTx 由利息交易反查结算单（使用指定事务）
-func DealSettlementGetByFeeTransactionIdTx(tx *gorm.DB, transactionId uint32) (*native.DealSettlementORM, error) {
-	var s native.DealSettlementORM
+func DealSettlementGetByFeeTransactionIdTx(tx *gorm.DB, transactionId uint32) (*entity.DealSettlementORM, error) {
+	var s entity.DealSettlementORM
 	if err := tx.Where("fee_transaction_id = ?", transactionId).First(&s).Error; err != nil {
 		return nil, err
 	}
@@ -479,11 +480,11 @@ func DealSettlementGetByFeeTransactionIdTx(tx *gorm.DB, transactionId uint32) (*
 }
 
 // DealEntryListByIds 按 ID 批量取事项（用于分组里「只有一条」的明细回填）
-func DealEntryListByIds(userId string, ids []uint32) ([]*native.DealEntryORM, error) {
+func DealEntryListByIds(userId string, ids []uint32) ([]*entity.DealEntryORM, error) {
 	if len(ids) == 0 {
 		return nil, nil
 	}
-	var list []*native.DealEntryORM
+	var list []*entity.DealEntryORM
 	if err := db.Table("deal_entries AS e").Joins(dealAllocJoin).
 		Where("e.user_id = ? AND e.id IN ?", userId, ids).
 		Select("e.*").Find(&list).Error; err != nil {
@@ -495,7 +496,7 @@ func DealEntryListByIds(userId string, ids []uint32) ([]*native.DealEntryORM, er
 // DealAccountIds 取全部往来型账户 id
 func DealAccountIds() ([]uint32, error) {
 	var ids []uint32
-	if err := db.Model(&native.AssetAccountORM{}).
+	if err := db.Model(&entity.AssetAccountORM{}).
 		Where("account_type = ?", int32(native.AccountType_DEAL)).
 		Pluck("id", &ids).Error; err != nil {
 		return nil, err
@@ -504,24 +505,24 @@ func DealAccountIds() ([]uint32, error) {
 }
 
 // DealEntryListOpen 取某用户某方向的未结清事项（按发生日期 FIFO），用于自动核销
-func DealEntryListOpen(userId string, f DealEntryFilter) ([]*native.DealEntryORM, error) {
+func DealEntryListOpen(userId string, f DealEntryFilter) ([]*entity.DealEntryORM, error) {
 	return dealEntryListOpen(db, userId, f)
 }
 
 // DealEntryListOpenTx 同上（使用指定事务）
-func DealEntryListOpenTx(tx *gorm.DB, userId string, f DealEntryFilter) ([]*native.DealEntryORM, error) {
+func DealEntryListOpenTx(tx *gorm.DB, userId string, f DealEntryFilter) ([]*entity.DealEntryORM, error) {
 	return dealEntryListOpen(tx, userId, f)
 }
 
 // dealEntryListOpen 自动核销的候选集：必须带上账户/日期范围，
 // 否则「还信用卡」会去冲抵同一方向上更早的个人借款。
-func dealEntryListOpen(q *gorm.DB, userId string, f DealEntryFilter) ([]*native.DealEntryORM, error) {
+func dealEntryListOpen(q *gorm.DB, userId string, f DealEntryFilter) ([]*entity.DealEntryORM, error) {
 	f.IncludeSettled = true
 	f.Status = nil
 	f.OnlyOpen = true
 	filtered := f.apply(q.Table("deal_entries AS e").Joins(dealAllocJoin).Where("e.user_id = ?", userId))
 
-	var list []*native.DealEntryORM
+	var list []*entity.DealEntryORM
 	if err := filtered.Select("e.*").
 		Order("e.record_date ASC, e.id ASC").
 		Find(&list).Error; err != nil {
@@ -533,7 +534,7 @@ func dealEntryListOpen(q *gorm.DB, userId string, f DealEntryFilter) ([]*native.
 // DealAllocationSumTx 统计某条事项的核销合计（使用指定事务）
 func DealAllocationSumTx(tx *gorm.DB, entryId uint32) (DealAllocationSum, error) {
 	var row DealAllocationSum
-	err := tx.Model(&native.DealAllocationORM{}).
+	err := tx.Model(&entity.DealAllocationORM{}).
 		Select("entry_id, COALESCE(SUM(amount), 0) AS amount, COALESCE(SUM(write_off), 0) AS write_off").
 		Where("entry_id = ?", entryId).
 		Group("entry_id").
@@ -542,8 +543,8 @@ func DealAllocationSumTx(tx *gorm.DB, entryId uint32) (DealAllocationSum, error)
 }
 
 // DealEntryGetByIdTx 按 ID 查询往来事项（使用指定事务，不校验 user）
-func DealEntryGetByIdTx(tx *gorm.DB, id uint32) (*native.DealEntryORM, error) {
-	var e native.DealEntryORM
+func DealEntryGetByIdTx(tx *gorm.DB, id uint32) (*entity.DealEntryORM, error) {
+	var e entity.DealEntryORM
 	if err := tx.Where("id = ?", id).First(&e).Error; err != nil {
 		return nil, err
 	}

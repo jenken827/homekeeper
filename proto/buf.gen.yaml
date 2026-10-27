@@ -4,19 +4,19 @@ clean: true
 plugins:
   - local: protoc-gen-go
     out: gen
-    opt: 
+    opt:
       - paths=source_relative
 
   - local: protoc-gen-connect-go
     out: gen
     opt:
-      - paths=source_relative  
-      
-  - local: protoc-gen-gorm
-    out: gen
-    opt: 
       - paths=source_relative
-  
+
+  # GORM 实体（含 gorm tag 与 ToPB/From 转换），由 proto 注解 sgorm.opts/sgorm.field 驱动
+  - local: protoc-gen-sgorm
+    out: ../internal/entity
+    opt:
+      - package=entity
 
 inputs:
   - directory: wsp/

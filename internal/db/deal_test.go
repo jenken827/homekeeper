@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"jenken827.com/jenken827/money-tracker/internal/entity"
 	"jenken827.com/jenken827/money-tracker/proto/gen/native"
 )
 
@@ -82,7 +83,7 @@ func TestMigrateBorrowLendToDeal(t *testing.T) {
 	}
 
 	// 事项：出借 -> 应收；借入 -> 应付；软删的被跳过
-	var entries []native.DealEntryORM
+	var entries []entity.DealEntryORM
 	if err := db.Order("id ASC").Find(&entries).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -100,7 +101,7 @@ func TestMigrateBorrowLendToDeal(t *testing.T) {
 	}
 
 	// 结算单：还款行 1 张 + 一次性归还合成 1 张
-	var settlements []native.DealSettlementORM
+	var settlements []entity.DealSettlementORM
 	if err := db.Order("id ASC").Find(&settlements).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +116,7 @@ func TestMigrateBorrowLendToDeal(t *testing.T) {
 	}
 
 	// 核销明细：两条都全额核销，剩余为 0
-	var allocations []native.DealAllocationORM
+	var allocations []entity.DealAllocationORM
 	if err := db.Order("id ASC").Find(&allocations).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +138,7 @@ func TestMigrateBorrowLendToDeal(t *testing.T) {
 
 	// 迁移过来的交易都应排除收支统计
 	var notExcluded int64
-	db.Model(&native.TransactionORM{}).Where("COALESCE(exclude_from_stats, false) = false").Count(&notExcluded)
+	db.Model(&entity.TransactionORM{}).Where("COALESCE(exclude_from_stats, false) = false").Count(&notExcluded)
 	if notExcluded != 0 {
 		t.Errorf("迁移后仍有 %d 条交易未排除统计", notExcluded)
 	}
@@ -155,7 +156,7 @@ func seedDealEntry(t *testing.T, direction native.DealDirection, amount int64, r
 	uid := "1"
 	d := int32(direction)
 	k := int32(native.DealKind_LOAN)
-	entry := &native.DealEntryORM{
+	entry := &entity.DealEntryORM{
 		Direction: &d, Kind: &k, Amount: &amount, RecordDate: &recordDate, UserId: &uid,
 	}
 	if err := DealEntryCreateTx(db, entry); err != nil {
@@ -163,11 +164,11 @@ func seedDealEntry(t *testing.T, direction native.DealDirection, amount int64, r
 	}
 	if allocated > 0 || writeOff > 0 {
 		settlementAmount := allocated
-		s := &native.DealSettlementORM{Direction: &d, Amount: &settlementAmount, UserId: &uid, RecordDate: &recordDate}
+		s := &entity.DealSettlementORM{Direction: &d, Amount: &settlementAmount, UserId: &uid, RecordDate: &recordDate}
 		if err := DealSettlementCreateTx(db, s); err != nil {
 			t.Fatal(err)
 		}
-		a := &native.DealAllocationORM{SettlementId: s.Id, EntryId: entry.Id, Amount: &allocated, WriteOff: &writeOff, UserId: &uid}
+		a := &entity.DealAllocationORM{SettlementId: s.Id, EntryId: entry.Id, Amount: &allocated, WriteOff: &writeOff, UserId: &uid}
 		if err := DealAllocationCreateTx(db, a); err != nil {
 			t.Fatal(err)
 		}
@@ -224,9 +225,9 @@ func TestDealEntryListStatusFilter(t *testing.T) {
 func TestDealSummary(t *testing.T) {
 	setupVerifyDB(t)
 
-	seedDealEntry(t, native.DealDirection_RECEIVABLE, 1000, mustDate(), 400, 0)  // 应收剩 600
-	seedDealEntry(t, native.DealDirection_PAYABLE, 2000, mustDate(), 0, 0)     // 应付剩 2000
-	seedDealEntry(t, native.DealDirection_RECEIVABLE, 500, mustDate(), 500, 0) // 已结清，不计
+	seedDealEntry(t, native.DealDirection_RECEIVABLE, 1000, mustDate(), 400, 0) // 应收剩 600
+	seedDealEntry(t, native.DealDirection_PAYABLE, 2000, mustDate(), 0, 0)      // 应付剩 2000
+	seedDealEntry(t, native.DealDirection_RECEIVABLE, 500, mustDate(), 500, 0)  // 已结清，不计
 
 	receivable, payable, openCount, overdue, err := DealSummary("1", time.Now())
 	if err != nil {
@@ -250,7 +251,7 @@ func TestDealSummary(t *testing.T) {
 	uid := "1"
 	d := int32(native.DealDirection_RECEIVABLE)
 	amount := int64(300)
-	entry := &native.DealEntryORM{Direction: &d, Amount: &amount, DueDate: &past, UserId: &uid, RecordDate: &past}
+	entry := &entity.DealEntryORM{Direction: &d, Amount: &amount, DueDate: &past, UserId: &uid, RecordDate: &past}
 	if err := DealEntryCreateTx(db, entry); err != nil {
 		t.Fatal(err)
 	}
@@ -277,7 +278,7 @@ func TestMigrateAccountTypeDefaultBackfillsNull(t *testing.T) {
 	}
 
 	uid := "u1"
-	acc := &native.AssetAccountORM{Name: ptr("微信"), UserId: &uid}
+	acc := &entity.AssetAccountORM{Name: ptr("微信"), UserId: &uid}
 	if err := AssetAccountCreate(acc); err != nil {
 		t.Fatal(err)
 	}

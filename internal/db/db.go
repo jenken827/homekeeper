@@ -7,6 +7,7 @@ import (
 
 	"jenken827.com/jenken827/money-tracker/globals"
 	"jenken827.com/jenken827/money-tracker/internal/config"
+	"jenken827.com/jenken827/money-tracker/internal/entity"
 	"jenken827.com/jenken827/money-tracker/internal/llog"
 	"jenken827.com/jenken827/money-tracker/proto/gen/native"
 	"github.com/glebarez/sqlite"
@@ -109,7 +110,7 @@ func ensureDefaultCategories(userId string) (map[string]uint32, error) {
 // 先一次性取出该用户已有的分类，再补齐缺失的，避免逐个 First() 触发
 // GORM 的 ErrRecordNotFound 错误日志。
 func ensureDefaultCategoriesTx(tx *gorm.DB, userId string) (map[string]uint32, error) {
-	var existing []native.CategoryORM
+	var existing []entity.CategoryORM
 	if err := tx.Where("user_id = ?", userId).Find(&existing).Error; err != nil {
 		return nil, err
 	}
@@ -124,7 +125,7 @@ func ensureDefaultCategoriesTx(tx *gorm.DB, userId string) (map[string]uint32, e
 		if _, ok := result[dc.Name]; ok {
 			continue
 		}
-		orm := &native.CategoryORM{
+		orm := &entity.CategoryORM{
 			Name:      strPtr(dc.Name),
 			Icon:      iconJSON(dc.IconCodePoint),
 			Color:     strPtr(dc.Color),
@@ -151,7 +152,7 @@ func initData() error {
 
 // migrateCategoryIcons 将旧版字符串格式的图标数据迁移为 JSON 格式
 func migrateCategoryIcons() {
-	var categories []native.CategoryORM
+	var categories []entity.CategoryORM
 	if err := db.Where("icon IS NOT NULL AND icon != '' AND icon NOT LIKE '{%'").Find(&categories).Error; err != nil {
 		return
 	}
@@ -162,11 +163,11 @@ func migrateCategoryIcons() {
 		iconName := *c.Icon
 		if codePoint, ok := iconCodePoints[iconName]; ok {
 			newIcon := fmt.Sprintf(`{"c":%d,"f":"MaterialIcons"}`, codePoint)
-			db.Model(&native.CategoryORM{}).Where("id = ?", *c.Id).Update("icon", newIcon)
+			db.Model(&entity.CategoryORM{}).Where("id = ?", *c.Id).Update("icon", newIcon)
 		}
 	}
 	// 同时迁移资产账户的图标
-	var accounts []native.AssetAccountORM
+	var accounts []entity.AssetAccountORM
 	if err := db.Where("icon IS NOT NULL AND icon != '' AND icon NOT LIKE '{%'").Find(&accounts).Error; err != nil {
 		return
 	}
@@ -177,7 +178,7 @@ func migrateCategoryIcons() {
 		iconName := *a.Icon
 		if codePoint, ok := iconCodePoints[iconName]; ok {
 			newIcon := fmt.Sprintf(`{"c":%d,"f":"MaterialIcons"}`, codePoint)
-			db.Model(&native.AssetAccountORM{}).Where("id = ?", *a.Id).Update("icon", newIcon)
+			db.Model(&entity.AssetAccountORM{}).Where("id = ?", *a.Id).Update("icon", newIcon)
 		}
 	}
 }
@@ -260,15 +261,15 @@ func GetDB() *gorm.DB {
 // 迁移数据库
 func autoMigrate() error {
 	return db.AutoMigrate(
-		&native.UserORM{},
-		&native.AssetAccountORM{},
-		&native.CategoryORM{},
-		&native.TagORM{},
-		&native.TransactionORM{},
-		&native.RecurringTaskORM{},
-		&native.DealEntryORM{},
-		&native.DealSettlementORM{},
-		&native.DealAllocationORM{},
+		&entity.UserORM{},
+		&entity.AssetAccountORM{},
+		&entity.CategoryORM{},
+		&entity.TagORM{},
+		&entity.TransactionORM{},
+		&entity.RecurringTaskORM{},
+		&entity.DealEntryORM{},
+		&entity.DealSettlementORM{},
+		&entity.DealAllocationORM{},
 		&TransactionTag{},
 		&RecurringTaskTag{},
 	)
@@ -282,11 +283,11 @@ var softDeleteModels = []struct {
 	table string
 	model any
 }{
-	{"transactions", &native.TransactionORM{}},
-	{"recurring_tasks", &native.RecurringTaskORM{}},
-	{"tags", &native.TagORM{}},
-	{"categories", &native.CategoryORM{}},
-	{"asset_accounts", &native.AssetAccountORM{}},
+	{"transactions", &entity.TransactionORM{}},
+	{"recurring_tasks", &entity.RecurringTaskORM{}},
+	{"tags", &entity.TagORM{}},
+	{"categories", &entity.CategoryORM{}},
+	{"asset_accounts", &entity.AssetAccountORM{}},
 }
 
 // 旧版软删除遗留的索引：DROP COLUMN 前必须先删掉
@@ -322,7 +323,7 @@ func migrateLegacyData() error {
 // NORMAL/DEAL，拿到 0 会直接触发 DropdownButton 断言崩溃。这里做一次幂等回填，
 // 语义与 AssetAccountCreate 的默认值一致（NULL 本来就按 NORMAL 处理）。
 func migrateAccountTypeDefault() error {
-	if !db.Migrator().HasColumn(&native.AssetAccountORM{}, "account_type") {
+	if !db.Migrator().HasColumn(&entity.AssetAccountORM{}, "account_type") {
 		return nil
 	}
 	res := db.Exec("UPDATE asset_accounts SET account_type = ? WHERE account_type IS NULL",
@@ -345,10 +346,10 @@ func migrateAccountTypeDefault() error {
 //     的 category_id 改挂到该用户自己的同名分类上，最后删掉旧共享分类；
 //  3. DROP 掉 type / is_system / deleted_at 这些已废弃的列。
 func migrateSoftDeleteAndCategories() error {
-	hasLegacy := db.Migrator().HasColumn(&native.CategoryORM{}, "deleted_at") ||
-		db.Migrator().HasColumn(&native.CategoryORM{}, "is_system") ||
-		db.Migrator().HasColumn(&native.CategoryORM{}, "type") ||
-		db.Migrator().HasColumn(&native.TransactionORM{}, "deleted_at")
+	hasLegacy := db.Migrator().HasColumn(&entity.CategoryORM{}, "deleted_at") ||
+		db.Migrator().HasColumn(&entity.CategoryORM{}, "is_system") ||
+		db.Migrator().HasColumn(&entity.CategoryORM{}, "type") ||
+		db.Migrator().HasColumn(&entity.TransactionORM{}, "deleted_at")
 	if !hasLegacy {
 		return nil
 	}
@@ -434,10 +435,10 @@ func modelForTable(table string) any {
 
 // migrateSystemCategories 把全局共享的系统分类（is_system = true）改为每个用户各持一份
 func migrateSystemCategories() error {
-	if !db.Migrator().HasColumn(&native.CategoryORM{}, "is_system") {
+	if !db.Migrator().HasColumn(&entity.CategoryORM{}, "is_system") {
 		return nil
 	}
-	var sysCats []native.CategoryORM
+	var sysCats []entity.CategoryORM
 	if err := db.Where("is_system = ?", true).Find(&sysCats).Error; err != nil {
 		return err
 	}
@@ -445,7 +446,7 @@ func migrateSystemCategories() error {
 		return nil
 	}
 
-	var users []native.UserORM
+	var users []entity.UserORM
 	if err := db.Find(&users).Error; err != nil {
 		return err
 	}
@@ -466,12 +467,12 @@ func migrateSystemCategories() error {
 			if !ok {
 				continue
 			}
-			if err := db.Model(&native.TransactionORM{}).
+			if err := db.Model(&entity.TransactionORM{}).
 				Where("user_id = ? AND category_id = ?", uid, *sc.Id).
 				Update("category_id", newId).Error; err != nil {
 				return err
 			}
-			if err := db.Model(&native.RecurringTaskORM{}).
+			if err := db.Model(&entity.RecurringTaskORM{}).
 				Where("user_id = ? AND category_id = ?", uid, *sc.Id).
 				Update("category_id", newId).Error; err != nil {
 				return err
@@ -480,7 +481,7 @@ func migrateSystemCategories() error {
 	}
 
 	// 旧共享分类已无引用，删除
-	if err := db.Where("is_system = ?", true).Delete(&native.CategoryORM{}).Error; err != nil {
+	if err := db.Where("is_system = ?", true).Delete(&entity.CategoryORM{}).Error; err != nil {
 		return err
 	}
 	llog.L().Infof("migrated %d system categories to %d users", len(sysCats), len(users))
@@ -491,11 +492,11 @@ func migrateSystemCategories() error {
 // 从 transactions 聚合计算 income/expense，修正 current_balance
 func migrateAssetAccountBalance() {
 	// 如果 income 列不存在（旧数据库），说明需要迁移
-	if !db.Migrator().HasColumn(&native.AssetAccountORM{}, "income") {
+	if !db.Migrator().HasColumn(&entity.AssetAccountORM{}, "income") {
 		return
 	}
 	// 如果 initial_balance 列存在，说明是从旧版本迁移
-	if !db.Migrator().HasColumn(&native.AssetAccountORM{}, "initial_balance") {
+	if !db.Migrator().HasColumn(&entity.AssetAccountORM{}, "initial_balance") {
 		return
 	}
 
@@ -536,7 +537,7 @@ func RecalculateAssetAccountBalance(userId string) error {
 	llog.L().Info("recalculating asset account balance for user: ", userId)
 
 	// 先将所有账户的 income 和 expense 清零
-	err := db.Model(&native.AssetAccountORM{}).
+	err := db.Model(&entity.AssetAccountORM{}).
 		Where("user_id = ?", userId).
 		Updates(map[string]interface{}{
 			"income":  0,
