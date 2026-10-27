@@ -3,8 +3,8 @@ package db
 import (
 	"strconv"
 
-	"jenken827.com/jenken827/money-tracker/internal/entity"
 	"gorm.io/gorm"
+	"jenken827.com/jenken827/money-tracker/proto/gen/entity"
 )
 
 // legacyUserIDModels 带 user_id 列的业务表，用于历史数据接管

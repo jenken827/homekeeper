@@ -8,13 +8,13 @@ import (
 	"strconv"
 	"strings"
 
+	"gorm.io/gorm"
 	"jenken827.com/jenken827/money-tracker/internal/auth"
 	"jenken827.com/jenken827/money-tracker/internal/db"
-	"jenken827.com/jenken827/money-tracker/internal/entity"
 	"jenken827.com/jenken827/money-tracker/internal/llog"
 	"jenken827.com/jenken827/money-tracker/internal/models"
+	"jenken827.com/jenken827/money-tracker/proto/gen/entity"
 	"jenken827.com/jenken827/money-tracker/proto/gen/native"
-	"gorm.io/gorm"
 )
 
 // 账号约束

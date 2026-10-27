@@ -1,9 +1,9 @@
 package db
 
 import (
-	"jenken827.com/jenken827/money-tracker/internal/entity"
-	"jenken827.com/jenken827/money-tracker/proto/gen/native"
 	"gorm.io/gorm"
+	"jenken827.com/jenken827/money-tracker/proto/gen/entity"
+	"jenken827.com/jenken827/money-tracker/proto/gen/native"
 )
 
 // AssetAccountCreate 创建资产账户

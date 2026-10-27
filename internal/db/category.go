@@ -1,8 +1,8 @@
 package db
 
 import (
-	"jenken827.com/jenken827/money-tracker/internal/entity"
 	"gorm.io/gorm"
+	"jenken827.com/jenken827/money-tracker/proto/gen/entity"
 )
 
 // CategoryCreate 创建分类

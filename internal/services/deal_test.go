@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"jenken827.com/jenken827/money-tracker/internal/db"
-	"jenken827.com/jenken827/money-tracker/internal/entity"
+	"jenken827.com/jenken827/money-tracker/proto/gen/entity"
 	"jenken827.com/jenken827/money-tracker/proto/gen/native"
 )
 

@@ -3,8 +3,8 @@ package db
 import (
 	"time"
 
-	"jenken827.com/jenken827/money-tracker/internal/entity"
 	"gorm.io/gorm"
+	"jenken827.com/jenken827/money-tracker/proto/gen/entity"
 )
 
 // RecurringTaskCreate 创建周期性任务
