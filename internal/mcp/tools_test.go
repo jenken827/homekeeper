@@ -8,7 +8,9 @@ import (
 	"time"
 
 	"jenken827.com/jenken827/money-tracker/internal/db"
+	"jenken827.com/jenken827/money-tracker/internal/services"
 	"jenken827.com/jenken827/money-tracker/proto/gen/entity"
+	"jenken827.com/jenken827/money-tracker/proto/gen/native"
 )
 
 // newTestCall 建一个独立的 in-memory 库 + 一个用户（默认分类）+ 一个账户
@@ -177,4 +179,117 @@ func TestResolveAccountAmbiguous(t *testing.T) {
 	if err != nil || resolved != "信用卡" || id == 0 {
 		t.Fatalf("exact match failed: id=%v name=%v err=%v", id, resolved, err)
 	}
+}
+
+func TestLogPurchaseDraftWithItems(t *testing.T) {
+	call := newTestCall(t, map[string]any{
+		"amount":   22.3,
+		"merchant": "永辉超市",
+		"items": []any{
+			map[string]any{"phrase": "挂面", "qty": 1.0, "unit": "包", "unit_price": 12.8},
+			map[string]any{"phrase": "鸡蛋", "qty": 10.0, "unit": "个", "unit_price": 0.95, "amount": 9.5},
+		},
+	})
+
+	result, err := toolLogPurchase().Handler(context.Background(), call)
+	if err != nil || result.IsError {
+		t.Fatalf("handler failed: %v %v", err, result)
+	}
+	payload := result.Structured.(map[string]any)
+	if payload["draft"] != true {
+		t.Fatalf("draft = %v, want true", payload["draft"])
+	}
+	if payload["item_count"] != 2 {
+		t.Fatalf("item_count = %v", payload["item_count"])
+	}
+
+	receiptId := uint32(payload["receipt_id"].(uint32))
+	receipt, items, err := db.ReceiptGetById(receiptId, "")
+	if err != nil {
+		t.Fatalf("load receipt: %v", err)
+	}
+	if amountOfReceipt(receipt) != 2230 {
+		t.Fatalf("amount = %v, want 2230", amountOfReceipt(receipt))
+	}
+	if len(items) != 2 {
+		t.Fatalf("items = %d, want 2", len(items))
+	}
+	if transactionIdOfReceipt(receipt) != 0 {
+		t.Fatalf("draft should not create transaction, got %d", transactionIdOfReceipt(receipt))
+	}
+}
+
+func TestLogPurchaseNonDraftCreatesTransaction(t *testing.T) {
+	call := newTestCall(t, map[string]any{
+		"amount":   22.3,
+		"category": "餐饮",
+		"account":  "微信",
+		"draft":    false,
+		"items": []any{
+			map[string]any{"phrase": "挂面", "unit_price": 12.8},
+			map[string]any{"phrase": "鸡蛋", "amount": 9.5},
+		},
+	})
+
+	result, err := toolLogPurchase().Handler(context.Background(), call)
+	if err != nil || result.IsError {
+		t.Fatalf("handler failed: %v %v", err, result)
+	}
+	payload := result.Structured.(map[string]any)
+	receiptId := payload["receipt_id"].(uint32)
+
+	receipt, _, err := db.ReceiptGetById(receiptId, "")
+	if err != nil {
+		t.Fatalf("load receipt: %v", err)
+	}
+	if transactionIdOfReceipt(receipt) == 0 {
+		t.Fatal("non-draft receipt should create a transaction")
+	}
+
+	list, total, e := services.TransactionList(context.Background(), call.Principal.UserIDString(),
+		&native.TransactionListReq{})
+	if e != nil {
+		t.Fatalf("list transactions: %v", e.E)
+	}
+	if total != 1 || len(list) != 1 {
+		t.Fatalf("transactions = %d, want 1", total)
+	}
+	if list[0].GetAmount() != 2230 {
+		t.Fatalf("transaction amount = %v, want 2230", list[0].GetAmount())
+	}
+}
+
+func TestLogPurchaseAmountMismatch(t *testing.T) {
+	call := newTestCall(t, map[string]any{
+		"amount": 100.0,
+		"items": []any{
+			map[string]any{"phrase": "挂面", "amount": 12.8},
+		},
+	})
+
+	result, err := toolLogPurchase().Handler(context.Background(), call)
+	if err != nil {
+		t.Fatalf("handler error: %v", err)
+	}
+	if !result.IsError {
+		t.Fatalf("expected mismatch error, got %#v", result.Structured)
+	}
+	if text := result.Content[0].Text; !strings.Contains(text, "不匹配") &&
+		!strings.Contains(text, "match") {
+		t.Fatalf("unexpected error text: %q", text)
+	}
+}
+
+func amountOfReceipt(r *entity.ReceiptORM) int64 {
+	if r == nil || r.Amount == nil {
+		return 0
+	}
+	return *r.Amount
+}
+
+func transactionIdOfReceipt(r *entity.ReceiptORM) uint32 {
+	if r == nil || r.TransactionId == nil {
+		return 0
+	}
+	return *r.TransactionId
 }

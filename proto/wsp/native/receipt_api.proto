@@ -1,0 +1,76 @@
+syntax = "proto3";
+
+package native;
+
+import "google/protobuf/timestamp.proto";
+import "sgorm/options.proto";
+
+option go_package = "jenken827.com/jenken827/money-tracker/proto/gen/native";
+
+// Receipt 单据（一次采购 / 一张小票）
+//
+// 记账和库存是同一件事的两种投影：Receipt 是事实，Transaction 是财务投影，
+// 库存批次是物品投影。一张小票多行只录一次，两边各自按需取用。
+//
+// 目前只有写入路径（MCP 的 log_purchase）；列表/编辑接口等前端需要时再加。
+message Receipt {
+  option (sgorm.opts).ormable = true;
+
+  optional uint32 id = 1 [(sgorm.field).tag = {primary_key: true, auto_increment: true}];
+  optional google.protobuf.Timestamp created_at = 2 [(sgorm.field).tag = {auto_create_time: true}];
+  optional google.protobuf.Timestamp updated_at = 3 [(sgorm.field).tag = {auto_update_time: true}];
+
+  optional int64 amount = 4;             // 整单金额，单位：分
+  optional string occurred_at = 5;       // 发生日期 YYYY-MM-DD
+  optional string merchant = 6;          // 商家
+  optional uint32 asset_account_id = 7;  // 付款账户（可空）
+  optional uint32 category_id = 8;       // 整单分类（财务投影用，可空）
+  optional string user_id = 9;
+  optional string source = 10;           // voice | ocr | import | manual
+  optional string raw_input = 11;        // 用户原话 / 票据编号（审计用）
+  optional bool draft = 12;              // AI 写入默认 true，等用户确认
+  optional uint32 transaction_id = 13;   // 财务投影（草稿期为 0）
+  optional string note = 14;
+}
+
+// LineItem 单据行项目
+message LineItem {
+  option (sgorm.opts).ormable = true;
+
+  optional uint32 id = 1 [(sgorm.field).tag = {primary_key: true, auto_increment: true}];
+  optional uint32 receipt_id = 2 [(sgorm.field).tag = {index: "idx_line_items_receipt"}];
+  optional string user_id = 3 [(sgorm.field).tag = {index: "idx_line_items_user"}];
+  optional string phrase = 4;          // 用户原话里的名字（未对齐时保留原样）
+  optional uint32 item_id = 5;         // 对齐到的库存物品（库存模块接入后填）
+  optional double qty = 6;
+  optional string unit = 7;
+  optional int64 unit_price = 8;       // 单价，单位：分
+  optional int64 amount = 9;           // 行金额，单位：分
+  optional string category_hint = 10;  // 该行的分类提示（可选）
+  optional string note = 11;
+}
+
+// ReceiptCreateReq 创建单据请求
+message ReceiptCreateReq {
+  optional int64 amount = 1;           // 整单金额（分）；为 0 时取行金额之和
+  optional string occurred_at = 2;     // YYYY-MM-DD
+  optional string merchant = 3;
+  optional uint32 asset_account_id = 4;
+  optional uint32 category_id = 5;
+  optional string source = 6;
+  optional string raw_input = 7;
+  optional bool draft = 8;             // true = 只落单据，不生成交易
+  optional string note = 9;
+  repeated LineItemInput items = 10;
+}
+
+// LineItemInput 行项目输入
+message LineItemInput {
+  optional string phrase = 1;
+  optional double qty = 2;
+  optional string unit = 3;
+  optional int64 unit_price = 4;       // 分
+  optional int64 amount = 5;           // 分；为 0 时按 qty * unit_price 计算
+  optional string category_hint = 6;
+  optional string note = 7;
+}

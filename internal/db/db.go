@@ -273,6 +273,8 @@ func autoMigrate() error {
 		&TransactionTag{},
 		&RecurringTaskTag{},
 		&McpToken{},
+		&entity.ReceiptORM{},
+		&entity.LineItemORM{},
 	)
 }
 

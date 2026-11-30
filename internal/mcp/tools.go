@@ -19,6 +19,7 @@ func coreTools() []*Tool {
 		toolListAccounts(),
 		toolQuerySpending(),
 		toolLogExpense(),
+		toolLogPurchase(),
 	}
 }
 
@@ -468,3 +469,155 @@ func toolLogExpense() *Tool {
 }
 
 func strPtr(s string) *string { return &s }
+
+// ===== log_purchase =====
+
+func toolLogPurchase() *Tool {
+	return &Tool{
+		Name:     "log_purchase",
+		Title:    "记一次采购（单据）",
+		ReadOnly: false,
+		Description: "记录一次采购/一张小票，可以带多行明细。用户说『超市花了 58，买了挂面鸡蛋西红柿』" +
+			"或贴一张小票时调用。\n" +
+			"金额口径：amount 是**整单金额，单位元**；items[].unit_price 是单价、items[].amount 是行金额，也都是元。\n" +
+			"明细口径：items 里只填用户说到的字段——只报了名字就只传 phrase；报了数量和单价就都传。\n" +
+			"  行金额与整单金额都齐时工具会校验合计，不等于会报错（小票折扣/抹零最容易出错），此时请把差额说给用户。\n" +
+			"草稿口径：draft 默认 true，只落单据不生成交易；用户明确说『记上』且给了分类和账户时才传 false。\n" +
+			"分类/账户口径与 log_expense 相同：匹配不到会返回候选，请让用户挑。",
+		Schema: mustSchema(`{
+			"type":"object",
+			"properties":{
+				"amount":{"type":"number","description":"整单金额，单位元；省略时取行金额之和"},
+				"category":{"type":"string","description":"整单分类名或 ID（draft=false 时必填）"},
+				"account":{"type":"string","description":"账户名或 ID（draft=false 时必填）"},
+				"occurred_at":{"type":"string","description":"今天/昨天/前天 或 YYYY-MM-DD"},
+				"merchant":{"type":"string","description":"商家，如「永辉超市」"},
+				"note":{"type":"string","description":"补充说明，可省略"},
+				"draft":{"type":"boolean","description":"缺省 true：只落单据，不生成交易"},
+				"items":{"type":"array","description":"行项目，可为空数组","items":{
+					"type":"object",
+					"properties":{
+						"phrase":{"type":"string","description":"用户原话里的物品名"},
+						"qty":{"type":"number"},
+						"unit":{"type":"string"},
+						"unit_price":{"type":"number","description":"单价，单位元"},
+						"amount":{"type":"number","description":"行金额，单位元；省略时按 qty×unit_price"}
+					},
+					"required":["phrase"]
+				}}
+			},
+			"additionalProperties":false
+		}`),
+		Handler: func(ctx context.Context, call *Call) (*Result, error) {
+			userId := call.Principal.UserIDString()
+
+			draft := call.BoolOr("draft", true)
+
+			req := &native.ReceiptCreateReq{}
+			if amount, ok := call.Number("amount"); ok {
+				if amount < 0 {
+					return errorf("amount 不能为负"), nil
+				}
+				req.Amount = ptrInt64(cents(amount))
+			}
+			if raw := call.StrOr("occurred_at", ""); raw != "" {
+				date, ok := parseWhen(raw)
+				if !ok {
+					return errorf("occurred_at 格式不对: %s", raw), nil
+				}
+				req.OccurredAt = strPtr(date.Format("2006-01-02"))
+			}
+			if merchant := call.StrOr("merchant", ""); merchant != "" {
+				req.Merchant = &merchant
+			}
+			if note := call.StrOr("note", ""); note != "" {
+				req.Note = &note
+			}
+			req.Draft = &draft
+			req.Source = strPtr("voice")
+
+			// 分类/账户：草稿可以只给人能看懂的文本，但我们要转成 ID 才能落库
+			categoryName, accountName := "", ""
+			if spec := call.StrOr("category", ""); spec != "" {
+				id, name, _, err := resolveCategory(ctx, userId, spec)
+				if err != nil {
+					return errorf("%v", err), nil
+				}
+				req.CategoryId = &id
+				categoryName = name
+			}
+			if spec := call.StrOr("account", ""); spec != "" {
+				id, name, _, err := resolveAccount(ctx, userId, spec)
+				if err != nil {
+					return errorf("%v", err), nil
+				}
+				req.AssetAccountId = &id
+				accountName = name
+			}
+
+			rawItems, _ := call.Args["items"].([]any)
+			for _, raw := range rawItems {
+				entry, ok := raw.(map[string]any)
+				if !ok {
+					continue
+				}
+				phrase, _ := entry["phrase"].(string)
+				if strings.TrimSpace(phrase) == "" {
+					return errorf("items 里每一项都要有 phrase"), nil
+				}
+				item := &native.LineItemInput{Phrase: &phrase}
+				if qty, ok := entry["qty"].(float64); ok {
+					item.Qty = &qty
+				}
+				if unit, ok := entry["unit"].(string); ok && unit != "" {
+					item.Unit = &unit
+				}
+				if price, ok := entry["unit_price"].(float64); ok {
+					item.UnitPrice = ptrInt64(cents(price))
+				}
+				if amount, ok := entry["amount"].(float64); ok {
+					item.Amount = ptrInt64(cents(amount))
+				}
+				req.Items = append(req.Items, item)
+			}
+
+			receiptId, e := services.ReceiptCreate(ctx, userId, req)
+			if e != nil {
+				// 单据可能已落库（交易失败），把 id 一并告诉调用方，便于重试或撤销
+				if receiptId > 0 {
+					return jsonResult(map[string]any{
+						"ok":            false,
+						"receipt_id":    receiptId,
+						"error":         e.E.Error(),
+						"human_summary": fmt.Sprintf("单据 #%d 已建，但生成交易失败：%v", receiptId, e.E),
+					}), nil
+				}
+				return errorf("记录失败: %v", e.E), nil
+			}
+
+			total := float64(req.GetAmount()) / 100
+			state := "草稿，待确认"
+			if !draft {
+				state = "已入账"
+			}
+			summary := fmt.Sprintf("已记单据 #%d：%.2f 元，%d 项（%s）", receiptId, total, len(req.Items), state)
+			payload := map[string]any{
+				"ok":            true,
+				"receipt_id":    receiptId,
+				"amount":        total,
+				"item_count":    len(req.Items),
+				"draft":         draft,
+				"human_summary": summary,
+			}
+			if categoryName != "" {
+				payload["category"] = categoryName
+			}
+			if accountName != "" {
+				payload["account"] = accountName
+			}
+			return jsonResult(payload), nil
+		},
+	}
+}
+
+func ptrInt64(v int64) *int64 { return &v }
