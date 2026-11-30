@@ -293,3 +293,96 @@ func transactionIdOfReceipt(r *entity.ReceiptORM) uint32 {
 	}
 	return *r.TransactionId
 }
+
+func TestListAndConfirmReceipt(t *testing.T) {
+	call := newTestCall(t, map[string]any{
+		"amount": 22.3,
+		"items": []any{
+			map[string]any{"phrase": "挂面", "unit_price": 12.8},
+			map[string]any{"phrase": "鸡蛋", "amount": 9.5},
+		},
+	})
+	ctx := context.Background()
+
+	created, err := toolLogPurchase().Handler(ctx, call)
+	if err != nil || created.IsError {
+		t.Fatalf("create draft: %v %v", err, created)
+	}
+	receiptId := created.Structured.(map[string]any)["receipt_id"].(uint32)
+
+	// 草稿列表里应该有它
+	listCall := &Call{
+		Args:      map[string]any{"draft_only": true},
+		Principal: call.Principal,
+		Settings:  call.Settings,
+	}
+	listed, err := toolListReceipts().Handler(ctx, listCall)
+	if err != nil || listed.IsError {
+		t.Fatalf("list: %v %v", err, listed)
+	}
+	rows := listed.Structured.(map[string]any)["receipts"].([]map[string]any)
+	if len(rows) != 1 || rows[0]["id"] != receiptId {
+		t.Fatalf("receipts = %#v", rows)
+	}
+
+	// 确认：补上分类与账户
+	confirmCall := &Call{
+		Args:      map[string]any{"id": float64(receiptId), "category": "餐饮", "account": "微信"},
+		Principal: call.Principal,
+		Settings:  call.Settings,
+	}
+	confirmed, err := toolConfirmReceipt().Handler(ctx, confirmCall)
+	if err != nil || confirmed.IsError {
+		t.Fatalf("confirm: %v %v", err, confirmed)
+	}
+	payload := confirmed.Structured.(map[string]any)
+	txId := payload["transaction_id"].(uint32)
+	if txId == 0 {
+		t.Fatal("confirm should create a transaction")
+	}
+
+	// 幂等：再确认一次仍是同一笔
+	again, err := toolConfirmReceipt().Handler(ctx, confirmCall)
+	if err != nil || again.IsError {
+		t.Fatalf("confirm again: %v %v", err, again)
+	}
+	if again.Structured.(map[string]any)["transaction_id"] != txId {
+		t.Fatalf("confirm is not idempotent: %#v", again.Structured)
+	}
+
+	// 确认后不再是草稿
+	listed, err = toolListReceipts().Handler(ctx, listCall)
+	if err != nil || listed.IsError {
+		t.Fatalf("list after confirm: %v %v", err, listed)
+	}
+	if rows := listed.Structured.(map[string]any)["receipts"].([]map[string]any); len(rows) != 0 {
+		t.Fatalf("draft should be gone, got %#v", rows)
+	}
+}
+
+func TestConfirmReceiptWithoutCategoryFails(t *testing.T) {
+	call := newTestCall(t, map[string]any{
+		"amount": 10.0,
+		"items":  []any{map[string]any{"phrase": "纸巾", "amount": 10.0}},
+	})
+	ctx := context.Background()
+
+	created, err := toolLogPurchase().Handler(ctx, call)
+	if err != nil || created.IsError {
+		t.Fatalf("create draft: %v %v", err, created)
+	}
+	receiptId := created.Structured.(map[string]any)["receipt_id"].(uint32)
+
+	confirmCall := &Call{
+		Args:      map[string]any{"id": float64(receiptId)},
+		Principal: call.Principal,
+		Settings:  call.Settings,
+	}
+	result, err := toolConfirmReceipt().Handler(ctx, confirmCall)
+	if err != nil {
+		t.Fatalf("handler error: %v", err)
+	}
+	if !result.IsError {
+		t.Fatalf("expected error, got %#v", result.Structured)
+	}
+}

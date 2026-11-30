@@ -6,6 +6,8 @@ import (
 	"math"
 	"time"
 
+	"google.golang.org/protobuf/types/known/timestamppb"
+	"gorm.io/gorm"
 	"jenken827.com/jenken827/money-tracker/internal/db"
 	"jenken827.com/jenken827/money-tracker/internal/models"
 	"jenken827.com/jenken827/money-tracker/proto/gen/entity"
@@ -155,3 +157,220 @@ func ReceiptCreate(ctx context.Context, userId string, req *native.ReceiptCreate
 func ptrFloat64(v float64) *float64 { return &v }
 func ptrInt64(v int64) *int64       { return &v }
 func ptrBool(v bool) *bool          { return &v }
+
+// ===== 列表 / 详情 / 确认 / 删除 =====
+
+// buildReceiptItem 把实体转成列表项（补分类名与账户名）
+func buildReceiptItem(ctx context.Context, userId string, r *entity.ReceiptORM, itemCount int) *native.ReceiptItem {
+	item := &native.ReceiptItem{
+		Id:             r.Id,
+		Amount:         r.Amount,
+		OccurredAt:     r.OccurredAt,
+		Merchant:       r.Merchant,
+		CategoryId:     r.CategoryId,
+		AssetAccountId: r.AssetAccountId,
+		Source:         r.Source,
+		Draft:          r.Draft,
+		TransactionId:  r.TransactionId,
+		Note:           r.Note,
+	}
+	if itemCount > 0 {
+		count := int32(itemCount)
+		item.ItemCount = &count
+	}
+	if r.CreatedAt != nil {
+		item.CreatedAt = timestamppb.New(*r.CreatedAt)
+	}
+	if r.CategoryId != nil && *r.CategoryId > 0 {
+		if category, err := db.CategoryGetById(*r.CategoryId, userId); err == nil {
+			item.CategoryName = category.Name
+		}
+	}
+	if r.AssetAccountId != nil && *r.AssetAccountId > 0 {
+		if account, err := db.AssetAccountGetById(*r.AssetAccountId, userId); err == nil {
+			item.AssetAccountName = account.Name
+		}
+	}
+	return item
+}
+
+// ReceiptList 分页列单据
+func ReceiptList(ctx context.Context, userId string, req *native.ReceiptListReq) ([]*native.ReceiptItem, int64, *models.Err) {
+	rows, total, err := db.ReceiptList(db.ReceiptListQuery{
+		UserId:    userId,
+		DraftOnly: req.GetDraftOnly(),
+		StartDate: req.StartDate,
+		EndDate:   req.EndDate,
+		Page:      int(req.GetPage()),
+		PageSize:  int(req.GetPageSize()),
+	})
+	if err != nil {
+		return nil, 0, &models.Err{E: err, C: native.RespCode_DB_ERROR}
+	}
+
+	ids := make([]uint32, 0, len(rows))
+	for _, row := range rows {
+		if row.Id != nil {
+			ids = append(ids, *row.Id)
+		}
+	}
+	counts, err := db.ReceiptItemCounts(ids)
+	if err != nil {
+		return nil, 0, &models.Err{E: err, C: native.RespCode_DB_ERROR}
+	}
+
+	out := make([]*native.ReceiptItem, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, buildReceiptItem(ctx, userId, row, counts[*row.Id]))
+	}
+	return out, total, nil
+}
+
+// ReceiptGet 单据详情（含行项目）
+func ReceiptGet(ctx context.Context, userId string, req *native.ReceiptGetReq) (*native.ReceiptGetRespData, *models.Err) {
+	if req.GetId() == 0 {
+		return nil, &models.Err{E: errors.New("id is required"), C: native.RespCode_PARAMS_ERROR}
+	}
+	receipt, items, err := db.ReceiptGetById(req.GetId(), userId)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, &models.Err{E: errors.New("receipt not found"), C: native.RespCode_NOT_FOUND}
+		}
+		return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
+	}
+
+	views := make([]*native.ReceiptLineItemView, 0, len(items))
+	for _, item := range items {
+		views = append(views, &native.ReceiptLineItemView{
+			Id:           item.Id,
+			Phrase:       item.Phrase,
+			Qty:          item.Qty,
+			Unit:         item.Unit,
+			UnitPrice:    item.UnitPrice,
+			Amount:       item.Amount,
+			CategoryHint: item.CategoryHint,
+		})
+	}
+	return &native.ReceiptGetRespData{
+		Receipt: buildReceiptItem(ctx, userId, receipt, len(items)),
+		Items:   views,
+	}, nil
+}
+
+// ReceiptConfirm 把草稿单据确认成一笔交易（幂等）。
+//
+// 草稿阶段 AI 往往只知道金额和明细，分类/账户可能缺，所以这里允许用请求里的值覆盖。
+func ReceiptConfirm(ctx context.Context, userId string, req *native.ReceiptConfirmReq) (*native.ReceiptConfirmRespData, *models.Err) {
+	if req.GetId() == 0 {
+		return nil, &models.Err{E: errors.New("id is required"), C: native.RespCode_PARAMS_ERROR}
+	}
+	receipt, _, err := db.ReceiptGetById(req.GetId(), userId)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, &models.Err{E: errors.New("receipt not found"), C: native.RespCode_NOT_FOUND}
+		}
+		return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
+	}
+
+	// 已入账：直接返回原交易（重复确认不该产生第二笔）
+	if receipt.TransactionId != nil && *receipt.TransactionId > 0 {
+		return &native.ReceiptConfirmRespData{
+			ReceiptId:     receipt.Id,
+			TransactionId: receipt.TransactionId,
+		}, nil
+	}
+
+	amount := receiptAmount(receipt)
+	if amount <= 0 {
+		return nil, &models.Err{E: errors.New("receipt amount is zero"), C: native.RespCode_PARAMS_ERROR}
+	}
+
+	categoryId := req.GetCategoryId()
+	if categoryId == 0 && receipt.CategoryId != nil {
+		categoryId = *receipt.CategoryId
+	}
+	accountId := req.GetAssetAccountId()
+	if accountId == 0 && receipt.AssetAccountId != nil {
+		accountId = *receipt.AssetAccountId
+	}
+	if categoryId == 0 || accountId == 0 {
+		return nil, &models.Err{
+			E: errors.New("confirm requires category_id and asset_account_id"),
+			C: native.RespCode_PARAMS_ERROR,
+		}
+	}
+
+	occurredAt := req.GetOccurredAt()
+	if occurredAt == "" {
+		occurredAt = receiptOccurredAt(receipt)
+	}
+	if occurredAt == "" {
+		occurredAt = time.Now().Format("2006-01-02")
+	}
+
+	txReq := &native.TransactionCreateReq{
+		Amount:         &amount,
+		Type:           native.TransactionType_EXPENSE.Enum(),
+		CategoryId:     &categoryId,
+		AssetAccountId: &accountId,
+		RecordDate:     &occurredAt,
+	}
+	if req.Note != nil {
+		txReq.Note = req.Note
+	} else if receipt.Note != nil {
+		txReq.Note = receipt.Note
+	}
+
+	txId, txErr := TransactionCreate(ctx, userId, txReq)
+	if txErr != nil {
+		return nil, txErr
+	}
+	if err := db.ReceiptSetTransaction(req.GetId(), txId); err != nil {
+		return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
+	}
+	_ = db.ReceiptSetDraft(req.GetId(), false)
+
+	return &native.ReceiptConfirmRespData{
+		ReceiptId:     req.Id,
+		TransactionId: &txId,
+	}, nil
+}
+
+// ReceiptDelete 删除草稿单据；已入账的必须先删交易，避免账实不符
+func ReceiptDelete(ctx context.Context, userId string, req *native.ReceiptDeleteReq) *models.Err {
+	if req.GetId() == 0 {
+		return &models.Err{E: errors.New("id is required"), C: native.RespCode_PARAMS_ERROR}
+	}
+	receipt, _, err := db.ReceiptGetById(req.GetId(), userId)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return &models.Err{E: errors.New("receipt not found"), C: native.RespCode_NOT_FOUND}
+		}
+		return &models.Err{E: err, C: native.RespCode_DB_ERROR}
+	}
+	if receipt.TransactionId != nil && *receipt.TransactionId > 0 {
+		return &models.Err{
+			E: errors.New("receipt already booked; delete the transaction first"),
+			C: native.RespCode_PARAMS_ERROR,
+		}
+	}
+	if err := db.ReceiptDelete(req.GetId(), userId); err != nil {
+		return &models.Err{E: err, C: native.RespCode_DB_ERROR}
+	}
+	return nil
+}
+
+// ORM 字段是 optional 生成的指针，这里集中做 nil 安全取值。
+func receiptAmount(r *entity.ReceiptORM) int64 {
+	if r == nil || r.Amount == nil {
+		return 0
+	}
+	return *r.Amount
+}
+
+func receiptOccurredAt(r *entity.ReceiptORM) string {
+	if r == nil || r.OccurredAt == nil {
+		return ""
+	}
+	return *r.OccurredAt
+}

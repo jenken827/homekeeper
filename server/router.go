@@ -22,6 +22,7 @@ func route(mux *http.ServeMux) {
 	transactionRoute(mux)
 	recurringTaskRoute(mux)
 	dealRoute(mux)
+	receiptRoute(mux)
 	mcpRoute(mux)
 
 	// Then create transcoder with all registered services
@@ -99,6 +100,15 @@ func transactionRoute(mux *http.ServeMux) {
 func recurringTaskRoute(mux *http.ServeMux) {
 	s := &api.RecurringTaskServer{}
 	path, handler := nativeconnect.NewRecurringTaskServiceHandler(s, newInterceptors())
+	mux.Handle(path, handler)
+	service := vanguard.NewService(path, handler)
+	vanguardServices = append(vanguardServices, service)
+}
+
+// ReceiptRoute 单据服务路由
+func receiptRoute(mux *http.ServeMux) {
+	s := &api.ReceiptServer{}
+	path, handler := nativeconnect.NewReceiptServiceHandler(s, newInterceptors())
 	mux.Handle(path, handler)
 	service := vanguard.NewService(path, handler)
 	vanguardServices = append(vanguardServices, service)

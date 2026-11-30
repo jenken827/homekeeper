@@ -3,6 +3,7 @@ syntax = "proto3";
 package native;
 
 import "google/protobuf/timestamp.proto";
+import "native/common.proto";
 import "sgorm/options.proto";
 
 option go_package = "jenken827.com/jenken827/money-tracker/proto/gen/native";
@@ -73,4 +74,79 @@ message LineItemInput {
   optional int64 amount = 5;           // 分；为 0 时按 qty * unit_price 计算
   optional string category_hint = 6;
   optional string note = 7;
+}
+
+// ReceiptItem 单据列表项（不含行项目，避免列表响应过大）
+message ReceiptItem {
+  optional uint32 id = 1;
+  optional int64 amount = 2;             // 分
+  optional string occurred_at = 3;
+  optional string merchant = 4;
+  optional uint32 category_id = 5;
+  optional string category_name = 6;
+  optional uint32 asset_account_id = 7;
+  optional string asset_account_name = 8;
+  optional string source = 9;
+  optional bool draft = 10;
+  optional uint32 transaction_id = 11;
+  optional string note = 12;
+  optional int32 item_count = 13;
+  optional google.protobuf.Timestamp created_at = 14;
+}
+
+// ReceiptLineItemView 行项目展示
+message ReceiptLineItemView {
+  optional uint32 id = 1;
+  optional string phrase = 2;
+  optional double qty = 3;
+  optional string unit = 4;
+  optional int64 unit_price = 5;         // 分
+  optional int64 amount = 6;             // 分
+  optional string category_hint = 7;
+}
+
+message ReceiptListReq {
+  optional int32 page = 1;
+  optional int32 page_size = 2;
+  optional bool draft_only = 3;          // true = 只看待确认
+  optional string start_date = 4;        // YYYY-MM-DD
+  optional string end_date = 5;          // YYYY-MM-DD
+}
+
+message ReceiptListRespData {
+  repeated ReceiptItem list = 1;
+  optional int32 total = 2;
+}
+
+message ReceiptGetReq {
+  optional uint32 id = 1;
+}
+
+message ReceiptGetRespData {
+  optional ReceiptItem receipt = 1;
+  repeated ReceiptLineItemView items = 2;
+}
+
+message ReceiptConfirmReq {
+  optional uint32 id = 1;
+  optional uint32 category_id = 2;       // 覆盖单据上的分类（草稿常常没分类）
+  optional uint32 asset_account_id = 3;  // 覆盖账户
+  optional string occurred_at = 4;       // 覆盖日期
+  optional string note = 5;
+}
+
+message ReceiptConfirmRespData {
+  optional uint32 receipt_id = 1;
+  optional uint32 transaction_id = 2;
+}
+
+message ReceiptDeleteReq {
+  optional uint32 id = 1;
+}
+
+service ReceiptService {
+  rpc ReceiptList(ReceiptListReq) returns (BaseResp);
+  rpc ReceiptGet(ReceiptGetReq) returns (BaseResp);
+  rpc ReceiptConfirm(ReceiptConfirmReq) returns (BaseResp);
+  rpc ReceiptDelete(ReceiptDeleteReq) returns (BaseResp);
 }

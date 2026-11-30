@@ -42,6 +42,74 @@ func ReceiptGetById(id uint32, userId string) (*entity.ReceiptORM, []*entity.Lin
 	return &receipt, items, nil
 }
 
+// ReceiptListQuery 单据列表过滤条件
+type ReceiptListQuery struct {
+	UserId    string
+	DraftOnly bool
+	StartDate *string // YYYY-MM-DD（含）
+	EndDate   *string // YYYY-MM-DD（含）
+	Page      int
+	PageSize  int
+}
+
+// ReceiptList 按条件列单据（倒序）
+func ReceiptList(q ReceiptListQuery) ([]*entity.ReceiptORM, int64, error) {
+	page, pageSize := q.Page, q.PageSize
+	if page <= 0 {
+		page = 1
+	}
+	if pageSize <= 0 || pageSize > 100 {
+		pageSize = 20
+	}
+
+	query := db.Model(&entity.ReceiptORM{}).Where("user_id = ?", q.UserId)
+	if q.DraftOnly {
+		query = query.Where("draft = ?", true)
+	}
+	if q.StartDate != nil && *q.StartDate != "" {
+		query = query.Where("occurred_at >= ?", *q.StartDate)
+	}
+	if q.EndDate != nil && *q.EndDate != "" {
+		query = query.Where("occurred_at <= ?", *q.EndDate)
+	}
+
+	var total int64
+	if err := query.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+
+	var rows []*entity.ReceiptORM
+	if err := query.Order("id DESC").Offset((page - 1) * pageSize).Limit(pageSize).Find(&rows).Error; err != nil {
+		return nil, 0, err
+	}
+	return rows, total, nil
+}
+
+// ReceiptItemCounts 批量统计行项目数（避免列表 N+1）
+func ReceiptItemCounts(receiptIds []uint32) (map[uint32]int, error) {
+	out := make(map[uint32]int, len(receiptIds))
+	if len(receiptIds) == 0 {
+		return out, nil
+	}
+	type row struct {
+		ReceiptId uint32
+		Cnt       int
+	}
+	var rows []row
+	err := db.Model(&entity.LineItemORM{}).
+		Select("receipt_id, COUNT(*) AS cnt").
+		Where("receipt_id IN ?", receiptIds).
+		Group("receipt_id").
+		Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range rows {
+		out[r.ReceiptId] = r.Cnt
+	}
+	return out, nil
+}
+
 // ReceiptSetTransaction 回填财务投影（幂等）
 func ReceiptSetTransaction(id, transactionId uint32) error {
 	return db.Model(&entity.ReceiptORM{}).
@@ -49,15 +117,17 @@ func ReceiptSetTransaction(id, transactionId uint32) error {
 		Update("transaction_id", transactionId).Error
 }
 
-// ReceiptList 按用户列单据（倒序）
-func ReceiptList(userId string, limit int) ([]*entity.ReceiptORM, error) {
-	if limit <= 0 || limit > 200 {
-		limit = 50
-	}
-	var rows []*entity.ReceiptORM
-	err := db.Where("user_id = ?", userId).Order("id DESC").Limit(limit).Find(&rows).Error
-	if err != nil {
-		return nil, err
-	}
-	return rows, nil
+// ReceiptSetDraft 更新草稿标记
+func ReceiptSetDraft(id uint32, draft bool) error {
+	return db.Model(&entity.ReceiptORM{}).Where("id = ?", id).Update("draft", draft).Error
+}
+
+// ReceiptDelete 删除草稿单据及其行项目（有交易的单据不允许走这里）
+func ReceiptDelete(id uint32, userId string) error {
+	return db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Where("receipt_id = ?", id).Delete(&entity.LineItemORM{}).Error; err != nil {
+			return err
+		}
+		return tx.Where("id = ? AND user_id = ?", id, userId).Delete(&entity.ReceiptORM{}).Error
+	})
 }

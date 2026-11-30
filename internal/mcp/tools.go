@@ -20,6 +20,8 @@ func coreTools() []*Tool {
 		toolQuerySpending(),
 		toolLogExpense(),
 		toolLogPurchase(),
+		toolListReceipts(),
+		toolConfirmReceipt(),
 	}
 }
 
@@ -621,3 +623,156 @@ func toolLogPurchase() *Tool {
 }
 
 func ptrInt64(v int64) *int64 { return &v }
+
+// ===== list_receipts / confirm_receipt =====
+
+func toolListReceipts() *Tool {
+	return &Tool{
+		Name:     "list_receipts",
+		Title:    "列出单据",
+		ReadOnly: true,
+		Description: "列出采购单据，默认只看**待确认**的草稿。用户问『我刚才记的那单呢』『还有哪些没确认』时调用。" +
+			"只返回摘要（金额、日期、商家、项数），不含逐行明细。",
+		Schema: mustSchema(`{
+			"type":"object",
+			"properties":{
+				"draft_only":{"type":"boolean","description":"缺省 true：只看待确认"},
+				"limit":{"type":"integer","description":"缺省 10，上限 50"},
+				"start_date":{"type":"string","description":"YYYY-MM-DD，可选"},
+				"end_date":{"type":"string","description":"YYYY-MM-DD，可选"}
+			},
+			"additionalProperties":false
+		}`),
+		Handler: func(ctx context.Context, call *Call) (*Result, error) {
+			userId := call.Principal.UserIDString()
+			req := &native.ReceiptListReq{
+				Page:      ptrInt32(1),
+				PageSize:  ptrInt32(int32(call.IntOr("limit", 10, 50))),
+				DraftOnly: ptrBool(call.BoolOr("draft_only", true)),
+			}
+			if raw := call.StrOr("start_date", ""); raw != "" {
+				if d, ok := parseWhen(raw); ok {
+					req.StartDate = strPtr(d.Format("2006-01-02"))
+				}
+			}
+			if raw := call.StrOr("end_date", ""); raw != "" {
+				if d, ok := parseWhen(raw); ok {
+					req.EndDate = strPtr(d.Format("2006-01-02"))
+				}
+			}
+
+			list, total, e := services.ReceiptList(ctx, userId, req)
+			if e != nil {
+				return errorf("查询失败: %v", e.E), nil
+			}
+
+			rows := make([]map[string]any, 0, len(list))
+			for _, item := range list {
+				row := map[string]any{
+					"id":             item.GetId(),
+					"amount_yuan":    yuan(item.GetAmount()),
+					"occurred_at":    item.GetOccurredAt(),
+					"item_count":     item.GetItemCount(),
+					"draft":          item.GetDraft(),
+					"transaction_id": item.GetTransactionId(),
+				}
+				if item.GetMerchant() != "" {
+					row["merchant"] = item.GetMerchant()
+				}
+				if item.GetCategoryName() != "" {
+					row["category"] = item.GetCategoryName()
+				}
+				rows = append(rows, row)
+			}
+
+			summary := fmt.Sprintf("待确认单据 %d 张", total)
+			if !req.GetDraftOnly() {
+				summary = fmt.Sprintf("单据 %d 张（返回 %d 张）", total, len(rows))
+			}
+			if len(rows) == 0 {
+				summary = "没有待确认的单据"
+			}
+			return jsonResult(map[string]any{
+				"receipts":      rows,
+				"total":         total,
+				"human_summary": summary,
+			}), nil
+		},
+	}
+}
+
+func toolConfirmReceipt() *Tool {
+	return &Tool{
+		Name:     "confirm_receipt",
+		Title:    "确认单据入账",
+		ReadOnly: false,
+		Description: "把一张草稿单据确认成一笔交易。用户说『刚才那单确认了』『第 3 单记上』时调用。\n" +
+			"id 是单据编号（先用 list_receipts 查）。\n" +
+			"草稿常常没有分类/账户：确认时用 category / account 补上；单据上已有的可以不传。\n" +
+			"已确认过的单据重复调用不会产生第二笔交易（幂等）。",
+		Schema: mustSchema(`{
+			"type":"object",
+			"properties":{
+				"id":{"type":"integer","description":"单据 id"},
+				"category":{"type":"string","description":"分类名或 ID（草稿没分类时必填）"},
+				"account":{"type":"string","description":"账户名或 ID（草稿没账户时必填）"},
+				"occurred_at":{"type":"string","description":"覆盖日期，可省略"}
+			},
+			"required":["id"],
+			"additionalProperties":false
+		}`),
+		Handler: func(ctx context.Context, call *Call) (*Result, error) {
+			userId := call.Principal.UserIDString()
+			id := call.IntOr("id", 0, 0)
+			if id == 0 {
+				return errorf("id 必填"), nil
+			}
+
+			req := &native.ReceiptConfirmReq{Id: ptrUint32(uint32(id))}
+			categoryName, accountName := "", ""
+			if spec := call.StrOr("category", ""); spec != "" {
+				cid, name, _, err := resolveCategory(ctx, userId, spec)
+				if err != nil {
+					return errorf("%v", err), nil
+				}
+				req.CategoryId = &cid
+				categoryName = name
+			}
+			if spec := call.StrOr("account", ""); spec != "" {
+				aid, name, _, err := resolveAccount(ctx, userId, spec)
+				if err != nil {
+					return errorf("%v", err), nil
+				}
+				req.AssetAccountId = &aid
+				accountName = name
+			}
+			if raw := call.StrOr("occurred_at", ""); raw != "" {
+				if d, ok := parseWhen(raw); ok {
+					req.OccurredAt = strPtr(d.Format("2006-01-02"))
+				}
+			}
+
+			data, e := services.ReceiptConfirm(ctx, userId, req)
+			if e != nil {
+				return errorf("确认失败: %v", e.E), nil
+			}
+
+			summary := fmt.Sprintf("单据 #%d 已入账（交易 #%d）", data.GetReceiptId(), data.GetTransactionId())
+			if categoryName != "" {
+				summary += "，分类：" + categoryName
+			}
+			if accountName != "" {
+				summary += "，账户：" + accountName
+			}
+			return jsonResult(map[string]any{
+				"ok":             true,
+				"receipt_id":     data.GetReceiptId(),
+				"transaction_id": data.GetTransactionId(),
+				"human_summary":  summary,
+			}), nil
+		},
+	}
+}
+
+func ptrUint32(v uint32) *uint32 { return &v }
+func ptrBool(v bool) *bool       { return &v }
