@@ -391,8 +391,10 @@ func InventoryExpiring(ctx context.Context, userId string, days int) ([]StockRow
 		if lot.LocationPath != nil {
 			row.Location = *lot.LocationPath
 		}
+		// 用「日期差」而不是 time.Until：同一天在 search 和 expiring 里必须给出同一个数字
 		if d, err := time.Parse("2006-01-02", lotExpiresAt(lot)); err == nil {
-			row.ExpiresInDays = int(time.Until(d).Hours() / 24)
+			today, _ := time.Parse("2006-01-02", time.Now().Format("2006-01-02"))
+			row.ExpiresInDays = int(d.Sub(today).Hours() / 24)
 		}
 		out = append(out, row)
 	}
@@ -414,4 +416,104 @@ func lotExpiresAt(lot *entity.InventoryLotORM) string {
 		return ""
 	}
 	return *lot.ExpiresAt
+}
+
+// ExpiryResult 设置到期日的结果
+type ExpiryResult struct {
+	ItemId    uint32
+	ItemName  string
+	LotId     uint32
+	ExpiresAt string
+}
+
+// InventorySetExpiry 给某物品的一个批次设到期日。
+//
+// 不指定 lotId 时作用于最新的可用批次——用户说「这袋米 6 个月后过期」，
+// 指的通常是刚买的那袋。
+func InventorySetExpiry(ctx context.Context, userId, name, expiresAt string, lotId uint32) (*ExpiryResult, *models.Err) {
+	item, findErr := InventoryFindItem(ctx, userId, name)
+	if findErr != nil {
+		return nil, findErr
+	}
+	itemName := ""
+	if item.Name != nil {
+		itemName = *item.Name
+	}
+
+	lot, err := pickLot(userId, *item.Id, lotId)
+	if err != nil {
+		return nil, err
+	}
+	if err := db.InventoryLotSetExpiry(*lot.Id, expiresAt); err != nil {
+		return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
+	}
+	return &ExpiryResult{
+		ItemId:    *item.Id,
+		ItemName:  itemName,
+		LotId:     *lot.Id,
+		ExpiresAt: expiresAt,
+	}, nil
+}
+
+// MoveResult 换位置的结果
+type MoveResult struct {
+	ItemId   uint32
+	ItemName string
+	LotId    uint32
+	Location string
+}
+
+// InventoryMove 把物品（最新批次）挪到新位置，并记住它的默认位置，
+// 这样下次买同样的东西会直接落在同一个柜子。
+func InventoryMove(ctx context.Context, userId, name, location string, lotId uint32) (*MoveResult, *models.Err) {
+	item, findErr := InventoryFindItem(ctx, userId, name)
+	if findErr != nil {
+		return nil, findErr
+	}
+	itemName := ""
+	if item.Name != nil {
+		itemName = *item.Name
+	}
+
+	lot, err := pickLot(userId, *item.Id, lotId)
+	if err != nil {
+		return nil, err
+	}
+	if err := db.InventoryLotSetLocation(*lot.Id, location); err != nil {
+		return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
+	}
+	_ = db.InventoryItemSetDefaultLocation(*item.Id, location)
+
+	return &MoveResult{
+		ItemId:   *item.Id,
+		ItemName: itemName,
+		LotId:    *lot.Id,
+		Location: location,
+	}, nil
+}
+
+// pickLot 选批次：给了 lotId 就校验归属，否则取最新的可用批次
+func pickLot(userId string, itemId, lotId uint32) (*entity.InventoryLotORM, *models.Err) {
+	if lotId > 0 {
+		lot, err := db.InventoryLotGetById(lotId, userId)
+		if err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return nil, &models.Err{E: errors.New("lot not found"), C: native.RespCode_NOT_FOUND}
+			}
+			return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
+		}
+		if lot.ItemId == nil || *lot.ItemId != itemId {
+			return nil, &models.Err{E: errors.New("lot does not belong to this item"), C: native.RespCode_PARAMS_ERROR}
+		}
+		return lot, nil
+	}
+
+	lot, err := db.InventoryLatestActiveLot(itemId)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, &models.Err{E: errors.New("该物品还没有可用批次"), C: native.RespCode_NOT_FOUND}
+		}
+		return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
+	}
+	return lot, nil
 }

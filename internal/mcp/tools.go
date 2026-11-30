@@ -25,6 +25,8 @@ func coreTools() []*Tool {
 		toolInventorySearch(),
 		toolLogConsume(),
 		toolExpiringSoon(),
+		toolSetExpiry(),
+		toolMoveItem(),
 	}
 }
 
@@ -507,7 +509,9 @@ func toolLogPurchase() *Tool {
 						"qty":{"type":"number"},
 						"unit":{"type":"string"},
 						"unit_price":{"type":"number","description":"单价，单位元"},
-						"amount":{"type":"number","description":"行金额，单位元；省略时按 qty×unit_price"}
+						"amount":{"type":"number","description":"行金额，单位元；省略时按 qty×unit_price"},
+						"expires_at":{"type":"string","description":"该行到期日 YYYY-MM-DD，仅在 stock=true 时生效"},
+						"location":{"type":"string","description":"该行存放位置，如 kitchen/cabinet-a，仅在 stock=true 时生效"}
 					},
 					"required":["phrase"]
 				}}
@@ -628,6 +632,28 @@ func toolLogPurchase() *Tool {
 					}
 				}
 				payload["human_summary"] = summary
+
+				// 行项目上的到期日/位置：入库后再补，避免把这两个字段塞进 receipt 的模型
+				for _, raw := range rawItems {
+					entry, ok := raw.(map[string]any)
+					if !ok {
+						continue
+					}
+					phrase, _ := entry["phrase"].(string)
+					if phrase == "" {
+						continue
+					}
+					if expires, ok := entry["expires_at"].(string); ok && expires != "" {
+						if _, expErr := services.InventorySetExpiry(ctx, userId, phrase, expires, 0); expErr != nil {
+							payload["expiry_error"] = expErr.E.Error()
+						}
+					}
+					if location, ok := entry["location"].(string); ok && location != "" {
+						if _, moveErr := services.InventoryMove(ctx, userId, phrase, location, 0); moveErr != nil {
+							payload["location_error"] = moveErr.E.Error()
+						}
+					}
+				}
 			}
 			if categoryName != "" {
 				payload["category"] = categoryName
@@ -964,6 +990,92 @@ func toolExpiringSoon() *Tool {
 			return jsonResult(map[string]any{
 				"items":         items,
 				"human_summary": summary,
+			}), nil
+		},
+	}
+}
+
+func toolSetExpiry() *Tool {
+	return &Tool{
+		Name:     "set_expiry",
+		Title:    "设置到期日",
+		ReadOnly: false,
+		Description: "给某样东西设到期日。用户说『这袋米能放半年』『牛奶下周三过期』时调用——" +
+			"**请先把相对时间换算成具体日期**再传 expires_at（YYYY-MM-DD）。\n" +
+			"不传 lot_id 时作用于最新买入的那批；同名有多批且用户指的不是最新的，才需要先查批次。",
+		Schema: mustSchema(`{
+			"type":"object",
+			"properties":{
+				"name":{"type":"string","description":"物品名"},
+				"expires_at":{"type":"string","description":"YYYY-MM-DD"},
+				"lot_id":{"type":"integer","description":"指定批次，可省略"}
+			},
+			"required":["name","expires_at"],
+			"additionalProperties":false
+		}`),
+		Handler: func(ctx context.Context, call *Call) (*Result, error) {
+			userId := call.Principal.UserIDString()
+			name := call.StrOr("name", "")
+			raw := call.StrOr("expires_at", "")
+			if name == "" || raw == "" {
+				return errorf("name 与 expires_at 都必填"), nil
+			}
+			date, ok := parseWhen(raw)
+			if !ok {
+				return errorf("expires_at 格式不对: %s（要 YYYY-MM-DD）", raw), nil
+			}
+			expires := date.Format("2006-01-02")
+
+			result, e := services.InventorySetExpiry(ctx, userId, name, expires, uint32(call.IntOr("lot_id", 0, 0)))
+			if e != nil {
+				return errorf("%v", e.E), nil
+			}
+			return jsonResult(map[string]any{
+				"ok":            true,
+				"item_id":       result.ItemId,
+				"lot_id":        result.LotId,
+				"expires_at":    result.ExpiresAt,
+				"human_summary": fmt.Sprintf("已设置 %s 的到期日：%s", result.ItemName, result.ExpiresAt),
+			}), nil
+		},
+	}
+}
+
+func toolMoveItem() *Tool {
+	return &Tool{
+		Name:     "move_item",
+		Title:    "换位置",
+		ReadOnly: false,
+		Description: "记录东西放在哪 / 挪到别处。用户说『牛奶放冰箱了』『挂面收到吊柜 B』时调用。\n" +
+			"location 用路径形式，如 kitchen/fridge、kitchen/cabinet-b、bedroom/wardrobe。\n" +
+			"设置后该物品的默认位置也会一起更新，下次买同样的东西会直接落这里。",
+		Schema: mustSchema(`{
+			"type":"object",
+			"properties":{
+				"name":{"type":"string","description":"物品名"},
+				"location":{"type":"string","description":"位置路径"},
+				"lot_id":{"type":"integer","description":"指定批次，可省略"}
+			},
+			"required":["name","location"],
+			"additionalProperties":false
+		}`),
+		Handler: func(ctx context.Context, call *Call) (*Result, error) {
+			userId := call.Principal.UserIDString()
+			name := call.StrOr("name", "")
+			location := call.StrOr("location", "")
+			if name == "" || location == "" {
+				return errorf("name 与 location 都必填"), nil
+			}
+			result, e := services.InventoryMove(ctx, userId, name, location, uint32(call.IntOr("lot_id", 0, 0)))
+			if e != nil {
+				return errorf("%v", e.E), nil
+			}
+			return jsonResult(map[string]any{
+				"ok":            true,
+				"item_id":       result.ItemId,
+				"lot_id":        result.LotId,
+				"location":      result.Location,
+				"human_summary": fmt.Sprintf("已记：%s 放在 %s", result.ItemName, result.Location),
 			}), nil
 		},
 	}

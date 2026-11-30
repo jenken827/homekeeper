@@ -504,3 +504,95 @@ func TestExpiringSoon(t *testing.T) {
 		t.Fatalf("expiring items = %#v", items)
 	}
 }
+
+func TestSetExpiryAndMoveItem(t *testing.T) {
+	call := newTestCall(t, map[string]any{
+		"amount": 50.0,
+		"stock":  true,
+		"draft":  true,
+		"items":  []any{map[string]any{"phrase": "大米", "qty": 1.0, "unit": "袋", "amount": 50.0}},
+	})
+	ctx := context.Background()
+
+	if res, err := toolLogPurchase().Handler(ctx, call); err != nil || res.IsError {
+		t.Fatalf("seed: %v %v", err, res)
+	}
+
+	expires := time.Now().AddDate(0, 6, 0).Format("2006-01-02")
+	expiryCall := &Call{
+		Args:      map[string]any{"name": "大米", "expires_at": expires},
+		Principal: call.Principal,
+		Settings:  call.Settings,
+	}
+	if res, err := toolSetExpiry().Handler(ctx, expiryCall); err != nil || res.IsError {
+		t.Fatalf("set_expiry: %v %v", err, res)
+	}
+
+	moveCall := &Call{
+		Args:      map[string]any{"name": "大米", "location": "kitchen/cabinet-b"},
+		Principal: call.Principal,
+		Settings:  call.Settings,
+	}
+	if res, err := toolMoveItem().Handler(ctx, moveCall); err != nil || res.IsError {
+		t.Fatalf("move_item: %v %v", err, res)
+	}
+
+	searchCall := &Call{
+		Args:      map[string]any{"keyword": "大米"},
+		Principal: call.Principal,
+		Settings:  call.Settings,
+	}
+	res, err := toolInventorySearch().Handler(ctx, searchCall)
+	if err != nil || res.IsError {
+		t.Fatalf("search: %v %v", err, res)
+	}
+	items := res.Structured.(map[string]any)["items"].([]map[string]any)
+	if len(items) != 1 {
+		t.Fatalf("items = %#v", items)
+	}
+	if items[0]["expires_at"] != expires {
+		t.Fatalf("expires_at = %v, want %s", items[0]["expires_at"], expires)
+	}
+	if items[0]["location"] != "kitchen/cabinet-b" {
+		t.Fatalf("location = %v", items[0]["location"])
+	}
+	if items[0]["expires_in"].(int) < 170 {
+		t.Fatalf("expires_in = %v, want ~180", items[0]["expires_in"])
+	}
+}
+
+func TestPurchaseWithInlineExpiry(t *testing.T) {
+	expires := time.Now().AddDate(0, 0, 3).Format("2006-01-02")
+	call := newTestCall(t, map[string]any{
+		"amount": 9.9,
+		"stock":  true,
+		"draft":  true,
+		"items": []any{
+			map[string]any{"phrase": "酸奶", "qty": 4.0, "unit": "盒", "amount": 9.9,
+				"expires_at": expires, "location": "kitchen/fridge"},
+		},
+	})
+	ctx := context.Background()
+
+	res, err := toolLogPurchase().Handler(ctx, call)
+	if err != nil || res.IsError {
+		t.Fatalf("log_purchase: %v %v", err, res)
+	}
+
+	expiringCall := &Call{
+		Args:      map[string]any{"days": 7.0},
+		Principal: call.Principal,
+		Settings:  call.Settings,
+	}
+	soon, err := toolExpiringSoon().Handler(ctx, expiringCall)
+	if err != nil || soon.IsError {
+		t.Fatalf("expiring: %v %v", err, soon)
+	}
+	items := soon.Structured.(map[string]any)["items"].([]map[string]any)
+	if len(items) != 1 || items[0]["name"] != "酸奶" {
+		t.Fatalf("expiring items = %#v", items)
+	}
+	if items[0]["location"] != "kitchen/fridge" {
+		t.Fatalf("location = %v", items[0]["location"])
+	}
+}

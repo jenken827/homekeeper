@@ -103,6 +103,8 @@ mcp:
 | `inventory_search` | 读 | 查家里还有没有、剩多少、在哪、何时到期 |
 | `log_consume` | 写 | 消耗/清空库存，按先进先出扣批次 |
 | `expiring_soon` | 读 | N 天内到期的物品 |
+| `set_expiry` | 写 | 给某样东西设到期日 |
+| `move_item` | 写 | 记录/更改存放位置（同时更新默认位置） |
 
 `log_purchase` 把「一次采购」当单据处理：整单金额与行明细分开存，行金额与整单金额都齐时会校验合计（小票的折扣、抹零最容易在这里出错）。草稿不产生交易，确认后才入账。
 
@@ -111,6 +113,16 @@ mcp:
 `stock=true` 时行项目会落成库存批次（`inventory_items` / `inventory_lots` / `inventory_ledger`）——记账和库存共用同一张单据，买完不用再录一次。库存的到期判定不依赖定时任务：`expires_at < 今天` 由查询侧判定，任务停了数据也不会错。
 
 设计取向：金额单位是**元**（不是分），分类与账户按**名字**匹配；匹配不到或匹配到多个时返回候选让模型反问用户，而不是猜。
+
+### 命令行查看库存
+
+App 还没有库存页，先在终端里看：
+
+```bash
+./money-tracker -d ./data inventory list --user 1
+./money-tracker -d ./data inventory list --user 1 --all     # 含已用完
+./money-tracker -d ./data inventory expiring --user 1 --days 7
+```
 
 ### 安全默认值
 

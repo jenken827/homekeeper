@@ -117,3 +117,42 @@ func InventoryLotsExpiring(userId, before string) ([]*entity.InventoryLotORM, er
 	}
 	return rows, nil
 }
+
+// InventoryLatestActiveLot 该物品最新入库的可用批次（设到期日/换位置默认作用于它）
+func InventoryLatestActiveLot(itemId uint32) (*entity.InventoryLotORM, error) {
+	var row entity.InventoryLotORM
+	err := db.Where("item_id = ? AND status = ?", itemId, "active").
+		Order("id DESC").First(&row).Error
+	if err != nil {
+		return nil, err
+	}
+	return &row, nil
+}
+
+// InventoryLotGetById 按 ID 取批次
+func InventoryLotGetById(id uint32, userId string) (*entity.InventoryLotORM, error) {
+	var row entity.InventoryLotORM
+	err := db.Where("id = ? AND user_id = ?", id, userId).First(&row).Error
+	if err != nil {
+		return nil, err
+	}
+	return &row, nil
+}
+
+// InventoryLotSetExpiry 设置批次到期日
+func InventoryLotSetExpiry(id uint32, expiresAt string) error {
+	return db.Model(&entity.InventoryLotORM{}).Where("id = ?", id).
+		Update("expires_at", expiresAt).Error
+}
+
+// InventoryLotSetLocation 设置批次位置
+func InventoryLotSetLocation(id uint32, location string) error {
+	return db.Model(&entity.InventoryLotORM{}).Where("id = ?", id).
+		Update("location_path", location).Error
+}
+
+// InventoryItemSetDefaultLocation 同时更新物品的默认位置（下次入库直接落这里）
+func InventoryItemSetDefaultLocation(itemId uint32, location string) error {
+	return db.Model(&entity.InventoryItemORM{}).Where("id = ?", itemId).
+		Update("default_location", location).Error
+}
