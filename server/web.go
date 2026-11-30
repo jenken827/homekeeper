@@ -25,6 +25,7 @@ func webRoute(mux *http.ServeMux) {
 	mux.HandleFunc("/web/", serveInventoryPage)
 	mux.HandleFunc("/web/api/inventory", serveInventoryAPI)
 	mux.HandleFunc("/web/api/chat", serveChatAPI)
+	mux.HandleFunc("/web/api/agent", serveAgentAPI)
 }
 
 func serveInventoryPage(w http.ResponseWriter, r *http.Request) {
@@ -137,8 +138,58 @@ func writeJSONError(w http.ResponseWriter, status int, message string) {
 
 // agentEnabled 配了 BaseURL + APIKey + Model 才算可用
 func agentEnabled() bool {
-	cfg := config.GetConfig().Agent
-	return cfg.BaseURL != "" && cfg.APIKey != "" && cfg.Model != ""
+	return services.AgentRuntimeConfig().Enabled
+}
+
+// serveAgentAPI 页面上改模型配置（GET 看 / POST 存，存完立即生效）
+func serveAgentAPI(w http.ResponseWriter, r *http.Request) {
+	principal, ok := authenticateToken(r)
+	if !ok {
+		writeJSONError(w, http.StatusUnauthorized, "令牌无效或已撤销")
+		return
+	}
+	if principal.UserID != 1 {
+		writeJSONError(w, http.StatusForbidden, "只有管理员（用户 #1）能改模型配置")
+		return
+	}
+
+	switch r.Method {
+	case http.MethodGet:
+		writeJSON(w, services.AgentViewOf(services.AgentRuntimeConfig()))
+	case http.MethodPost:
+		var body struct {
+			BaseURL        string `json:"base_url"`
+			Model          string `json:"model"`
+			APIKey         string `json:"api_key"`
+			ClearAPIKey    bool   `json:"clear_api_key"`
+			MaxRounds      int    `json:"max_rounds"`
+			TimeoutSeconds int    `json:"timeout_seconds"`
+		}
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&body); err != nil {
+			writeJSONError(w, http.StatusBadRequest, "请求体不是合法 JSON")
+			return
+		}
+		if e := services.AgentSave(services.AgentSaveInput{
+			BaseURL:        body.BaseURL,
+			Model:          body.Model,
+			APIKey:         body.APIKey,
+			ClearAPIKey:    body.ClearAPIKey,
+			MaxRounds:      body.MaxRounds,
+			TimeoutSeconds: body.TimeoutSeconds,
+		}); e != nil {
+			writeJSONError(w, http.StatusBadRequest, e.E.Error())
+			return
+		}
+		writeJSON(w, services.AgentViewOf(services.AgentRuntimeConfig()))
+	default:
+		writeJSONError(w, http.StatusMethodNotAllowed, "只接受 GET / POST")
+	}
+}
+
+func writeJSON(w http.ResponseWriter, payload any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	_ = json.NewEncoder(w).Encode(payload)
 }
 
 // serveChatAPI 内置对话框：一句话 → 模型 → 工具 → 回话
@@ -175,6 +226,7 @@ func serveChatAPI(w http.ResponseWriter, r *http.Request) {
 	}
 
 	cfg := config.GetConfig()
+	rt := services.AgentRuntimeConfig()
 	settings := mcp.Settings{
 		AllowWrite:   cfg.Mcp.AllowWrite,
 		AllowOrigins: cfg.Mcp.AllowOrigins,
@@ -183,15 +235,15 @@ func serveChatAPI(w http.ResponseWriter, r *http.Request) {
 		Version:      "web-chat",
 	}
 	client := agent.NewClient(agent.Config{
-		BaseURL:   cfg.Agent.BaseURL,
-		APIKey:    cfg.Agent.APIKey,
-		Model:     cfg.Agent.Model,
-		MaxRounds: cfg.Agent.MaxRounds,
-		Timeout:   time.Duration(cfg.Agent.TimeoutSeconds) * time.Second,
+		BaseURL:   rt.BaseURL,
+		APIKey:    rt.APIKey,
+		Model:     rt.Model,
+		MaxRounds: rt.MaxRounds,
+		Timeout:   time.Duration(rt.TimeoutSeconds) * time.Second,
 	})
 	tools := mcp.Tools(principal.AllowRead, principal.AllowWrite && cfg.Mcp.AllowWrite)
 
-	ctx, cancel := context.WithTimeout(r.Context(), time.Duration(cfg.Agent.TimeoutSeconds*int(max(1, cfg.Agent.MaxRounds)))*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), time.Duration(rt.TimeoutSeconds*rt.MaxRounds)*time.Second)
 	defer cancel()
 
 	result, err := agent.Run(ctx, client, tools, principal, settings, text)

@@ -132,16 +132,16 @@ App 还没有库存页，先在终端里看：
 
 ### 内置对话框（可选）
 
-在 `config.yaml` 里配一个 OpenAI 兼容的模型服务，页面底部就会出现输入框：
+页面右上角 **⚙ 模型** 里填一个 OpenAI 兼容服务的地址、模型名和密钥，保存即生效（不用重启，配置存在数据库表 `app_settings`，密钥用 AES-GCM 加密后落库）。也可以写在 `config.yaml` 的 `agent:` 段里作为兜底，页面配置优先。
 
-```yaml
-agent:
-  base_url: https://api.example.com/v1   # 不带 /chat/completions
-  api_key: sk-...
-  model: your-model
-  max_rounds: 4          # 最多几轮工具调用
-  timeout_seconds: 60
-```
+| 项 | 说明 |
+|---|---|
+| `base_url` | 形如 `https://api.example.com/v1`，不带 `/chat/completions` |
+| `model` | 模型名；建议用支持 function calling 的 |
+| `api_key` | 只写不读：接口永远不回显，只告诉你「是否已设置」 |
+| `max_rounds` | 最多几轮工具调用，默认 4，防死循环 |
+
+只有**用户 #1** 的令牌能改模型配置（其它令牌返回 403）。
 
 模型拿到的是**同一套 MCP 工具**（名字、描述、参数 schema、权限过滤都一致），只负责把一句话变成工具调用；匹配物品、扣批次、算金额仍由服务端完成。页面会把它实际调过的工具列在回复下方。
 

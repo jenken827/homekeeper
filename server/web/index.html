@@ -38,6 +38,17 @@
   .steps span { display:inline-block; margin-right:8px; }
   #form { display:flex; gap:8px; padding:10px 16px 14px; border-top:1px solid var(--line); }
   #msg { flex:1; }
+  .modal { position:fixed; inset:0; background:rgba(0,0,0,.35); display:flex; align-items:center; justify-content:center; padding:16px; z-index:10; }
+  .modal.off { display:none; }
+  .sheet { background:#fff; border-radius:14px; padding:18px 20px; width:100%; max-width:420px; max-height:90vh; overflow:auto; }
+  .sheet h2 { font-size:16px; margin:0 0 6px; }
+  .sheet label { display:block; font-size:13px; color:var(--muted); margin:10px 0 4px; }
+  .sheet label input { display:block; width:100%; margin-top:4px; }
+  .sheet .row { display:flex; gap:10px; }
+  .sheet .row label { flex:1; }
+  .sheet .row.end { justify-content:flex-end; margin-top:16px; }
+  .sheet .hint { font-size:12px; color:var(--muted); margin:6px 0; }
+  .sheet button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
   @media (max-width:600px){ th:nth-child(4),td:nth-child(4){ display:none; } #chat{ height:46vh; } }
 </style>
 </head>
@@ -47,6 +58,7 @@
   <input id="token" type="password" placeholder="MCP 令牌（mt_…）" autocomplete="off">
   <button id="save">保存</button>
   <button id="reload">刷新</button>
+  <button id="cfg" title="模型配置">⚙ 模型</button>
 </header>
 
 <main>
@@ -54,6 +66,26 @@
   <div class="card"><h2>临期（7 天内）</h2><div id="expiring"><div class="empty">—</div></div></div>
   <div class="card"><h2>已知位置</h2><div id="locations" class="empty">—</div></div>
 </main>
+
+<div id="modal" class="modal off">
+  <div class="sheet">
+    <h2>模型配置</h2>
+    <p class="hint" id="cfg-hint">填一个 OpenAI 兼容的服务（如 <code>https://api.example.com/v1</code>）。保存后立即生效，不用重启。</p>
+    <label>接口地址<input id="cfg-base" placeholder="https://api.example.com/v1"></label>
+    <label>模型名<input id="cfg-model" placeholder="deepseek-v4.1-flash"></label>
+    <label>API Key<input id="cfg-key" type="password" placeholder="留空 = 不修改已有密钥"></label>
+    <div class="row">
+      <label>最多工具轮次<input id="cfg-rounds" type="number" min="1" max="10" value="4"></label>
+      <label>超时（秒）<input id="cfg-timeout" type="number" min="5" max="300" value="60"></label>
+    </div>
+    <p class="hint" id="cfg-status"></p>
+    <div class="row end">
+      <button id="cfg-clear">清除密钥</button>
+      <button id="cfg-cancel">取消</button>
+      <button id="cfg-save" class="primary">保存</button>
+    </div>
+  </div>
+</div>
 
 <section id="chat" class="off">
   <div id="messages"></div>
@@ -143,6 +175,60 @@ $('form').onsubmit = async (ev) => {
     $('send').disabled = false;
   }
 };
+
+// ===== 模型配置 =====
+$('cfg').onclick = async () => {
+  const token = $('token').value.trim();
+  if (!token) { bubble('err', '先填令牌'); return; }
+  const res = await fetch('/web/api/agent', { headers: { 'Authorization': 'Bearer ' + token } });
+  if (res.status === 403) { bubble('err', '只有管理员（用户 #1）的令牌能改模型配置'); return; }
+  if (!res.ok) { bubble('err', '读取配置失败'); return; }
+  const d = await res.json();
+  $('cfg-base').value = d.base_url || '';
+  $('cfg-model').value = d.model || '';
+  $('cfg-key').value = '';
+  $('cfg-rounds').value = d.max_rounds || 4;
+  $('cfg-timeout').value = d.timeout_seconds || 60;
+  $('cfg-status').textContent = d.enabled
+    ? '当前：已启用（来源 ' + d.source + '）'
+    : '当前：未启用' + (d.api_key_set ? '（密钥已存，缺地址或模型名）' : '');
+  $('modal').classList.remove('off');
+};
+$('cfg-cancel').onclick = () => $('modal').classList.add('off');
+$('cfg-clear').onclick = async () => {
+  if (!confirm('清除已保存的 API Key？')) return;
+  $('cfg-key').value = '';
+  await saveAgent({ clear_api_key: true });
+};
+$('cfg-save').onclick = () => saveAgent({});
+
+async function saveAgent(extra) {
+  const token = $('token').value.trim();
+  const body = Object.assign({
+    base_url: $('cfg-base').value.trim(),
+    model: $('cfg-model').value.trim(),
+    api_key: $('cfg-key').value.trim(),
+    max_rounds: Number($('cfg-rounds').value) || 4,
+    timeout_seconds: Number($('cfg-timeout').value) || 60
+  }, extra || {});
+  $('cfg-save').disabled = true;
+  try {
+    const res = await fetch('/web/api/agent', {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    const d = await res.json();
+    if (!res.ok) { $('cfg-status').textContent = '保存失败：' + (d.error || res.status); return; }
+    $('modal').classList.add('off');
+    await load();
+    bubble('ai', d.enabled ? '模型已配置好，可以开始说话了。' : '已保存，但还缺参数（需要地址 + 模型名 + 密钥）。');
+  } catch (e) {
+    $('cfg-status').textContent = '保存失败：' + e;
+  } finally {
+    $('cfg-save').disabled = false;
+  }
+}
 
 if ($('token').value) load();
 </script>

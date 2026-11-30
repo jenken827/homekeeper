@@ -278,6 +278,7 @@ func autoMigrate() error {
 		&entity.InventoryItemORM{},
 		&entity.InventoryLotORM{},
 		&entity.InventoryLedgerORM{},
+		&AppSetting{},
 	)
 }
 
