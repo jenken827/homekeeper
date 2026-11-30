@@ -20,7 +20,7 @@
 | ORM | GORM |
 | 数据库 | SQLite（`db.type: sqlite3`，本地默认）／PostgreSQL（本机生产部署） |
 | 接口定义 | Protobuf（`protoc-gen-go` / `protoc-gen-connect-go` / `protoc-gen-sgorm`）；ORM 实体由 proto 生成到 `internal/entity/` |
-| 前端框架 | Flutter（本机 3.38.10 / Dart 3.10.9，经 puro 管理） |
+| 前端框架 | Flutter（3.47.6 / Dart 3.13.5，经 puro 管理） |
 | 前端状态管理 | flutter_bloc / Cubit |
 | 前端路由 | go_router（代码生成，hash 模式） |
 | 前端网络 | Dio |
@@ -47,24 +47,59 @@
 | 设置 | 分类/标签/周期性记账管理、主题/语言设置、修改密码、关于、退出登录 |
 | Web / PWA | 可安装、离线可用、编译期注入默认 API 地址 |
 
-## AI 接入（MCP）
+## AI 助手
 
-服务端内置一个 MCP 端点，AI 客户端（Claude Desktop、自研语音助手等）可以用自然语言记账、查账。
+应用内置 AI 对话页（`/agent`，可从「流水」页右上角或「设置 → AI 助手」进入），用一句话完成记账、转账、建账户、查流水、管分类/标签/定期任务、查库存、处理往来。文字、语音、图片都可以作为输入。
 
-### 开关与配置
+### 在应用里配置模型
+
+AI 配置按**账号**保存，存在数据库的 `app_settings` 表里，密钥用 AES-GCM 加密。入口：AI 对话页右上角 **⚙**。
+
+| 项 | 说明 |
+|---|---|
+| 提供商 | 内置 OpenAI、DeepSeek、通义千问、Moonshot、智谱、硅基流动、火山方舟、百度千帆、腾讯混元、OpenRouter、Groq、Ollama、Anthropic、Gemini，以及自定义 |
+| 接口地址 | 选择预设后自动填充；自定义时可覆盖。OpenAI 兼容填到 `/v1`，Anthropic 填到 `/v1`，Gemini 填到 `/v1beta` |
+| 主模型 | 支持 function calling / tool use 的模型 |
+| API Key | 只写不读，接口只返回「是否已设置」；Ollama 等本地服务可免密钥 |
+| 语音识别模型 | OpenAI 兼容服务用 `whisper-1` / `gpt-4o-*-transcribe`；Gemini 用原生音频；Anthropic 暂不支持语音 |
+| 图片理解 | 勾选后允许发小票/支付截图，需要模型支持视觉 |
+| 自动选择模型 | 见下节 |
+
+协议由提供商决定：OpenAI 兼容走 `/chat/completions`，Anthropic 走 `/v1/messages`，Gemini 走 `generateContent`。服务端会把工具 schema 转成各家格式，模型只负责选工具和填参数，金额换算、账户/分类匹配、库存扣减仍由服务端完成。
+
+### 自动选择模型
+
+勾选「自动选择模型」后，保存时（或点「重新分析模型」）会用主模型读取该提供商的模型列表，按任务分层：
+
+| 层 | 任务 | 偏好 |
+|---|---|---|
+| L1 | 意图路由 | 便宜、快的小模型 |
+| L2 | 实体对齐（账户/分类/标签/物品） | 擅长分类与语义匹配的模型，或 embedding 模型 |
+| L3 | 槽位抽取 / 常规执行 | 支持 tool calling 的通用模型 |
+| L4 | 长句、图片、复杂对话兜底与回执 | 能力更强的主模型 |
+
+分析结果按账号持久化，界面上会显示「哪一层用了哪个模型」。主模型返回的分工不可用时，会按模型名规则回退。**不勾选时只用用户指定的主模型**，不做额外分层调用。
+
+语音：客户端录 16kHz 单声道 WAV，上传后由服务端转写；Web 端麦克风需要 HTTPS（`localhost` 除外）。图片最多 4 张，客户端压缩到长边 1600px 再上传。
+
+### 网页版 `/web`
+
+服务内置一页轻量 Web 界面：`http://<host>:<port>/web`。用应用账号登录（HttpOnly Cookie），可以看库存、和 AI 对话、改本账号的模型配置。**不再需要 MCP 令牌。**
+
+### MCP 端点（给第三方客户端）
+
+同一套工具也通过 MCP 暴露给 Claude Desktop、自研语音助手等外部客户端；应用内的 AI 对话不走这个端点，也不需要用户配置地址或令牌。
 
 ```yaml
 mcp:
   path: /mcp
-  allow_write: false        # 默认只读；确认工具行为后再打开
+  allow_write: false        # 外部客户端默认只读
   call_timeout_seconds: 30
   token_rate_per_minute: 120
   # allow_origins: ["http://localhost:3000"]   # 浏览器客户端才需要
 ```
 
-写操作要**两层开关**同时打开：`mcp.allow_write` 与令牌自身的 `--write`。
-
-### 签发令牌
+外部客户端的写操作要**两层开关**同时打开：`mcp.allow_write` 与令牌自身的 `--write`。应用内 AI 使用登录态，不受这两个开关限制。
 
 ```bash
 ./money-tracker -d ./data mcp token add --user 1 --name voice --write
@@ -73,8 +108,6 @@ mcp:
 ```
 
 明文只在创建时输出一次；库里只存 SHA-256。令牌可单独撤销，撤销立即生效。
-
-### 客户端配置
 
 ```json
 {
@@ -94,62 +127,36 @@ mcp:
 
 | 工具 | 读/写 | 说明 |
 | --- | --- | --- |
-| `list_accounts` | 读 | 账户列表与余额 |
-| `query_spending` | 读 | 按区间查收支，只返回聚合值（不返回逐笔明细） |
-| `log_expense` | 写 | 一句话记一笔：金额（元）/分类/账户/日期 |
-| `log_purchase` | 写 | 一次采购/一张小票，可带多行明细；默认落**草稿**；`stock=true` 时同时入库 |
-| `list_receipts` | 读 | 列单据，默认只看待确认的草稿 |
-| `confirm_receipt` | 写 | 把草稿确认成一笔交易（幂等） |
-| `inventory_search` | 读 | 查家里还有没有、剩多少、在哪、何时到期 |
-| `log_consume` | 写 | 消耗/清空库存，按先进先出扣批次 |
-| `expiring_soon` | 读 | N 天内到期的物品 |
-| `set_expiry` | 写 | 给某样东西设到期日 |
-| `move_item` | 写 | 记录/更改存放位置（同时更新默认位置） |
+| `list_accounts` | 读 | 账户列表、余额、近 30 天使用次数 |
+| `query_spending` | 读 | 按区间查收支聚合值 |
+| `list_transactions` | 读 | 查逐笔流水（可按账户/分类/类型/日期过滤） |
+| `list_categories` / `list_tags` | 读 | 分类、标签 |
+| `list_recurring_tasks` | 读 | 定期记账任务 |
+| `deal_summary` / `list_deals` | 读 | 往来汇总与列表 |
+| `inventory_search` / `expiring_soon` | 读 | 库存、临期 |
+| `list_receipts` | 读 | 待确认单据 |
+| `log_expense` | 写 | 记一笔支出/收入，支持 `account_hint`、标签、自动选账户 |
+| `transfer_money` | 写 | 账户间转账 |
+| `create_account` / `update_account` | 写 | 新建/修改账户 |
+| `create_category` / `create_tag` | 写 | 新建分类/标签 |
+| `update_category` | 写 | 改分类名/颜色/图标 |
+| `delete_category` / `delete_tag` | 写 | 删除分类/标签（流水置空 / 关联清理） |
+| `update_transaction` / `delete_transaction` | 写 | 改/删流水 |
+| `create_recurring_task` / `delete_recurring_task` | 写 | 定期记账 |
+| `create_deal` / `settle_deal` | 写 | 往来发生与结算 |
+| `log_purchase` | 写 | 采购/小票，可带多行明细，默认落草稿 |
+| `confirm_receipt` | 写 | 草稿确认成交易（幂等） |
+| `delete_receipt` | 写 | 删除未入账的草稿单据 |
+| `log_consume` / `set_expiry` / `move_item` | 写 | 库存消耗、到期、位置 |
 
-`log_purchase` 把「一次采购」当单据处理：整单金额与行明细分开存，行金额与整单金额都齐时会校验合计（小票的折扣、抹零最容易在这里出错）。草稿不产生交易，确认后才入账。
+`log_purchase` 把「一次采购」当单据处理：整单金额与行明细分开存，行金额与整单金额都齐时会校验合计。草稿不产生交易，确认后才入账。`stock=true` 时行项目落成库存批次，记账和库存共用同一张单据。
 
-确认的闭环在 AI 侧：`list_receipts` 看待确认 → `confirm_receipt` 补分类/账户并入账。同样的能力也通过 ConnectRPC 暴露（`native.ReceiptService` 的 List/Get/Confirm/Delete），供前端调用。
-
-`stock=true` 时行项目会落成库存批次（`inventory_items` / `inventory_lots` / `inventory_ledger`）——记账和库存共用同一张单据，买完不用再录一次。库存的到期判定不依赖定时任务：`expires_at < 今天` 由查询侧判定，任务停了数据也不会错。
-
-设计取向：金额单位是**元**（不是分），分类与账户按**名字**匹配；匹配不到或匹配到多个时返回候选让模型反问用户，而不是猜。
-
-### 命令行查看库存
-
-App 还没有库存页，先在终端里看：
-
-```bash
-./money-tracker -d ./data inventory list --user 1
-./money-tracker -d ./data inventory list --user 1 --all     # 含已用完
-./money-tracker -d ./data inventory expiring --user 1 --days 7
-```
-
-### 网页看库存（只读）
-
-服务内置一页只读库存页：`http://<host>:<port>/web`（单文件 HTML，`//go:embed` 进二进制）。
-
-页面本身不含数据，打开后填一个 MCP 令牌即可；它调 `/web/api/inventory`，该接口要求 `Authorization: Bearer <令牌>`，没有令牌返回 401。
-
-### 内置对话框（可选）
-
-页面右上角 **⚙ 模型** 里填一个 OpenAI 兼容服务的地址、模型名和密钥，保存即生效（不用重启，配置存在数据库表 `app_settings`，密钥用 AES-GCM 加密后落库）。也可以写在 `config.yaml` 的 `agent:` 段里作为兜底，页面配置优先。
-
-| 项 | 说明 |
-|---|---|
-| `base_url` | 形如 `https://api.example.com/v1`，不带 `/chat/completions` |
-| `model` | 模型名；建议用支持 function calling 的 |
-| `api_key` | 只写不读：接口永远不回显，只告诉你「是否已设置」 |
-| `max_rounds` | 最多几轮工具调用，默认 4，防死循环 |
-
-只有**用户 #1** 的令牌能改模型配置（其它令牌返回 403）。
-
-模型拿到的是**同一套 MCP 工具**（名字、描述、参数 schema、权限过滤都一致），只负责把一句话变成工具调用；匹配物品、扣批次、算金额仍由服务端完成。页面会把它实际调过的工具列在回复下方。
-
-未配置时输入框自动隐藏，`/web` 退回只读。
+设计取向：金额单位是**元**（不是分）；分类与账户按**名字**匹配，匹配不到或多个命中时返回候选让模型反问用户，而不是猜。用户没说账户时，`log_expense` 会依次尝试原话线索、近 30 天最常用账户，最后才让用户选。
 
 ### 安全默认值
 
-- 只读令牌看不到写工具，也调用不了（工具列表按权限过滤）。
+- 外部 MCP 只读令牌看不到写工具，也调用不了。
+- 应用内 AI 使用登录 JWT，按账号隔离；模型密钥只写不读。
 - 审计日志只记工具名、时间、分类/账户名等定位信息，**不记金额与备注**。
 - 建议只在内网或 tailnet 内暴露端点，不要直接开到公网。
 

@@ -17,11 +17,32 @@ import (
 func coreTools() []*Tool {
 	return []*Tool{
 		toolListAccounts(),
+		toolCreateAccount(),
+		toolUpdateAccount(),
 		toolQuerySpending(),
 		toolLogExpense(),
+		toolTransferMoney(),
+		toolListTransactions(),
+		toolUpdateTransaction(),
+		toolDeleteTransaction(),
+		toolListCategories(),
+		toolCreateCategory(),
+		toolUpdateCategory(),
+		toolDeleteCategory(),
+		toolListTags(),
+		toolCreateTag(),
+		toolDeleteTag(),
+		toolListRecurringTasks(),
+		toolCreateRecurringTask(),
+		toolDeleteRecurringTask(),
+		toolDealSummary(),
+		toolListDeals(),
+		toolCreateDeal(),
+		toolSettleDeal(),
 		toolLogPurchase(),
 		toolListReceipts(),
 		toolConfirmReceipt(),
+		toolDeleteReceipt(),
 		toolInventorySearch(),
 		toolLogConsume(),
 		toolExpiringSoon(),
@@ -219,17 +240,23 @@ func toolListAccounts() *Tool {
 			if err != nil {
 				return errorf("读取账户失败: %v", err), nil
 			}
+			usage := recentAccountUsage(ctx, call.Principal.UserIDString())
 			items := make([]map[string]any, 0, len(list))
 			total := 0.0
 			for _, item := range list {
 				total += yuan(item.GetCurrentBalance())
-				items = append(items, map[string]any{
+				row := map[string]any{
 					"id":           item.GetId(),
 					"name":         item.GetName(),
 					"balance_yuan": yuan(item.GetCurrentBalance()),
 					"account_type": item.GetAccountType().String(),
 					"note":         item.GetNote(),
-				})
+				}
+				if stat, ok := usage[item.GetId()]; ok {
+					row["used_last_30d"] = stat.Count
+					row["last_used"] = stat.LastUsed
+				}
+				items = append(items, row)
 			}
 			return jsonResult(map[string]any{
 				"accounts":      items,
@@ -397,9 +424,11 @@ func toolLogExpense() *Tool {
 				"amount":{"type":"number","description":"金额，单位元"},
 				"type":{"type":"string","enum":["expense","income"],"description":"缺省 expense"},
 				"category":{"type":"string","description":"分类名或 ID"},
-				"account":{"type":"string","description":"账户名或 ID，缺省取唯一账户"},
+				"account":{"type":"string","description":"账户名或 ID；能从支付方式判断时务必传"},
+				"account_hint":{"type":"string","description":"用户原话里跟账户/支付方式有关的片段，如「用微信」「刷信用卡」"},
 				"occurred_at":{"type":"string","description":"今天/昨天/前天 或 YYYY-MM-DD"},
-				"note":{"type":"string","description":"用户原话里的补充说明，可省略"}
+				"note":{"type":"string","description":"用户原话里的补充说明，可省略"},
+				"tags":{"type":"array","items":{"type":"string"},"description":"标签名列表，可省略"}
 			},
 			"required":["amount","category"],
 			"additionalProperties":false
@@ -419,7 +448,8 @@ func toolLogExpense() *Tool {
 			if err != nil {
 				return errorf("%v", err), nil
 			}
-			accountId, accountName, _, err := resolveAccount(ctx, userId, call.StrOr("account", ""))
+			accountId, accountName, accountGuess, _, err := resolveAccountSmart(
+				ctx, userId, call.StrOr("account", ""), call.StrOr("account_hint", ""))
 			if err != nil {
 				return errorf("%v", err), nil
 			}
@@ -449,6 +479,9 @@ func toolLogExpense() *Tool {
 			if note := call.StrOr("note", ""); note != "" {
 				req.Note = &note
 			}
+			if tagIds, tagErr := resolveTags(ctx, userId, call.StringSlice("tags")); tagErr == nil {
+				req.TagIds = tagIds
+			}
 
 			id, e := services.TransactionCreate(ctx, userId, req)
 			if e != nil {
@@ -461,7 +494,10 @@ func toolLogExpense() *Tool {
 			}
 			summary := fmt.Sprintf("已记一笔%s：%s %.2f 元（%s），%s",
 				kind, categoryName, amount, accountName, date.Format("2006-01-02"))
-			return jsonResult(map[string]any{
+			if accountGuess {
+				summary += "；账户是按最近使用自动选的，不对请说换一个"
+			}
+			payload := map[string]any{
 				"ok":             true,
 				"transaction_id": id,
 				"amount":         amount,
@@ -470,7 +506,11 @@ func toolLogExpense() *Tool {
 				"account":        accountName,
 				"occurred_at":    date.Format("2006-01-02"),
 				"human_summary":  summary,
-			}), nil
+			}
+			if accountGuess {
+				payload["account_guess"] = true
+			}
+			return jsonResult(payload), nil
 		},
 	}
 }
@@ -1084,6 +1124,52 @@ func toolMoveItem() *Tool {
 				"lot_id":        result.LotId,
 				"location":      result.Location,
 				"human_summary": fmt.Sprintf("已记：%s 放在 %s", result.ItemName, result.Location),
+			}), nil
+		},
+	}
+}
+
+// ===== delete_receipt =====
+
+func toolDeleteReceipt() *Tool {
+	return &Tool{
+		Name:        "delete_receipt",
+		Title:       "删除草稿单据",
+		ReadOnly:    false,
+		Destructive: true,
+		Description: "删除一张**未入账**的单据/小票草稿。只有用户明确说「把小票删了」时才调用；" +
+			"已入账的单据会拒绝删除（要先删对应流水）。id 用 list_receipts 查。",
+		Schema: mustSchema(`{
+			"type":"object",
+			"properties":{
+				"id":{"type":"integer","description":"单据 id"}
+			},
+			"required":["id"],
+			"additionalProperties":false
+		}`),
+		Handler: func(ctx context.Context, call *Call) (*Result, error) {
+			userId := call.Principal.UserIDString()
+			id := call.IntOr("id", 0, 0)
+			if id == 0 {
+				return errorf("id 必填"), nil
+			}
+			data, e := services.ReceiptGet(ctx, userId, &native.ReceiptGetReq{Id: ptrUint32(uint32(id))})
+			if e != nil {
+				return errorf("找不到单据: %v", e.E), nil
+			}
+			receipt := data.GetReceipt()
+			if receipt.GetTransactionId() > 0 {
+				return errorf("单据 #%d 已入账（交易 #%d），请先删除对应流水", id, receipt.GetTransactionId()), nil
+			}
+			if e := services.ReceiptDelete(ctx, userId, &native.ReceiptDeleteReq{Id: ptrUint32(uint32(id))}); e != nil {
+				return errorf("删除单据失败: %v", e.E), nil
+			}
+			summary := fmt.Sprintf("已删除草稿单据 #%d", id)
+			if merchant := receipt.GetMerchant(); merchant != "" {
+				summary += "（" + merchant + "）"
+			}
+			return jsonResult(map[string]any{
+				"ok": true, "receipt_id": id, "human_summary": summary,
 			}), nil
 		},
 	}

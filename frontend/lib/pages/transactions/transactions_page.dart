@@ -256,6 +256,11 @@ class _TransactionsViewState extends State<_TransactionsView> {
       title: Text(al.transactionTitle),
       actions: [
         IconButton(
+          tooltip: al.aiTitle,
+          icon: const Icon(Icons.auto_awesome),
+          onPressed: () => context.push(AgentRoute().location),
+        ),
+        IconButton(
           icon: const Icon(Icons.search),
           onPressed: () {
             setState(() => _isSearchMode = true);

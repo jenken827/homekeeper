@@ -754,4 +754,182 @@ class AppLocalizationsEn extends AppLocalizations {
   String changePasswordFailed(String error) {
     return 'Change failed: $error';
   }
+
+  @override
+  String get aiTitle => 'AI Assistant';
+
+  @override
+  String get aiEmptyTitle => 'Book it with one sentence';
+
+  @override
+  String get aiEmptyHint =>
+      'Text, voice or a photo (receipt / payment screenshot). It figures out whether to log a transaction, transfer money or create an account.';
+
+  @override
+  String get aiInputHint =>
+      'Say something, e.g. lunch with WeChat yesterday 58';
+
+  @override
+  String get aiSend => 'Send';
+
+  @override
+  String get aiThinking => 'AI is working…';
+
+  @override
+  String get aiNotConfigured => 'No AI model configured';
+
+  @override
+  String get aiNotConfiguredHint =>
+      'Works with OpenAI, DeepSeek, Qwen, Kimi, Zhipu, Claude, Gemini, Ollama and more.';
+
+  @override
+  String get aiConfigure => 'Configure';
+
+  @override
+  String get aiSettingsTitle => 'AI model settings';
+
+  @override
+  String get aiProvider => 'Provider';
+
+  @override
+  String get aiBaseUrl => 'Base URL';
+
+  @override
+  String get aiBaseUrlHint => 'Filled from the provider; you can override it';
+
+  @override
+  String get aiModel => 'Primary model';
+
+  @override
+  String get aiModelHint => 'e.g. deepseek-chat';
+
+  @override
+  String get aiApiKey => 'API Key';
+
+  @override
+  String get aiApiKeyHint => 'Write-only; leave blank to keep the existing key';
+
+  @override
+  String get aiAsrModel => 'Speech model';
+
+  @override
+  String get aiAsrOff => 'Voice off';
+
+  @override
+  String get aiVision =>
+      'Allow image understanding (receipts / payment screenshots)';
+
+  @override
+  String get aiAutoModel => 'Automatically pick models';
+
+  @override
+  String get aiAutoModelHint =>
+      'The primary model analyzes the model list and assigns intent routing, entity alignment, routine execution and fallback.';
+
+  @override
+  String get aiPlanTitle => 'Model assignment';
+
+  @override
+  String get aiAnalyzeModels => 'Re-analyze models';
+
+  @override
+  String get aiAnalyzing => 'The primary model is analyzing the model list…';
+
+  @override
+  String get aiMaxRounds => 'Max tool rounds';
+
+  @override
+  String get aiTimeout => 'Timeout (seconds)';
+
+  @override
+  String get aiSave => 'Save';
+
+  @override
+  String get aiSaved => 'Saved';
+
+  @override
+  String get aiClearKey => 'Clear saved key';
+
+  @override
+  String get aiRecording => 'Recording';
+
+  @override
+  String get aiTapToStop => 'Tap to stop';
+
+  @override
+  String get aiTranscribing => 'Transcribing…';
+
+  @override
+  String get aiRecordingTooShort => 'Recording too short, please try again';
+
+  @override
+  String get aiMicPermission =>
+      'Microphone unavailable, check system permissions';
+
+  @override
+  String get aiAttachImage => 'Image';
+
+  @override
+  String get aiCamera => 'Camera';
+
+  @override
+  String get aiGallery => 'Choose from gallery';
+
+  @override
+  String get aiRemoveImage => 'Remove image';
+
+  @override
+  String get aiImageTooLarge => 'Image is too large, pick another one';
+
+  @override
+  String get aiClearChat => 'Clear chat';
+
+  @override
+  String get aiClearChatConfirm => 'Clear the current conversation?';
+
+  @override
+  String get aiVoiceUnsupported =>
+      'This provider does not support speech recognition; pick another model in settings';
+
+  @override
+  String get aiNeedModel => 'Configure an AI model first';
+
+  @override
+  String get aiToolSteps => 'Tools used';
+
+  @override
+  String get aiAutoRoute => 'Auto models';
+
+  @override
+  String get aiRouteBy => 'Executor';
+
+  @override
+  String get aiIntent => 'Intent';
+
+  @override
+  String get aiCancel => 'Cancel';
+
+  @override
+  String get aiError => 'Error';
+
+  @override
+  String get aiExample1 => 'Lunch with WeChat yesterday 58';
+
+  @override
+  String get aiExample2 => 'Transfer 500 from WeChat to the bank';
+
+  @override
+  String get aiExample3 => 'Create a cash account';
+
+  @override
+  String get aiExample4 => 'Where did this month\'s money go';
+
+  @override
+  String get aiExample5 => 'Do we still have milk at home';
+
+  @override
+  String get aiProvidersFailed => 'Failed to load the provider list';
+
+  @override
+  String get aiRetry => 'Retry';
 }

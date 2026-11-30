@@ -11,6 +11,7 @@ import 'categories_route.dart' as categories;
 import 'tags_route.dart' as tags;
 import 'recurring_tasks_route.dart' as recurring_tasks;
 import 'deal_route.dart' as deal;
+import 'agent_route.dart' as agent;
 import 'deal_entry_detail_route.dart' as deal_entry_detail;
 import 'login_route.dart' as login;
 import 'change_password_route.dart' as change_password;
@@ -32,6 +33,7 @@ final GoRouter approuter = GoRouter(
     ...tags.$appRoutes,
     ...recurring_tasks.$appRoutes,
     ...deal.$appRoutes,
+    ...agent.$appRoutes,
     ...deal_entry_detail.$appRoutes,
   ],
 );

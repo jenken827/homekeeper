@@ -23,6 +23,7 @@ func route(mux *http.ServeMux) {
 	recurringTaskRoute(mux)
 	dealRoute(mux)
 	receiptRoute(mux)
+	agentRoute(mux)
 	mcpRoute(mux)
 	webRoute(mux)
 
@@ -110,6 +111,15 @@ func recurringTaskRoute(mux *http.ServeMux) {
 func receiptRoute(mux *http.ServeMux) {
 	s := &api.ReceiptServer{}
 	path, handler := nativeconnect.NewReceiptServiceHandler(s, newInterceptors())
+	mux.Handle(path, handler)
+	service := vanguard.NewService(path, handler)
+	vanguardServices = append(vanguardServices, service)
+}
+
+// AgentRoute AI 助手服务路由
+func agentRoute(mux *http.ServeMux) {
+	s := &api.AgentServer{}
+	path, handler := nativeconnect.NewAgentServiceHandler(s, newInterceptors())
 	mux.Handle(path, handler)
 	service := vanguard.NewService(path, handler)
 	vanguardServices = append(vanguardServices, service)

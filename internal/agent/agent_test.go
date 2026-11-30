@@ -85,7 +85,7 @@ func TestRunCallsToolThenReplies(t *testing.T) {
 	defer srv.Close()
 
 	client := NewClient(Config{BaseURL: srv.URL, APIKey: "k", Model: "m"})
-	res, err := Run(context.Background(), client, tools, &mcp.Principal{UserID: 1, AllowRead: true}, mcp.Settings{}, "家里还有馒头吗")
+	res, err := Run(context.Background(), client, tools, &mcp.Principal{UserID: 1, AllowRead: true}, mcp.Settings{}, Input{Text: "家里还有馒头吗"})
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
@@ -136,7 +136,7 @@ func TestRunStopsAtMaxRounds(t *testing.T) {
 	defer srv.Close()
 
 	client := NewClient(Config{BaseURL: srv.URL, APIKey: "k", Model: "m", MaxRounds: 2})
-	res, err := Run(context.Background(), client, tools, &mcp.Principal{UserID: 1}, mcp.Settings{}, "循环")
+	res, err := Run(context.Background(), client, tools, &mcp.Principal{UserID: 1}, mcp.Settings{}, Input{Text: "循环"})
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
@@ -159,7 +159,7 @@ func TestRunUnknownToolDoesNotCrash(t *testing.T) {
 	defer srv.Close()
 
 	client := NewClient(Config{BaseURL: srv.URL, APIKey: "k", Model: "m"})
-	res, err := Run(context.Background(), client, tools, &mcp.Principal{UserID: 1}, mcp.Settings{}, "删库")
+	res, err := Run(context.Background(), client, tools, &mcp.Principal{UserID: 1}, mcp.Settings{}, Input{Text: "删库"})
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
@@ -182,7 +182,7 @@ func TestRunBadJSONArguments(t *testing.T) {
 	defer srv.Close()
 
 	client := NewClient(Config{BaseURL: srv.URL, APIKey: "k", Model: "m"})
-	res, err := Run(context.Background(), client, tools, &mcp.Principal{UserID: 1}, mcp.Settings{}, "坏参数")
+	res, err := Run(context.Background(), client, tools, &mcp.Principal{UserID: 1}, mcp.Settings{}, Input{Text: "坏参数"})
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}

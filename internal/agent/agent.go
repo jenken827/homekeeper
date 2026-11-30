@@ -1,26 +1,33 @@
 package agent
 
 import (
-	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"io"
-	"net/http"
 	"strings"
 	"time"
 
 	"jenken827.com/jenken827/money-tracker/internal/mcp"
+	"jenken827.com/jenken827/money-tracker/internal/providers"
 )
 
-// Config 模型接入配置（OpenAI 兼容 /chat/completions）
+// Protocol / ProviderPreset 定义在 presets.go。
+
+// Config 模型接入配置。Protocol 为空时按 OpenAI 兼容处理（历史行为）。
 type Config struct {
+	// Protocol openai / anthropic / gemini
+	Protocol string
 	// BaseURL 形如 https://api.example.com/v1（不带 /chat/completions）
 	BaseURL string
 	// APIKey 模型服务的密钥
 	APIKey string
 	// Model 模型名
 	Model string
+	// ASRModel 语音识别模型（OpenAI 兼容走 /audio/transcriptions；Gemini 可留空复用聊天模型）
+	ASRModel string
+	// Vision 是否允许把图片交给模型
+	Vision bool
 	// MaxRounds 最多几轮工具调用（防死循环）
 	MaxRounds int
 	// Timeout 单轮请求超时
@@ -28,8 +35,11 @@ type Config struct {
 }
 
 func (c Config) normalized() Config {
+	if c.Protocol == "" {
+		c.Protocol = providers.ProtocolOpenAI
+	}
 	if c.MaxRounds <= 0 {
-		c.MaxRounds = 4
+		c.MaxRounds = 6
 	}
 	if c.Timeout <= 0 {
 		c.Timeout = 60 * time.Second
@@ -37,12 +47,24 @@ func (c Config) normalized() Config {
 	return c
 }
 
-// Message OpenAI 兼容的消息子集
+// Message OpenAI 风格的消息子集；Content 可以是字符串或 []ContentPart。
 type Message struct {
 	Role       string     `json:"role"`
-	Content    string     `json:"content,omitempty"`
+	Content    any        `json:"content,omitempty"`
 	ToolCalls  []ToolCall `json:"tool_calls,omitempty"`
 	ToolCallID string     `json:"tool_call_id,omitempty"`
+}
+
+// ContentPart 多模态内容块（OpenAI 格式）
+type ContentPart struct {
+	Type     string    `json:"type"`
+	Text     string    `json:"text,omitempty"`
+	ImageURL *ImageURL `json:"image_url,omitempty"`
+}
+
+// ImageURL OpenAI 的图片地址（data URL）
+type ImageURL struct {
+	URL string `json:"url"`
 }
 
 // ToolCall 模型发起的一次工具调用
@@ -58,130 +80,181 @@ type FunctionCall struct {
 	Arguments string `json:"arguments"`
 }
 
-// Client 最小可用的 OpenAI 兼容客户端
-type Client struct {
-	cfg  Config
-	http *http.Client
-}
-
-// NewClient 构造客户端
-func NewClient(cfg Config) *Client {
-	cfg = cfg.normalized()
-	return &Client{cfg: cfg, http: &http.Client{Timeout: cfg.Timeout}}
-}
-
-// Complete 跑一轮对话
-func (c *Client) Complete(ctx context.Context, messages []Message, tools []*mcp.Tool) (*Message, error) {
-	body := map[string]any{
-		"model":       c.cfg.Model,
-		"messages":    messages,
-		"temperature": 0.2,
+// UnmarshalJSON 兼容把 arguments 返回成对象（而不是 JSON 字符串）的实现
+func (f *FunctionCall) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Name      string          `json:"name"`
+		Arguments json.RawMessage `json:"arguments"`
 	}
-	if len(tools) > 0 {
-		defs := make([]any, 0, len(tools))
-		for _, tool := range tools {
-			defs = append(defs, map[string]any{
-				"type": "function",
-				"function": map[string]any{
-					"name":        tool.Name,
-					"description": tool.Description,
-					"parameters":  tool.Schema,
-				},
-			})
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	f.Name = raw.Name
+	f.Arguments = "{}"
+	if len(raw.Arguments) == 0 || string(raw.Arguments) == "null" {
+		return nil
+	}
+	if raw.Arguments[0] == '"' {
+		var text string
+		if err := json.Unmarshal(raw.Arguments, &text); err == nil {
+			f.Arguments = text
 		}
-		body["tools"] = defs
-		body["tool_choice"] = "auto"
+		return nil
 	}
+	f.Arguments = string(raw.Arguments)
+	return nil
+}
 
-	raw, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	endpoint := strings.TrimRight(c.cfg.BaseURL, "/") + "/chat/completions"
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(raw))
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "Bearer "+c.cfg.APIKey)
+// Chat 一轮对话的抽象：不同提供商各实现一套
+type Chat interface {
+	Complete(ctx context.Context, messages []Message, tools []*mcp.Tool) (*Message, error)
+	MaxRounds() int
+}
 
-	resp, err := c.http.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("调用模型失败: %w", err)
+// NewClient 按协议构造客户端
+func NewClient(cfg Config) Chat {
+	cfg = cfg.normalized()
+	switch cfg.Protocol {
+	case providers.ProtocolAnthropic:
+		return newAnthropicClient(cfg)
+	case providers.ProtocolGemini:
+		return newGeminiClient(cfg)
+	default:
+		return newOpenAIClient(cfg)
 	}
-	defer resp.Body.Close()
+}
 
-	payload, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
-	if err != nil {
-		return nil, err
-	}
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("模型返回 %d: %s", resp.StatusCode, truncate(string(payload), 300))
-	}
+// Image 随消息上传的图片
+type Image struct {
+	Data     []byte
+	MIMEType string
+}
 
-	var parsed struct {
-		Choices []struct {
-			Message Message `json:"message"`
-		} `json:"choices"`
-		Error *struct {
-			Message string `json:"message"`
-		} `json:"error"`
-	}
-	if err := json.Unmarshal(payload, &parsed); err != nil {
-		return nil, fmt.Errorf("解析模型响应失败: %w", err)
-	}
-	if parsed.Error != nil && parsed.Error.Message != "" {
-		return nil, fmt.Errorf("模型报错: %s", parsed.Error.Message)
-	}
-	if len(parsed.Choices) == 0 {
-		return nil, fmt.Errorf("模型没有返回 choices")
-	}
-	msg := parsed.Choices[0].Message
-	if msg.Role == "" {
-		msg.Role = "assistant"
-	}
-	return &msg, nil
+// Turn 历史消息（只带文本）
+type Turn struct {
+	Role    string
+	Content string
+}
+
+// Input 一轮用户输入：文字 + 图片 + 最近的对话历史 + 预分析提示
+type Input struct {
+	Text    string
+	Images  []Image
+	History []Turn
+	// Context 自动选模时附带的预分析（意图/槽位/实体对齐），作为额外的 system 提示
+	Context string
 }
 
 // RunResult 一次对话的结果
 type RunResult struct {
 	// Reply 最终回给用户的话
 	Reply string `json:"reply"`
-	// Steps 中间调用了哪些工具（前端展示"它查了什么"）
+	// Steps 中间调用了哪些工具（前端展示"它做了什么"）
 	Steps []Step `json:"steps"`
 }
 
 // Step 一次工具调用
 type Step struct {
 	Tool    string `json:"tool"`
+	Title   string `json:"title,omitempty"`
 	Summary string `json:"summary,omitempty"`
 	IsError bool   `json:"is_error,omitempty"`
+	IsWrite bool   `json:"is_write,omitempty"`
 }
 
-const systemPrompt = `你是家庭生活管家，帮用户记录和管理家里的物品与开支。
+const systemPrompt = `你是个人记账应用里的 AI 管家，替用户记录和管理账目、账户、往来与库存。
 
 规则：
-- 一律用中文回答，简短直接，不要寒暄。
-- 用户说了买/用掉/放哪/快过期了，直接调工具，不要先反问细节。
-- 金额一律用**元**（不是分）。
-- 分类、账户、位置按名字匹配；工具返回"匹配到多个"或"没找到"时，把候选列给用户让他选，不要自己编一个。
-- 只陈述工具返回的事实，不要编造库存或金额。
-- 工具调用完，用一句话说清结果（例如"已记：挂面 2 包，放厨房柜子 A"）。`
+- 用与用户相同的语言回答（中文或英文），简短直接，不要寒暄。
+- 金额一律用**元**（不是分）；用户说「一百二」「120」就是 120 元。
+- 先判断意图再选工具：
+  - 用户说花钱/收到钱（一笔）→ log_expense；
+  - 用户说「从 A 转到 B」「还信用卡」「提现」→ transfer_money（不是支出，别记成消费）；
+  - 用户说新开一张卡/新钱包/「我还有个账户」→ create_account；
+  - 一次买很多东西、贴小票、要入库 → log_purchase；
+  - 问家里还有没有/快过期 → inventory_search / expiring_soon；
+  - 问花了多少/统计 → query_spending；
+  - 查/改/删流水 → list_transactions / update_transaction / delete_transaction；
+  - 删分类/标签/草稿单据 → delete_category / delete_tag / delete_receipt，动手前先确认名字或 id。
+- 账户识别（重要）：
+  - 用户提到支付方式（微信、支付宝、信用卡、花呗、白条、现金、银行卡）时，把它作为 account 传给工具；
+  - 图片是支付截图/小票时，先读出金额、商家、日期和**付款方式**，再决定账户；
+  - 拿不准时先调 list_accounts 看候选（返回每个账户最近 30 天使用次数），按付款方式和最近使用选择；
+  - 不允许凭空编账户名；匹配不到或有歧义时，把候选列给用户让他选，不要猜着记。
+- 图片：一张图里有多笔交易时，只记用户明确要记的那笔；其余先问。图片看不清金额/账户就直说，不要编。
+- 语音转写可能有错：金额、账户、日期明显矛盾时先向用户确认一句再记。
+- 分类按名字匹配；匹配不到时工具会返回现有分类，让用户挑，不要自己新建（除非用户明确要求新建 → create_category）。
+- 日期：今天/昨天/前天 或 YYYY-MM-DD；「上周三」先换算成具体日期。
+- 写完必须复述 human_summary 和 id；改写/删除前先确认用户说的是哪一笔（有歧义就列出来）。
+- 只陈述工具返回的事实，不要编造余额、库存或统计数字。
+- 一次性完成：能一句话记完就不要反复追问；只有缺关键信息（金额/账户/分类）时才问。`
+
+// buildUserContent 文本 + 图片 → OpenAI 多模态 content
+func buildUserContent(text string, images []Image) any {
+	if len(images) == 0 {
+		return text
+	}
+	parts := make([]ContentPart, 0, len(images)+1)
+	if strings.TrimSpace(text) != "" {
+		parts = append(parts, ContentPart{Type: "text", Text: text})
+	}
+	for _, image := range images {
+		mimeType := image.MIMEType
+		if mimeType == "" {
+			mimeType = "image/jpeg"
+		}
+		parts = append(parts, ContentPart{
+			Type: "image_url",
+			ImageURL: &ImageURL{URL: "data:" + mimeType + ";base64," +
+				base64.StdEncoding.EncodeToString(image.Data)},
+		})
+	}
+	return parts
+}
+
+// historyMessages 把历史转成消息（最多保留最近 12 条，丢空内容）
+func historyMessages(history []Turn) []Message {
+	if len(history) > 12 {
+		history = history[len(history)-12:]
+	}
+	out := make([]Message, 0, len(history))
+	for _, turn := range history {
+		role := turn.Role
+		if role != "user" && role != "assistant" {
+			continue
+		}
+		if strings.TrimSpace(turn.Content) == "" {
+			continue
+		}
+		out = append(out, Message{Role: role, Content: turn.Content})
+	}
+	return out
+}
 
 // Run 跑一轮完整对话（模型 ↔ 工具循环）
-func Run(ctx context.Context, client *Client, tools []*mcp.Tool, principal *mcp.Principal, settings mcp.Settings, userText string) (*RunResult, error) {
+func Run(ctx context.Context, client Chat, tools []*mcp.Tool, principal *mcp.Principal, settings mcp.Settings, input Input) (*RunResult, error) {
 	byName := make(map[string]*mcp.Tool, len(tools))
 	for _, tool := range tools {
 		byName[tool.Name] = tool
 	}
 
-	messages := []Message{
-		{Role: "system", Content: systemPrompt},
-		{Role: "user", Content: userText},
+	messages := make([]Message, 0, 2+len(input.History))
+	messages = append(messages, Message{Role: "system", Content: systemPrompt})
+	messages = append(messages, historyMessages(input.History)...)
+	if strings.TrimSpace(input.Context) != "" {
+		messages = append(messages, Message{
+			Role:    "system",
+			Content: "【本轮预分析，仅供参考；与用户原话冲突时以原话为准】\n" + input.Context,
+		})
 	}
+	messages = append(messages, Message{Role: "user", Content: buildUserContent(input.Text, input.Images)})
 	result := &RunResult{Steps: []Step{}}
 
-	for round := 0; round < client.cfg.MaxRounds; round++ {
+	maxRounds := client.MaxRounds()
+	if maxRounds <= 0 {
+		maxRounds = 6
+	}
+	for round := 0; round < maxRounds; round++ {
 		reply, err := client.Complete(ctx, messages, tools)
 		if err != nil {
 			return nil, err
@@ -189,7 +262,7 @@ func Run(ctx context.Context, client *Client, tools []*mcp.Tool, principal *mcp.
 		messages = append(messages, *reply)
 
 		if len(reply.ToolCalls) == 0 {
-			result.Reply = strings.TrimSpace(reply.Content)
+			result.Reply = strings.TrimSpace(contentText(reply.Content))
 			if result.Reply == "" {
 				result.Reply = "（模型没有返回内容）"
 			}
@@ -211,6 +284,36 @@ func Run(ctx context.Context, client *Client, tools []*mcp.Tool, principal *mcp.
 	return result, nil
 }
 
+// contentText 把 content 归一成字符串（多模态时取文本块）
+func contentText(content any) string {
+	switch value := content.(type) {
+	case nil:
+		return ""
+	case string:
+		return value
+	case []ContentPart:
+		parts := make([]string, 0, len(value))
+		for _, part := range value {
+			if part.Text != "" {
+				parts = append(parts, part.Text)
+			}
+		}
+		return strings.Join(parts, "\n")
+	case []any:
+		parts := make([]string, 0, len(value))
+		for _, raw := range value {
+			if part, ok := raw.(map[string]any); ok {
+				if text, ok := part["text"].(string); ok && text != "" {
+					parts = append(parts, text)
+				}
+			}
+		}
+		return strings.Join(parts, "\n")
+	default:
+		return fmt.Sprint(value)
+	}
+}
+
 // execTool 执行一次工具调用，返回给模型的文本 + 给前端看的 step
 func execTool(ctx context.Context, byName map[string]*mcp.Tool, principal *mcp.Principal, settings mcp.Settings, call ToolCall) (string, Step) {
 	tool, ok := byName[call.Function.Name]
@@ -227,10 +330,10 @@ func execTool(ctx context.Context, byName map[string]*mcp.Tool, principal *mcp.P
 
 	out, err := tool.Handler(ctx, &mcp.Call{Args: args, Principal: principal, Settings: settings})
 	if err != nil {
-		return "工具执行出错: " + err.Error(), Step{Tool: tool.Name, IsError: true}
+		return "工具执行出错: " + err.Error(), Step{Tool: tool.Name, Title: tool.Title, IsError: true, IsWrite: !tool.ReadOnly}
 	}
 
-	step := Step{Tool: tool.Name, IsError: out.IsError}
+	step := Step{Tool: tool.Name, Title: tool.Title, IsError: out.IsError, IsWrite: !tool.ReadOnly}
 	if summary, ok := summaryOf(out.Structured); ok {
 		step.Summary = summary
 	}

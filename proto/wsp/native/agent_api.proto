@@ -1,0 +1,152 @@
+syntax = "proto3";
+
+package native;
+
+import "native/common.proto";
+
+option go_package = "jenken827.com/jenken827/money-tracker/proto/gen/native";
+
+// ============================================================
+// AI 助手（App 内置对话页）
+//
+// 模型配置按用户保存（DB 里 agent:<user_id>），密钥 AES-GCM 加密；
+// 未配置时回退 config.yaml 的 agent 段。对话走进程内的同一套 MCP 工具，
+// 用户登录后不需要再配置 MCP 地址或令牌。
+// ============================================================
+
+// AgentImage 随消息上传的图片（小票、支付截图等）
+message AgentImage {
+  optional bytes data = 1;
+  optional string mime_type = 2;
+}
+
+// AgentChatTurn 历史消息（只带文本，工具调用不回放）
+message AgentChatTurn {
+  optional string role = 1;    // user / assistant
+  optional string content = 2;
+}
+
+// AgentChatReq 一次对话请求
+message AgentChatReq {
+  optional string message = 1;
+  repeated AgentImage images = 2;
+  repeated AgentChatTurn history = 3;
+}
+
+// AgentStep 一次工具调用（前端展示「它做了什么」）
+message AgentStep {
+  optional string tool = 1;
+  optional string title = 2;
+  optional string summary = 3;
+  optional bool is_error = 4;
+  optional bool is_write = 5;
+}
+
+// AgentChatRoute 本轮实际使用的模型分工（自动选模时展示）
+message AgentChatRoute {
+  optional string intent = 1;
+  optional string intent_model = 2;
+  optional string entity_model = 3;
+  optional string executor_model = 4;
+  optional string fallback_model = 5;
+  optional bool auto_model = 6;
+}
+
+// AgentChatRespData 对话结果
+message AgentChatRespData {
+  optional string reply = 1;
+  repeated AgentStep steps = 2;
+  optional AgentChatRoute route = 3;
+}
+
+// AgentTaskModel 自动选模的分工结果
+message AgentTaskModel {
+  optional string task = 1;     // intent / entity / action / fallback
+  optional string title = 2;    // 人读的层名（L1 意图路由…）
+  optional string model = 3;
+  optional string reason = 4;
+}
+
+// AgentProvider 模型提供商的预置项（界面下拉用）
+message AgentProvider {
+  optional string id = 1;
+  optional string name = 2;
+  optional string protocol = 3;   // openai / anthropic / gemini
+  optional string base_url = 4;
+  repeated string models = 5;
+  repeated string asr_models = 6;
+  optional bool allow_no_key = 7;
+  optional bool supports_vision = 8;
+  optional bool supports_audio = 9;
+}
+
+// AgentProviderListRespData 提供商列表
+message AgentProviderListRespData {
+  repeated AgentProvider list = 1;
+}
+
+// AgentConfigView 模型配置视图（密钥只回报是否已设置）
+message AgentConfigView {
+  optional bool enabled = 1;
+  optional string provider = 2;
+  optional string base_url = 3;
+  optional string model = 4;
+  optional bool api_key_set = 5;
+  optional int32 max_rounds = 6;
+  optional int32 timeout_seconds = 7;
+  optional string source = 8;     // user / file / none
+  optional string asr_model = 9;
+  optional bool asr_enabled = 10;
+  optional bool vision = 11;
+  optional bool auto_model = 12;
+  repeated AgentTaskModel model_plan = 13;
+  optional string model_plan_reason = 14;
+  optional string model_plan_at = 15;
+}
+
+// AgentConfigGetReq 读取配置请求
+message AgentConfigGetReq {}
+
+// AgentConfigSaveReq 保存配置请求
+message AgentConfigSaveReq {
+  optional string provider = 1;
+  optional string base_url = 2;
+  optional string model = 3;
+  optional string api_key = 4;       // 空 = 沿用已存的密钥
+  optional bool remove_api_key = 5;  // true = 清除密钥
+  optional string asr_model = 6;
+  optional int32 max_rounds = 7;
+  optional int32 timeout_seconds = 8;
+  optional bool vision = 9;
+  optional bool auto_model = 10;
+}
+
+// AgentModelPlanRefreshReq 触发一次「用主模型分析模型列表」请求
+message AgentModelPlanRefreshReq {}
+
+// AgentTranscribeReq 语音转文字请求
+message AgentTranscribeReq {
+  optional bytes audio = 1;
+  optional string mime_type = 2;
+  optional string language = 3;  // zh / en，缺省 zh
+}
+
+// AgentTranscribeRespData 转写结果
+message AgentTranscribeRespData {
+  optional string text = 1;
+}
+
+service AgentService {
+  // AgentConfigGet 读取当前用户的模型配置
+  rpc AgentConfigGet(AgentConfigGetReq) returns (BaseResp);
+  // AgentConfigSave 保存当前用户的模型配置（立即生效）
+  rpc AgentConfigSave(AgentConfigSaveReq) returns (BaseResp);
+  // AgentProviderList 预置提供商与常用模型
+  rpc AgentProviderList(AgentConfigGetReq) returns (BaseResp);
+  // AgentChat 一句话/一张图 → 模型 → 工具 → 回话
+  rpc AgentChat(AgentChatReq) returns (BaseResp);
+  // AgentTranscribe 语音转文字
+  rpc AgentTranscribe(AgentTranscribeReq) returns (BaseResp);
+  // AgentModelPlanRefresh 用主模型分析模型列表并分配 L1-L4 任务模型
+  rpc AgentModelPlanRefresh(AgentModelPlanRefreshReq) returns (BaseResp);
+}

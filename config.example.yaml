@@ -44,10 +44,13 @@ mcp:
 
 # 内置对话框的模型接入（OpenAI 兼容 /chat/completions）
 # 留空则不启用：/web 页只有库存列表，没有输入框
+# AI 助手兜底配置（应用内可覆盖）。地址/模型/密钥齐全才启用。
 agent:
-  enabled: false
-  base_url: ""
+  provider: "openai"        # openai / deepseek / anthropic / gemini / custom ...
+  base_url: ""              # 如 https://api.deepseek.com/v1
   api_key: ""
-  model: ""
-  max_rounds: 4
+  model: ""                 # 需支持 function calling
+  asr_model: ""             # 可选：语音转写模型
+  vision: true              # 是否允许图片输入
+  max_rounds: 6
   timeout_seconds: 60

@@ -740,4 +740,176 @@ class AppLocalizationsZh extends AppLocalizations {
   String changePasswordFailed(String error) {
     return '修改失败: $error';
   }
+
+  @override
+  String get aiTitle => 'AI 助手';
+
+  @override
+  String get aiEmptyTitle => '用一句话记账';
+
+  @override
+  String get aiEmptyHint => '支持文字、语音、图片（小票 / 支付截图）；自动识别是记账、转账还是新建账户。';
+
+  @override
+  String get aiInputHint => '说一句话，例如：昨天用微信吃饭 58';
+
+  @override
+  String get aiSend => '发送';
+
+  @override
+  String get aiThinking => 'AI 正在处理…';
+
+  @override
+  String get aiNotConfigured => '还没有配置 AI 模型';
+
+  @override
+  String get aiNotConfiguredHint =>
+      '支持 OpenAI、DeepSeek、通义千问、Kimi、智谱、Claude、Gemini、Ollama 等；填好后即可对话。';
+
+  @override
+  String get aiConfigure => '去配置';
+
+  @override
+  String get aiSettingsTitle => 'AI 模型设置';
+
+  @override
+  String get aiProvider => '提供商';
+
+  @override
+  String get aiBaseUrl => '接口地址';
+
+  @override
+  String get aiBaseUrlHint => '选择提供商后自动填充，可覆盖';
+
+  @override
+  String get aiModel => '主模型';
+
+  @override
+  String get aiModelHint => '如 deepseek-chat';
+
+  @override
+  String get aiApiKey => 'API Key';
+
+  @override
+  String get aiApiKeyHint => '只写不读；留空表示不修改';
+
+  @override
+  String get aiAsrModel => '语音识别模型';
+
+  @override
+  String get aiAsrOff => '不启用语音';
+
+  @override
+  String get aiVision => '允许图片理解（小票 / 支付截图）';
+
+  @override
+  String get aiAutoModel => '自动选择模型';
+
+  @override
+  String get aiAutoModelHint => '用主模型分析模型列表，按任务分层：意图路由、实体对齐、常规执行、兜底';
+
+  @override
+  String get aiPlanTitle => '自动分工';
+
+  @override
+  String get aiAnalyzeModels => '重新分析模型';
+
+  @override
+  String get aiAnalyzing => '正在用主模型分析模型列表…';
+
+  @override
+  String get aiMaxRounds => '最多工具轮次';
+
+  @override
+  String get aiTimeout => '超时（秒）';
+
+  @override
+  String get aiSave => '保存';
+
+  @override
+  String get aiSaved => '已保存';
+
+  @override
+  String get aiClearKey => '清除已保存的密钥';
+
+  @override
+  String get aiRecording => '正在录音';
+
+  @override
+  String get aiTapToStop => '点击停止';
+
+  @override
+  String get aiTranscribing => '正在识别语音…';
+
+  @override
+  String get aiRecordingTooShort => '录音太短，请再说一次';
+
+  @override
+  String get aiMicPermission => '无法使用麦克风，请检查系统权限';
+
+  @override
+  String get aiAttachImage => '图片';
+
+  @override
+  String get aiCamera => '拍照';
+
+  @override
+  String get aiGallery => '从相册选择';
+
+  @override
+  String get aiRemoveImage => '移除图片';
+
+  @override
+  String get aiImageTooLarge => '图片太大，请换一张';
+
+  @override
+  String get aiClearChat => '清空对话';
+
+  @override
+  String get aiClearChatConfirm => '确定清空当前对话？';
+
+  @override
+  String get aiVoiceUnsupported => '当前提供商不支持语音识别，请在设置里换一个模型';
+
+  @override
+  String get aiNeedModel => '请先配置 AI 模型';
+
+  @override
+  String get aiToolSteps => '本轮调用了';
+
+  @override
+  String get aiAutoRoute => '自动选模';
+
+  @override
+  String get aiRouteBy => '执行模型';
+
+  @override
+  String get aiIntent => '意图';
+
+  @override
+  String get aiCancel => '取消';
+
+  @override
+  String get aiError => '出错了';
+
+  @override
+  String get aiExample1 => '昨天用微信吃饭 58';
+
+  @override
+  String get aiExample2 => '从微信转 500 到招行';
+
+  @override
+  String get aiExample3 => '新建一个现金账户';
+
+  @override
+  String get aiExample4 => '这个月花在哪了';
+
+  @override
+  String get aiExample5 => '家里还有没有牛奶';
+
+  @override
+  String get aiProvidersFailed => '模型提供商列表加载失败';
+
+  @override
+  String get aiRetry => '重试';
 }

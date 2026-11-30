@@ -26,11 +26,17 @@ type AppSetting struct {
 // TableName 指定表名
 func (AppSetting) TableName() string { return "app_settings" }
 
-// AgentSetting 内置对话框的模型配置（存 DB 的那份）
+// AgentSetting AI 助手的模型配置（存 DB 的那份）
 type AgentSetting struct {
-	Enabled        bool   `json:"enabled"`
-	BaseURL        string `json:"base_url"`
-	Model          string `json:"model"`
+	Enabled   bool   `json:"enabled"`
+	Provider  string `json:"provider"`
+	BaseURL   string `json:"base_url"`
+	Model     string `json:"model"`
+	ASRModel  string `json:"asr_model"`
+	Vision    *bool  `json:"vision,omitempty"`
+	AutoModel bool   `json:"auto_model"`
+	// ModelPlanJSON 自动选模结果（services.AgentModelPlan 的 JSON，避免 db 反向依赖 services）
+	ModelPlanJSON  string `json:"model_plan_json,omitempty"`
 	MaxRounds      int    `json:"max_rounds"`
 	TimeoutSeconds int    `json:"timeout_seconds"`
 	// APIKeyEnc 加密后的密钥（AES-GCM，密钥由 jwt_secret 派生）
@@ -38,6 +44,11 @@ type AgentSetting struct {
 }
 
 const agentSettingKey = "agent"
+
+// agentSettingKeyOf 每个用户一份模型配置：换账号不共享密钥与模型。
+func agentSettingKeyOf(userId string) string {
+	return agentSettingKey + ":" + userId
+}
 
 // AppSettingGet 读一条设置
 func AppSettingGet(key string) (*AppSetting, error) {
@@ -54,9 +65,23 @@ func AppSettingPut(key, value string) error {
 	return db.Save(&row).Error
 }
 
-// AgentSettingGet 读模型配置；没存过返回 (nil, nil)
-func AgentSettingGet() (*AgentSetting, error) {
-	row, err := AppSettingGet(agentSettingKey)
+// AgentSettingGet 读当前用户的模型配置；没存过返回 (nil, nil)。
+//
+// 老版本把配置存在全局键 "agent" 下，这里作为兜底读一次（升级后不丢配置）。
+func AgentSettingGet(userId string) (*AgentSetting, error) {
+	setting, err := agentSettingGetByKey(agentSettingKeyOf(userId))
+	if err != nil || setting != nil {
+		return setting, err
+	}
+	// 老版本的全局配置只属于首个账号，别让其它用户继承
+	if userId != "1" {
+		return nil, nil
+	}
+	return agentSettingGetByKey(agentSettingKey)
+}
+
+func agentSettingGetByKey(key string) (*AgentSetting, error) {
+	row, err := AppSettingGet(key)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
@@ -70,13 +95,13 @@ func AgentSettingGet() (*AgentSetting, error) {
 	return &setting, nil
 }
 
-// AgentSettingPut 存模型配置
-func AgentSettingPut(setting AgentSetting) error {
+// AgentSettingPut 存当前用户的模型配置
+func AgentSettingPut(userId string, setting AgentSetting) error {
 	raw, err := json.Marshal(setting)
 	if err != nil {
 		return err
 	}
-	return AppSettingPut(agentSettingKey, string(raw))
+	return AppSettingPut(agentSettingKeyOf(userId), string(raw))
 }
 
 // ===== 密钥加解密 =====

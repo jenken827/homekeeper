@@ -11,6 +11,7 @@ import 'package:talker_flutter/talker_flutter.dart';
 import 'package:fixnum/fixnum.dart';
 import '../proto/native/recurring_task_api.pb.dart';
 
+import '../proto/native/agent_api.pb.dart';
 import '../proto/native/asset_account_api.pb.dart';
 import '../proto/native/category_api.pb.dart';
 import '../proto/native/deal_api.pb.dart';
@@ -658,12 +659,16 @@ class ServerRepository {
   Future<ApiResult<T>> _post<T extends GeneratedMessage>(
     String path,
     GeneratedMessage req,
-    T respMessage,
-  ) async {
+    T respMessage, {
+    Duration? receiveTimeout,
+  }) async {
     try {
       final response = await _dio.post(
         '$_baseUrl/$path',
         data: req.toProto3Json(),
+        options: receiveTimeout == null
+            ? null
+            : Options(receiveTimeout: receiveTimeout, sendTimeout: receiveTimeout),
       );
 
       final data = response.data as Map<String, dynamic>;
@@ -683,6 +688,101 @@ class ServerRepository {
       _logger.error('API Error: $e');
       return ApiResult(success: false, message: e.toString());
     }
+  }
+
+
+  // ========== Agent（AI 助手）API ==========
+
+  Future<ApiResult<AgentConfigView>> agentConfigGet() async {
+    return _post(
+      'native.AgentService/AgentConfigGet',
+      AgentConfigGetReq(),
+      AgentConfigView(),
+    );
+  }
+
+  Future<ApiResult<AgentProviderListRespData>> agentProviderList() async {
+    return _post(
+      'native.AgentService/AgentProviderList',
+      AgentConfigGetReq(),
+      AgentProviderListRespData(),
+    );
+  }
+
+  Future<ApiResult<AgentConfigView>> agentConfigSave({
+    required String provider,
+    String? baseUrl,
+    required String model,
+    String? apiKey,
+    bool clearApiKey = false,
+    String? asrModel,
+    bool? vision,
+    bool autoModel = false,
+    int? maxRounds,
+    int? timeoutSeconds,
+  }) async {
+    return _post(
+      'native.AgentService/AgentConfigSave',
+      AgentConfigSaveReq(
+        provider: provider,
+        baseUrl: baseUrl,
+        model: model,
+        apiKey: apiKey,
+        removeApiKey: clearApiKey,
+        asrModel: asrModel,
+        vision: vision,
+        autoModel: autoModel,
+        maxRounds: maxRounds,
+        timeoutSeconds: timeoutSeconds,
+      ),
+      AgentConfigView(),
+    );
+  }
+
+  /// 用主模型分析模型列表并分配任务模型（可能耗时几十秒）
+  Future<ApiResult<AgentConfigView>> agentModelPlanRefresh() async {
+    return _post(
+      'native.AgentService/AgentModelPlanRefresh',
+      AgentModelPlanRefreshReq(),
+      AgentConfigView(),
+      receiveTimeout: const Duration(seconds: 120),
+    );
+  }
+
+  /// 一轮 AI 对话（text / images / history）
+  Future<ApiResult<AgentChatRespData>> agentChat({
+    required String message,
+    List<AgentImage> images = const [],
+    List<AgentChatTurn> history = const [],
+  }) async {
+    return _post(
+      'native.AgentService/AgentChat',
+      AgentChatReq(
+        message: message,
+        images: images,
+        history: history,
+      ),
+      AgentChatRespData(),
+      receiveTimeout: const Duration(minutes: 6),
+    );
+  }
+
+  /// 语音转文字
+  Future<ApiResult<AgentTranscribeRespData>> agentTranscribe({
+    required List<int> audio,
+    required String mimeType,
+    String language = 'zh',
+  }) async {
+    return _post(
+      'native.AgentService/AgentTranscribe',
+      AgentTranscribeReq(
+        audio: audio,
+        mimeType: mimeType,
+        language: language,
+      ),
+      AgentTranscribeRespData(),
+      receiveTimeout: const Duration(minutes: 3),
+    );
   }
 
   // ========== Deal（往来）API ==========

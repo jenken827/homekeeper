@@ -9,23 +9,30 @@ import (
 	"strings"
 	"time"
 
-	"jenken827.com/jenken827/money-tracker/internal/agent"
-	"jenken827.com/jenken827/money-tracker/internal/config"
+	"jenken827.com/jenken827/money-tracker/internal/ai"
+	"jenken827.com/jenken827/money-tracker/internal/auth"
 	"jenken827.com/jenken827/money-tracker/internal/db"
-	"jenken827.com/jenken827/money-tracker/internal/mcp"
 	"jenken827.com/jenken827/money-tracker/internal/services"
+	"jenken827.com/jenken827/money-tracker/proto/gen/native"
 )
 
 //go:embed web/index.html
 var inventoryPage []byte
 
-// webRoute 一个只读的库存页（App 还没有库存界面，先用它顶上）
+// webCookieName 网页版会话 Cookie（HttpOnly，不暴露给 JS）
+const webCookieName = "mt_web"
+
+// webRoute 一个只读的库存页 + 内置对话（App 已有库存/对话页，这里先顶上）
 func webRoute(mux *http.ServeMux) {
 	mux.HandleFunc("/web", serveInventoryPage)
 	mux.HandleFunc("/web/", serveInventoryPage)
+	mux.HandleFunc("/web/api/session", serveSessionAPI)
+	mux.HandleFunc("/web/api/login", serveLoginAPI)
+	mux.HandleFunc("/web/api/logout", serveLogoutAPI)
 	mux.HandleFunc("/web/api/inventory", serveInventoryAPI)
 	mux.HandleFunc("/web/api/chat", serveChatAPI)
 	mux.HandleFunc("/web/api/agent", serveAgentAPI)
+	mux.HandleFunc("/web/api/agent/plan", serveAgentPlanAPI)
 }
 
 func serveInventoryPage(w http.ResponseWriter, r *http.Request) {
@@ -60,32 +67,106 @@ type inventoryResponse struct {
 	GeneratedAt string `json:"generated_at"`
 }
 
-// authenticateToken Bearer 令牌 → 调用者身份
-func authenticateToken(r *http.Request) (*mcp.Principal, bool) {
-	token := bearerToken(r)
+// webClaims 校验网页会话 Cookie 里的 JWT
+func webClaims(r *http.Request) (*auth.Claims, bool) {
+	cookie, err := r.Cookie(webCookieName)
+	if err != nil || cookie.Value == "" {
+		return nil, false
+	}
+	claims, err := auth.ParseToken(cookie.Value)
+	if err != nil || claims.UserID == 0 {
+		return nil, false
+	}
+	version, err := db.UserTokenVersion(claims.UserID)
+	if err != nil || version != claims.Ver {
+		return nil, false
+	}
+	return claims, true
+}
+
+// serveSessionAPI 当前网页会话（未登录 401）
+func serveSessionAPI(w http.ResponseWriter, r *http.Request) {
+	claims, ok := webClaims(r)
+	if !ok {
+		writeJSONError(w, http.StatusUnauthorized, "未登录")
+		return
+	}
+	writeJSON(w, map[string]any{
+		"user_id":  claims.UserID,
+		"username": claims.Username,
+	})
+}
+
+// serveLoginAPI 用普通账号密码登录，成功后写 HttpOnly Cookie。
+//
+// 不再让用户粘贴 MCP 令牌：网页与 App 一样走自建账号。
+func serveLoginAPI(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeJSONError(w, http.StatusMethodNotAllowed, "只接受 POST")
+		return
+	}
+	var body struct {
+		Username string `json:"username"`
+		Password string `json:"password"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 32<<10)).Decode(&body); err != nil {
+		writeJSONError(w, http.StatusBadRequest, "请求体不是合法 JSON")
+		return
+	}
+	data, e := services.UserLogin(r.Context(), &native.UserLoginReq{
+		Username: &body.Username,
+		Password: &body.Password,
+	})
+	if e != nil {
+		writeJSONError(w, http.StatusUnauthorized, e.E.Error())
+		return
+	}
+	token := data.GetAccessToken()
 	if token == "" {
-		return nil, false
+		writeJSONError(w, http.StatusInternalServerError, "登录失败")
+		return
 	}
-	row, err := db.McpTokenGetByHash(db.HashMcpToken(token))
-	if err != nil {
-		return nil, false
+	expiresAt := data.GetExpiresAt()
+	maxAge := int(time.Until(time.Unix(expiresAt, 0)).Seconds())
+	if maxAge <= 0 {
+		maxAge = 24 * 3600
 	}
-	return &mcp.Principal{
-		TokenID:    row.Id,
-		UserID:     row.UserId,
-		TokenName:  row.Name,
-		AllowRead:  row.AllowRead,
-		AllowWrite: row.AllowWrite,
-	}, true
+	http.SetCookie(w, &http.Cookie{
+		Name:     webCookieName,
+		Value:    token,
+		Path:     "/web",
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+		Secure:   r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https"),
+		MaxAge:   maxAge,
+	})
+	user := data.GetUser()
+	writeJSON(w, map[string]any{
+		"user_id":  user.GetId(),
+		"username": user.GetUsername(),
+	})
+}
+
+// serveLogoutAPI 退出网页会话
+func serveLogoutAPI(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeJSONError(w, http.StatusMethodNotAllowed, "只接受 POST")
+		return
+	}
+	http.SetCookie(w, &http.Cookie{
+		Name: webCookieName, Value: "", Path: "/web", MaxAge: -1,
+		HttpOnly: true, SameSite: http.SameSiteLaxMode,
+	})
+	writeJSON(w, map[string]any{"ok": true})
 }
 
 func serveInventoryAPI(w http.ResponseWriter, r *http.Request) {
-	principal, ok := authenticateToken(r)
+	claims, ok := webClaims(r)
 	if !ok {
-		writeJSONError(w, http.StatusUnauthorized, "令牌无效或已撤销")
+		writeJSONError(w, http.StatusUnauthorized, "未登录")
 		return
 	}
-	userId := strconv.FormatUint(uint64(principal.UserID), 10)
+	userId := strconv.FormatUint(uint64(claims.UserID), 10)
 
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
@@ -107,7 +188,7 @@ func serveInventoryAPI(w http.ResponseWriter, r *http.Request) {
 		Expiring:        make([]inventoryView, 0, len(expiring)),
 		KnownLocations:  locations,
 		KnownCategories: categories,
-		ChatEnabled:     agentEnabled(),
+		ChatEnabled:     services.AgentRuntimeConfig(userId).Enabled,
 		GeneratedAt:     time.Now().Format(time.RFC3339),
 	}
 	for _, row := range rows {
@@ -136,32 +217,28 @@ func writeJSONError(w http.ResponseWriter, status int, message string) {
 	_ = json.NewEncoder(w).Encode(map[string]string{"error": message})
 }
 
-// agentEnabled 配了 BaseURL + APIKey + Model 才算可用
-func agentEnabled() bool {
-	return services.AgentRuntimeConfig().Enabled
-}
-
 // serveAgentAPI 页面上改模型配置（GET 看 / POST 存，存完立即生效）
 func serveAgentAPI(w http.ResponseWriter, r *http.Request) {
-	principal, ok := authenticateToken(r)
+	claims, ok := webClaims(r)
 	if !ok {
-		writeJSONError(w, http.StatusUnauthorized, "令牌无效或已撤销")
+		writeJSONError(w, http.StatusUnauthorized, "未登录")
 		return
 	}
-	if principal.UserID != 1 {
-		writeJSONError(w, http.StatusForbidden, "只有管理员（用户 #1）能改模型配置")
-		return
-	}
+	userId := strconv.FormatUint(uint64(claims.UserID), 10)
 
 	switch r.Method {
 	case http.MethodGet:
-		writeJSON(w, services.AgentViewOf(services.AgentRuntimeConfig()))
+		writeJSON(w, agentConfigPayload(userId))
 	case http.MethodPost:
 		var body struct {
+			Provider       string `json:"provider"`
 			BaseURL        string `json:"base_url"`
 			Model          string `json:"model"`
 			APIKey         string `json:"api_key"`
-			ClearAPIKey    bool   `json:"clear_api_key"`
+			RemoveAPIKey   bool   `json:"remove_api_key"`
+			ASRModel       string `json:"asr_model"`
+			Vision         *bool  `json:"vision"`
+			AutoModel      bool   `json:"auto_model"`
 			MaxRounds      int    `json:"max_rounds"`
 			TimeoutSeconds int    `json:"timeout_seconds"`
 		}
@@ -169,20 +246,74 @@ func serveAgentAPI(w http.ResponseWriter, r *http.Request) {
 			writeJSONError(w, http.StatusBadRequest, "请求体不是合法 JSON")
 			return
 		}
-		if e := services.AgentSave(services.AgentSaveInput{
+		if e := services.AgentSave(userId, services.AgentSaveInput{
+			Provider:       body.Provider,
 			BaseURL:        body.BaseURL,
 			Model:          body.Model,
 			APIKey:         body.APIKey,
-			ClearAPIKey:    body.ClearAPIKey,
+			ClearAPIKey:    body.RemoveAPIKey,
+			ASRModel:       body.ASRModel,
+			Vision:         body.Vision,
+			AutoModel:      body.AutoModel,
 			MaxRounds:      body.MaxRounds,
 			TimeoutSeconds: body.TimeoutSeconds,
 		}); e != nil {
 			writeJSONError(w, http.StatusBadRequest, e.E.Error())
 			return
 		}
-		writeJSON(w, services.AgentViewOf(services.AgentRuntimeConfig()))
+		writeJSON(w, agentConfigPayload(userId))
 	default:
 		writeJSONError(w, http.StatusMethodNotAllowed, "只接受 GET / POST")
+	}
+}
+
+// serveAgentPlanAPI 用主模型分析模型列表并分工
+func serveAgentPlanAPI(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeJSONError(w, http.StatusMethodNotAllowed, "只接受 POST")
+		return
+	}
+	claims, ok := webClaims(r)
+	if !ok {
+		writeJSONError(w, http.StatusUnauthorized, "未登录")
+		return
+	}
+	userId := strconv.FormatUint(uint64(claims.UserID), 10)
+	rt := services.AgentRuntimeConfig(userId)
+	if _, err := ai.RefreshPlan(r.Context(), userId, rt); err != nil {
+		writeJSONError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, agentConfigPayload(userId))
+}
+
+// agentConfigPayload 网页用的扁平配置（含界面对话需要的提供商列表）
+func agentConfigPayload(userId string) map[string]any {
+	view := services.AgentViewOf(services.AgentRuntimeConfig(userId))
+	providers := services.AgentProviders()
+	list := make([]map[string]any, 0, len(providers))
+	for _, item := range providers {
+		list = append(list, map[string]any{
+			"id": item.GetId(), "name": item.GetName(), "protocol": item.GetProtocol(),
+			"base_url": item.GetBaseUrl(), "models": item.GetModels(),
+			"asr_models": item.GetAsrModels(), "allow_no_key": item.GetAllowNoKey(),
+			"supports_vision": item.GetSupportsVision(), "supports_audio": item.GetSupportsAudio(),
+		})
+	}
+	plan := make([]map[string]any, 0, len(view.ModelPlan))
+	for _, item := range view.ModelPlan {
+		plan = append(plan, map[string]any{
+			"task": item.Task, "title": item.Title, "model": item.Model,
+		})
+	}
+	return map[string]any{
+		"enabled": view.Enabled, "provider": view.Provider, "base_url": view.BaseURL,
+		"model": view.Model, "api_key_set": view.APIKeySet, "asr_model": view.ASRModel,
+		"asr_enabled": view.ASREnabled, "vision": view.Vision,
+		"max_rounds": view.MaxRounds, "timeout_seconds": view.TimeoutSeconds,
+		"auto_model": view.AutoModel, "model_plan": plan,
+		"model_plan_reason": view.PlanReason, "model_plan_at": view.PlanAt,
+		"source": view.Source, "providers": list,
 	}
 }
 
@@ -198,13 +329,15 @@ func serveChatAPI(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusMethodNotAllowed, "只接受 POST")
 		return
 	}
-	principal, ok := authenticateToken(r)
+	claims, ok := webClaims(r)
 	if !ok {
-		writeJSONError(w, http.StatusUnauthorized, "令牌无效或已撤销")
+		writeJSONError(w, http.StatusUnauthorized, "未登录")
 		return
 	}
-	if !agentEnabled() {
-		writeJSONError(w, http.StatusServiceUnavailable, "没有配置模型 API（见 config 的 agent 段）")
+	userId := strconv.FormatUint(uint64(claims.UserID), 10)
+	rt := services.AgentRuntimeConfig(userId)
+	if !rt.Enabled {
+		writeJSONError(w, http.StatusServiceUnavailable, "还没有配置 AI 模型，请点右上角「⚙ 模型」")
 		return
 	}
 
@@ -225,34 +358,25 @@ func serveChatAPI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	cfg := config.GetConfig()
-	rt := services.AgentRuntimeConfig()
-	settings := mcp.Settings{
-		AllowWrite:   cfg.Mcp.AllowWrite,
-		AllowOrigins: cfg.Mcp.AllowOrigins,
-		CallTimeout:  time.Duration(cfg.Mcp.CallTimeoutSeconds) * time.Second,
-		TokenPerMin:  cfg.Mcp.TokenRatePerMinute,
-		Version:      "web-chat",
-	}
-	client := agent.NewClient(agent.Config{
-		BaseURL:   rt.BaseURL,
-		APIKey:    rt.APIKey,
-		Model:     rt.Model,
-		MaxRounds: rt.MaxRounds,
-		Timeout:   time.Duration(rt.TimeoutSeconds) * time.Second,
-	})
-	tools := mcp.Tools(principal.AllowRead, principal.AllowWrite && cfg.Mcp.AllowWrite)
-
-	ctx, cancel := context.WithTimeout(r.Context(), time.Duration(rt.TimeoutSeconds*rt.MaxRounds)*time.Second)
-	defer cancel()
-
-	result, err := agent.Run(ctx, client, tools, principal, settings, text)
+	result, err := ai.Chat(r.Context(), userId, rt, ai.Input{Text: text})
 	if err != nil {
 		writeJSONError(w, http.StatusBadGateway, err.Error())
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-store")
-	_ = json.NewEncoder(w).Encode(result)
+	steps := make([]map[string]any, 0, len(result.Steps))
+	for _, step := range result.Steps {
+		steps = append(steps, map[string]any{
+			"tool": step.Tool, "title": step.Title, "summary": step.Summary,
+			"is_error": step.IsError, "is_write": step.IsWrite,
+		})
+	}
+	writeJSON(w, map[string]any{
+		"reply": result.Reply,
+		"steps": steps,
+		"route": map[string]any{
+			"intent": result.Route.Intent, "executor_model": result.Route.ExecutorModel,
+			"auto_model": result.Route.AutoModel,
+		},
+	})
 }

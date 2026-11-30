@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>库存</title>
+<title>库存与 AI 助手</title>
 <style>
   :root { --fg:#1c1c1e; --muted:#8e8e93; --line:#e5e5ea; --bg:#fafafa; --warn:#c53030; --accent:#2563eb; }
   * { box-sizing: border-box; }
@@ -11,11 +11,10 @@
   body { margin:0; display:flex; flex-direction:column; font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; color:var(--fg); background:var(--bg); }
   header { display:flex; gap:8px; align-items:center; padding:12px 16px; flex-wrap:wrap; border-bottom:1px solid var(--line); background:#fff; }
   h1 { font-size:16px; margin:0 12px 0 0; }
-  input,button { font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:#fff; }
+  input,select,button { font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:#fff; }
   button { cursor:pointer; }
   button:hover { background:#f2f2f7; }
   button:disabled { opacity:.5; cursor:default; }
-  #token { flex:1; min-width:160px; }
   main { flex:1; overflow:auto; padding:14px 16px; }
   .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin-bottom:14px; }
   .card h2 { font-size:13px; margin:0 0 10px; color:var(--muted); font-weight:600; }
@@ -40,46 +39,75 @@
   #msg { flex:1; }
   .modal { position:fixed; inset:0; background:rgba(0,0,0,.35); display:flex; align-items:center; justify-content:center; padding:16px; z-index:10; }
   .modal.off { display:none; }
-  .sheet { background:#fff; border-radius:14px; padding:18px 20px; width:100%; max-width:420px; max-height:90vh; overflow:auto; }
+  .sheet { background:#fff; border-radius:14px; padding:18px 20px; width:100%; max-width:480px; max-height:90vh; overflow:auto; }
   .sheet h2 { font-size:16px; margin:0 0 6px; }
   .sheet label { display:block; font-size:13px; color:var(--muted); margin:10px 0 4px; }
-  .sheet label input { display:block; width:100%; margin-top:4px; }
+  .sheet label input, .sheet label select { display:block; width:100%; margin-top:4px; }
   .sheet .row { display:flex; gap:10px; }
   .sheet .row label { flex:1; }
   .sheet .row.end { justify-content:flex-end; margin-top:16px; }
   .sheet .hint { font-size:12px; color:var(--muted); margin:6px 0; }
   .sheet button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .check { display:flex; align-items:center; gap:8px; margin:12px 0 0; color:var(--fg); font-size:14px; }
+  .check input { width:auto; margin:0; }
+  .plan { background:#f7f9ff; border:1px solid #dbe7ff; border-radius:10px; padding:10px 12px; margin-top:10px; font-size:13px; }
+  .plan div { margin:3px 0; }
+  .plan b { color:var(--accent); font-weight:600; }
+  #login { max-width:360px; margin:8vh auto; }
+  #login input { width:100%; margin-bottom:10px; }
+  #login button { width:100%; }
+  .hidden { display:none !important; }
   @media (max-width:600px){ th:nth-child(4),td:nth-child(4){ display:none; } #chat{ height:46vh; } }
 </style>
 </head>
 <body>
 <header>
   <h1>库存</h1>
-  <input id="token" type="password" placeholder="MCP 令牌（mt_…）" autocomplete="off">
-  <button id="save">保存</button>
-  <button id="reload">刷新</button>
-  <button id="cfg" title="模型配置">⚙ 模型</button>
+  <span id="user" class="hint"></span>
+  <span style="flex:1"></span>
+  <button id="reload" class="hidden">刷新</button>
+  <button id="cfg" class="hidden" title="模型配置">⚙ 模型</button>
+  <button id="logout" class="hidden">退出</button>
 </header>
 
 <main>
-  <div class="card"><h2>全部库存</h2><div id="all"><div class="empty">先填令牌再点刷新</div></div></div>
-  <div class="card"><h2>临期（7 天内）</h2><div id="expiring"><div class="empty">—</div></div></div>
-  <div class="card"><h2>已知位置</h2><div id="locations" class="empty">—</div></div>
+  <div id="login" class="card hidden">
+    <h2>登录</h2>
+    <p class="hint">用 Money Tracker 账号登录即可，不需要填 MCP 地址或令牌。</p>
+    <input id="login-user" placeholder="用户名" autocomplete="username">
+    <input id="login-pass" type="password" placeholder="密码" autocomplete="current-password">
+    <button id="login-btn" class="primary">登录</button>
+    <p id="login-error" class="hint warn"></p>
+  </div>
+
+  <div id="content" class="hidden">
+    <div class="card"><h2>全部库存</h2><div id="all"><div class="empty">加载中…</div></div></div>
+    <div class="card"><h2>临期（7 天内）</h2><div id="expiring"><div class="empty">—</div></div></div>
+    <div class="card"><h2>已知位置</h2><div id="locations" class="empty">—</div></div>
+  </div>
 </main>
 
 <div id="modal" class="modal off">
   <div class="sheet">
-    <h2>模型配置</h2>
-    <p class="hint" id="cfg-hint">填一个 OpenAI 兼容的服务（如 <code>https://api.example.com/v1</code>）。保存后立即生效，不用重启。</p>
-    <label>接口地址<input id="cfg-base" placeholder="https://api.example.com/v1"></label>
-    <label>模型名<input id="cfg-model" placeholder="deepseek-v4.1-flash"></label>
-    <label>API Key<input id="cfg-key" type="password" placeholder="留空 = 不修改已有密钥"></label>
+    <h2>AI 模型配置</h2>
+    <p class="hint">配置只对当前账号生效，保存后立即生效。密钥加密存在服务端，不回显。</p>
+    <label>提供商<select id="cfg-provider"></select></label>
+    <label>接口地址<input id="cfg-base" placeholder="选择提供商后自动填充，可覆盖"></label>
+    <label>主模型<input id="cfg-model" list="cfg-models" placeholder="如 deepseek-chat">
+      <datalist id="cfg-models"></datalist>
+    </label>
+    <label>API Key<input id="cfg-key" type="password" placeholder="留空 = 不修改已有密钥" autocomplete="off"></label>
+    <label>语音识别模型<select id="cfg-asr"></select></label>
+    <div class="check"><input id="cfg-vision" type="checkbox"> 允许图片理解（小票/支付截图）</div>
+    <div class="check"><input id="cfg-auto" type="checkbox"> 自动选择模型（用主模型分析模型列表，按任务分层）</div>
+    <div id="cfg-plan" class="plan hidden"></div>
     <div class="row">
-      <label>最多工具轮次<input id="cfg-rounds" type="number" min="1" max="10" value="4"></label>
+      <label>最多工具轮次<input id="cfg-rounds" type="number" min="1" max="12" value="6"></label>
       <label>超时（秒）<input id="cfg-timeout" type="number" min="5" max="300" value="60"></label>
     </div>
     <p class="hint" id="cfg-status"></p>
     <div class="row end">
+      <button id="cfg-plan-refresh" class="hidden">重新分析模型</button>
       <button id="cfg-clear">清除密钥</button>
       <button id="cfg-cancel">取消</button>
       <button id="cfg-save" class="primary">保存</button>
@@ -90,19 +118,21 @@
 <section id="chat" class="off">
   <div id="messages"></div>
   <form id="form">
-    <input id="msg" placeholder="说一句话：买了 6 个馒头放冷冻室" autocomplete="off">
+    <input id="msg" placeholder="说一句话：买了 6 个馒头放冷冻室 / 昨天用微信吃饭 58" autocomplete="off">
     <button id="send" type="submit">发送</button>
   </form>
 </section>
 
 <script>
-const TOKEN_KEY = 'hk_mcp_token';
 const $ = (id) => document.getElementById(id);
+let providers = [];
+let agent = null;
 
-$('token').value = localStorage.getItem(TOKEN_KEY) || '';
-$('save').onclick = () => { localStorage.setItem(TOKEN_KEY, $('token').value.trim()); load(); };
-$('reload').onclick = load;
-
+function h(value) {
+  return String(value == null ? '' : value).replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
+}
 function fmt(n) { const v = Number(n || 0); return Number.isInteger(v) ? String(v) : v.toFixed(2); }
 
 function table(rows) {
@@ -111,30 +141,64 @@ function table(rows) {
   for (const r of rows) {
     const days = typeof r.expires_in === 'number' ? r.expires_in : -1;
     const cls = days >= 0 && days <= 3 ? 'warn' : '';
-    html += '<tr><td>' + r.name + '</td><td class="num">' + fmt(r.qty) + ' ' + (r.unit || '') + '</td>'
-      + '<td><code>' + (r.location || '—') + '</code></td><td>' + (r.expires_at || '—') + '</td>'
+    html += '<tr><td>' + h(r.name) + '</td><td class="num">' + fmt(r.qty) + ' ' + h(r.unit) + '</td>'
+      + '<td><code>' + h(r.location || '—') + '</code></td><td>' + h(r.expires_at || '—') + '</td>'
       + '<td class="num ' + cls + '">' + (days >= 0 ? days + ' 天' : '—') + '</td></tr>';
   }
   return html + '</table>';
 }
 
-async function load() {
-  const token = $('token').value.trim();
-  if (!token) { $('all').innerHTML = '<div class="empty">先填令牌</div>'; return; }
+async function jsonFetch(url, options) {
+  const res = await fetch(url, options || {});
+  if (res.status === 401) { showLogin(); throw new Error('未登录'); }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+  return data;
+}
+
+function showLogin() {
+  $('login').classList.remove('hidden');
+  $('content').classList.add('hidden');
+  $('chat').classList.add('off');
+  $('reload').classList.add('hidden');
+  $('cfg').classList.add('hidden');
+  $('logout').classList.add('hidden');
+  $('user').textContent = '';
+}
+
+function showApp(username) {
+  $('login').classList.add('hidden');
+  $('content').classList.remove('hidden');
+  $('reload').classList.remove('hidden');
+  $('cfg').classList.remove('hidden');
+  $('logout').classList.remove('hidden');
+  $('user').textContent = username ? ('· ' + username) : '';
+}
+
+async function loadAll() {
   try {
-    const res = await fetch('/web/api/inventory', { headers: { 'Authorization': 'Bearer ' + token } });
-    if (res.status === 401) { $('all').innerHTML = '<div class="empty warn">令牌无效或已撤销</div>'; return; }
-    const data = await res.json();
-    $('all').innerHTML = table(data.items);
-    $('expiring').innerHTML = table(data.expiring);
-    $('locations').innerHTML = (data.known_locations || []).map(x => '<code>' + x + '</code>').join(' ') || '—';
-    $('chat').classList.toggle('off', !data.chat_enabled);
-    if (!data.chat_enabled) {
-      $('all').insertAdjacentHTML('beforeend', '<div class="empty">（未配置模型 API，对话框不可用）</div>');
+    const [inv, cfg] = await Promise.all([
+      jsonFetch('/web/api/inventory'),
+      jsonFetch('/web/api/agent'),
+    ]);
+    agent = cfg;
+    providers = cfg.providers || [];
+    const session = await jsonFetch('/web/api/session');
+    showApp(session.username);
+    renderInventory(inv);
+    if (!cfg.enabled) {
+      $('all').insertAdjacentHTML('beforeend', '<div class="empty">（未配置 AI 模型，点右上角「⚙ 模型」）</div>');
     }
   } catch (e) {
-    $('all').innerHTML = '<div class="empty warn">加载失败：' + e + '</div>';
+    $('all').innerHTML = '<div class="empty warn">加载失败：' + h(e.message) + '</div>';
   }
+}
+
+function renderInventory(data) {
+  $('all').innerHTML = table(data.items);
+  $('expiring').innerHTML = table(data.expiring);
+  $('locations').innerHTML = (data.known_locations || []).map(x => '<code>' + h(x) + '</code>').join(' ') || '—';
+  $('chat').classList.toggle('off', !data.chat_enabled);
 }
 
 function bubble(cls, text, steps) {
@@ -144,93 +208,183 @@ function bubble(cls, text, steps) {
   if (steps && steps.length) {
     const s = document.createElement('div');
     s.className = 'steps';
-    s.innerHTML = steps.map(x => '<span>' + (x.is_error ? '⚠ ' : '· ') + x.tool + (x.summary ? '：' + x.summary : '') + '</span>').join('');
+    s.innerHTML = steps.map(x => '<span>' + (x.is_error ? '⚠ ' : (x.is_write ? '✎ ' : '· '))
+      + h(x.title || x.tool) + (x.summary ? '：' + h(x.summary) : '') + '</span>').join('');
     div.appendChild(s);
   }
   $('messages').appendChild(div);
   $('messages').scrollTop = $('messages').scrollHeight;
 }
 
+// ===== 登录 / 退出 =====
+$('login-btn').onclick = async () => {
+  $('login-error').textContent = '';
+  try {
+    await jsonFetch('/web/api/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: $('login-user').value.trim(), password: $('login-pass').value }),
+    });
+    $('login-pass').value = '';
+    await loadAll();
+  } catch (e) {
+    $('login-error').textContent = e.message;
+  }
+};
+$('login-pass').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('login-btn').click(); });
+$('logout').onclick = async () => {
+  try { await fetch('/web/api/logout', { method: 'POST' }); } catch (e) {}
+  showLogin();
+};
+$('reload').onclick = loadAll;
+
+// ===== 对话 =====
 $('form').onsubmit = async (ev) => {
   ev.preventDefault();
   const text = $('msg').value.trim();
   if (!text) return;
-  const token = $('token').value.trim();
-  if (!token) { bubble('err', '先填令牌'); return; }
   $('msg').value = '';
   bubble('me', text);
   $('send').disabled = true;
   try {
-    const res = await fetch('/web/api/chat', {
+    const data = await jsonFetch('/web/api/chat', {
       method: 'POST',
-      headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message: text })
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: text }),
     });
-    const data = await res.json();
-    if (!res.ok) { bubble('err', data.error || ('HTTP ' + res.status)); }
-    else { bubble('ai', data.reply, data.steps); load(); }
+    bubble('ai', data.reply, data.steps);
+    loadAll();
   } catch (e) {
-    bubble('err', '请求失败：' + e);
+    bubble('err', e.message);
   } finally {
     $('send').disabled = false;
   }
 };
 
 // ===== 模型配置 =====
-$('cfg').onclick = async () => {
-  const token = $('token').value.trim();
-  if (!token) { bubble('err', '先填令牌'); return; }
-  const res = await fetch('/web/api/agent', { headers: { 'Authorization': 'Bearer ' + token } });
-  if (res.status === 403) { bubble('err', '只有管理员（用户 #1）的令牌能改模型配置'); return; }
-  if (!res.ok) { bubble('err', '读取配置失败'); return; }
-  const d = await res.json();
-  $('cfg-base').value = d.base_url || '';
-  $('cfg-model').value = d.model || '';
-  $('cfg-key').value = '';
-  $('cfg-rounds').value = d.max_rounds || 4;
-  $('cfg-timeout').value = d.timeout_seconds || 60;
-  $('cfg-status').textContent = d.enabled
-    ? '当前：已启用（来源 ' + d.source + '）'
-    : '当前：未启用' + (d.api_key_set ? '（密钥已存，缺地址或模型名）' : '');
-  $('modal').classList.remove('off');
-};
-$('cfg-cancel').onclick = () => $('modal').classList.add('off');
-$('cfg-clear').onclick = async () => {
-  if (!confirm('清除已保存的 API Key？')) return;
-  $('cfg-key').value = '';
-  await saveAgent({ clear_api_key: true });
-};
-$('cfg-save').onclick = () => saveAgent({});
-
-async function saveAgent(extra) {
-  const token = $('token').value.trim();
-  const body = Object.assign({
-    base_url: $('cfg-base').value.trim(),
-    model: $('cfg-model').value.trim(),
-    api_key: $('cfg-key').value.trim(),
-    max_rounds: Number($('cfg-rounds').value) || 4,
-    timeout_seconds: Number($('cfg-timeout').value) || 60
-  }, extra || {});
-  $('cfg-save').disabled = true;
-  try {
-    const res = await fetch('/web/api/agent', {
-      method: 'POST',
-      headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
-    });
-    const d = await res.json();
-    if (!res.ok) { $('cfg-status').textContent = '保存失败：' + (d.error || res.status); return; }
-    $('modal').classList.add('off');
-    await load();
-    bubble('ai', d.enabled ? '模型已配置好，可以开始说话了。' : '已保存，但还缺参数（需要地址 + 模型名 + 密钥）。');
-  } catch (e) {
-    $('cfg-status').textContent = '保存失败：' + e;
-  } finally {
-    $('cfg-save').disabled = false;
-  }
+function providerOf(id) {
+  return providers.find(p => p.id === id) || providers[0] || null;
 }
 
-if ($('token').value) load();
+function fillProviderOptions(selected) {
+  $('cfg-provider').innerHTML = providers.map(p =>
+    '<option value="' + h(p.id) + '"' + (p.id === selected ? ' selected' : '') + '>' + h(p.name) + '</option>'
+  ).join('');
+}
+
+function fillModelHints(id) {
+  const p = providerOf(id);
+  if (!p) return;
+  $('cfg-models').innerHTML = (p.models || []).map(m => '<option value="' + h(m) + '"></option>').join('');
+  const asr = p.asr_models || [];
+  $('cfg-asr').innerHTML = '<option value="">不启用</option>'
+    + asr.map(m => '<option value="' + h(m) + '">' + h(m) + '</option>').join('');
+  if (agent && agent.asr_model && !asr.includes(agent.asr_model)) {
+    $('cfg-asr').insertAdjacentHTML('beforeend', '<option value="' + h(agent.asr_model) + '">' + h(agent.asr_model) + '</option>');
+  }
+  if (!$('cfg-base').value) $('cfg-base').value = p.base_url || '';
+}
+
+function renderPlan() {
+  const box = $('cfg-plan');
+  const plan = (agent && agent.model_plan) || [];
+  if (!agent || !agent.auto_model || !plan.length) {
+    box.classList.add('hidden');
+    box.innerHTML = '';
+    return;
+  }
+  box.classList.remove('hidden');
+  box.innerHTML = '<div><b>自动分工</b>（' + h(agent.model_plan_at || '') + '）</div>'
+    + plan.map(p => '<div>' + h(p.title || p.task) + ' → <code>' + h(p.model) + '</code></div>').join('')
+    + (agent.model_plan_reason ? '<div class="hint">' + h(agent.model_plan_reason) + '</div>' : '');
+}
+
+$('cfg').onclick = async () => {
+  try { agent = await jsonFetch('/web/api/agent'); } catch (e) { bubble('err', e.message); return; }
+  providers = agent.providers || [];
+  fillProviderOptions(agent.provider);
+  $('cfg-base').value = agent.base_url || '';
+  $('cfg-model').value = agent.model || '';
+  $('cfg-key').value = '';
+  clearKey = false;
+  $('cfg-vision').checked = !!agent.vision;
+  $('cfg-auto').checked = !!agent.auto_model;
+  $('cfg-rounds').value = agent.max_rounds || 6;
+  $('cfg-timeout').value = agent.timeout_seconds || 60;
+  fillModelHints(agent.provider);
+  $('cfg-asr').value = agent.asr_model || '';
+  renderPlan();
+  $('cfg-status').textContent = agent.enabled
+    ? '当前：已启用（' + (agent.source === 'user' ? '本账号配置' : '配置文件') + '）'
+    : '当前：未启用' + (agent.api_key_set ? '（密钥已存，缺地址或模型名）' : '');
+  $('cfg-plan-refresh').classList.toggle('hidden', !agent.auto_model);
+  $('modal').classList.remove('off');
+};
+
+$('cfg-provider').onchange = () => {
+  $('cfg-base').value = '';
+  $('cfg-model').value = '';
+  fillModelHints($('cfg-provider').value);
+};
+$('cfg-auto').onchange = () => {
+  $('cfg-plan-refresh').classList.toggle('hidden', !$('cfg-auto').checked);
+};
+$('cfg-cancel').onclick = () => $('modal').classList.add('off');
+let clearKey = false;
+$('cfg-clear').onclick = () => {
+  $('cfg-key').value = '';
+  clearKey = !!(agent && agent.api_key_set);
+  $('cfg-status').textContent = clearKey ? '保存后清除已存密钥' : '没有已存密钥';
+};
+$('cfg-save').onclick = async () => {
+  $('cfg-status').textContent = '保存中…';
+  try {
+    agent = await jsonFetch('/web/api/agent', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        provider: $('cfg-provider').value,
+        base_url: $('cfg-base').value.trim(),
+        model: $('cfg-model').value.trim(),
+        api_key: $('cfg-key').value,
+        remove_api_key: clearKey,
+        asr_model: $('cfg-asr').value,
+        vision: $('cfg-vision').checked,
+        auto_model: $('cfg-auto').checked,
+        max_rounds: Number($('cfg-rounds').value) || 6,
+        timeout_seconds: Number($('cfg-timeout').value) || 60,
+      }),
+    });
+    providers = agent.providers || providers;
+    $('cfg-key').value = '';
+    clearKey = false;
+    $('cfg-status').textContent = agent.enabled ? '已保存，立即生效' : '已保存，但还缺地址/模型/密钥';
+    renderPlan();
+    if (agent.enabled && agent.auto_model && (!agent.model_plan || !agent.model_plan.length)) {
+      await refreshPlan();
+    }
+  } catch (e) {
+    $('cfg-status').textContent = '保存失败：' + e.message;
+  }
+};
+
+async function refreshPlan() {
+  $('cfg-status').textContent = '正在用主模型分析模型列表…';
+  $('cfg-plan-refresh').disabled = true;
+  try {
+    agent = await jsonFetch('/web/api/agent/plan', { method: 'POST' });
+    renderPlan();
+    $('cfg-status').textContent = '模型分工已更新';
+    loadAll();
+  } catch (e) {
+    $('cfg-status').textContent = '分析失败：' + e.message;
+  } finally {
+    $('cfg-plan-refresh').disabled = false;
+  }
+}
+$('cfg-plan-refresh').onclick = refreshPlan;
+
+loadAll();
 </script>
 </body>
 </html>

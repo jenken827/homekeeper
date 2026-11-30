@@ -28,6 +28,7 @@ show_help() {
   web-fonts    同步 Web 字体回退分片（Flutter 升级后需要执行一次）
   build        执行 Flutter 构建（会自动更新构建号）
   bump         递增版本号（patch +1），提交前先跑这个
+  l10n         由 ARB 生成多语言代码（改完 lib/l10n/*.arb 后执行）
   all          执行所有任务（默认行为）
   help         显示此帮助信息
 
@@ -322,6 +323,14 @@ sync_web_fallback_fonts() {
 }
 
 # 运行代码生成
+# 生成多语言代码
+cmd_l10n() {
+    check_flutter_commands
+    echo "🌐 生成多语言代码..."
+    puro flutter gen-l10n
+    echo "✅ 多语言代码生成完成！"
+}
+
 run_build_runner() {
     echo "🔨 运行代码生成..."
     # --force-jit：依赖树里存在带 build hook 的包（objective_c）时，
@@ -698,6 +707,10 @@ case "$ACTION" in
 
     bump)
         bump_version
+        ;;
+
+    l10n)
+        cmd_l10n
         ;;
 
     build)

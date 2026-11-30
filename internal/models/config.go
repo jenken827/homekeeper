@@ -84,15 +84,21 @@ type Mcp struct {
 //
 // 留空即关闭对话框：没有 key 时不显示输入框，页面退回只读。
 type Agent struct {
-	// Enabled 是否启用（默认看 BaseURL/APIKey 是否都填了）
+	// Enabled 保留字段；运行时以「地址+模型+密钥（或免密钥）」是否齐全为准
 	Enabled bool `json:"enabled" yaml:"enabled"`
-	// BaseURL 形如 https://api.example.com/v1
+	// Provider 提供商 ID（openai/deepseek/dashscope/.../anthropic/gemini/custom）
+	Provider string `json:"provider" yaml:"provider"`
+	// BaseURL 形如 https://api.example.com/v1；留空按 Provider 的默认地址
 	BaseURL string `json:"base_url" yaml:"base_url"`
 	// APIKey 模型服务密钥
 	APIKey string `json:"api_key" yaml:"api_key"`
 	// Model 模型名
 	Model string `json:"model" yaml:"model"`
-	// MaxRounds 最多几轮工具调用，默认 4
+	// ASRModel 语音识别模型；留空表示不启用语音输入
+	ASRModel string `json:"asr_model" yaml:"asr_model"`
+	// Vision 是否允许把图片交给模型；不填默认 true
+	Vision *bool `json:"vision" yaml:"vision"`
+	// MaxRounds 最多几轮工具调用，默认 6
 	MaxRounds int `json:"max_rounds" yaml:"max_rounds"`
 	// TimeoutSeconds 单轮超时，默认 60
 	TimeoutSeconds int `json:"timeout_seconds" yaml:"timeout_seconds"`

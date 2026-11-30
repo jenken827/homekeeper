@@ -22,6 +22,14 @@ class SettingsPage extends StatelessWidget {
           _buildConfigSection(context, al, colorScheme, ls),
           const Divider(height: 32),
           ListTile(
+            leading: Icon(Icons.auto_awesome, color: colorScheme.primary),
+            title: Text(al.aiTitle),
+            subtitle: Text(al.aiEmptyHint),
+            trailing: Icon(Icons.chevron_right, color: colorScheme.onSurfaceVariant),
+            onTap: () => context.push(AgentRoute().location),
+          ),
+          const Divider(),
+          ListTile(
             leading: Icon(Icons.palette, color: colorScheme.primary),
             title: Text(al.settingsTheme),
             trailing: Icon(Icons.chevron_right, color: colorScheme.onSurfaceVariant),

@@ -1525,6 +1525,348 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'修改失败: {error}'**
   String changePasswordFailed(String error);
+
+  /// No description provided for @aiTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'AI 助手'**
+  String get aiTitle;
+
+  /// No description provided for @aiEmptyTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'用一句话记账'**
+  String get aiEmptyTitle;
+
+  /// No description provided for @aiEmptyHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'支持文字、语音、图片（小票 / 支付截图）；自动识别是记账、转账还是新建账户。'**
+  String get aiEmptyHint;
+
+  /// No description provided for @aiInputHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'说一句话，例如：昨天用微信吃饭 58'**
+  String get aiInputHint;
+
+  /// No description provided for @aiSend.
+  ///
+  /// In zh, this message translates to:
+  /// **'发送'**
+  String get aiSend;
+
+  /// No description provided for @aiThinking.
+  ///
+  /// In zh, this message translates to:
+  /// **'AI 正在处理…'**
+  String get aiThinking;
+
+  /// No description provided for @aiNotConfigured.
+  ///
+  /// In zh, this message translates to:
+  /// **'还没有配置 AI 模型'**
+  String get aiNotConfigured;
+
+  /// No description provided for @aiNotConfiguredHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'支持 OpenAI、DeepSeek、通义千问、Kimi、智谱、Claude、Gemini、Ollama 等；填好后即可对话。'**
+  String get aiNotConfiguredHint;
+
+  /// No description provided for @aiConfigure.
+  ///
+  /// In zh, this message translates to:
+  /// **'去配置'**
+  String get aiConfigure;
+
+  /// No description provided for @aiSettingsTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'AI 模型设置'**
+  String get aiSettingsTitle;
+
+  /// No description provided for @aiProvider.
+  ///
+  /// In zh, this message translates to:
+  /// **'提供商'**
+  String get aiProvider;
+
+  /// No description provided for @aiBaseUrl.
+  ///
+  /// In zh, this message translates to:
+  /// **'接口地址'**
+  String get aiBaseUrl;
+
+  /// No description provided for @aiBaseUrlHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择提供商后自动填充，可覆盖'**
+  String get aiBaseUrlHint;
+
+  /// No description provided for @aiModel.
+  ///
+  /// In zh, this message translates to:
+  /// **'主模型'**
+  String get aiModel;
+
+  /// No description provided for @aiModelHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'如 deepseek-chat'**
+  String get aiModelHint;
+
+  /// No description provided for @aiApiKey.
+  ///
+  /// In zh, this message translates to:
+  /// **'API Key'**
+  String get aiApiKey;
+
+  /// No description provided for @aiApiKeyHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'只写不读；留空表示不修改'**
+  String get aiApiKeyHint;
+
+  /// No description provided for @aiAsrModel.
+  ///
+  /// In zh, this message translates to:
+  /// **'语音识别模型'**
+  String get aiAsrModel;
+
+  /// No description provided for @aiAsrOff.
+  ///
+  /// In zh, this message translates to:
+  /// **'不启用语音'**
+  String get aiAsrOff;
+
+  /// No description provided for @aiVision.
+  ///
+  /// In zh, this message translates to:
+  /// **'允许图片理解（小票 / 支付截图）'**
+  String get aiVision;
+
+  /// No description provided for @aiAutoModel.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动选择模型'**
+  String get aiAutoModel;
+
+  /// No description provided for @aiAutoModelHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'用主模型分析模型列表，按任务分层：意图路由、实体对齐、常规执行、兜底'**
+  String get aiAutoModelHint;
+
+  /// No description provided for @aiPlanTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动分工'**
+  String get aiPlanTitle;
+
+  /// No description provided for @aiAnalyzeModels.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新分析模型'**
+  String get aiAnalyzeModels;
+
+  /// No description provided for @aiAnalyzing.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在用主模型分析模型列表…'**
+  String get aiAnalyzing;
+
+  /// No description provided for @aiMaxRounds.
+  ///
+  /// In zh, this message translates to:
+  /// **'最多工具轮次'**
+  String get aiMaxRounds;
+
+  /// No description provided for @aiTimeout.
+  ///
+  /// In zh, this message translates to:
+  /// **'超时（秒）'**
+  String get aiTimeout;
+
+  /// No description provided for @aiSave.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存'**
+  String get aiSave;
+
+  /// No description provided for @aiSaved.
+  ///
+  /// In zh, this message translates to:
+  /// **'已保存'**
+  String get aiSaved;
+
+  /// No description provided for @aiClearKey.
+  ///
+  /// In zh, this message translates to:
+  /// **'清除已保存的密钥'**
+  String get aiClearKey;
+
+  /// No description provided for @aiRecording.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在录音'**
+  String get aiRecording;
+
+  /// No description provided for @aiTapToStop.
+  ///
+  /// In zh, this message translates to:
+  /// **'点击停止'**
+  String get aiTapToStop;
+
+  /// No description provided for @aiTranscribing.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在识别语音…'**
+  String get aiTranscribing;
+
+  /// No description provided for @aiRecordingTooShort.
+  ///
+  /// In zh, this message translates to:
+  /// **'录音太短，请再说一次'**
+  String get aiRecordingTooShort;
+
+  /// No description provided for @aiMicPermission.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法使用麦克风，请检查系统权限'**
+  String get aiMicPermission;
+
+  /// No description provided for @aiAttachImage.
+  ///
+  /// In zh, this message translates to:
+  /// **'图片'**
+  String get aiAttachImage;
+
+  /// No description provided for @aiCamera.
+  ///
+  /// In zh, this message translates to:
+  /// **'拍照'**
+  String get aiCamera;
+
+  /// No description provided for @aiGallery.
+  ///
+  /// In zh, this message translates to:
+  /// **'从相册选择'**
+  String get aiGallery;
+
+  /// No description provided for @aiRemoveImage.
+  ///
+  /// In zh, this message translates to:
+  /// **'移除图片'**
+  String get aiRemoveImage;
+
+  /// No description provided for @aiImageTooLarge.
+  ///
+  /// In zh, this message translates to:
+  /// **'图片太大，请换一张'**
+  String get aiImageTooLarge;
+
+  /// No description provided for @aiClearChat.
+  ///
+  /// In zh, this message translates to:
+  /// **'清空对话'**
+  String get aiClearChat;
+
+  /// No description provided for @aiClearChatConfirm.
+  ///
+  /// In zh, this message translates to:
+  /// **'确定清空当前对话？'**
+  String get aiClearChatConfirm;
+
+  /// No description provided for @aiVoiceUnsupported.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前提供商不支持语音识别，请在设置里换一个模型'**
+  String get aiVoiceUnsupported;
+
+  /// No description provided for @aiNeedModel.
+  ///
+  /// In zh, this message translates to:
+  /// **'请先配置 AI 模型'**
+  String get aiNeedModel;
+
+  /// No description provided for @aiToolSteps.
+  ///
+  /// In zh, this message translates to:
+  /// **'本轮调用了'**
+  String get aiToolSteps;
+
+  /// No description provided for @aiAutoRoute.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动选模'**
+  String get aiAutoRoute;
+
+  /// No description provided for @aiRouteBy.
+  ///
+  /// In zh, this message translates to:
+  /// **'执行模型'**
+  String get aiRouteBy;
+
+  /// No description provided for @aiIntent.
+  ///
+  /// In zh, this message translates to:
+  /// **'意图'**
+  String get aiIntent;
+
+  /// No description provided for @aiCancel.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消'**
+  String get aiCancel;
+
+  /// No description provided for @aiError.
+  ///
+  /// In zh, this message translates to:
+  /// **'出错了'**
+  String get aiError;
+
+  /// No description provided for @aiExample1.
+  ///
+  /// In zh, this message translates to:
+  /// **'昨天用微信吃饭 58'**
+  String get aiExample1;
+
+  /// No description provided for @aiExample2.
+  ///
+  /// In zh, this message translates to:
+  /// **'从微信转 500 到招行'**
+  String get aiExample2;
+
+  /// No description provided for @aiExample3.
+  ///
+  /// In zh, this message translates to:
+  /// **'新建一个现金账户'**
+  String get aiExample3;
+
+  /// No description provided for @aiExample4.
+  ///
+  /// In zh, this message translates to:
+  /// **'这个月花在哪了'**
+  String get aiExample4;
+
+  /// No description provided for @aiExample5.
+  ///
+  /// In zh, this message translates to:
+  /// **'家里还有没有牛奶'**
+  String get aiExample5;
+
+  /// No description provided for @aiProvidersFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'模型提供商列表加载失败'**
+  String get aiProvidersFailed;
+
+  /// No description provided for @aiRetry.
+  ///
+  /// In zh, this message translates to:
+  /// **'重试'**
+  String get aiRetry;
 }
 
 class _AppLocalizationsDelegate
