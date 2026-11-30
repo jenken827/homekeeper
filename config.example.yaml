@@ -29,3 +29,15 @@ auth:
   jwt_secret: "please-change-me-to-a-long-random-string"
   # token 有效期（小时），默认 720（30 天）
   jwt_expire_hours: 720
+
+# MCP：给 AI 客户端调用的接口（见 README「AI 接入（MCP）」）
+mcp:
+  path: /mcp
+  # 是否允许写工具；默认只读，确认工具行为后再打开（令牌还要单独开 --write）
+  allow_write: false
+  # 单次工具调用超时（秒）
+  call_timeout_seconds: 30
+  # 每个令牌每分钟调用上限
+  token_rate_per_minute: 120
+  # 浏览器客户端才需要，防 DNS rebinding
+  # allow_origins: ["http://localhost:3000"]

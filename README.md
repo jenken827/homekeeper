@@ -47,6 +47,65 @@
 | 设置 | 分类/标签/周期性记账管理、主题/语言设置、修改密码、关于、退出登录 |
 | Web / PWA | 可安装、离线可用、编译期注入默认 API 地址 |
 
+## AI 接入（MCP）
+
+服务端内置一个 MCP 端点，AI 客户端（Claude Desktop、自研语音助手等）可以用自然语言记账、查账。
+
+### 开关与配置
+
+```yaml
+mcp:
+  path: /mcp
+  allow_write: false        # 默认只读；确认工具行为后再打开
+  call_timeout_seconds: 30
+  token_rate_per_minute: 120
+  # allow_origins: ["http://localhost:3000"]   # 浏览器客户端才需要
+```
+
+写操作要**两层开关**同时打开：`mcp.allow_write` 与令牌自身的 `--write`。
+
+### 签发令牌
+
+```bash
+./money-tracker -d ./data mcp token add --user 1 --name voice --write
+./money-tracker -d ./data mcp token list
+./money-tracker -d ./data mcp token revoke 3
+```
+
+明文只在创建时输出一次；库里只存 SHA-256。令牌可单独撤销，撤销立即生效。
+
+### 客户端配置
+
+```json
+{
+  "mcpServers": {
+    "money-tracker": {
+      "type": "http",
+      "url": "http://<host>:<port>/mcp",
+      "headers": { "Authorization": "Bearer mt_xxx" }
+    }
+  }
+}
+```
+
+协议同时支持 modern（无状态，`2026-07-28`）与 legacy（`initialize` 握手，`2025-11-25` / `2025-06-18`）。
+
+### 内置工具
+
+| 工具 | 读/写 | 说明 |
+| --- | --- | --- |
+| `list_accounts` | 读 | 账户列表与余额 |
+| `query_spending` | 读 | 按区间查收支，只返回聚合值（不返回逐笔明细） |
+| `log_expense` | 写 | 一句话记一笔：金额（元）/分类/账户/日期 |
+
+设计取向：金额单位是**元**（不是分），分类与账户按**名字**匹配；匹配不到或匹配到多个时返回候选让模型反问用户，而不是猜。
+
+### 安全默认值
+
+- 只读令牌看不到写工具，也调用不了（工具列表按权限过滤）。
+- 审计日志只记工具名、时间、分类/账户名等定位信息，**不记金额与备注**。
+- 建议只在内网或 tailnet 内暴露端点，不要直接开到公网。
+
 ## 项目结构
 
 ```

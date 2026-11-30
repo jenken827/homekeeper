@@ -1,0 +1,180 @@
+package mcp
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+
+	"jenken827.com/jenken827/money-tracker/internal/db"
+	"jenken827.com/jenken827/money-tracker/proto/gen/entity"
+)
+
+// newTestCall 建一个独立的 in-memory 库 + 一个用户（默认分类）+ 一个账户
+func newTestCall(t *testing.T, args map[string]any) *Call {
+	t.Helper()
+
+	if _, err := db.NewTestDB(fmt.Sprintf("mcp_%d", time.Now().UnixNano())); err != nil {
+		t.Fatalf("init test db: %v", err)
+	}
+
+	username, passwordHash := "alice", "x"
+	user := &entity.UserORM{Username: &username, PasswordHash: &passwordHash}
+	if err := db.UserCreate(user); err != nil {
+		t.Fatalf("create user: %v", err)
+	}
+	if user.Id == nil {
+		t.Fatal("user id is nil")
+	}
+	userId := fmt.Sprint(*user.Id)
+
+	accountName := "微信"
+	zero := int64(0)
+	normal := int32(1)
+	if err := db.AssetAccountCreate(&entity.AssetAccountORM{
+		Name: &accountName, UserId: &userId, CurrentBalance: &zero, AccountType: &normal,
+	}); err != nil {
+		t.Fatalf("create account: %v", err)
+	}
+
+	return &Call{
+		Args:      args,
+		Principal: &Principal{TokenID: 1, UserID: *user.Id, AllowRead: true, AllowWrite: true},
+		Settings:  Settings{AllowWrite: true},
+	}
+}
+
+func TestLogExpenseCreatesTransaction(t *testing.T) {
+	call := newTestCall(t, map[string]any{
+		"amount":      35.5,
+		"category":    "交通",
+		"account":     "微信",
+		"occurred_at": "昨天",
+		"note":        "打车",
+	})
+
+	result, err := toolLogExpense().Handler(context.Background(), call)
+	if err != nil {
+		t.Fatalf("handler error: %v", err)
+	}
+	if result.IsError {
+		t.Fatalf("tool error: %v", result.Content)
+	}
+
+	payload, ok := result.Structured.(map[string]any)
+	if !ok {
+		t.Fatalf("unexpected payload: %#v", result.Structured)
+	}
+	if payload["ok"] != true {
+		t.Fatalf("ok missing: %#v", payload)
+	}
+	if payload["amount"] != 35.5 {
+		t.Fatalf("amount = %v, want 35.5", payload["amount"])
+	}
+	if payload["category"] != "交通" {
+		t.Fatalf("category = %v", payload["category"])
+	}
+	if payload["transaction_id"] == nil {
+		t.Fatal("transaction_id missing")
+	}
+}
+
+func TestLogExpenseUnknownCategoryReturnsCandidates(t *testing.T) {
+	call := newTestCall(t, map[string]any{
+		"amount":   10.0,
+		"category": "不存在的分类",
+	})
+
+	result, err := toolLogExpense().Handler(context.Background(), call)
+	if err != nil {
+		t.Fatalf("handler error: %v", err)
+	}
+	if !result.IsError {
+		t.Fatalf("expected error result, got %#v", result.Structured)
+	}
+	if text := result.Content[0].Text; !strings.Contains(text, "现有分类") {
+		t.Fatalf("error should list categories, got %q", text)
+	}
+}
+
+func TestQuerySpendingAggregates(t *testing.T) {
+	call := newTestCall(t, map[string]any{
+		"start_date": "今天",
+		"end_date":   "今天",
+	})
+
+	// 先记两笔
+	for _, amount := range []float64{20, 30} {
+		writeCall := &Call{
+			Args:      map[string]any{"amount": amount, "category": "餐饮", "account": "微信"},
+			Principal: call.Principal,
+			Settings:  call.Settings,
+		}
+		res, err := toolLogExpense().Handler(context.Background(), writeCall)
+		if err != nil || res.IsError {
+			t.Fatalf("seed log_expense failed: %v %v", err, res)
+		}
+	}
+
+	result, err := toolQuerySpending().Handler(context.Background(), call)
+	if err != nil {
+		t.Fatalf("handler error: %v", err)
+	}
+	if result.IsError {
+		t.Fatalf("tool error: %v", result.Content)
+	}
+
+	payload := result.Structured.(map[string]any)
+	if payload["total_expense"] != 50.0 {
+		t.Fatalf("total_expense = %v, want 50", payload["total_expense"])
+	}
+	if payload["transaction_count"] != 2 {
+		t.Fatalf("transaction_count = %v, want 2", payload["transaction_count"])
+	}
+	groups, _ := payload["groups"].([]map[string]any)
+	if len(groups) != 1 || groups[0]["name"] != "餐饮" {
+		t.Fatalf("groups = %#v", groups)
+	}
+}
+
+func TestListAccounts(t *testing.T) {
+	call := newTestCall(t, map[string]any{})
+
+	result, err := toolListAccounts().Handler(context.Background(), call)
+	if err != nil || result.IsError {
+		t.Fatalf("handler failed: %v %v", err, result)
+	}
+	payload := result.Structured.(map[string]any)
+	accounts, _ := payload["accounts"].([]map[string]any)
+	if len(accounts) != 1 {
+		t.Fatalf("accounts = %#v", payload["accounts"])
+	}
+	if accounts[0]["name"] != "微信" {
+		t.Fatalf("account name = %v", accounts[0]["name"])
+	}
+}
+
+func TestResolveAccountAmbiguous(t *testing.T) {
+	call := newTestCall(t, map[string]any{})
+	userId := call.Principal.UserIDString()
+
+	name := "信用卡"
+	zero := int64(0)
+	deal := int32(2)
+	if err := db.AssetAccountCreate(&entity.AssetAccountORM{
+		Name: &name, UserId: &userId, CurrentBalance: &zero, AccountType: &deal,
+	}); err != nil {
+		t.Fatalf("create second account: %v", err)
+	}
+
+	if _, _, _, err := resolveAccount(context.Background(), userId, "信"); err == nil ||
+		!strings.Contains(err.Error(), "匹配到多个") {
+		t.Fatalf("want ambiguity error, got %v", err)
+	}
+
+	id, resolved, _, err := resolveAccount(context.Background(), userId, "信用卡")
+	if err != nil || resolved != "信用卡" || id == 0 {
+		t.Fatalf("exact match failed: id=%v name=%v err=%v", id, resolved, err)
+	}
+}

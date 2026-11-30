@@ -1,0 +1,470 @@
+package mcp
+
+import (
+	"context"
+	"fmt"
+	"math"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"jenken827.com/jenken827/money-tracker/internal/services"
+	"jenken827.com/jenken827/money-tracker/proto/gen/native"
+)
+
+// coreTools 全部工具（顺序即声明顺序）
+func coreTools() []*Tool {
+	return []*Tool{
+		toolListAccounts(),
+		toolQuerySpending(),
+		toolLogExpense(),
+	}
+}
+
+// ===== 公共辅助 =====
+
+// yuan 分 → 元（保留两位小数）
+func yuan(cents int64) float64 {
+	return math.Round(float64(cents)) / 100
+}
+
+// cents 元 → 分
+func cents(amount float64) int64 {
+	return int64(math.Round(amount * 100))
+}
+
+// parseWhen 解析用户在自然语言里说的时间；只认少量固定词，其余交给 ParseFlexibleDate。
+func parseWhen(raw string) (time.Time, bool) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return time.Time{}, false
+	}
+	now := time.Now()
+	switch raw {
+	case "今天", "today":
+		return time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.Local), true
+	case "昨天", "yesterday":
+		d := now.AddDate(0, 0, -1)
+		return time.Date(d.Year(), d.Month(), d.Day(), 0, 0, 0, 0, time.Local), true
+	case "前天":
+		d := now.AddDate(0, 0, -2)
+		return time.Date(d.Year(), d.Month(), d.Day(), 0, 0, 0, 0, time.Local), true
+	}
+	for _, layout := range []string{"2006-01-02", "2006/01/02", "2006-01-02T15:04:05", time.RFC3339} {
+		if t, err := time.ParseInLocation(layout, raw, time.Local); err == nil {
+			return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.Local), true
+		}
+	}
+	return time.Time{}, false
+}
+
+// categories 取该用户的分类（名字匹配用）
+func categories(ctx context.Context, userId string) ([]*native.Category, error) {
+	list, _, e := services.CategoryList(ctx, userId, &native.CategoryListReq{
+		Page: ptrInt32(1), PageSize: ptrInt32(500),
+	})
+	if e != nil {
+		return nil, e.E
+	}
+	return list, nil
+}
+
+// accounts 取该用户的资产账户
+func accounts(ctx context.Context, userId string) ([]*native.AssetAccount, error) {
+	list, _, e := services.AssetAccountList(ctx, userId, &native.AssetAccountListReq{
+		Page: ptrInt32(1), PageSize: ptrInt32(200),
+	})
+	if e != nil {
+		return nil, e.E
+	}
+	return list, nil
+}
+
+// resolveCategory 名字（或 ID）→ 分类。匹配不到时返回候选，让模型反问用户。
+func resolveCategory(ctx context.Context, userId, spec string) (uint32, string, []string, error) {
+	if spec == "" {
+		return 0, "", nil, fmt.Errorf("缺少分类：请传 category（如「餐饮」）")
+	}
+	list, err := categories(ctx, userId)
+	if err != nil {
+		return 0, "", nil, err
+	}
+	// 纯数字视为 ID
+	if id, ok := parseInt(spec); ok {
+		for _, item := range list {
+			if item.GetId() == id {
+				return id, item.GetName(), nil, nil
+			}
+		}
+	}
+	want := strings.TrimSpace(spec)
+	for _, item := range list {
+		if item.GetName() == want {
+			return item.GetId(), item.GetName(), nil, nil
+		}
+	}
+	// 模糊匹配：只有唯一命中才采用，多义必须让用户挑（"交"既是交通也可能是其他）
+	var matched []*native.Category
+	for _, item := range list {
+		if strings.Contains(item.GetName(), want) || strings.Contains(want, item.GetName()) {
+			matched = append(matched, item)
+		}
+	}
+	if len(matched) == 1 {
+		return matched[0].GetId(), matched[0].GetName(), nil, nil
+	}
+	if len(matched) > 1 {
+		fuzzyNames := make([]string, 0, len(matched))
+		for _, item := range matched {
+			fuzzyNames = append(fuzzyNames, item.GetName())
+		}
+		return 0, "", fuzzyNames, fmt.Errorf("分类 %q 匹配到多个：%s，请说完整名字", spec, strings.Join(fuzzyNames, "、"))
+	}
+	names := make([]string, 0, len(list))
+	for _, item := range list {
+		names = append(names, item.GetName())
+	}
+	sort.Strings(names)
+	return 0, "", names, fmt.Errorf("找不到分类 %q，现有分类：%s", spec, strings.Join(names, "、"))
+}
+
+// resolveAccount 名字（或 ID）→ 资产账户；只给一个账户时可以省略
+func resolveAccount(ctx context.Context, userId, spec string) (uint32, string, []string, error) {
+	list, err := accounts(ctx, userId)
+	if err != nil {
+		return 0, "", nil, err
+	}
+	if len(list) == 0 {
+		return 0, "", nil, fmt.Errorf("还没有资产账户，请先在 App 里创建一个")
+	}
+	names := make([]string, 0, len(list))
+	for _, item := range list {
+		names = append(names, item.GetName())
+	}
+	sort.Strings(names)
+
+	if spec == "" {
+		if len(list) == 1 {
+			return list[0].GetId(), list[0].GetName(), nil, nil
+		}
+		return 0, "", names, fmt.Errorf("有多个账户，请指定 account（可选：%s）", strings.Join(names, "、"))
+	}
+	if id, ok := parseInt(spec); ok {
+		for _, item := range list {
+			if item.GetId() == id {
+				return id, item.GetName(), nil, nil
+			}
+		}
+	}
+	want := strings.TrimSpace(spec)
+	for _, item := range list {
+		if item.GetName() == want {
+			return item.GetId(), item.GetName(), nil, nil
+		}
+	}
+	var matched []*native.AssetAccount
+	for _, item := range list {
+		if strings.Contains(item.GetName(), want) || strings.Contains(want, item.GetName()) {
+			matched = append(matched, item)
+		}
+	}
+	if len(matched) == 1 {
+		return matched[0].GetId(), matched[0].GetName(), nil, nil
+	}
+	if len(matched) > 1 {
+		fuzzyNames := make([]string, 0, len(matched))
+		for _, item := range matched {
+			fuzzyNames = append(fuzzyNames, item.GetName())
+		}
+		return 0, "", fuzzyNames, fmt.Errorf("账户 %q 匹配到多个：%s，请说完整名字", spec, strings.Join(fuzzyNames, "、"))
+	}
+	return 0, "", names, fmt.Errorf("找不到账户 %q，现有账户：%s", spec, strings.Join(names, "、"))
+}
+
+func parseInt(s string) (uint32, bool) {
+	out, err := strconv.ParseUint(strings.TrimSpace(s), 10, 32)
+	if err != nil || out == 0 {
+		return 0, false
+	}
+	return uint32(out), true
+}
+
+func ptrInt32(v int32) *int32 { return &v }
+
+// ===== list_accounts =====
+
+func toolListAccounts() *Tool {
+	return &Tool{
+		Name:     "list_accounts",
+		Title:    "列出资产账户",
+		ReadOnly: true,
+		Description: "列出当前用户的资产账户（id、名称、余额、类型）。" +
+			"记账前不确定该用哪个账户时先调用它；余额单位是元。",
+		Schema: mustSchema(`{
+			"type":"object",
+			"properties":{},
+			"additionalProperties":false
+		}`),
+		Handler: func(ctx context.Context, call *Call) (*Result, error) {
+			list, err := accounts(ctx, call.Principal.UserIDString())
+			if err != nil {
+				return errorf("读取账户失败: %v", err), nil
+			}
+			items := make([]map[string]any, 0, len(list))
+			total := 0.0
+			for _, item := range list {
+				total += yuan(item.GetCurrentBalance())
+				items = append(items, map[string]any{
+					"id":           item.GetId(),
+					"name":         item.GetName(),
+					"balance_yuan": yuan(item.GetCurrentBalance()),
+					"account_type": item.GetAccountType().String(),
+					"note":         item.GetNote(),
+				})
+			}
+			return jsonResult(map[string]any{
+				"accounts":      items,
+				"total_balance": math.Round(total*100) / 100,
+				"human_summary": fmt.Sprintf("共 %d 个账户，合计余额 %.2f 元", len(items), total),
+			}), nil
+		},
+	}
+}
+
+// ===== query_spending =====
+
+func toolQuerySpending() *Tool {
+	return &Tool{
+		Name:     "query_spending",
+		Title:    "查询收支",
+		ReadOnly: true,
+		Description: "按时间区间查询收支总额与分组汇总（默认本月）。只返回聚合值，不返回逐笔明细。" +
+			"用户问『这个月花了多少』『餐饮花了多少』时用它。" +
+			"start_date/end_date 传 YYYY-MM-DD，不传则默认本月 1 号到今天。",
+		Schema: mustSchema(`{
+			"type":"object",
+			"properties":{
+				"start_date":{"type":"string","description":"YYYY-MM-DD，缺省为本月 1 号"},
+				"end_date":{"type":"string","description":"YYYY-MM-DD，缺省为今天"},
+				"category":{"type":"string","description":"分类名或 ID，可选"},
+				"account":{"type":"string","description":"账户名或 ID，可选"},
+				"group_by":{"type":"string","enum":["category","account","none"],"description":"缺省 category"},
+				"type":{"type":"string","enum":["expense","income","all"],"description":"缺省 expense"}
+			},
+			"additionalProperties":false
+		}`),
+		Handler: func(ctx context.Context, call *Call) (*Result, error) {
+			userId := call.Principal.UserIDString()
+			now := time.Now()
+			start := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.Local)
+			end := now
+			if raw := call.StrOr("start_date", ""); raw != "" {
+				t, ok := parseWhen(raw)
+				if !ok {
+					return errorf("start_date 格式不对: %s", raw), nil
+				}
+				start = t
+			}
+			if raw := call.StrOr("end_date", ""); raw != "" {
+				t, ok := parseWhen(raw)
+				if !ok {
+					return errorf("end_date 格式不对: %s", raw), nil
+				}
+				end = t
+			}
+
+			req := &native.TransactionListReq{}
+			req.StartDate = strPtr(start.Format("2006-01-02"))
+			// db 层的时间窗是 [start, end)，这里把 end 推到下一天，才能包含"当天"的记录
+			req.EndDate = strPtr(end.AddDate(0, 0, 1).Format("2006-01-02"))
+			switch call.StrOr("type", "expense") {
+			case "expense":
+				req.Type = native.TransactionType_EXPENSE.Enum()
+			case "income":
+				req.Type = native.TransactionType_INCOME.Enum()
+			}
+
+			if spec := call.StrOr("category", ""); spec != "" {
+				id, _, _, err := resolveCategory(ctx, userId, spec)
+				if err != nil {
+					return errorf("%v", err), nil
+				}
+				req.CategoryId = &id
+			}
+			if spec := call.StrOr("account", ""); spec != "" {
+				id, _, _, err := resolveAccount(ctx, userId, spec)
+				if err != nil {
+					return errorf("%v", err), nil
+				}
+				req.AssetAccountId = &id
+			}
+
+			// 分页拉取（单页上限 100，最多 5 页）
+			var list []*native.TransactionItem
+			var total int64
+			for page := int32(1); page <= 5; page++ {
+				req.Page = &page
+				req.PageSize = ptrInt32(100)
+				items, count, e := services.TransactionList(ctx, userId, req)
+				if e != nil {
+					return errorf("查询失败: %v", e.E), nil
+				}
+				list = append(list, items...)
+				total = count
+				if int64(len(list)) >= count || len(items) < 100 {
+					break
+				}
+			}
+
+			groupBy := call.StrOr("group_by", "category")
+			buckets := map[string]float64{}
+			var sum int64
+			for _, item := range list {
+				if item.GetExcludeFromStats() {
+					continue
+				}
+				sum += item.GetAmount()
+				var key string
+				switch groupBy {
+				case "category":
+					key = item.GetCategoryName()
+				case "account":
+					key = item.GetAssetAccountName()
+				}
+				if key == "" {
+					key = "其他"
+				}
+				buckets[key] += yuan(item.GetAmount())
+			}
+
+			type pair struct {
+				name   string
+				amount float64
+			}
+			pairs := make([]pair, 0, len(buckets))
+			for name, amount := range buckets {
+				pairs = append(pairs, pair{name: name, amount: math.Round(amount*100) / 100})
+			}
+			sort.Slice(pairs, func(i, j int) bool { return pairs[i].amount > pairs[j].amount })
+			if len(pairs) > 10 {
+				pairs = pairs[:10]
+			}
+			groups := make([]map[string]any, 0, len(pairs))
+			for _, item := range pairs {
+				groups = append(groups, map[string]any{"name": item.name, "amount_yuan": item.amount})
+			}
+
+			payload := map[string]any{
+				"start_date":        start.Format("2006-01-02"),
+				"end_date":          end.Format("2006-01-02"),
+				"total_expense":     yuan(sum),
+				"transaction_count": len(list),
+				"truncated":         int64(len(list)) < total,
+				"groups":            groups,
+				"human_summary": fmt.Sprintf("%s 至 %s 共支出 %.2f 元，%d 笔",
+					start.Format("2006-01-02"), end.Format("2006-01-02"), yuan(sum), len(list)),
+			}
+			return jsonResult(payload), nil
+		},
+	}
+}
+
+// ===== log_expense =====
+
+func toolLogExpense() *Tool {
+	return &Tool{
+		Name:     "log_expense",
+		Title:    "记一笔账",
+		ReadOnly: false,
+		Description: "记录一笔支出或收入。用户说『昨天打车 35』『中午吃饭 58 用微信』时调用。\n" +
+			"金额口径：amount 单位是**元**（不是分），可以说小数。\n" +
+			"分类口径：category 传用户说的分类名（如「餐饮」「交通」）；匹配不到时工具会返回现有分类列表，请让用户挑，不要自己新建。\n" +
+			"账户口径：account 传账户名（如「微信」）；只有一个账户时可以省略。\n" +
+			"时间口径：occurred_at 支持 今天/昨天/前天 或 YYYY-MM-DD；用户说『上周三』请先换算成具体日期。\n" +
+			"一次只说一笔；多笔请分多次调用。记账明细不含备注时不要编造。",
+		Schema: mustSchema(`{
+			"type":"object",
+			"properties":{
+				"amount":{"type":"number","description":"金额，单位元"},
+				"type":{"type":"string","enum":["expense","income"],"description":"缺省 expense"},
+				"category":{"type":"string","description":"分类名或 ID"},
+				"account":{"type":"string","description":"账户名或 ID，缺省取唯一账户"},
+				"occurred_at":{"type":"string","description":"今天/昨天/前天 或 YYYY-MM-DD"},
+				"note":{"type":"string","description":"用户原话里的补充说明，可省略"}
+			},
+			"required":["amount","category"],
+			"additionalProperties":false
+		}`),
+		Handler: func(ctx context.Context, call *Call) (*Result, error) {
+			userId := call.Principal.UserIDString()
+
+			amount, ok := call.Number("amount")
+			if !ok || amount <= 0 {
+				return errorf("amount 必须是正数（单位元）"), nil
+			}
+			if amount > 1e8 {
+				return errorf("amount 看起来过大（%v），确认单位是元", amount), nil
+			}
+
+			categoryId, categoryName, _, err := resolveCategory(ctx, userId, call.StrOr("category", ""))
+			if err != nil {
+				return errorf("%v", err), nil
+			}
+			accountId, accountName, _, err := resolveAccount(ctx, userId, call.StrOr("account", ""))
+			if err != nil {
+				return errorf("%v", err), nil
+			}
+
+			txType := native.TransactionType_EXPENSE
+			if call.StrOr("type", "expense") == "income" {
+				txType = native.TransactionType_INCOME
+			}
+
+			date := time.Now()
+			if raw := call.StrOr("occurred_at", ""); raw != "" {
+				parsed, ok := parseWhen(raw)
+				if !ok {
+					return errorf("occurred_at 格式不对: %s（支持 今天/昨天/前天/YYYY-MM-DD）", raw), nil
+				}
+				date = parsed
+			}
+
+			centsValue := cents(amount)
+			req := &native.TransactionCreateReq{
+				Amount:         &centsValue,
+				Type:           txType.Enum(),
+				CategoryId:     &categoryId,
+				AssetAccountId: &accountId,
+				RecordDate:     strPtr(date.Format("2006-01-02")),
+			}
+			if note := call.StrOr("note", ""); note != "" {
+				req.Note = &note
+			}
+
+			id, e := services.TransactionCreate(ctx, userId, req)
+			if e != nil {
+				return errorf("记账失败: %v", e.E), nil
+			}
+
+			kind := "支出"
+			if txType == native.TransactionType_INCOME {
+				kind = "收入"
+			}
+			summary := fmt.Sprintf("已记一笔%s：%s %.2f 元（%s），%s",
+				kind, categoryName, amount, accountName, date.Format("2006-01-02"))
+			return jsonResult(map[string]any{
+				"ok":             true,
+				"transaction_id": id,
+				"amount":         amount,
+				"type":           strings.ToLower(txType.String()),
+				"category":       categoryName,
+				"account":        accountName,
+				"occurred_at":    date.Format("2006-01-02"),
+				"human_summary":  summary,
+			}), nil
+		},
+	}
+}
+
+func strPtr(s string) *string { return &s }

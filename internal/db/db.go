@@ -272,6 +272,7 @@ func autoMigrate() error {
 		&entity.DealAllocationORM{},
 		&TransactionTag{},
 		&RecurringTaskTag{},
+		&McpToken{},
 	)
 }
 

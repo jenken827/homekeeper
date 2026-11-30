@@ -8,6 +8,7 @@ type Config struct {
 	Log  Log  `json:"log" yaml:"log"`
 	DB   DB   `json:"db" yaml:"db"`
 	Auth Auth `json:"auth" yaml:"auth"`
+	Mcp  Mcp  `json:"mcp" yaml:"mcp"`
 }
 
 // Schema http server config
@@ -60,4 +61,20 @@ type Auth struct {
 	JWTSecret string `json:"jwt_secret" yaml:"jwt_secret"`
 	// JWTExpireHours token 有效期（小时），默认 720
 	JWTExpireHours int `json:"jwt_expire_hours" yaml:"jwt_expire_hours"`
+}
+
+// Mcp MCP 服务配置
+//
+// MCP 默认关闭写权限：先只读跑一段时间，确认工具返回符合预期再打开。
+type Mcp struct {
+	// Path 端点路径，默认 /mcp
+	Path string `json:"path" yaml:"path"`
+	// AllowWrite 是否允许写工具（还需令牌自身的 allow_write）
+	AllowWrite bool `json:"allow_write" yaml:"allow_write"`
+	// AllowOrigins 允许的浏览器 Origin（防 DNS rebinding）；空 = 不校验
+	AllowOrigins []string `json:"allow_origins" yaml:"allow_origins"`
+	// CallTimeoutSeconds 单次工具调用超时（秒），默认 30
+	CallTimeoutSeconds int `json:"call_timeout_seconds" yaml:"call_timeout_seconds"`
+	// TokenRatePerMinute 每个令牌每分钟调用上限，默认 120
+	TokenRatePerMinute int `json:"token_rate_per_minute" yaml:"token_rate_per_minute"`
 }

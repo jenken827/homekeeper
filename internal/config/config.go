@@ -84,6 +84,13 @@ func defaultConfig() *models.Config {
 			AllowMethods: []string{"GET", "POST", "PUT", "DELETE", "OPTIONS", "HEAD"},
 			AllowHeaders: []string{"*"},
 		},
+
+		Mcp: models.Mcp{
+			Path:               "/mcp",
+			AllowWrite:         false,
+			CallTimeoutSeconds: 30,
+			TokenRatePerMinute: 120,
+		},
 	}
 
 }
