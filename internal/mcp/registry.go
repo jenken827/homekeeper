@@ -319,3 +319,8 @@ func validateValue(name string, property map[string]any, value any) error {
 	}
 	return nil
 }
+
+// Tools 按权限过滤后的工具列表（给进程内调用方用：内置对话框直接复用同一套定义）
+func Tools(includeRead, includeWrite bool) []*Tool {
+	return newRegistry().List(includeRead, includeWrite)
+}

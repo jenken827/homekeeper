@@ -130,6 +130,23 @@ App 还没有库存页，先在终端里看：
 
 页面本身不含数据，打开后填一个 MCP 令牌即可；它调 `/web/api/inventory`，该接口要求 `Authorization: Bearer <令牌>`，没有令牌返回 401。
 
+### 内置对话框（可选）
+
+在 `config.yaml` 里配一个 OpenAI 兼容的模型服务，页面底部就会出现输入框：
+
+```yaml
+agent:
+  base_url: https://api.example.com/v1   # 不带 /chat/completions
+  api_key: sk-...
+  model: your-model
+  max_rounds: 4          # 最多几轮工具调用
+  timeout_seconds: 60
+```
+
+模型拿到的是**同一套 MCP 工具**（名字、描述、参数 schema、权限过滤都一致），只负责把一句话变成工具调用；匹配物品、扣批次、算金额仍由服务端完成。页面会把它实际调过的工具列在回复下方。
+
+未配置时输入框自动隐藏，`/web` 退回只读。
+
 ### 安全默认值
 
 - 只读令牌看不到写工具，也调用不了（工具列表按权限过滤）。

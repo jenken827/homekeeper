@@ -5,10 +5,10 @@ import (
 
 	"os"
 
-	"jenken827.com/jenken827/money-tracker/globals"
-	"jenken827.com/jenken827/money-tracker/internal/models"
 	"github.com/go-viper/mapstructure/v2"
 	"github.com/spf13/viper"
+	"jenken827.com/jenken827/money-tracker/globals"
+	"jenken827.com/jenken827/money-tracker/internal/models"
 )
 
 var cfg *models.Config
@@ -90,6 +90,11 @@ func defaultConfig() *models.Config {
 			AllowWrite:         false,
 			CallTimeoutSeconds: 30,
 			TokenRatePerMinute: 120,
+		},
+
+		Agent: models.Agent{
+			MaxRounds:      4,
+			TimeoutSeconds: 60,
 		},
 	}
 

@@ -4,11 +4,12 @@ package models
 type Config struct {
 	Schema Schema `json:"scheme" yaml:"scheme"`
 	// Redis   Redis   `json:"redis" yaml:"redis"`
-	Cors Cors `json:"cors" yaml:"cors"`
-	Log  Log  `json:"log" yaml:"log"`
-	DB   DB   `json:"db" yaml:"db"`
-	Auth Auth `json:"auth" yaml:"auth"`
-	Mcp  Mcp  `json:"mcp" yaml:"mcp"`
+	Cors  Cors  `json:"cors" yaml:"cors"`
+	Log   Log   `json:"log" yaml:"log"`
+	DB    DB    `json:"db" yaml:"db"`
+	Auth  Auth  `json:"auth" yaml:"auth"`
+	Mcp   Mcp   `json:"mcp" yaml:"mcp"`
+	Agent Agent `json:"agent" yaml:"agent"`
 }
 
 // Schema http server config
@@ -77,4 +78,22 @@ type Mcp struct {
 	CallTimeoutSeconds int `json:"call_timeout_seconds" yaml:"call_timeout_seconds"`
 	// TokenRatePerMinute 每个令牌每分钟调用上限，默认 120
 	TokenRatePerMinute int `json:"token_rate_per_minute" yaml:"token_rate_per_minute"`
+}
+
+// Agent 内置对话框的模型接入（OpenAI 兼容 /chat/completions）
+//
+// 留空即关闭对话框：没有 key 时不显示输入框，页面退回只读。
+type Agent struct {
+	// Enabled 是否启用（默认看 BaseURL/APIKey 是否都填了）
+	Enabled bool `json:"enabled" yaml:"enabled"`
+	// BaseURL 形如 https://api.example.com/v1
+	BaseURL string `json:"base_url" yaml:"base_url"`
+	// APIKey 模型服务密钥
+	APIKey string `json:"api_key" yaml:"api_key"`
+	// Model 模型名
+	Model string `json:"model" yaml:"model"`
+	// MaxRounds 最多几轮工具调用，默认 4
+	MaxRounds int `json:"max_rounds" yaml:"max_rounds"`
+	// TimeoutSeconds 单轮超时，默认 60
+	TimeoutSeconds int `json:"timeout_seconds" yaml:"timeout_seconds"`
 }
