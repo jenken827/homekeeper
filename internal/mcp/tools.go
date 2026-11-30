@@ -880,11 +880,17 @@ func toolInventorySearch() *Tool {
 			if len(items) == 0 {
 				summary = "没有查到库存"
 			}
-			return jsonResult(map[string]any{
+			payload := map[string]any{
 				"items":         items,
 				"truncated":     truncated,
 				"human_summary": summary,
-			}), nil
+			}
+			// 把已知位置/分类带回去：模型照着填就不会把同一个柜子写成两种叫法
+			if locs, cats, vocabErr := services.InventoryVocabulary(ctx, userId); vocabErr == nil {
+				payload["known_locations"] = locs
+				payload["known_categories"] = cats
+			}
+			return jsonResult(payload), nil
 		},
 	}
 }
@@ -1048,6 +1054,8 @@ func toolMoveItem() *Tool {
 		ReadOnly: false,
 		Description: "记录东西放在哪 / 挪到别处。用户说『牛奶放冰箱了』『挂面收到吊柜 B』时调用。\n" +
 			"location 用路径形式，如 kitchen/fridge、kitchen/cabinet-b、bedroom/wardrobe。\n" +
+			"**优先用 inventory_search 返回的 known_locations 里已有的值**；只有确实是新地方才自己起名，\n" +
+			"并且沿用同样的风格（小写英文 + 斜杠分层）。\n" +
 			"设置后该物品的默认位置也会一起更新，下次买同样的东西会直接落这里。",
 		Schema: mustSchema(`{
 			"type":"object",

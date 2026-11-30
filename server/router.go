@@ -24,6 +24,7 @@ func route(mux *http.ServeMux) {
 	dealRoute(mux)
 	receiptRoute(mux)
 	mcpRoute(mux)
+	webRoute(mux)
 
 	// Then create transcoder with all registered services
 	transcoder, err := vanguard.NewTranscoder(vanguardServices)

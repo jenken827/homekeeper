@@ -124,6 +124,12 @@ App 还没有库存页，先在终端里看：
 ./money-tracker -d ./data inventory expiring --user 1 --days 7
 ```
 
+### 网页看库存（只读）
+
+服务内置一页只读库存页：`http://<host>:<port>/web`（单文件 HTML，`//go:embed` 进二进制）。
+
+页面本身不含数据，打开后填一个 MCP 令牌即可；它调 `/web/api/inventory`，该接口要求 `Authorization: Bearer <令牌>`，没有令牌返回 401。
+
 ### 安全默认值
 
 - 只读令牌看不到写工具，也调用不了（工具列表按权限过滤）。

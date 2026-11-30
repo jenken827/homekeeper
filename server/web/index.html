@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>库存</title>
+<style>
+  :root { --fg:#1c1c1e; --muted:#8e8e93; --line:#e5e5ea; --bg:#fafafa; --warn:#c53030; --ok:#2f855a; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:16px; font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; color:var(--fg); background:var(--bg); }
+  header { display:flex; gap:8px; align-items:center; margin-bottom:16px; flex-wrap:wrap; }
+  h1 { font-size:18px; margin:0 12px 0 0; }
+  input,button { font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:#fff; }
+  button { cursor:pointer; }
+  button:hover { background:#f2f2f7; }
+  #token { flex:1; min-width:180px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin-bottom:14px; }
+  .card h2 { font-size:14px; margin:0 0 10px; color:var(--muted); font-weight:600; }
+  table { width:100%; border-collapse:collapse; }
+  th,td { text-align:left; padding:7px 6px; border-bottom:1px solid var(--line); font-size:14px; }
+  th { color:var(--muted); font-weight:500; font-size:12px; }
+  tr:last-child td { border-bottom:none; }
+  .num { text-align:right; font-variant-numeric:tabular-nums; }
+  .warn { color:var(--warn); }
+  .ok { color:var(--ok); }
+  .empty { color:var(--muted); padding:12px 0; }
+  code { background:#f2f2f7; padding:1px 5px; border-radius:4px; font-size:12px; }
+  @media (max-width:600px){ th:nth-child(4),td:nth-child(4){ display:none; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>库存</h1>
+  <input id="token" type="password" placeholder="MCP 令牌（mt_…）" autocomplete="off">
+  <button id="save">保存</button>
+  <button id="reload">刷新</button>
+</header>
+
+<div class="card">
+  <h2>全部库存</h2>
+  <div id="all"><div class="empty">先填令牌再点刷新</div></div>
+</div>
+
+<div class="card">
+  <h2>临期（7 天内）</h2>
+  <div id="expiring"><div class="empty">—</div></div>
+</div>
+
+<div class="card">
+  <h2>已知位置</h2>
+  <div id="locations" class="empty">—</div>
+</div>
+
+<script>
+const TOKEN_KEY = 'hk_mcp_token';
+const $ = (id) => document.getElementById(id);
+
+$('token').value = localStorage.getItem(TOKEN_KEY) || '';
+$('save').onclick = () => {
+  localStorage.setItem(TOKEN_KEY, $('token').value.trim());
+  load();
+};
+$('reload').onclick = load;
+
+function fmt(n) {
+  const v = Number(n || 0);
+  return Number.isInteger(v) ? String(v) : v.toFixed(2);
+}
+
+function table(rows, opts) {
+  if (!rows || !rows.length) return '<div class="empty">没有数据</div>';
+  const head = `<tr><th>名称</th><th class="num">数量</th><th>位置</th>${opts.expiry ? '<th>到期</th><th class="num">剩余</th>' : ''}</tr>`;
+  const body = rows.map(r => {
+    const days = typeof r.expires_in === 'number' ? r.expires_in : -1;
+    let expiry = '';
+    if (opts.expiry) {
+      const label = r.expires_at || '—';
+      const dText = days >= 0 ? `${days} 天` : '—';
+      const cls = days >= 0 && days <= 3 ? 'warn' : '';
+      expiry = `<td>${label}</td><td class="num ${cls}">${dText}</td>`;
+    }
+    return `<tr><td>${r.name}</td><td class="num">${fmt(r.qty)} ${r.unit || ''}</td><td><code>${r.location || '—'}</code></td>${expiry}</tr>`;
+  }).join('');
+  return `<table>${head}${body}</table>`;
+}
+
+async function load() {
+  const token = $('token').value.trim();
+  if (!token) { $('all').innerHTML = '<div class="empty">先填令牌</div>'; return; }
+  try {
+    const res = await fetch('/web/api/inventory', { headers: { 'Authorization': 'Bearer ' + token } });
+    if (res.status === 401) { $('all').innerHTML = '<div class="empty warn">令牌无效或已撤销</div>'; return; }
+    const data = await res.json();
+    $('all').innerHTML = table(data.items, { expiry: true });
+    $('expiring').innerHTML = table(data.expiring, { expiry: true });
+    $('locations').innerHTML = (data.known_locations || []).map(x => `<code>${x}</code>`).join(' ') || '—';
+  } catch (e) {
+    $('all').innerHTML = `<div class="empty warn">加载失败：${e}</div>`;
+  }
+}
+
+if ($('token').value) load();
+</script>
+</body>
+</html>

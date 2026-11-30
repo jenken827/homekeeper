@@ -517,3 +517,18 @@ func pickLot(userId string, itemId, lotId uint32) (*entity.InventoryLotORM, *mod
 	}
 	return lot, nil
 }
+
+// InventoryVocabulary 已有位置与分类：给模型当"可用取值表"，避免同一个柜子写出两种叫法
+func InventoryVocabulary(ctx context.Context, userId string) (locations []string, categories []string, e *models.Err) {
+	locs, err := db.InventoryKnownLocations(userId)
+	if err != nil {
+		return nil, nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
+	}
+	cats, err := db.InventoryKnownCategories(userId)
+	if err != nil {
+		return nil, nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
+	}
+	sort.Strings(locs)
+	sort.Strings(cats)
+	return locs, cats, nil
+}

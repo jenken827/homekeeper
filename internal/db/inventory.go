@@ -156,3 +156,27 @@ func InventoryItemSetDefaultLocation(itemId uint32, location string) error {
 	return db.Model(&entity.InventoryItemORM{}).Where("id = ?", itemId).
 		Update("default_location", location).Error
 }
+
+// InventoryKnownLocations 已经用过的位置（避免同一处写两种叫法）
+func InventoryKnownLocations(userId string) ([]string, error) {
+	var rows []string
+	err := db.Model(&entity.InventoryLotORM{}).
+		Where("user_id = ? AND location_path != '' AND location_path IS NOT NULL", userId).
+		Distinct().Pluck("location_path", &rows).Error
+	if err != nil {
+		return nil, err
+	}
+	return rows, nil
+}
+
+// InventoryKnownCategories 已经用过的分类前缀
+func InventoryKnownCategories(userId string) ([]string, error) {
+	var rows []string
+	err := db.Model(&entity.InventoryItemORM{}).
+		Where("user_id = ? AND category_path != '' AND category_path IS NOT NULL", userId).
+		Distinct().Pluck("category_path", &rows).Error
+	if err != nil {
+		return nil, err
+	}
+	return rows, nil
+}
