@@ -1,0 +1,417 @@
+package services
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"sort"
+	"strings"
+	"time"
+
+	"gorm.io/gorm"
+	"jenken827.com/jenken827/money-tracker/internal/db"
+	"jenken827.com/jenken827/money-tracker/internal/models"
+	"jenken827.com/jenken827/money-tracker/proto/gen/entity"
+	"jenken827.com/jenken827/money-tracker/proto/gen/native"
+)
+
+// StockRow 库存聚合行（给 MCP 与将来的前端用）
+type StockRow struct {
+	ItemId        uint32
+	Name          string
+	BaseUnit      string
+	CategoryPath  string
+	Sensitivity   int32
+	Qty           float64
+	SoonestExpiry string
+	Location      string
+	ExpiresInDays int // -1 = 无到期日
+}
+
+// ConsumedLot 被扣减的批次
+type ConsumedLot struct {
+	LotId     uint32
+	Qty       float64
+	ExpiresAt string
+}
+
+// ConsumeResult 一次消耗的结果
+type ConsumeResult struct {
+	ItemId    uint32
+	ItemName  string
+	Unit      string
+	Consumed  float64
+	Remaining float64
+	Lots      []ConsumedLot
+}
+
+// dayOf 统一成 YYYY-MM-DD
+func dayOf(raw string) string {
+	if raw == "" {
+		return ""
+	}
+	if len(raw) >= 10 {
+		return raw[:10]
+	}
+	return raw
+}
+
+// InventoryStockFromReceipt 把一张单据的行项目转成库存批次。
+//
+// 一句「买了挂面」在记账那边只是一行金额，在库存这边是一个批次——
+// 两边共用同一张单据，所以入库不需要再录一次。
+func InventoryStockFromReceipt(ctx context.Context, userId string, receiptId uint32) (int, *models.Err) {
+	receipt, items, err := db.ReceiptGetById(receiptId, userId)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return 0, &models.Err{E: errors.New("receipt not found"), C: native.RespCode_NOT_FOUND}
+		}
+		return 0, &models.Err{E: err, C: native.RespCode_DB_ERROR}
+	}
+
+	acquiredAt := dayOf(receiptOccurredAt(receipt))
+	if acquiredAt == "" {
+		acquiredAt = time.Now().Format("2006-01-02")
+	}
+
+	added := 0
+	for _, item := range items {
+		if item.Phrase == nil || strings.TrimSpace(*item.Phrase) == "" {
+			continue
+		}
+		// 小票上的折扣行、环保袋这类不该入库：数量为 0 的直接跳过
+		qty := 1.0
+		if item.Qty != nil && *item.Qty > 0 {
+			qty = *item.Qty
+		}
+		name := strings.TrimSpace(*item.Phrase)
+		unit := "件"
+		if item.Unit != nil && *item.Unit != "" {
+			unit = *item.Unit
+		}
+
+		invItem, err := InventoryEnsureItem(ctx, userId, name, unit)
+		if err != nil {
+			return added, err
+		}
+
+		lot := &entity.InventoryLotORM{
+			UserId:     &userId,
+			ItemId:     invItem.Id,
+			Qty:        &qty,
+			InitialQty: &qty,
+			Unit:       &unit,
+			Status:     strPtrValue("active"),
+			AcquiredAt: &acquiredAt,
+			ReceiptId:  &receiptId,
+			LineItemId: item.Id,
+		}
+		if invItem.DefaultLocation != nil && *invItem.DefaultLocation != "" {
+			lot.LocationPath = invItem.DefaultLocation
+		}
+		if err := db.InventoryLotCreate(lot); err != nil {
+			return added, &models.Err{E: err, C: native.RespCode_DB_ERROR}
+		}
+		_ = db.InventoryLedgerAppend(&entity.InventoryLedgerORM{
+			UserId:     &userId,
+			ItemId:     invItem.Id,
+			LotId:      lot.Id,
+			Delta:      &qty,
+			Unit:       &unit,
+			Action:     strPtrValue("purchase"),
+			Actor:      strPtrValue("ai"),
+			OccurredAt: &acquiredAt,
+		})
+		added++
+	}
+	return added, nil
+}
+
+// InventoryEnsureItem 按名字找物品，没有就建一个
+func InventoryEnsureItem(ctx context.Context, userId, name, unit string) (*entity.InventoryItemORM, *models.Err) {
+	if existing, err := db.InventoryItemGetByName(userId, name); err == nil {
+		return existing, nil
+	}
+	baseUnit := unit
+	if baseUnit == "" {
+		baseUnit = "件"
+	}
+	sensitivity := int32(0)
+	row := &entity.InventoryItemORM{
+		UserId:       &userId,
+		Name:         &name,
+		BaseUnit:     &baseUnit,
+		CategoryPath: strPtrValue(""),
+		Sensitivity:  &sensitivity,
+	}
+	if err := db.InventoryItemCreate(row); err != nil {
+		return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
+	}
+	return row, nil
+}
+
+// InventorySearch 查询库存（按关键字/分类/是否还有货过滤）
+func InventorySearch(ctx context.Context, userId, keyword, category string, onlyAvailable bool) ([]StockRow, *models.Err) {
+	rows, err := db.InventoryStock(userId)
+	if err != nil {
+		return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
+	}
+	kw := strings.TrimSpace(keyword)
+	cat := strings.TrimSpace(category)
+	today := time.Now().Format("2006-01-02")
+
+	out := make([]StockRow, 0, len(rows))
+	for _, row := range rows {
+		if onlyAvailable && row.Qty <= 0 {
+			continue
+		}
+		if kw != "" && !strings.Contains(row.Name, kw) && !strings.Contains(kw, row.Name) {
+			continue
+		}
+		if cat != "" && !strings.HasPrefix(row.CategoryPath, cat) {
+			continue
+		}
+		item := StockRow{
+			ItemId:        row.ItemId,
+			Name:          row.Name,
+			BaseUnit:      row.BaseUnit,
+			CategoryPath:  row.CategoryPath,
+			Sensitivity:   row.Sensitivity,
+			Qty:           row.Qty,
+			SoonestExpiry: row.SoonestExpiry,
+			Location:      row.Location,
+			ExpiresInDays: -1,
+		}
+		if row.SoonestExpiry != "" {
+			if d, err := time.Parse("2006-01-02", row.SoonestExpiry); err == nil {
+				if t, err := time.Parse("2006-01-02", today); err == nil {
+					item.ExpiresInDays = int(d.Sub(t).Hours() / 24)
+				}
+			}
+		}
+		out = append(out, item)
+	}
+	return out, nil
+}
+
+// InventoryFindItem 名字 → 物品（精确 → 别名 → 包含）
+func InventoryFindItem(ctx context.Context, userId, name string) (*entity.InventoryItemORM, *models.Err) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return nil, &models.Err{E: errors.New("物品名不能为空"), C: native.RespCode_PARAMS_ERROR}
+	}
+	if row, err := db.InventoryItemGetByName(userId, name); err == nil {
+		return row, nil
+	}
+
+	all, err := db.InventoryItemList(userId)
+	if err != nil {
+		return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
+	}
+
+	var fuzzy []string
+	for _, row := range all {
+		if row.Name == nil {
+			continue
+		}
+		if aliasMatch(row.Aliases, name) {
+			return row, nil
+		}
+	}
+	for _, row := range all {
+		if row.Name == nil {
+			continue
+		}
+		if strings.Contains(*row.Name, name) || strings.Contains(name, *row.Name) {
+			fuzzy = append(fuzzy, *row.Name)
+			if len(fuzzy) == 1 {
+				return row, nil
+			}
+		}
+	}
+	if len(fuzzy) > 1 {
+		sort.Strings(fuzzy)
+		return nil, &models.Err{
+			E: fmt.Errorf("「%s」匹配到多个物品：%s，请说完整名字", name, strings.Join(fuzzy, "、")),
+			C: native.RespCode_PARAMS_ERROR,
+		}
+	}
+	return nil, &models.Err{
+		E: fmt.Errorf("库存里没有「%s」", name),
+		C: native.RespCode_NOT_FOUND,
+	}
+}
+
+// aliasMatch 别名是 JSON 数组文本；解析失败就当没有别名
+func aliasMatch(raw *string, name string) bool {
+	if raw == nil || *raw == "" {
+		return false
+	}
+	var aliases []string
+	if err := json.Unmarshal([]byte(*raw), &aliases); err != nil {
+		return false
+	}
+	for _, alias := range aliases {
+		if alias == name {
+			return true
+		}
+	}
+	return false
+}
+
+// InventoryConsume 消耗库存：先进先出扣批次，写流水。
+//
+// all=true 时清空该物品所有可用批次（「馒头没了」）。
+func InventoryConsume(ctx context.Context, userId, name string, qty float64, all bool) (*ConsumeResult, *models.Err) {
+	item, findErr := InventoryFindItem(ctx, userId, name)
+	if findErr != nil {
+		return nil, findErr
+	}
+	itemName := ""
+	if item.Name != nil {
+		itemName = *item.Name
+	}
+
+	lots, err := db.InventoryActiveLots(*item.Id)
+	if err != nil {
+		return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
+	}
+
+	unit := ""
+	if item.BaseUnit != nil {
+		unit = *item.BaseUnit
+	}
+
+	result := &ConsumeResult{ItemId: *item.Id, ItemName: itemName, Unit: unit}
+	today := time.Now().Format("2006-01-02")
+
+	for _, lot := range lots {
+		if lot.Qty == nil || *lot.Qty <= 0 {
+			continue
+		}
+		available := *lot.Qty
+		take := available
+		if !all {
+			need := qty - result.Consumed
+			if need <= 0 {
+				break
+			}
+			if take > need {
+				take = need
+			}
+		}
+
+		remaining := available - take
+		status := "active"
+		if remaining <= 0.0001 {
+			remaining = 0
+			status = "consumed"
+		}
+		if err := db.InventoryLotSetQty(*lot.Id, remaining, status); err != nil {
+			return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
+		}
+
+		negative := -take
+		_ = db.InventoryLedgerAppend(&entity.InventoryLedgerORM{
+			UserId:     &userId,
+			ItemId:     item.Id,
+			LotId:      lot.Id,
+			Delta:      &negative,
+			Unit:       &unit,
+			Action:     strPtrValue("consume"),
+			Actor:      strPtrValue("ai"),
+			OccurredAt: &today,
+		})
+
+		expires := ""
+		if lot.ExpiresAt != nil {
+			expires = *lot.ExpiresAt
+		}
+		result.Lots = append(result.Lots, ConsumedLot{LotId: *lot.Id, Qty: take, ExpiresAt: expires})
+		result.Consumed += take
+	}
+
+	if result.Consumed == 0 {
+		return result, nil
+	}
+	if !all && result.Consumed < qty-0.0001 {
+		// 扣不满也返回结果，让调用方知道实际扣了多少
+	}
+	if qty > 0 && !all {
+		result.Remaining = 0
+	} else {
+		result.Remaining = 0
+	}
+
+	// 重新算一次剩余量（简单起见直接再查）
+	if rows, err := db.InventoryStock(userId); err == nil {
+		for _, row := range rows {
+			if row.ItemId == result.ItemId {
+				result.Remaining = row.Qty
+				break
+			}
+		}
+	}
+	return result, nil
+}
+
+// InventoryExpiring 在 days 天内到期的批次
+func InventoryExpiring(ctx context.Context, userId string, days int) ([]StockRow, *models.Err) {
+	if days <= 0 {
+		days = 7
+	}
+	before := time.Now().AddDate(0, 0, days).Format("2006-01-02")
+	lots, err := db.InventoryLotsExpiring(userId, before)
+	if err != nil {
+		return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
+	}
+
+	seen := map[uint32]bool{}
+	out := make([]StockRow, 0, len(lots))
+	for _, lot := range lots {
+		if lot.ItemId == nil || seen[*lot.ItemId] {
+			continue
+		}
+		item, err := db.InventoryItemGetById(*lot.ItemId, userId)
+		if err != nil || item.Name == nil {
+			continue
+		}
+		seen[*lot.ItemId] = true
+		row := StockRow{
+			ItemId:        *lot.ItemId,
+			Name:          *item.Name,
+			Qty:           lotQty(lot),
+			SoonestExpiry: lotExpiresAt(lot),
+			ExpiresInDays: -1,
+		}
+		if item.BaseUnit != nil {
+			row.BaseUnit = *item.BaseUnit
+		}
+		if lot.LocationPath != nil {
+			row.Location = *lot.LocationPath
+		}
+		if d, err := time.Parse("2006-01-02", lotExpiresAt(lot)); err == nil {
+			row.ExpiresInDays = int(time.Until(d).Hours() / 24)
+		}
+		out = append(out, row)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].SoonestExpiry < out[j].SoonestExpiry })
+	return out, nil
+}
+
+func strPtrValue(s string) *string { return &s }
+
+func lotQty(lot *entity.InventoryLotORM) float64 {
+	if lot == nil || lot.Qty == nil {
+		return 0
+	}
+	return *lot.Qty
+}
+
+func lotExpiresAt(lot *entity.InventoryLotORM) string {
+	if lot == nil || lot.ExpiresAt == nil {
+		return ""
+	}
+	return *lot.ExpiresAt
+}

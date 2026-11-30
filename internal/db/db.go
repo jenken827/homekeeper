@@ -275,6 +275,9 @@ func autoMigrate() error {
 		&McpToken{},
 		&entity.ReceiptORM{},
 		&entity.LineItemORM{},
+		&entity.InventoryItemORM{},
+		&entity.InventoryLotORM{},
+		&entity.InventoryLedgerORM{},
 	)
 }
 

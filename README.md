@@ -97,13 +97,18 @@ mcp:
 | `list_accounts` | 读 | 账户列表与余额 |
 | `query_spending` | 读 | 按区间查收支，只返回聚合值（不返回逐笔明细） |
 | `log_expense` | 写 | 一句话记一笔：金额（元）/分类/账户/日期 |
-| `log_purchase` | 写 | 一次采购/一张小票，可带多行明细；默认落**草稿** |
+| `log_purchase` | 写 | 一次采购/一张小票，可带多行明细；默认落**草稿**；`stock=true` 时同时入库 |
 | `list_receipts` | 读 | 列单据，默认只看待确认的草稿 |
 | `confirm_receipt` | 写 | 把草稿确认成一笔交易（幂等） |
+| `inventory_search` | 读 | 查家里还有没有、剩多少、在哪、何时到期 |
+| `log_consume` | 写 | 消耗/清空库存，按先进先出扣批次 |
+| `expiring_soon` | 读 | N 天内到期的物品 |
 
 `log_purchase` 把「一次采购」当单据处理：整单金额与行明细分开存，行金额与整单金额都齐时会校验合计（小票的折扣、抹零最容易在这里出错）。草稿不产生交易，确认后才入账。
 
 确认的闭环在 AI 侧：`list_receipts` 看待确认 → `confirm_receipt` 补分类/账户并入账。同样的能力也通过 ConnectRPC 暴露（`native.ReceiptService` 的 List/Get/Confirm/Delete），供前端调用。
+
+`stock=true` 时行项目会落成库存批次（`inventory_items` / `inventory_lots` / `inventory_ledger`）——记账和库存共用同一张单据，买完不用再录一次。库存的到期判定不依赖定时任务：`expires_at < 今天` 由查询侧判定，任务停了数据也不会错。
 
 设计取向：金额单位是**元**（不是分），分类与账户按**名字**匹配；匹配不到或匹配到多个时返回候选让模型反问用户，而不是猜。
 

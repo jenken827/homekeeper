@@ -1,0 +1,69 @@
+syntax = "proto3";
+
+package native;
+
+import "google/protobuf/timestamp.proto";
+import "sgorm/options.proto";
+
+option go_package = "jenken827.com/jenken827/money-tracker/proto/gen/native";
+
+// InventoryItem 库存物品定义（SKU 级，不是某一批）
+//
+// 和记账的分类刻意分开：记账关心「花了多少钱在餐饮上」，库存关心
+// 「柜子里还有没有挂面」。两套分类混用会让统计和检索都变味。
+message InventoryItem {
+  option (sgorm.opts).ormable = true;
+
+  optional uint32 id = 1 [(sgorm.field).tag = {primary_key: true, auto_increment: true}];
+  optional google.protobuf.Timestamp created_at = 2 [(sgorm.field).tag = {auto_create_time: true}];
+  optional google.protobuf.Timestamp updated_at = 3 [(sgorm.field).tag = {auto_update_time: true}];
+
+  optional string user_id = 4 [(sgorm.field).tag = {index: "idx_inventory_items_user"}];
+  optional string name = 5 [(sgorm.field).tag = {index: "idx_inventory_items_name"}];
+  optional string aliases = 6;         // JSON 数组文本，口语别名
+  optional string category_path = 7;   // 如 food/noodle
+  optional string base_unit = 8;       // 计量基准：个 / 件 / g / ml
+  optional int32 sensitivity = 9;      // 0 普通 1 敏感 2 机密
+  optional string default_location = 10; // 如 kitchen/cabinet-a
+  optional google.protobuf.Timestamp archived_at = 11;
+}
+
+// InventoryLot 批次（一次采购的一行 = 一个批次）
+message InventoryLot {
+  option (sgorm.opts).ormable = true;
+
+  optional uint32 id = 1 [(sgorm.field).tag = {primary_key: true, auto_increment: true}];
+  optional google.protobuf.Timestamp created_at = 2 [(sgorm.field).tag = {auto_create_time: true}];
+  optional google.protobuf.Timestamp updated_at = 3 [(sgorm.field).tag = {auto_update_time: true}];
+
+  optional string user_id = 4 [(sgorm.field).tag = {index: "idx_inventory_lots_user"}];
+  optional uint32 item_id = 5 [(sgorm.field).tag = {index: "idx_inventory_lots_item"}];
+  optional double qty = 6;             // 剩余量（base_unit）
+  optional double initial_qty = 7;
+  optional string unit = 8;            // 展示单位（包 / 个）
+  optional string location_path = 9;   // kitchen/cabinet-a
+  optional string expires_at = 10;     // YYYY-MM-DD；空 = 不适用
+  optional string status = 11;         // active | consumed | expired | discarded | donated | lost
+  optional uint32 receipt_id = 12;     // 来源单据
+  optional uint32 line_item_id = 13;   // 来源行项目
+  optional string acquired_at = 14;    // YYYY-MM-DD
+  optional string note = 15;
+}
+
+// InventoryLedger 库存流水（只追加）
+message InventoryLedger {
+  option (sgorm.opts).ormable = true;
+
+  optional uint32 id = 1 [(sgorm.field).tag = {primary_key: true, auto_increment: true}];
+  optional google.protobuf.Timestamp created_at = 2 [(sgorm.field).tag = {auto_create_time: true}];
+
+  optional string user_id = 3 [(sgorm.field).tag = {index: "idx_inventory_ledger_user"}];
+  optional uint32 item_id = 4 [(sgorm.field).tag = {index: "idx_inventory_ledger_item"}];
+  optional uint32 lot_id = 5;
+  optional double delta = 6;           // 正=入库，负=消耗
+  optional string unit = 7;
+  optional string action = 8;          // purchase | consume | adjust | discard | donate
+  optional string actor = 9;           // user | ai | system
+  optional string occurred_at = 10;    // YYYY-MM-DD
+  optional string note = 11;
+}

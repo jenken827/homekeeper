@@ -22,6 +22,9 @@ func coreTools() []*Tool {
 		toolLogPurchase(),
 		toolListReceipts(),
 		toolConfirmReceipt(),
+		toolInventorySearch(),
+		toolLogConsume(),
+		toolExpiringSoon(),
 	}
 }
 
@@ -496,6 +499,7 @@ func toolLogPurchase() *Tool {
 				"merchant":{"type":"string","description":"商家，如「永辉超市」"},
 				"note":{"type":"string","description":"补充说明，可省略"},
 				"draft":{"type":"boolean","description":"缺省 true：只落单据，不生成交易"},
+				"stock":{"type":"boolean","description":"缺省 false：为 true 时把行项目入库存（买了实物才开）"},
 				"items":{"type":"array","description":"行项目，可为空数组","items":{
 					"type":"object",
 					"properties":{
@@ -610,6 +614,20 @@ func toolLogPurchase() *Tool {
 				"item_count":    len(req.Items),
 				"draft":         draft,
 				"human_summary": summary,
+			}
+
+			// 入库是独立开关：买了实物才开（打车、服务类不进库存）
+			if call.BoolOr("stock", false) {
+				added, stockErr := services.InventoryStockFromReceipt(ctx, userId, receiptId)
+				if stockErr != nil {
+					payload["stock_error"] = stockErr.E.Error()
+				} else {
+					payload["stock_added"] = added
+					if added > 0 {
+						summary += fmt.Sprintf("，已入库 %d 项", added)
+					}
+				}
+				payload["human_summary"] = summary
 			}
 			if categoryName != "" {
 				payload["category"] = categoryName
@@ -776,3 +794,177 @@ func toolConfirmReceipt() *Tool {
 
 func ptrUint32(v uint32) *uint32 { return &v }
 func ptrBool(v bool) *bool       { return &v }
+
+// ===== inventory_search / log_consume / expiring_soon =====
+
+func toolInventorySearch() *Tool {
+	return &Tool{
+		Name:     "inventory_search",
+		Title:    "查库存",
+		ReadOnly: true,
+		Description: "查询家里还有没有某样东西、还剩多少、放在哪、什么时候到期。" +
+			"用户问『家里还有牛奶吗』『冰箱里有什么』『上次买的挂面呢』时调用。\n" +
+			"keyword 传用户说的名字（可以为空，表示列全部）；category 传分类前缀（如 food、clothing）。\n" +
+			"只返回有库存的物品（only_available 默认 true）。",
+		Schema: mustSchema(`{
+			"type":"object",
+			"properties":{
+				"keyword":{"type":"string","description":"物品名关键词，可省略"},
+				"category":{"type":"string","description":"分类前缀，如 food / clothing，可省略"},
+				"only_available":{"type":"boolean","description":"缺省 true：只看还有货的"},
+				"limit":{"type":"integer","description":"缺省 20，上限 100"}
+			},
+			"additionalProperties":false
+		}`),
+		Handler: func(ctx context.Context, call *Call) (*Result, error) {
+			userId := call.Principal.UserIDString()
+			rows, e := services.InventorySearch(ctx, userId,
+				call.StrOr("keyword", ""), call.StrOr("category", ""), call.BoolOr("only_available", true))
+			if e != nil {
+				return errorf("查询失败: %v", e.E), nil
+			}
+			limit := call.IntOr("limit", 20, 100)
+			truncated := len(rows) > limit
+			if truncated {
+				rows = rows[:limit]
+			}
+
+			items := make([]map[string]any, 0, len(rows))
+			for _, row := range rows {
+				item := map[string]any{
+					"item_id":    row.ItemId,
+					"name":       row.Name,
+					"qty":        row.Qty,
+					"unit":       row.BaseUnit,
+					"expires_in": row.ExpiresInDays,
+				}
+				if row.Location != "" {
+					item["location"] = row.Location
+				}
+				if row.CategoryPath != "" {
+					item["category"] = row.CategoryPath
+				}
+				if row.SoonestExpiry != "" {
+					item["expires_at"] = row.SoonestExpiry
+				}
+				items = append(items, item)
+			}
+
+			summary := fmt.Sprintf("库存 %d 项", len(items))
+			if len(items) == 0 {
+				summary = "没有查到库存"
+			}
+			return jsonResult(map[string]any{
+				"items":         items,
+				"truncated":     truncated,
+				"human_summary": summary,
+			}), nil
+		},
+	}
+}
+
+func toolLogConsume() *Tool {
+	return &Tool{
+		Name:     "log_consume",
+		Title:    "消耗库存",
+		ReadOnly: false,
+		Description: "记录东西用掉了/吃完了。用户说『馒头没了』『用了两个鸡蛋』时调用。\n" +
+			"用户说『没了/吃完了/用光了』时传 all=true，不要自己估数量。\n" +
+			"只说数量时传 qty（按物品的计量单位，如 个、瓶）。\n" +
+			"工具会按先进先出扣批次，返回实际消耗量和剩余量。",
+		Schema: mustSchema(`{
+			"type":"object",
+			"properties":{
+				"name":{"type":"string","description":"物品名"},
+				"qty":{"type":"number","description":"消耗数量；all=true 时忽略"},
+				"all":{"type":"boolean","description":"true = 该物品全部清空"}
+			},
+			"required":["name"],
+			"additionalProperties":false
+		}`),
+		Handler: func(ctx context.Context, call *Call) (*Result, error) {
+			userId := call.Principal.UserIDString()
+			name := call.StrOr("name", "")
+			if name == "" {
+				return errorf("name 必填"), nil
+			}
+			all := call.BoolOr("all", false)
+			qty, _ := call.Number("qty")
+			if !all && qty <= 0 {
+				return errorf("要么传 qty，要么传 all=true"), nil
+			}
+
+			result, e := services.InventoryConsume(ctx, userId, name, qty, all)
+			if e != nil {
+				return errorf("%v", e.E), nil
+			}
+			if result.Consumed == 0 {
+				return jsonResult(map[string]any{
+					"ok":            false,
+					"human_summary": fmt.Sprintf("「%s」没有可消耗的库存", result.ItemName),
+				}), nil
+			}
+
+			summary := fmt.Sprintf("已消耗 %s %.2f %s，剩余 %.2f %s",
+				result.ItemName, result.Consumed, result.Unit, result.Remaining, result.Unit)
+			payload := map[string]any{
+				"ok":            true,
+				"item_id":       result.ItemId,
+				"name":          result.ItemName,
+				"consumed":      result.Consumed,
+				"remaining":     result.Remaining,
+				"unit":          result.Unit,
+				"human_summary": summary,
+			}
+			if result.Remaining == 0 {
+				payload["now_zero"] = true
+			}
+			return jsonResult(payload), nil
+		},
+	}
+}
+
+func toolExpiringSoon() *Tool {
+	return &Tool{
+		Name:     "expiring_soon",
+		Title:    "临期物品",
+		ReadOnly: true,
+		Description: "列出 N 天内到期的东西。用户问『有什么快过期了』时调用；" +
+			"days 缺省 7。只返回汇总，不返回逐笔流水。",
+		Schema: mustSchema(`{
+			"type":"object",
+			"properties":{
+				"days":{"type":"integer","description":"缺省 7，上限 90"}
+			},
+			"additionalProperties":false
+		}`),
+		Handler: func(ctx context.Context, call *Call) (*Result, error) {
+			userId := call.Principal.UserIDString()
+			days := call.IntOr("days", 7, 90)
+			rows, e := services.InventoryExpiring(ctx, userId, days)
+			if e != nil {
+				return errorf("查询失败: %v", e.E), nil
+			}
+			items := make([]map[string]any, 0, len(rows))
+			for _, row := range rows {
+				items = append(items, map[string]any{
+					"item_id":    row.ItemId,
+					"name":       row.Name,
+					"qty":        row.Qty,
+					"unit":       row.BaseUnit,
+					"expires_at": row.SoonestExpiry,
+					"expires_in": row.ExpiresInDays,
+					"location":   row.Location,
+				})
+			}
+			summary := fmt.Sprintf("%d 天内到期 %d 项", days, len(items))
+			if len(items) == 0 {
+				summary = fmt.Sprintf("%d 天内没有到期的东西", days)
+			}
+			return jsonResult(map[string]any{
+				"items":         items,
+				"human_summary": summary,
+			}), nil
+		},
+	}
+}

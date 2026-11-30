@@ -386,3 +386,121 @@ func TestConfirmReceiptWithoutCategoryFails(t *testing.T) {
 		t.Fatalf("expected error, got %#v", result.Structured)
 	}
 }
+
+func TestLogPurchaseWithStock(t *testing.T) {
+	call := newTestCall(t, map[string]any{
+		"amount":   22.3,
+		"stock":    true,
+		"draft":    false,
+		"category": "餐饮",
+		"account":  "微信",
+		"items": []any{
+			map[string]any{"phrase": "挂面", "qty": 1.0, "unit": "包", "unit_price": 12.8},
+			map[string]any{"phrase": "鸡蛋", "qty": 10.0, "unit": "个", "unit_price": 0.95, "amount": 9.5},
+		},
+	})
+	ctx := context.Background()
+
+	result, err := toolLogPurchase().Handler(ctx, call)
+	if err != nil || result.IsError {
+		t.Fatalf("log_purchase: %v %v", err, result)
+	}
+	payload := result.Structured.(map[string]any)
+	if payload["stock_added"] != 2 {
+		t.Fatalf("stock_added = %v, want 2", payload["stock_added"])
+	}
+
+	searchCall := &Call{Args: map[string]any{}, Principal: call.Principal, Settings: call.Settings}
+	searched, err := toolInventorySearch().Handler(ctx, searchCall)
+	if err != nil || searched.IsError {
+		t.Fatalf("search: %v %v", err, searched)
+	}
+	items := searched.Structured.(map[string]any)["items"].([]map[string]any)
+	if len(items) != 2 {
+		t.Fatalf("inventory items = %d, want 2", len(items))
+	}
+
+	byName := map[string]map[string]any{}
+	for _, item := range items {
+		byName[item["name"].(string)] = item
+	}
+	if byName["鸡蛋"]["qty"] != 10.0 {
+		t.Fatalf("鸡蛋 qty = %v", byName["鸡蛋"]["qty"])
+	}
+}
+
+func TestLogConsumeClearsStock(t *testing.T) {
+	call := newTestCall(t, map[string]any{
+		"amount": 12.8,
+		"stock":  true,
+		"draft":  true,
+		"items":  []any{map[string]any{"phrase": "挂面", "qty": 2.0, "unit": "包", "amount": 12.8}},
+	})
+	ctx := context.Background()
+
+	if res, err := toolLogPurchase().Handler(ctx, call); err != nil || res.IsError {
+		t.Fatalf("seed: %v %v", err, res)
+	}
+
+	consumeCall := &Call{
+		Args:      map[string]any{"name": "挂面", "all": true},
+		Principal: call.Principal,
+		Settings:  call.Settings,
+	}
+	result, err := toolLogConsume().Handler(ctx, consumeCall)
+	if err != nil || result.IsError {
+		t.Fatalf("consume: %v %v", err, result)
+	}
+	payload := result.Structured.(map[string]any)
+	if payload["consumed"] != 2.0 {
+		t.Fatalf("consumed = %v, want 2", payload["consumed"])
+	}
+	if payload["remaining"] != 0.0 {
+		t.Fatalf("remaining = %v, want 0", payload["remaining"])
+	}
+	if payload["now_zero"] != true {
+		t.Fatalf("now_zero = %v", payload["now_zero"])
+	}
+
+	// 再消耗一次应该提示没库存
+	again, err := toolLogConsume().Handler(ctx, consumeCall)
+	if err != nil || again.IsError {
+		t.Fatalf("consume again: %v %v", err, again)
+	}
+	if again.Structured.(map[string]any)["ok"] != false {
+		t.Fatalf("expected empty stock, got %#v", again.Structured)
+	}
+}
+
+func TestExpiringSoon(t *testing.T) {
+	call := newTestCall(t, map[string]any{})
+	userId := call.Principal.UserIDString()
+
+	name, unit, status := "牛奶", "盒", "active"
+	qty := 2.0
+	expires := time.Now().AddDate(0, 0, 2).Format("2006-01-02")
+	item := &entity.InventoryItemORM{UserId: &userId, Name: &name, BaseUnit: &unit}
+	if err := db.InventoryItemCreate(item); err != nil {
+		t.Fatalf("create item: %v", err)
+	}
+	if err := db.InventoryLotCreate(&entity.InventoryLotORM{
+		UserId: &userId, ItemId: item.Id, Qty: &qty, InitialQty: &qty,
+		Unit: &unit, ExpiresAt: &expires, Status: &status,
+	}); err != nil {
+		t.Fatalf("create lot: %v", err)
+	}
+
+	expiringCall := &Call{
+		Args:      map[string]any{"days": 3.0},
+		Principal: call.Principal,
+		Settings:  call.Settings,
+	}
+	result, err := toolExpiringSoon().Handler(context.Background(), expiringCall)
+	if err != nil || result.IsError {
+		t.Fatalf("expiring: %v %v", err, result)
+	}
+	items := result.Structured.(map[string]any)["items"].([]map[string]any)
+	if len(items) != 1 || items[0]["name"] != "牛奶" {
+		t.Fatalf("expiring items = %#v", items)
+	}
+}
