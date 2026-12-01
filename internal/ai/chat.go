@@ -142,14 +142,12 @@ func Chat(ctx context.Context, userId string, rt services.AgentRuntime, in Input
 	})
 	if err != nil {
 		archive.RecordAssistant(userId, sessionID, err.Error(), "", "", true)
-		archive.Notify(userId)
 		log.WithError(err).Error("ai chat failed")
 		return nil, err
 	}
 	stepsJSON, _ := json.Marshal(runResult.Steps)
 	routeJSON, _ := json.Marshal(route)
 	archive.RecordAssistant(userId, sessionID, runResult.Reply, string(stepsJSON), string(routeJSON), false)
-	archive.Notify(userId)
 	log.WithFields(logrus.Fields{
 		"intent":         route.Intent,
 		"intent_model":   route.IntentModel,

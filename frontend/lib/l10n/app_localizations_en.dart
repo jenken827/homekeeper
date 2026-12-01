@@ -827,6 +827,35 @@ class AppLocalizationsEn extends AppLocalizations {
       'The primary model analyzes the model list and assigns intent routing, entity alignment, routine execution and fallback.';
 
   @override
+  String get aiWebDavTitle => 'Chat archive (WebDAV)';
+
+  @override
+  String get aiWebDavHint =>
+      'Uploaded directly by the app. Saved by year/month under YYYY/MM/chat and YYYY/MM/images; images are compressed. The password stays in encrypted local storage only.';
+
+  @override
+  String get aiWebDavEnabled => 'Enable WebDAV archive';
+
+  @override
+  String get aiWebDavUrl => 'WebDAV URL';
+
+  @override
+  String get aiWebDavUser => 'Username';
+
+  @override
+  String get aiWebDavPassword => 'Password';
+
+  @override
+  String get aiWebDavFolder => 'Archive folder';
+
+  @override
+  String get aiWebDavUrlRequired => 'Enter the WebDAV URL';
+
+  @override
+  String get aiWebDavSyncFailed =>
+      'Failed to upload chat history to WebDAV; check network and settings';
+
+  @override
   String get aiPlanTitle => 'Model assignment';
 
   @override

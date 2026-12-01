@@ -1,7 +1,6 @@
 package bootstrap
 
 import (
-	"jenken827.com/jenken827/money-tracker/internal/archive"
 	"jenken827.com/jenken827/money-tracker/internal/auth"
 	"jenken827.com/jenken827/money-tracker/internal/config"
 	"jenken827.com/jenken827/money-tracker/internal/db"
@@ -32,9 +31,6 @@ func Init() {
 	services.BackfillDealMirrors()
 	// 自愈：核销对不上的镜像结算单重跑一遍（正常启动是零开销）
 	services.ReallocateBrokenMirrorSettlements()
-
-	// 后台把 AI 对话归档到 WebDAV（配置关闭时只落库）
-	archive.Start()
 
 	// 初始化缓存
 	// cache.Init()

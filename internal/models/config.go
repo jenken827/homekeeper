@@ -4,13 +4,12 @@ package models
 type Config struct {
 	Schema Schema `json:"scheme" yaml:"scheme"`
 	// Redis   Redis   `json:"redis" yaml:"redis"`
-	Cors        Cors        `json:"cors" yaml:"cors"`
-	Log         Log         `json:"log" yaml:"log"`
-	DB          DB          `json:"db" yaml:"db"`
-	Auth        Auth        `json:"auth" yaml:"auth"`
-	Mcp         Mcp         `json:"mcp" yaml:"mcp"`
-	Agent       Agent       `json:"agent" yaml:"agent"`
-	ChatArchive ChatArchive `json:"chat_archive" yaml:"chat_archive"`
+	Cors  Cors  `json:"cors" yaml:"cors"`
+	Log   Log   `json:"log" yaml:"log"`
+	DB    DB    `json:"db" yaml:"db"`
+	Auth  Auth  `json:"auth" yaml:"auth"`
+	Mcp   Mcp   `json:"mcp" yaml:"mcp"`
+	Agent Agent `json:"agent" yaml:"agent"`
 }
 
 // Schema http server config
@@ -79,21 +78,6 @@ type Mcp struct {
 	CallTimeoutSeconds int `json:"call_timeout_seconds" yaml:"call_timeout_seconds"`
 	// TokenRatePerMinute 每个令牌每分钟调用上限，默认 120
 	TokenRatePerMinute int `json:"token_rate_per_minute" yaml:"token_rate_per_minute"`
-}
-
-// ChatArchive 把 AI 对话落库并同步为 Markdown 到 WebDAV（PFM 等）。
-//
-// 关闭时仍会落库（本地 200 条之外的记录也能保留），只是不传网盘。
-type ChatArchive struct {
-	Enabled bool `json:"enabled" yaml:"enabled"`
-	// WebDAVURL 到 /dav 为止，例如 https://example.com/dav
-	WebDAVURL string `json:"webdav_url" yaml:"webdav_url"`
-	Username  string `json:"username" yaml:"username"`
-	Password  string `json:"password" yaml:"password"`
-	// Folder 网盘里的根目录，实际会再按用户分目录
-	Folder string `json:"folder" yaml:"folder"`
-	// ChunkMessages 每个 Markdown 文件最多包含多少条消息
-	ChunkMessages int `json:"chunk_messages" yaml:"chunk_messages"`
 }
 
 // Agent 内置对话框的模型接入（OpenAI 兼容 /chat/completions）

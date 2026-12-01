@@ -1,9 +1,11 @@
 import 'dart:convert';
 import 'dart:math';
+
 import 'package:flex_color_scheme/flex_color_scheme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:hive_ce_flutter/adapters.dart';
+
 import '../models/models.dart';
 import '../utils/app_config.dart';
 
@@ -93,7 +95,11 @@ class LocalStorage {
   ///
   /// 相关 Hive 适配器已移除，这里只按键删除（删除不需要反序列化，不会触发类型未注册错误）。
   Future<void> _clearLegacyAuthData() async {
-    for (final key in [_legacyCasdoorConfigKey, _legacyUserKey, _legacyTokenKey]) {
+    for (final key in [
+      _legacyCasdoorConfigKey,
+      _legacyUserKey,
+      _legacyTokenKey,
+    ]) {
       if (_box.containsKey(key)) {
         await _box.delete(key);
       }
@@ -201,6 +207,40 @@ class LocalStorage {
 
   Future<void> clearAgentHistory(int userId) async {
     await _box.delete(_agentHistoryKey(userId));
+  }
+
+  String _webDavConfigKey(int userId) => 'webdav_config_$userId';
+
+  String _webDavSyncKey(int userId) => 'webdav_sync_$userId';
+
+  Map<String, dynamic>? webDavConfig(int userId) {
+    final raw = _box.get(_webDavConfigKey(userId));
+    if (raw is! String || raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      return decoded is Map ? Map<String, dynamic>.from(decoded) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> saveWebDavConfig(int userId, Map<String, dynamic> config) async {
+    await _box.put(_webDavConfigKey(userId), jsonEncode(config));
+  }
+
+  Future<void> saveWebDavSync(int userId, Map<String, dynamic> progress) async {
+    await _box.put(_webDavSyncKey(userId), jsonEncode(progress));
+  }
+
+  Map<String, dynamic>? webDavSync(int userId) {
+    final raw = _box.get(_webDavSyncKey(userId));
+    if (raw is! String || raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      return decoded is Map ? Map<String, dynamic>.from(decoded) : null;
+    } catch (_) {
+      return null;
+    }
   }
 
   /// 清除登录信息（退出登录）

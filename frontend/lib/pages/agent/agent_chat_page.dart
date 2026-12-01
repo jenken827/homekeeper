@@ -8,6 +8,7 @@ import 'package:money_tracker/api/server_repository.dart';
 import 'package:money_tracker/blocs/agent_chat_cubit.dart';
 import 'package:money_tracker/l10n/l10n.dart';
 import 'package:money_tracker/proto/native/agent_api.pb.dart';
+import 'package:money_tracker/services/webdav_archive.dart';
 import 'package:record/record.dart';
 
 class AgentChatPage extends StatelessWidget {
@@ -355,9 +356,15 @@ class _AgentChatViewState extends State<_AgentChatView> {
       ),
       body: BlocListener<AgentChatCubit, AgentChatState>(
         listenWhen: (prev, curr) =>
-            curr.error != null && prev.error != curr.error,
+            (curr.error != null && prev.error != curr.error) ||
+            (curr.archiveError != null &&
+                prev.archiveError != curr.archiveError),
         listener: (context, state) {
-          if (state.error != null) _snack(state.error!);
+          if (state.archiveError != null) {
+            _snack(al.aiWebDavSyncFailed);
+          } else if (state.error != null) {
+            _snack(state.error!);
+          }
         },
         child: BlocBuilder<AgentChatCubit, AgentChatState>(
           builder: (context, state) {
@@ -856,6 +863,11 @@ class _AgentSettingsDialogState extends State<_AgentSettingsDialog> {
   late TextEditingController _apiKey;
   late TextEditingController _rounds;
   late TextEditingController _timeout;
+  late TextEditingController _webdavUrl;
+  late TextEditingController _webdavUser;
+  late TextEditingController _webdavPassword;
+  late TextEditingController _webdavFolder;
+  bool _webdavEnabled = false;
   String? _asrModel;
   bool _vision = true;
   bool _autoModel = false;
@@ -879,6 +891,14 @@ class _AgentSettingsDialogState extends State<_AgentSettingsDialog> {
     _asrModel = config?.asrModel.isNotEmpty == true ? config!.asrModel : null;
     _vision = config?.vision ?? true;
     _autoModel = config?.autoModel ?? false;
+    final webdav = widget.cubit.state.webdav;
+    _webdavEnabled = webdav?.enabled ?? false;
+    _webdavUrl = TextEditingController(text: webdav?.url ?? '');
+    _webdavUser = TextEditingController(text: webdav?.username ?? '');
+    _webdavPassword = TextEditingController(text: webdav?.password ?? '');
+    _webdavFolder = TextEditingController(
+      text: webdav?.folder ?? WebDavConfig.defaultFolder,
+    );
   }
 
   @override
@@ -888,6 +908,10 @@ class _AgentSettingsDialogState extends State<_AgentSettingsDialog> {
     _apiKey.dispose();
     _rounds.dispose();
     _timeout.dispose();
+    _webdavUrl.dispose();
+    _webdavUser.dispose();
+    _webdavPassword.dispose();
+    _webdavFolder.dispose();
     super.dispose();
   }
 
@@ -909,12 +933,33 @@ class _AgentSettingsDialogState extends State<_AgentSettingsDialog> {
   }
 
   Future<void> _save(AppLocalizations al) async {
-    if (_model.text.trim().isEmpty) {
-      _snack(al.aiModelHint);
+    final webdavUrl = _webdavUrl.text.trim();
+    final webdavUri = Uri.tryParse(webdavUrl);
+    if (_webdavEnabled &&
+        (webdavUrl.isEmpty ||
+            webdavUri == null ||
+            webdavUri.host.isEmpty ||
+            (webdavUri.scheme != 'http' && webdavUri.scheme != 'https'))) {
+      _snack(al.aiWebDavUrlRequired);
       return;
     }
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
+    await widget.cubit.saveWebDavConfig(
+      WebDavConfig(
+        enabled: _webdavEnabled,
+        url: webdavUrl,
+        username: _webdavUser.text.trim(),
+        password: _webdavPassword.text,
+        folder: _webdavFolder.text.trim().isEmpty
+            ? WebDavConfig.defaultFolder
+            : _webdavFolder.text.trim(),
+      ),
+    );
+    if (_model.text.trim().isEmpty) {
+      _snack(al.aiModelHint);
+      return;
+    }
     await widget.cubit.saveConfig(
       provider: _provider,
       model: _model.text.trim(),
@@ -1143,6 +1188,59 @@ class _AgentSettingsDialogState extends State<_AgentSettingsDialog> {
                   ),
                 ),
               ],
+              const SizedBox(height: 10),
+              const Divider(),
+              Text(
+                al.aiWebDavTitle,
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              const SizedBox(height: 2),
+              Text(
+                al.aiWebDavHint,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(al.aiWebDavEnabled),
+                value: _webdavEnabled,
+                onChanged: (value) => setState(() => _webdavEnabled = value),
+              ),
+              TextField(
+                controller: _webdavUrl,
+                decoration: InputDecoration(
+                  labelText: al.aiWebDavUrl,
+                  hintText: 'https://example.com/dav',
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _webdavUser,
+                      decoration: InputDecoration(labelText: al.aiWebDavUser),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      controller: _webdavPassword,
+                      obscureText: true,
+                      decoration: InputDecoration(
+                        labelText: al.aiWebDavPassword,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _webdavFolder,
+                decoration: InputDecoration(
+                  labelText: al.aiWebDavFolder,
+                  hintText: WebDavConfig.defaultFolder,
+                ),
+              ),
               const SizedBox(height: 12),
               Row(
                 children: [

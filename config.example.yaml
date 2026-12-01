@@ -55,12 +55,3 @@ agent:
   max_rounds: 6
   timeout_seconds: 60
 
-# AI 对话云端归档：全量消息先落库，再按会话分片写成 Markdown 传到 WebDAV。
-# 本地客户端仍只保留最近 200 条；这里关掉也不影响落库，只是不同步网盘。
-chat_archive:
-  enabled: false
-  webdav_url: "https://example.com/dav"  # 到 /dav 为止
-  username: ""
-  password: ""
-  folder: "money-tracker/ai-chat"
-  chunk_messages: 50                     # 每个 Markdown 文件最多多少条消息

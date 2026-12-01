@@ -1658,6 +1658,60 @@ abstract class AppLocalizations {
   /// **'用主模型分析模型列表，按任务分层：意图路由、实体对齐、常规执行、兜底'**
   String get aiAutoModelHint;
 
+  /// No description provided for @aiWebDavTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'聊天记录归档（WebDAV）'**
+  String get aiWebDavTitle;
+
+  /// No description provided for @aiWebDavHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'前端直接上传；按年月保存到 YYYY/MM/chat 与 YYYY/MM/images，图片会压缩。密码只存本机加密存储。'**
+  String get aiWebDavHint;
+
+  /// No description provided for @aiWebDavEnabled.
+  ///
+  /// In zh, this message translates to:
+  /// **'启用 WebDAV 归档'**
+  String get aiWebDavEnabled;
+
+  /// No description provided for @aiWebDavUrl.
+  ///
+  /// In zh, this message translates to:
+  /// **'WebDAV 地址'**
+  String get aiWebDavUrl;
+
+  /// No description provided for @aiWebDavUser.
+  ///
+  /// In zh, this message translates to:
+  /// **'用户名'**
+  String get aiWebDavUser;
+
+  /// No description provided for @aiWebDavPassword.
+  ///
+  /// In zh, this message translates to:
+  /// **'密码'**
+  String get aiWebDavPassword;
+
+  /// No description provided for @aiWebDavFolder.
+  ///
+  /// In zh, this message translates to:
+  /// **'归档目录'**
+  String get aiWebDavFolder;
+
+  /// No description provided for @aiWebDavUrlRequired.
+  ///
+  /// In zh, this message translates to:
+  /// **'请填写 WebDAV 地址'**
+  String get aiWebDavUrlRequired;
+
+  /// No description provided for @aiWebDavSyncFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'聊天记录上传 WebDAV 失败，请检查网络和配置'**
+  String get aiWebDavSyncFailed;
+
   /// No description provided for @aiPlanTitle.
   ///
   /// In zh, this message translates to:

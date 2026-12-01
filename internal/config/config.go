@@ -96,11 +96,6 @@ func defaultConfig() *models.Config {
 			MaxRounds:      4,
 			TimeoutSeconds: 60,
 		},
-
-		ChatArchive: models.ChatArchive{
-			Folder:        "money-tracker/ai-chat",
-			ChunkMessages: 50,
-		},
 	}
 
 }
