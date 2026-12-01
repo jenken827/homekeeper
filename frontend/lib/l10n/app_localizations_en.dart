@@ -856,6 +856,24 @@ class AppLocalizationsEn extends AppLocalizations {
       'Failed to upload chat history to WebDAV; check network and settings';
 
   @override
+  String get aiE2eeEnabled => 'End-to-end encryption';
+
+  @override
+  String get aiE2eeHint =>
+      'Content is encrypted on this device before upload; the WebDAV server only sees ciphertext. Enter the same passphrase on another client; do not turn it off while encrypted files exist.';
+
+  @override
+  String get aiE2eePassphrase => 'Encryption passphrase';
+
+  @override
+  String get aiE2eePassphraseHint =>
+      'Different from the WebDAV password; at least 8 characters, stored only on this device';
+
+  @override
+  String get aiE2eePassphraseRequired =>
+      'Enter an encryption passphrase (at least 8 characters) to enable E2EE';
+
+  @override
   String get aiPlanTitle => 'Model assignment';
 
   @override

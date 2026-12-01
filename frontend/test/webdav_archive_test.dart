@@ -141,4 +141,90 @@ void main() {
     final markdown = utf8.decode(files['/dav/chat/2026/12/chat/2026-12.md']!);
     expect(markdown, contains('../images/turn-img-1.jpg'));
   });
+
+  test('encrypts month files and images end-to-end', () async {
+    final files = <String, List<int>>{};
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(server.close);
+    server.listen((request) async {
+      final path = request.uri.path;
+      switch (request.method) {
+        case 'MKCOL':
+          request.response.statusCode = 201;
+          break;
+        case 'PUT':
+          final bytes = <int>[];
+          await for (final chunk in request) {
+            bytes.addAll(chunk);
+          }
+          files[path] = bytes;
+          request.response.statusCode = 201;
+          break;
+        case 'GET':
+          final bytes = files[path];
+          if (bytes == null) {
+            request.response.statusCode = 404;
+          } else {
+            request.response.statusCode = 200;
+            request.response.add(bytes);
+          }
+          break;
+        default:
+          request.response.statusCode = 405;
+      }
+      await request.response.close();
+    });
+
+    final source = img.Image(width: 300, height: 200);
+    img.fill(source, color: img.ColorRgb8(30, 80, 120));
+    final png = Uint8List.fromList(img.encodePng(source));
+    final config = WebDavConfig(
+      enabled: true,
+      url: 'http://127.0.0.1:${server.port}/dav',
+      username: 'u',
+      password: 'p',
+      folder: 'chat',
+      e2eeEnabled: true,
+      e2eePassphrase: 'correct horse battery',
+    );
+    final turn = WebDavTurn(
+      id: 'turn-secret',
+      userText: '私密午饭 30',
+      images: [WebDavImage(bytes: png, mimeType: 'image/png')],
+      assistantText: '已记账',
+      steps: const [],
+      route: null,
+      isError: false,
+      at: DateTime(2026, 12, 3),
+    );
+
+    await WebDavArchive.upload(config, turn, kdfIterations: 1000);
+    final monthBytes = files['/dav/chat/2026/12/chat/2026-12.md']!;
+    final imageBytes = files['/dav/chat/2026/12/images/turn-secret-1.jpg']!;
+    expect(utf8.decode(monthBytes), isNot(contains('私密午饭')));
+    expect(utf8.decode(imageBytes), isNot(contains('PNG')));
+
+    final crypto = E2eeCrypto('correct horse battery', iterations: 1000);
+    final opened = await crypto.open(Uint8List.fromList(monthBytes));
+    final markdown = utf8.decode(opened.plaintext);
+    expect(markdown, contains('私密午饭 30'));
+    expect(markdown, contains('turn-secret'));
+    final openedImage = await crypto.open(Uint8List.fromList(imageBytes));
+    expect(openedImage.plaintext[0], 0xFF);
+    expect(openedImage.plaintext[1], 0xD8);
+
+    final wrong = WebDavConfig(
+      enabled: true,
+      url: config.url,
+      username: config.username,
+      password: config.password,
+      folder: config.folder,
+      e2eeEnabled: true,
+      e2eePassphrase: 'wrong passphrase',
+    );
+    await expectLater(
+      WebDavArchive.upload(wrong, turn, kdfIterations: 1000),
+      throwsA(isA<StateError>()),
+    );
+  });
 }

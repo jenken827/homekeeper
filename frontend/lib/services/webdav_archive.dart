@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:cryptography/cryptography.dart' as c;
 import 'package:dio/dio.dart';
 import 'package:image/image.dart' as img;
 
@@ -12,6 +13,8 @@ class WebDavConfig {
   final String username;
   final String password;
   final String folder;
+  final bool e2eeEnabled;
+  final String e2eePassphrase;
 
   const WebDavConfig({
     required this.enabled,
@@ -19,12 +22,17 @@ class WebDavConfig {
     required this.username,
     required this.password,
     required this.folder,
+    this.e2eeEnabled = false,
+    this.e2eePassphrase = '',
   });
 
   static const defaultFolder = 'money-tracker/ai-chat';
 
   bool get usable =>
-      enabled && url.trim().isNotEmpty && folder.trim().isNotEmpty;
+      enabled &&
+      url.trim().isNotEmpty &&
+      folder.trim().isNotEmpty &&
+      (!e2eeEnabled || e2eePassphrase.trim().length >= 8);
 
   Map<String, dynamic> toJson() => {
     'enabled': enabled,
@@ -32,6 +40,8 @@ class WebDavConfig {
     'username': username,
     'password': password,
     'folder': folder,
+    'e2ee_enabled': e2eeEnabled,
+    'e2ee_passphrase': e2eePassphrase,
   };
 
   factory WebDavConfig.fromJson(Map<String, dynamic> json) {
@@ -43,6 +53,8 @@ class WebDavConfig {
       folder: (json['folder']?.toString().trim().isNotEmpty ?? false)
           ? json['folder'].toString().trim()
           : defaultFolder,
+      e2eeEnabled: json['e2ee_enabled'] == true,
+      e2eePassphrase: json['e2ee_passphrase']?.toString() ?? '',
     );
   }
 }
@@ -98,12 +110,16 @@ class WebDavArchive {
 
   static Future<WebDavArchiveResult> upload(
     WebDavConfig config,
-    WebDavTurn turn,
-  ) async {
+    WebDavTurn turn, {
+    int kdfIterations = E2eeCrypto.defaultIterations,
+  }) async {
     if (!config.usable) {
       throw StateError('WebDAV 未启用或地址为空');
     }
     final client = _WebDavClient(config);
+    final crypto = config.e2eeEnabled
+        ? E2eeCrypto(config.e2eePassphrase, iterations: kdfIterations)
+        : null;
     final year = turn.at.year.toString().padLeft(4, '0');
     final month = turn.at.month.toString().padLeft(2, '0');
     final monthName = '$year-$month';
@@ -113,26 +129,74 @@ class WebDavArchive {
     final monthFile = _join([chatDir, '$monthName.md']);
     final syncFile = _join([monthDir, '_sync.json']);
 
+    // 先读当月文件：既用于拼接，也用于复用已有加密文件的 salt/key。
+    final existingBytes = await client.getBytes(monthFile);
+    var existing = '';
+    Uint8List? salt;
+    int? saltIterations;
+    c.SecretKey? key;
+    if (existingBytes != null) {
+      if (E2eeCrypto.isEnvelope(existingBytes)) {
+        if (crypto == null) {
+          throw StateError('云端月份文件已加密，请先在设置里启用端到端加密');
+        }
+        final opened = await crypto.open(existingBytes);
+        existing = utf8.decode(opened.plaintext);
+        salt = opened.salt;
+        saltIterations = opened.iterations;
+        key = await crypto.keyFor(opened.salt, opened.iterations);
+      } else {
+        existing = utf8.decode(existingBytes);
+      }
+    }
+    if (crypto != null) {
+      salt ??= E2eeCrypto.randomSalt();
+      saltIterations ??= kdfIterations;
+      key ??= await crypto.keyFor(salt, saltIterations);
+    }
+
     final links = <String>[];
     for (var i = 0; i < turn.images.length; i++) {
       final packed = _compress(turn.images[i]);
+      final content = crypto == null
+          ? packed.bytes
+          : await crypto.seal(
+              packed.bytes,
+              salt: salt!,
+              key: key!,
+              iterations: saltIterations!,
+            );
       final name = '${turn.id}-${i + 1}.${packed.ext}';
       await client.putBytes(
         _join([imageDir, name]),
-        packed.bytes,
-        packed.mimeType,
+        content,
+        crypto == null ? packed.mimeType : 'application/octet-stream',
       );
       links.add('![图片 ${i + 1}](../images/$name)');
     }
 
     final marker = '<!-- turn:${turn.id} -->';
-    final existing = await client.getText(monthFile) ?? '';
     if (!existing.contains(marker)) {
       final header = existing.trim().isEmpty
           ? '# AI 对话 $year 年 $month 月\n\n> 由 money-tracker 自动归档。\n\n'
           : existing.trimRight();
       final body = _renderTurn(turn, links);
-      await client.putText(monthFile, '$header\n\n$body\n');
+      final plain = Uint8List.fromList(utf8.encode('$header\n\n$body\n'));
+      final output = crypto == null
+          ? plain
+          : await crypto.seal(
+              plain,
+              salt: salt!,
+              key: key!,
+              iterations: saltIterations!,
+            );
+      await client.putBytes(
+        monthFile,
+        output,
+        crypto == null
+            ? 'text/markdown; charset=utf-8'
+            : 'application/octet-stream',
+      );
     }
 
     final sync = <String, dynamic>{
@@ -141,6 +205,7 @@ class WebDavArchive {
       'updated_at': DateTime.now().toIso8601String(),
       'last_turn_id': turn.id,
       'last_synced_at': DateTime.now().toIso8601String(),
+      'e2ee': crypto != null,
     };
     await client.putText(
       syncFile,
@@ -270,6 +335,140 @@ class WebDavArchive {
   }
 }
 
+/// 加密信封：JSON 中只放 KDF 参数、salt、nonce 和密文，服务端看不到明文。
+class E2eeOpened {
+  final Uint8List plaintext;
+  final Uint8List salt;
+  final int iterations;
+
+  const E2eeOpened({
+    required this.plaintext,
+    required this.salt,
+    required this.iterations,
+  });
+}
+
+class E2eeCrypto {
+  static const defaultIterations = 210000;
+  static const _magic = 1;
+
+  final String passphrase;
+  final int iterations;
+  final Map<String, c.SecretKey> _keys = {};
+
+  E2eeCrypto(this.passphrase, {this.iterations = defaultIterations}) {
+    if (passphrase.trim().length < 8) {
+      throw StateError('端到端加密口令至少 8 位');
+    }
+  }
+
+  static Uint8List randomSalt() => _randomBytes(16);
+
+  static bool isEnvelope(Uint8List bytes) {
+    try {
+      final decoded = jsonDecode(utf8.decode(bytes));
+      return decoded is Map &&
+          decoded['v'] == _magic &&
+          decoded['alg'] == 'AES-256-GCM' &&
+          decoded['salt'] is String &&
+          decoded['nonce'] is String &&
+          decoded['data'] is String;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<c.SecretKey> keyFor(Uint8List salt, int iterations) async {
+    final cacheKey = '$iterations:${base64Encode(salt)}';
+    final cached = _keys[cacheKey];
+    if (cached != null) return cached;
+    final pbkdf2 = c.Pbkdf2(
+      macAlgorithm: c.Hmac.sha256(),
+      iterations: iterations,
+      bits: 256,
+    );
+    final key = await pbkdf2.deriveKey(
+      secretKey: c.SecretKey(utf8.encode(passphrase)),
+      nonce: salt,
+    );
+    _keys[cacheKey] = key;
+    return key;
+  }
+
+  Future<Uint8List> seal(
+    Uint8List plaintext, {
+    required Uint8List salt,
+    required c.SecretKey key,
+    required int iterations,
+  }) async {
+    final nonce = _randomBytes(12);
+    final box = await c.AesGcm.with256bits().encrypt(
+      plaintext,
+      secretKey: key,
+      nonce: nonce,
+    );
+    final data = Uint8List.fromList([...box.cipherText, ...box.mac.bytes]);
+    final envelope = <String, dynamic>{
+      'v': _magic,
+      'alg': 'AES-256-GCM',
+      'kdf': 'PBKDF2-HMAC-SHA256',
+      'iter': iterations,
+      'salt': base64Encode(salt),
+      'nonce': base64Encode(nonce),
+      'data': base64Encode(data),
+    };
+    return Uint8List.fromList(utf8.encode(jsonEncode(envelope)));
+  }
+
+  Future<E2eeOpened> open(Uint8List envelopeBytes) async {
+    final decoded = jsonDecode(utf8.decode(envelopeBytes));
+    if (decoded is! Map ||
+        decoded['v'] != _magic ||
+        decoded['alg'] != 'AES-256-GCM' ||
+        decoded['salt'] is! String ||
+        decoded['nonce'] is! String ||
+        decoded['data'] is! String) {
+      throw StateError('不是有效的端到端加密文件');
+    }
+    final salt = base64Decode(decoded['salt'] as String);
+    final nonce = base64Decode(decoded['nonce'] as String);
+    final data = base64Decode(decoded['data'] as String);
+    final iterations = (decoded['iter'] as num?)?.toInt() ?? this.iterations;
+    if (iterations < 1000 || iterations > 2000000) {
+      throw StateError('加密文件参数异常');
+    }
+    if (salt.length != 16 || nonce.length != 12) {
+      throw StateError('加密文件参数异常');
+    }
+    final key = await keyFor(salt, iterations);
+    if (data.length <= 16) {
+      throw StateError('加密文件内容不完整');
+    }
+    final cipherText = data.sublist(0, data.length - 16);
+    final mac = data.sublist(data.length - 16);
+    try {
+      final clear = await c.AesGcm.with256bits().decrypt(
+        c.SecretBox(cipherText, nonce: nonce, mac: c.Mac(mac)),
+        secretKey: key,
+      );
+      return E2eeOpened(
+        plaintext: Uint8List.fromList(clear),
+        salt: salt,
+        iterations: iterations,
+      );
+    } on c.SecretBoxAuthenticationError {
+      throw StateError('端到端加密口令错误，或文件被改动');
+    }
+  }
+
+  static Uint8List _randomBytes(int length) {
+    final random = math.Random.secure();
+    return Uint8List.fromList(
+      List<int>.generate(length, (_) => random.nextInt(256)),
+    );
+  }
+}
+
 class _WebDavClient {
   final WebDavConfig config;
   final Dio dio;
@@ -338,6 +537,19 @@ class _WebDavClient {
     );
     if (response.statusCode == 404) return null;
     return response.data ?? '';
+  }
+
+  Future<Uint8List?> getBytes(String path) async {
+    final response = await dio.get<List<int>>(
+      _url(path),
+      options: Options(
+        headers: _headers,
+        responseType: ResponseType.bytes,
+        validateStatus: (status) => status == 200 || status == 404,
+      ),
+    );
+    if (response.statusCode == 404) return null;
+    return Uint8List.fromList(response.data ?? const []);
   }
 
   Future<void> putText(String path, String text) async {

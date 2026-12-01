@@ -867,7 +867,9 @@ class _AgentSettingsDialogState extends State<_AgentSettingsDialog> {
   late TextEditingController _webdavUser;
   late TextEditingController _webdavPassword;
   late TextEditingController _webdavFolder;
+  late TextEditingController _e2eePassphrase;
   bool _webdavEnabled = false;
+  bool _e2eeEnabled = false;
   String? _asrModel;
   bool _vision = true;
   bool _autoModel = false;
@@ -899,6 +901,8 @@ class _AgentSettingsDialogState extends State<_AgentSettingsDialog> {
     _webdavFolder = TextEditingController(
       text: webdav?.folder ?? WebDavConfig.defaultFolder,
     );
+    _e2eeEnabled = webdav?.e2eeEnabled ?? false;
+    _e2eePassphrase = TextEditingController(text: webdav?.e2eePassphrase ?? '');
   }
 
   @override
@@ -912,6 +916,7 @@ class _AgentSettingsDialogState extends State<_AgentSettingsDialog> {
     _webdavUser.dispose();
     _webdavPassword.dispose();
     _webdavFolder.dispose();
+    _e2eePassphrase.dispose();
     super.dispose();
   }
 
@@ -943,6 +948,10 @@ class _AgentSettingsDialogState extends State<_AgentSettingsDialog> {
       _snack(al.aiWebDavUrlRequired);
       return;
     }
+    if (_e2eeEnabled && _e2eePassphrase.text.trim().length < 8) {
+      _snack(al.aiE2eePassphraseRequired);
+      return;
+    }
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
     await widget.cubit.saveWebDavConfig(
@@ -954,6 +963,8 @@ class _AgentSettingsDialogState extends State<_AgentSettingsDialog> {
         folder: _webdavFolder.text.trim().isEmpty
             ? WebDavConfig.defaultFolder
             : _webdavFolder.text.trim(),
+        e2eeEnabled: _e2eeEnabled,
+        e2eePassphrase: _e2eePassphrase.text,
       ),
     );
     if (_model.text.trim().isEmpty) {
@@ -1241,6 +1252,22 @@ class _AgentSettingsDialogState extends State<_AgentSettingsDialog> {
                   hintText: WebDavConfig.defaultFolder,
                 ),
               ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(al.aiE2eeEnabled),
+                subtitle: Text(al.aiE2eeHint),
+                value: _e2eeEnabled,
+                onChanged: (value) => setState(() => _e2eeEnabled = value),
+              ),
+              if (_e2eeEnabled)
+                TextField(
+                  controller: _e2eePassphrase,
+                  obscureText: true,
+                  decoration: InputDecoration(
+                    labelText: al.aiE2eePassphrase,
+                    hintText: al.aiE2eePassphraseHint,
+                  ),
+                ),
               const SizedBox(height: 12),
               Row(
                 children: [

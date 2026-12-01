@@ -1712,6 +1712,36 @@ abstract class AppLocalizations {
   /// **'聊天记录上传 WebDAV 失败，请检查网络和配置'**
   String get aiWebDavSyncFailed;
 
+  /// No description provided for @aiE2eeEnabled.
+  ///
+  /// In zh, this message translates to:
+  /// **'端到端加密'**
+  String get aiE2eeEnabled;
+
+  /// No description provided for @aiE2eeHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'内容在手机上加密后再上传，网盘只能看到密文；换客户端要输入同一口令，已有密文时不要关闭'**
+  String get aiE2eeHint;
+
+  /// No description provided for @aiE2eePassphrase.
+  ///
+  /// In zh, this message translates to:
+  /// **'加密口令'**
+  String get aiE2eePassphrase;
+
+  /// No description provided for @aiE2eePassphraseHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'与 WebDAV 密码不同，至少 8 位；只存本机'**
+  String get aiE2eePassphraseHint;
+
+  /// No description provided for @aiE2eePassphraseRequired.
+  ///
+  /// In zh, this message translates to:
+  /// **'启用端到端加密后必须填写加密口令（至少 8 位）'**
+  String get aiE2eePassphraseRequired;
+
   /// No description provided for @aiPlanTitle.
   ///
   /// In zh, this message translates to:
