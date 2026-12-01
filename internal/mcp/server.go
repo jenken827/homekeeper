@@ -13,12 +13,15 @@ import (
 )
 
 // instructions 给模型的服务器说明（server/discover 与 initialize 都会带）
-const instructions = "Money Tracker 是个人记账服务，记录支出/收入/转账、账户、分类标签、定期任务，以及往来（借贷、垫付）。" +
+const instructions = "生活管家（homekeeper）是家庭记账 + 物品库存服务：记录支出/收入/转账、账户、分类标签、定期任务、往来（借贷、垫付），以及家里物品的批次、余量、位置与到期日。" +
 	"记账前先用 list_accounts / query_spending 了解上下文；金额单位是元（不是分）。" +
 	"用户说『昨天』『上周』时换算成具体日期再传 occurred_at。" +
 	"用户没说账户时，把原话里的账户线索放进 account_hint；不确定就用 list_accounts 里 used_last_30d 最高的账户，并在回复里说明。" +
-	"写入后必须复述返回的 human_summary，并把 transaction_id 告诉用户，方便他改错。" +
-	"记账明细属于敏感数据：不要在回复里罗列历史账单，除非用户明确要求。"
+	"库存侧：问『还有没有/剩多少』用 inventory_search 或 inventory_detail；问『快过期了』用 expiring_soon；" +
+	"买之前先用 check_before_buy 查重；『没了/吃完了』用 log_consume(all=true)；盘点用 log_adjust（传实际数量）；" +
+	"借出/归还/丢弃/送人用 set_lot_state，note 里写清借给谁或原因；换位置用 move_item。" +
+	"写入后必须复述返回的 human_summary，并把 transaction_id / item_id 告诉用户，方便他改错。" +
+	"记账明细与药品等敏感物品属于隐私：不要在回复里罗列历史账单或敏感分类，除非用户明确要求。"
 
 // Server MCP 协议入口。
 //

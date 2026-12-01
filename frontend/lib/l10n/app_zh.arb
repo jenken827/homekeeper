@@ -149,7 +149,16 @@
   "dealMergeSettle": "合并结算",
   "dealShowSettled": "显示已结清",
   "dealGroupCount": "{count} 笔 · {open} 笔未结清",
-  "@dealGroupCount": {"placeholders": {"count": {"type": "int"}, "open": {"type": "int"}}},
+  "@dealGroupCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "open": {
+        "type": "int"
+      }
+    }
+  },
   "dealSettlementAmount": "结算金额",
   "dealSettlementFee": "其中利息/手续费",
   "dealAutoFifo": "自动核销（最早优先）",
@@ -207,21 +216,31 @@
   "recurringCronDaily": "每天 {time}",
   "@recurringCronDaily": {
     "placeholders": {
-      "time": {"type": "String"}
+      "time": {
+        "type": "String"
+      }
     }
   },
   "recurringCronWeekly": "每周{weekday} {time}",
   "@recurringCronWeekly": {
     "placeholders": {
-      "weekday": {"type": "String"},
-      "time": {"type": "String"}
+      "weekday": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
     }
   },
   "recurringCronMonthly": "每月{day}日 {time}",
   "@recurringCronMonthly": {
     "placeholders": {
-      "day": {"type": "int"},
-      "time": {"type": "String"}
+      "day": {
+        "type": "int"
+      },
+      "time": {
+        "type": "String"
+      }
     }
   },
   "recurringPeriodDaily": "每天",
@@ -354,5 +373,77 @@
   "aiExample4": "这个月花在哪了",
   "aiExample5": "家里还有没有牛奶",
   "aiProvidersFailed": "模型提供商列表加载失败",
-  "aiRetry": "重试"
+  "aiRetry": "重试",
+  "viewAll": "View all",
+  "bottomNavInventory": "Items",
+  "homeMonthBalance": "Balance this month",
+  "homeIncome": "Income",
+  "homeExpense": "Expense",
+  "homeExpiringTitle": "Expiring soon",
+  "homeExpiringEmpty": "Nothing expires in the next 7 days",
+  "homeZeroTitle": "Time to restock",
+  "homeRecentTransactions": "Recent transactions",
+  "inventoryTitle": "Inventory",
+  "inventorySearchHint": "Search items",
+  "inventoryAdd": "Add item",
+  "inventoryEdit": "Edit item",
+  "inventoryEmpty": "Nothing tracked yet — tap + to add one",
+  "inventoryFilterExpiring": "Expiring in 7 days",
+  "inventoryFilterAvailable": "In stock only",
+  "inventoryFilterZero": "Out of stock",
+  "inventoryFilterLocation": "Location",
+  "inventoryFilterCategory": "Category",
+  "inventoryClearFilters": "Clear filters",
+  "inventoryName": "Name",
+  "inventoryQty": "Quantity",
+  "inventoryUnit": "Unit",
+  "inventoryUnitPiece": "pcs",
+  "inventoryCategory": "Category",
+  "inventoryCategoryHint": "e.g. food/noodle, clothing/top",
+  "inventoryLocation": "Location",
+  "inventoryLocationHint": "e.g. kitchen/fridge, bedroom/wardrobe",
+  "inventoryExpiry": "Expires",
+  "inventoryExpiryNone": "No expiry",
+  "inventoryExpired": "Expired",
+  "inventoryExpiresToday": "Expires today",
+  "inventoryExpiresIn": "Expires in {days} days",
+  "@inventoryExpiresIn": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "inventoryLotCount": "batches",
+  "inventoryLots": "Batches",
+  "inventoryNoLots": "No batches yet",
+  "inventoryLedger": "Recent activity",
+  "inventoryNoLedger": "No activity yet",
+  "inventoryDeleteHint": "Its batches and activity will be deleted as well. This cannot be undone.",
+  "inventoryConsume": "Consume",
+  "inventoryConsumeAll": "Used up",
+  "inventoryConsumeAllConfirm": "Clear all stock of this item?",
+  "inventoryAdjust": "Stocktake",
+  "inventoryActualQty": "Actual quantity",
+  "inventoryLend": "Lend out",
+  "inventoryReturn": "Returned",
+  "inventoryDiscard": "Discard",
+  "inventoryDonate": "Give away",
+  "inventoryMove": "Move",
+  "inventorySetExpiry": "Set expiry",
+  "inventoryNote": "Note",
+  "inventoryNoteLendHint": "Who borrowed it",
+  "inventoryStatusActive": "In stock",
+  "inventoryStatusLent": "Lent",
+  "inventoryStatusInUse": "In use",
+  "inventoryStatusLaundry": "To wash",
+  "inventoryStatusConsumed": "Used up",
+  "inventoryStatusExpired": "Expired",
+  "inventoryStatusDiscarded": "Discarded",
+  "inventoryStatusDonated": "Given away",
+  "inventoryStatusLost": "Lost",
+  "inventoryStatusRetired": "Retired",
+  "inventoryActionPurchase": "Stock in",
+  "inventoryActionConsume": "Consumed",
+  "inventoryActionAdjust": "Stocktake"
 }

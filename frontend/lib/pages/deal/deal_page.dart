@@ -11,6 +11,7 @@ import 'package:homekeeper/proto/native/deal_api.pb.dart';
 import 'package:homekeeper/proto/native/enum.pbenum.dart';
 import 'package:homekeeper/router/router.dart';
 import 'package:homekeeper/widgets/ai_fab.dart';
+import 'package:homekeeper/widgets/main_bottom_nav.dart';
 
 /// 往来页：借贷 / 垫付报销 / 先用后付 —— 需要前后呼应、必须单独跟踪的挂账
 class DealPage extends StatelessWidget {
@@ -76,7 +77,7 @@ class _DealView extends StatelessWidget {
               ],
             ),
             body: _body(context, state, al),
-            bottomNavigationBar: _bottomNav(context, al),
+            bottomNavigationBar: const MainBottomNav(currentIndex: MainTab.deal),
             floatingActionButton: AiFloatingActionButton(
               heroTag: 'ai-fab-deal',
               onReturn: () => context.read<DealCubit>().load(),
@@ -138,39 +139,6 @@ class _DealView extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 80),
       itemCount: state.entries.length,
       itemBuilder: (context, index) => _EntryTile(entry: state.entries[index]),
-    );
-  }
-
-  Widget _bottomNav(BuildContext context, AppLocalizations al) {
-    return BottomNavigationBar(
-      currentIndex: 3,
-      type: BottomNavigationBarType.fixed,
-      onTap: (index) {
-        switch (index) {
-          case 0:
-            context.go(TransactionsRoute().location);
-          case 1:
-            context.go(StatsRoute().location);
-          case 2:
-            context.go(AssetsRoute().location);
-          case 4:
-            context.go(SettingsRoute().location);
-        }
-      },
-      items: [
-        BottomNavigationBarItem(
-            icon: const Icon(Icons.receipt_long),
-            label: al.bottomNavTransactions),
-        BottomNavigationBarItem(
-            icon: const Icon(Icons.pie_chart), label: al.bottomNavStats),
-        BottomNavigationBarItem(
-            icon: const Icon(Icons.account_balance_wallet),
-            label: al.bottomNavAssets),
-        BottomNavigationBarItem(
-            icon: const Icon(Icons.compare_arrows), label: al.bottomNavDeal),
-        BottomNavigationBarItem(
-            icon: const Icon(Icons.settings), label: al.bottomNavSettings),
-      ],
     );
   }
 }

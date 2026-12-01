@@ -16,3 +16,5 @@ export 'deal/deal_page.dart';
 export 'deal/deal_entry_detail_page.dart';
 export 'login/login_page.dart';
 export 'agent/agent_chat_page.dart';
+export 'inventory/inventory_page.dart';
+export 'inventory/inventory_detail_page.dart';

@@ -3,6 +3,7 @@ syntax = "proto3";
 package native;
 
 import "google/protobuf/timestamp.proto";
+import "native/common.proto";
 import "sgorm/options.proto";
 
 option go_package = "jenken827.com/jenken827/homekeeper/proto/gen/native";
@@ -66,4 +67,230 @@ message InventoryLedger {
   optional string actor = 9;           // user | ai | system
   optional string occurred_at = 10;    // YYYY-MM-DD
   optional string note = 11;
+}
+
+// ===== 视图与接口 =====
+//
+// 实体表只管存放；下面的 View 是「给人看的一行」，数量与到期天数都在服务端算好：
+// 客户端不重复实现 FIFO 与过期判定，免得两端口径不一致。
+
+// InventoryItemView 库存物品的一行（含聚合余量）
+message InventoryItemView {
+  optional uint32 id = 1;
+  optional string name = 2;
+  repeated string aliases = 3;
+  optional string category_path = 4;
+  optional string base_unit = 5;
+  optional int32 sensitivity = 6;
+  optional string default_location = 7;
+  optional double qty = 8;             // 可用量（只算 active 批次）
+  optional string soonest_expiry = 9;  // 最近的到期日 YYYY-MM-DD
+  optional int32 expires_in_days = 10; // 距今天数；-1 = 无到期日
+  optional int32 lot_count = 11;       // 可用批次数
+  optional bool zero = 12;             // 是否已经用完（用于「该补货」提示）
+  optional google.protobuf.Timestamp updated_at = 13;
+}
+
+// InventoryLotView 一个批次
+message InventoryLotView {
+  optional uint32 id = 1;
+  optional double qty = 2;
+  optional double initial_qty = 3;
+  optional string unit = 4;
+  optional string location_path = 5;
+  optional string expires_at = 6;
+  optional int32 expires_in_days = 7;  // -1 = 无到期日
+  optional string status = 8;          // active | consumed | expired | discarded | donated | lost | lent | in_use | laundry | retired
+  optional string acquired_at = 9;
+  optional string note = 10;
+  optional uint32 receipt_id = 11;
+  optional google.protobuf.Timestamp created_at = 12;
+}
+
+// InventoryLedgerView 一条库存流水
+message InventoryLedgerView {
+  optional uint32 id = 1;
+  optional string action = 2;
+  optional double delta = 3;
+  optional string unit = 4;
+  optional string actor = 5;
+  optional string occurred_at = 6;
+  optional string note = 7;
+  optional google.protobuf.Timestamp created_at = 8;
+}
+
+// InventoryListReq 库存列表
+message InventoryListReq {
+  optional int32 page = 1;
+  optional int32 page_size = 2;
+  optional string keyword = 3;         // 名字或别名包含
+  optional string category_path = 4;   // 分类前缀，如 food
+  optional string location_path = 5;   // 位置前缀，如 kitchen/fridge
+  optional bool only_available = 6;    // true = 只看还有货的
+  optional int32 expiring_days = 7;    // >0 时只返回该窗口内到期的
+}
+
+message InventoryListRespData {
+  repeated InventoryItemView list = 1;
+  optional int32 total = 2;
+}
+
+message InventoryGetReq {
+  optional uint32 id = 1;
+  optional string name = 2;            // id 为 0 时按名字找
+}
+
+message InventoryGetRespData {
+  optional InventoryItemView item = 1;
+  repeated InventoryLotView lots = 2;
+  repeated InventoryLedgerView ledger = 3;
+}
+
+// InventoryCreateReq 新建物品（可同时入库一批）
+message InventoryCreateReq {
+  optional string name = 1;
+  repeated string aliases = 2;
+  optional string category_path = 3;
+  optional string base_unit = 4;       // 计量基准：件 / 个 / g / ml / 包
+  optional int32 sensitivity = 5;
+  optional string location_path = 6;
+  optional double qty = 7;             // 初始数量；>0 时建一个批次并记流水
+  optional string unit = 8;            // 展示单位，缺省同 base_unit
+  optional string expires_at = 9;      // YYYY-MM-DD
+  optional string acquired_at = 10;    // YYYY-MM-DD，缺省今天
+  optional string note = 11;
+}
+
+message InventoryCreateRespData {
+  optional uint32 item_id = 1;
+  optional uint32 lot_id = 2;
+}
+
+// InventoryUpdateReq 修改物品档案（不动数量）
+message InventoryUpdateReq {
+  optional uint32 id = 1;
+  optional string name = 2;
+  repeated string aliases = 3;
+  optional string category_path = 4;
+  optional string base_unit = 5;
+  optional int32 sensitivity = 6;
+  optional string default_location = 7;
+}
+
+message InventoryDeleteReq {
+  optional uint32 id = 1;
+}
+
+message InventoryConsumeReq {
+  optional uint32 item_id = 1;
+  optional string name = 2;            // item_id 为 0 时按名字找
+  optional double qty = 3;
+  optional bool all = 4;               // true = 清空该物品
+  optional string note = 5;
+}
+
+message InventoryConsumeRespData {
+  optional uint32 item_id = 1;
+  optional string name = 2;
+  optional double consumed = 3;
+  optional double remaining = 4;
+  optional string unit = 5;
+  optional bool now_zero = 6;
+}
+
+// InventoryAdjustReq 盘点：把总量改成实际的数量
+message InventoryAdjustReq {
+  optional uint32 item_id = 1;
+  optional string name = 2;
+  optional double actual_qty = 3;
+  optional string reason = 4;
+}
+
+message InventoryAdjustRespData {
+  optional uint32 item_id = 1;
+  optional string name = 2;
+  optional double before = 3;
+  optional double after = 4;
+  optional double delta = 5;
+  optional string unit = 6;
+}
+
+// InventoryLotStateReq 批次状态流转（借出/归还/丢弃/送人/退役/在用/待洗）
+message InventoryLotStateReq {
+  optional uint32 item_id = 1;
+  optional string name = 2;
+  optional uint32 lot_id = 3;          // 0 = 该物品最新的可用批次
+  optional string state = 4;           // active | in_use | laundry | lent | retired | lost | discarded | donated | consumed | expired
+  optional string note = 5;            // 借给谁 / 为什么扔
+}
+
+message InventoryLotStateRespData {
+  optional uint32 item_id = 1;
+  optional string name = 2;
+  optional uint32 lot_id = 3;
+  optional string state = 4;
+  optional double qty = 5;
+  optional string unit = 6;
+}
+
+// InventoryMoveReq 换位置
+message InventoryMoveReq {
+  optional uint32 item_id = 1;
+  optional string name = 2;
+  optional uint32 lot_id = 3;
+  optional string location_path = 4;
+}
+
+message InventoryMoveRespData {
+  optional uint32 item_id = 1;
+  optional string name = 2;
+  optional uint32 lot_id = 3;
+  optional string location_path = 4;
+}
+
+// InventorySetExpiryReq 设置到期日
+message InventorySetExpiryReq {
+  optional uint32 item_id = 1;
+  optional string name = 2;
+  optional uint32 lot_id = 3;
+  optional string expires_at = 4;      // YYYY-MM-DD
+}
+
+message InventorySetExpiryRespData {
+  optional uint32 item_id = 1;
+  optional string name = 2;
+  optional uint32 lot_id = 3;
+  optional string expires_at = 4;
+}
+
+// InventoryExpiringReq 临期列表
+message InventoryExpiringReq {
+  optional int32 days = 1;             // 缺省 7
+}
+
+message InventoryExpiringRespData {
+  repeated InventoryItemView list = 1;
+}
+
+// InventoryVocabularyReq 已用过的分类/位置候选
+message InventoryVocabularyReq {}
+
+message InventoryVocabularyRespData {
+  repeated string locations = 1;
+  repeated string categories = 2;
+}
+
+service InventoryService {
+  rpc InventoryList(InventoryListReq) returns (BaseResp);
+  rpc InventoryGet(InventoryGetReq) returns (BaseResp);
+  rpc InventoryCreate(InventoryCreateReq) returns (BaseResp);
+  rpc InventoryUpdate(InventoryUpdateReq) returns (BaseResp);
+  rpc InventoryDelete(InventoryDeleteReq) returns (BaseResp);
+  rpc InventoryConsume(InventoryConsumeReq) returns (BaseResp);
+  rpc InventoryAdjust(InventoryAdjustReq) returns (BaseResp);
+  rpc InventorySetLotState(InventoryLotStateReq) returns (BaseResp);
+  rpc InventoryMove(InventoryMoveReq) returns (BaseResp);
+  rpc InventorySetExpiry(InventorySetExpiryReq) returns (BaseResp);
+  rpc InventoryExpiring(InventoryExpiringReq) returns (BaseResp);
+  rpc InventoryVocabulary(InventoryVocabularyReq) returns (BaseResp);
 }

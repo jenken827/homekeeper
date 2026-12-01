@@ -1,15 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:fixnum/fixnum.dart';
+import 'package:go_router/go_router.dart';
 import 'package:homekeeper/api/server_repository.dart';
 import 'package:homekeeper/blocs/home_cubit.dart';
-import 'package:fixnum/fixnum.dart';
+import 'package:homekeeper/l10n/l10n.dart';
+import 'package:homekeeper/proto/native/enum.pbenum.dart';
+import 'package:homekeeper/proto/native/inventory_api.pb.dart';
 import 'package:homekeeper/proto/native/transaction_api.pb.dart';
 import 'package:homekeeper/router/router.dart';
-import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
-import 'package:homekeeper/utils/category_icon.dart';
+import 'package:homekeeper/utils/inventory_display.dart';
 import 'package:homekeeper/widgets/ai_fab.dart';
+import 'package:homekeeper/widgets/main_bottom_nav.dart';
 
+/// 生活概览：这个月花了多少 + 家里什么快过期/该补货 + 最近流水
+///
+/// 首页不再只是「财务看板」：生活管家要回答的是「今天要处理什么」，
+/// 所以临期和缺货排在流水前面。
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
 
@@ -27,6 +34,8 @@ class _HomeView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final al = AppLocalizations.of(context)!;
+
     return BlocListener<HomeCubit, HomeState>(
       listenWhen: (prev, curr) =>
           curr.error != null && prev.error != curr.error,
@@ -40,11 +49,11 @@ class _HomeView extends StatelessWidget {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Money Tracker'),
+          title: Text(al.appName),
           actions: [
             IconButton(
               icon: const Icon(Icons.add),
-              tooltip: '记一笔',
+              tooltip: al.transactionAdd,
               onPressed: () async {
                 await context.push(TransactionAddRoute().location);
                 if (context.mounted) {
@@ -59,51 +68,78 @@ class _HomeView extends StatelessWidget {
             if (state.isLoading) {
               return const Center(child: CircularProgressIndicator());
             }
-  
+
             final summary = state.summary;
-            final transactions = state.transactions;
-  
             return RefreshIndicator(
               onRefresh: () => context.read<HomeCubit>().load(),
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 80),
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
                 children: [
                   _SummaryCard(
                     income: (summary?.totalIncome ?? Int64(0)).toInt(),
                     expense: (summary?.totalExpense ?? Int64(0)).toInt(),
                   ),
-                  const SizedBox(height: 16),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text(
-                        '最近交易',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: () => context.go(TransactionsRoute().location),
-                        child: const Text('查看全部'),
-                      ),
-                    ],
+                  const SizedBox(height: 20),
+                  _SectionHeader(
+                    title: al.homeExpiringTitle,
+                    actionLabel: al.inventoryTitle,
+                    onAction: () => context.go(InventoryRoute().location),
                   ),
                   const SizedBox(height: 8),
-                  if (transactions.isEmpty)
-                    const Center(
-                      child: Padding(
-                        padding: EdgeInsets.all(32),
-                        child: Text(
-                          '暂无交易记录',
-                          style: TextStyle(color: Colors.grey),
-                        ),
-                      ),
-                    )
+                  if (state.expiring.isEmpty)
+                    _EmptyHint(text: al.homeExpiringEmpty)
                   else
-                    ...transactions.map(
-                      (t) => _TransactionItemTile(transaction: t),
+                    ...state.expiring.take(5).map(
+                          (item) => _InventoryRow(
+                            item: item,
+                            trailing: expiryLabel(
+                              context,
+                              item.expiresInDays,
+                              hasExpiry: true,
+                            ),
+                            trailingColor: expiryColor(
+                              item.expiresInDays,
+                              hasExpiry: true,
+                            ),
+                          ),
+                        ),
+                  if (state.zero.isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    _SectionHeader(
+                      title: al.homeZeroTitle,
+                      actionLabel: al.inventoryTitle,
+                      onAction: () => context.go(InventoryRoute().location),
                     ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: state.zero.take(12).map((item) {
+                        return ActionChip(
+                          avatar: Icon(
+                            inventoryIcon(item.categoryPath),
+                            size: 16,
+                          ),
+                          label: Text(item.name),
+                          onPressed: () => context.push(
+                            InventoryDetailRoute(id: item.id.toInt()).location,
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ],
+                  const SizedBox(height: 20),
+                  _SectionHeader(
+                    title: al.homeRecentTransactions,
+                    actionLabel: al.viewAll,
+                    onAction: () => context.go(TransactionsRoute().location),
+                  ),
+                  const SizedBox(height: 8),
+                  if (state.transactions.isEmpty)
+                    _EmptyHint(text: al.noData)
+                  else
+                    ...state.transactions
+                        .map((t) => _TransactionItemTile(transaction: t)),
                 ],
               ),
             );
@@ -113,7 +149,88 @@ class _HomeView extends StatelessWidget {
           heroTag: 'ai-fab-home',
           onReturn: () => context.read<HomeCubit>().load(),
         ),
-        bottomNavigationBar: const _BottomNav(currentIndex: 0),
+        // 首页挂在「流水」这个入口下：它有流水列表，选址不当会让用户以为首页不存在
+        bottomNavigationBar:
+            const MainBottomNav(currentIndex: MainTab.transactions),
+      ),
+    );
+  }
+}
+
+class _SectionHeader extends StatelessWidget {
+  final String title;
+  final String actionLabel;
+  final VoidCallback onAction;
+
+  const _SectionHeader({
+    required this.title,
+    required this.actionLabel,
+    required this.onAction,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          title,
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+        ),
+        TextButton(onPressed: onAction, child: Text(actionLabel)),
+      ],
+    );
+  }
+}
+
+class _EmptyHint extends StatelessWidget {
+  final String text;
+
+  const _EmptyHint({required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Text(text, style: const TextStyle(color: Colors.grey)),
+    );
+  }
+}
+
+/// 首页上的库存一行
+class _InventoryRow extends StatelessWidget {
+  final InventoryItemView item;
+  final String trailing;
+  final Color trailingColor;
+
+  const _InventoryRow({
+    required this.item,
+    required this.trailing,
+    required this.trailingColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: ListTile(
+        dense: true,
+        leading: CircleAvatar(
+          radius: 16,
+          child: Icon(inventoryIcon(item.categoryPath), size: 16),
+        ),
+        title: Text(item.name),
+        subtitle: Text(
+          '${inventoryQty(item.qty)} ${item.baseUnit}'
+          '${item.defaultLocation.isEmpty ? '' : ' · ${item.defaultLocation}'}',
+        ),
+        trailing: Text(
+          trailing,
+          style: TextStyle(fontSize: 12, color: trailingColor),
+        ),
+        onTap: () => context.push(
+          InventoryDetailRoute(id: item.id.toInt()).location,
+        ),
       ),
     );
   }
@@ -132,14 +249,16 @@ class _SummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final al = AppLocalizations.of(context)!;
     final balance = income - expense;
+
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(20),
         child: Column(
           children: [
             Text(
-              '本月结余',
+              al.homeMonthBalance,
               style: TextStyle(fontSize: 14, color: Colors.grey[600]),
             ),
             const SizedBox(height: 8),
@@ -156,12 +275,12 @@ class _SummaryCard extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
                 _SummaryItem(
-                  label: '收入',
+                  label: al.homeIncome,
                   value: _fmt(income),
                   color: Colors.green,
                 ),
                 _SummaryItem(
-                  label: '支出',
+                  label: al.homeExpense,
                   value: _fmt(expense),
                   color: Colors.red,
                 ),
@@ -192,10 +311,10 @@ class _SummaryItem extends StatelessWidget {
         Text(label, style: TextStyle(fontSize: 12, color: Colors.grey[600])),
         const SizedBox(height: 4),
         Text(
-          value,
+          '¥$value',
           style: TextStyle(
             fontSize: 16,
-            fontWeight: FontWeight.bold,
+            fontWeight: FontWeight.w500,
             color: color,
           ),
         ),
@@ -211,82 +330,42 @@ class _TransactionItemTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final amount = (transaction.amount.toInt() / 100);
-    final isExpense = transaction.type.value == 1;
-    final dateStr = DateFormat(
-      'MM-dd',
-    ).format(DateTime.parse(transaction.recordDate));
+    final amount = transaction.amount.toInt() / 100;
+    final isExpense = transaction.type == TransactionType.EXPENSE;
+    final dateStr = transaction.recordDate;
 
-    return ListTile(
-      leading: CircleAvatar(
-        backgroundColor: Colors.grey[200],
-        child: Icon(
-          transaction.categoryIcon.isNotEmpty
-              ? parseCategoryIcon(transaction.categoryIcon)
-              : (isExpense ? Icons.arrow_downward : Icons.arrow_upward),
-          color: isExpense ? Colors.red : Colors.green,
-          size: transaction.categoryIcon.isNotEmpty ? 22 : 24,
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: ListTile(
+        leading: CircleAvatar(
+          child: Icon(
+            isExpense ? Icons.arrow_upward : Icons.arrow_downward,
+            color: isExpense ? Colors.red : Colors.green,
+          ),
+        ),
+        title: Text(transaction.categoryName),
+        subtitle: Text('${transaction.assetAccountName} ${transaction.note}'),
+        trailing: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Text(
+              '${isExpense ? '-' : '+'}¥${amount.toStringAsFixed(2)}',
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                color: isExpense ? Colors.red : Colors.green,
+              ),
+            ),
+            Text(
+              dateStr,
+              style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+            ),
+          ],
+        ),
+        onTap: () => context.push(
+          TransactionEditRoute(id: transaction.id.toInt()).location,
         ),
       ),
-      title: Text(
-        transaction.categoryName.isNotEmpty ? transaction.categoryName : '未分类',
-      ),
-      subtitle: Text('${transaction.assetAccountName} ${transaction.note}'),
-      trailing: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Text(
-            '${isExpense ? '-' : '+'}¥${amount.toStringAsFixed(2)}',
-            style: TextStyle(
-              fontWeight: FontWeight.bold,
-              color: isExpense ? Colors.red : Colors.green,
-            ),
-          ),
-          Text(
-            dateStr,
-            style: TextStyle(fontSize: 12, color: Colors.grey[600]),
-          ),
-        ],
-      ),
-      onTap: () => context.push(
-        TransactionEditRoute(id: transaction.id.toInt()).location,
-      ),
-    );
-  }
-}
-
-class _BottomNav extends StatelessWidget {
-  final int currentIndex;
-
-  const _BottomNav({required this.currentIndex});
-
-  @override
-  Widget build(BuildContext context) {
-    return BottomNavigationBar(
-      currentIndex: currentIndex,
-      type: BottomNavigationBarType.fixed,
-      onTap: (index) {
-        switch (index) {
-          case 0:
-            context.go(TransactionsRoute().location);
-          case 1:
-            context.go(StatsRoute().location);
-          case 2:
-            context.go(AssetsRoute().location);
-          case 3:
-            context.go(DealRoute().location);
-          case 4:
-            context.go(SettingsRoute().location);
-        }
-      },
-      items: const [
-        BottomNavigationBarItem(icon: Icon(Icons.receipt_long), label: '流水'),
-        BottomNavigationBarItem(icon: Icon(Icons.pie_chart), label: '统计'),
-        BottomNavigationBarItem(icon: Icon(Icons.account_balance_wallet), label: '资产'),
-        BottomNavigationBarItem(icon: Icon(Icons.compare_arrows), label: '借贷'),
-        BottomNavigationBarItem(icon: Icon(Icons.settings), label: '设置'),
-      ],
     );
   }
 }

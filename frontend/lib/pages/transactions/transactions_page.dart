@@ -8,6 +8,7 @@ import 'package:homekeeper/proto/native/transaction_api.pb.dart';
 import 'package:homekeeper/router/router.dart';
 import 'package:homekeeper/utils/utils.dart';
 import 'package:homekeeper/widgets/ai_fab.dart';
+import 'package:homekeeper/widgets/main_bottom_nav.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
@@ -197,38 +198,8 @@ class _TransactionsViewState extends State<_TransactionsView> {
           heroTag: 'ai-fab-transactions',
           onReturn: () => context.read<TransactionListCubit>().refresh(),
         ),
-        bottomNavigationBar: BottomNavigationBar(
-          currentIndex: 0,
-          type: BottomNavigationBarType.fixed,
-          onTap: (index) {
-            switch (index) {
-              case 1:
-                context.go(StatsRoute().location);
-              case 2:
-                context.go(AssetsRoute().location);
-              case 3:
-                context.go(DealRoute().location);
-              case 4:
-                context.go(SettingsRoute().location);
-            }
-          },
-          items: [
-            BottomNavigationBarItem(
-                icon: Icon(Icons.receipt_long),
-                label: al.bottomNavTransactions),
-            BottomNavigationBarItem(
-                icon: Icon(Icons.pie_chart), label: al.bottomNavStats),
-            BottomNavigationBarItem(
-                icon: Icon(Icons.account_balance_wallet),
-                label: al.bottomNavAssets),
-            BottomNavigationBarItem(
-                icon: Icon(Icons.compare_arrows),
-                label: al.bottomNavDeal),
-            BottomNavigationBarItem(
-                icon: Icon(Icons.settings),
-                label: al.bottomNavSettings),
-          ],
-        ),
+        bottomNavigationBar:
+            const MainBottomNav(currentIndex: MainTab.transactions),
       ),
     );
   }

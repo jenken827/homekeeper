@@ -955,4 +955,202 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get aiRetry => '重试';
+
+  @override
+  String get viewAll => 'View all';
+
+  @override
+  String get bottomNavInventory => 'Items';
+
+  @override
+  String get homeMonthBalance => 'Balance this month';
+
+  @override
+  String get homeIncome => 'Income';
+
+  @override
+  String get homeExpense => 'Expense';
+
+  @override
+  String get homeExpiringTitle => 'Expiring soon';
+
+  @override
+  String get homeExpiringEmpty => 'Nothing expires in the next 7 days';
+
+  @override
+  String get homeZeroTitle => 'Time to restock';
+
+  @override
+  String get homeRecentTransactions => 'Recent transactions';
+
+  @override
+  String get inventoryTitle => 'Inventory';
+
+  @override
+  String get inventorySearchHint => 'Search items';
+
+  @override
+  String get inventoryAdd => 'Add item';
+
+  @override
+  String get inventoryEdit => 'Edit item';
+
+  @override
+  String get inventoryEmpty => 'Nothing tracked yet — tap + to add one';
+
+  @override
+  String get inventoryFilterExpiring => 'Expiring in 7 days';
+
+  @override
+  String get inventoryFilterAvailable => 'In stock only';
+
+  @override
+  String get inventoryFilterZero => 'Out of stock';
+
+  @override
+  String get inventoryFilterLocation => 'Location';
+
+  @override
+  String get inventoryFilterCategory => 'Category';
+
+  @override
+  String get inventoryClearFilters => 'Clear filters';
+
+  @override
+  String get inventoryName => 'Name';
+
+  @override
+  String get inventoryQty => 'Quantity';
+
+  @override
+  String get inventoryUnit => 'Unit';
+
+  @override
+  String get inventoryUnitPiece => 'pcs';
+
+  @override
+  String get inventoryCategory => 'Category';
+
+  @override
+  String get inventoryCategoryHint => 'e.g. food/noodle, clothing/top';
+
+  @override
+  String get inventoryLocation => 'Location';
+
+  @override
+  String get inventoryLocationHint => 'e.g. kitchen/fridge, bedroom/wardrobe';
+
+  @override
+  String get inventoryExpiry => 'Expires';
+
+  @override
+  String get inventoryExpiryNone => 'No expiry';
+
+  @override
+  String get inventoryExpired => 'Expired';
+
+  @override
+  String get inventoryExpiresToday => 'Expires today';
+
+  @override
+  String inventoryExpiresIn(int days) {
+    return 'Expires in $days days';
+  }
+
+  @override
+  String get inventoryLotCount => 'batches';
+
+  @override
+  String get inventoryLots => 'Batches';
+
+  @override
+  String get inventoryNoLots => 'No batches yet';
+
+  @override
+  String get inventoryLedger => 'Recent activity';
+
+  @override
+  String get inventoryNoLedger => 'No activity yet';
+
+  @override
+  String get inventoryDeleteHint =>
+      'Its batches and activity will be deleted as well. This cannot be undone.';
+
+  @override
+  String get inventoryConsume => 'Consume';
+
+  @override
+  String get inventoryConsumeAll => 'Used up';
+
+  @override
+  String get inventoryConsumeAllConfirm => 'Clear all stock of this item?';
+
+  @override
+  String get inventoryAdjust => 'Stocktake';
+
+  @override
+  String get inventoryActualQty => 'Actual quantity';
+
+  @override
+  String get inventoryLend => 'Lend out';
+
+  @override
+  String get inventoryReturn => 'Returned';
+
+  @override
+  String get inventoryDiscard => 'Discard';
+
+  @override
+  String get inventoryDonate => 'Give away';
+
+  @override
+  String get inventoryMove => 'Move';
+
+  @override
+  String get inventorySetExpiry => 'Set expiry';
+
+  @override
+  String get inventoryNote => 'Note';
+
+  @override
+  String get inventoryNoteLendHint => 'Who borrowed it';
+
+  @override
+  String get inventoryStatusActive => 'In stock';
+
+  @override
+  String get inventoryStatusLent => 'Lent';
+
+  @override
+  String get inventoryStatusInUse => 'In use';
+
+  @override
+  String get inventoryStatusLaundry => 'To wash';
+
+  @override
+  String get inventoryStatusConsumed => 'Used up';
+
+  @override
+  String get inventoryStatusExpired => 'Expired';
+
+  @override
+  String get inventoryStatusDiscarded => 'Discarded';
+
+  @override
+  String get inventoryStatusDonated => 'Given away';
+
+  @override
+  String get inventoryStatusLost => 'Lost';
+
+  @override
+  String get inventoryStatusRetired => 'Retired';
+
+  @override
+  String get inventoryActionPurchase => 'Stock in';
+
+  @override
+  String get inventoryActionConsume => 'Consumed';
+
+  @override
+  String get inventoryActionAdjust => 'Stocktake';
 }

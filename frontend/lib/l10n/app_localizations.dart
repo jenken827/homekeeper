@@ -1951,6 +1951,396 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'重试'**
   String get aiRetry;
+
+  /// No description provided for @viewAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'View all'**
+  String get viewAll;
+
+  /// No description provided for @bottomNavInventory.
+  ///
+  /// In zh, this message translates to:
+  /// **'Items'**
+  String get bottomNavInventory;
+
+  /// No description provided for @homeMonthBalance.
+  ///
+  /// In zh, this message translates to:
+  /// **'Balance this month'**
+  String get homeMonthBalance;
+
+  /// No description provided for @homeIncome.
+  ///
+  /// In zh, this message translates to:
+  /// **'Income'**
+  String get homeIncome;
+
+  /// No description provided for @homeExpense.
+  ///
+  /// In zh, this message translates to:
+  /// **'Expense'**
+  String get homeExpense;
+
+  /// No description provided for @homeExpiringTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'Expiring soon'**
+  String get homeExpiringTitle;
+
+  /// No description provided for @homeExpiringEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'Nothing expires in the next 7 days'**
+  String get homeExpiringEmpty;
+
+  /// No description provided for @homeZeroTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'Time to restock'**
+  String get homeZeroTitle;
+
+  /// No description provided for @homeRecentTransactions.
+  ///
+  /// In zh, this message translates to:
+  /// **'Recent transactions'**
+  String get homeRecentTransactions;
+
+  /// No description provided for @inventoryTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'Inventory'**
+  String get inventoryTitle;
+
+  /// No description provided for @inventorySearchHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'Search items'**
+  String get inventorySearchHint;
+
+  /// No description provided for @inventoryAdd.
+  ///
+  /// In zh, this message translates to:
+  /// **'Add item'**
+  String get inventoryAdd;
+
+  /// No description provided for @inventoryEdit.
+  ///
+  /// In zh, this message translates to:
+  /// **'Edit item'**
+  String get inventoryEdit;
+
+  /// No description provided for @inventoryEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'Nothing tracked yet — tap + to add one'**
+  String get inventoryEmpty;
+
+  /// No description provided for @inventoryFilterExpiring.
+  ///
+  /// In zh, this message translates to:
+  /// **'Expiring in 7 days'**
+  String get inventoryFilterExpiring;
+
+  /// No description provided for @inventoryFilterAvailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'In stock only'**
+  String get inventoryFilterAvailable;
+
+  /// No description provided for @inventoryFilterZero.
+  ///
+  /// In zh, this message translates to:
+  /// **'Out of stock'**
+  String get inventoryFilterZero;
+
+  /// No description provided for @inventoryFilterLocation.
+  ///
+  /// In zh, this message translates to:
+  /// **'Location'**
+  String get inventoryFilterLocation;
+
+  /// No description provided for @inventoryFilterCategory.
+  ///
+  /// In zh, this message translates to:
+  /// **'Category'**
+  String get inventoryFilterCategory;
+
+  /// No description provided for @inventoryClearFilters.
+  ///
+  /// In zh, this message translates to:
+  /// **'Clear filters'**
+  String get inventoryClearFilters;
+
+  /// No description provided for @inventoryName.
+  ///
+  /// In zh, this message translates to:
+  /// **'Name'**
+  String get inventoryName;
+
+  /// No description provided for @inventoryQty.
+  ///
+  /// In zh, this message translates to:
+  /// **'Quantity'**
+  String get inventoryQty;
+
+  /// No description provided for @inventoryUnit.
+  ///
+  /// In zh, this message translates to:
+  /// **'Unit'**
+  String get inventoryUnit;
+
+  /// No description provided for @inventoryUnitPiece.
+  ///
+  /// In zh, this message translates to:
+  /// **'pcs'**
+  String get inventoryUnitPiece;
+
+  /// No description provided for @inventoryCategory.
+  ///
+  /// In zh, this message translates to:
+  /// **'Category'**
+  String get inventoryCategory;
+
+  /// No description provided for @inventoryCategoryHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'e.g. food/noodle, clothing/top'**
+  String get inventoryCategoryHint;
+
+  /// No description provided for @inventoryLocation.
+  ///
+  /// In zh, this message translates to:
+  /// **'Location'**
+  String get inventoryLocation;
+
+  /// No description provided for @inventoryLocationHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'e.g. kitchen/fridge, bedroom/wardrobe'**
+  String get inventoryLocationHint;
+
+  /// No description provided for @inventoryExpiry.
+  ///
+  /// In zh, this message translates to:
+  /// **'Expires'**
+  String get inventoryExpiry;
+
+  /// No description provided for @inventoryExpiryNone.
+  ///
+  /// In zh, this message translates to:
+  /// **'No expiry'**
+  String get inventoryExpiryNone;
+
+  /// No description provided for @inventoryExpired.
+  ///
+  /// In zh, this message translates to:
+  /// **'Expired'**
+  String get inventoryExpired;
+
+  /// No description provided for @inventoryExpiresToday.
+  ///
+  /// In zh, this message translates to:
+  /// **'Expires today'**
+  String get inventoryExpiresToday;
+
+  /// No description provided for @inventoryExpiresIn.
+  ///
+  /// In zh, this message translates to:
+  /// **'Expires in {days} days'**
+  String inventoryExpiresIn(int days);
+
+  /// No description provided for @inventoryLotCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'batches'**
+  String get inventoryLotCount;
+
+  /// No description provided for @inventoryLots.
+  ///
+  /// In zh, this message translates to:
+  /// **'Batches'**
+  String get inventoryLots;
+
+  /// No description provided for @inventoryNoLots.
+  ///
+  /// In zh, this message translates to:
+  /// **'No batches yet'**
+  String get inventoryNoLots;
+
+  /// No description provided for @inventoryLedger.
+  ///
+  /// In zh, this message translates to:
+  /// **'Recent activity'**
+  String get inventoryLedger;
+
+  /// No description provided for @inventoryNoLedger.
+  ///
+  /// In zh, this message translates to:
+  /// **'No activity yet'**
+  String get inventoryNoLedger;
+
+  /// No description provided for @inventoryDeleteHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'Its batches and activity will be deleted as well. This cannot be undone.'**
+  String get inventoryDeleteHint;
+
+  /// No description provided for @inventoryConsume.
+  ///
+  /// In zh, this message translates to:
+  /// **'Consume'**
+  String get inventoryConsume;
+
+  /// No description provided for @inventoryConsumeAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'Used up'**
+  String get inventoryConsumeAll;
+
+  /// No description provided for @inventoryConsumeAllConfirm.
+  ///
+  /// In zh, this message translates to:
+  /// **'Clear all stock of this item?'**
+  String get inventoryConsumeAllConfirm;
+
+  /// No description provided for @inventoryAdjust.
+  ///
+  /// In zh, this message translates to:
+  /// **'Stocktake'**
+  String get inventoryAdjust;
+
+  /// No description provided for @inventoryActualQty.
+  ///
+  /// In zh, this message translates to:
+  /// **'Actual quantity'**
+  String get inventoryActualQty;
+
+  /// No description provided for @inventoryLend.
+  ///
+  /// In zh, this message translates to:
+  /// **'Lend out'**
+  String get inventoryLend;
+
+  /// No description provided for @inventoryReturn.
+  ///
+  /// In zh, this message translates to:
+  /// **'Returned'**
+  String get inventoryReturn;
+
+  /// No description provided for @inventoryDiscard.
+  ///
+  /// In zh, this message translates to:
+  /// **'Discard'**
+  String get inventoryDiscard;
+
+  /// No description provided for @inventoryDonate.
+  ///
+  /// In zh, this message translates to:
+  /// **'Give away'**
+  String get inventoryDonate;
+
+  /// No description provided for @inventoryMove.
+  ///
+  /// In zh, this message translates to:
+  /// **'Move'**
+  String get inventoryMove;
+
+  /// No description provided for @inventorySetExpiry.
+  ///
+  /// In zh, this message translates to:
+  /// **'Set expiry'**
+  String get inventorySetExpiry;
+
+  /// No description provided for @inventoryNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'Note'**
+  String get inventoryNote;
+
+  /// No description provided for @inventoryNoteLendHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'Who borrowed it'**
+  String get inventoryNoteLendHint;
+
+  /// No description provided for @inventoryStatusActive.
+  ///
+  /// In zh, this message translates to:
+  /// **'In stock'**
+  String get inventoryStatusActive;
+
+  /// No description provided for @inventoryStatusLent.
+  ///
+  /// In zh, this message translates to:
+  /// **'Lent'**
+  String get inventoryStatusLent;
+
+  /// No description provided for @inventoryStatusInUse.
+  ///
+  /// In zh, this message translates to:
+  /// **'In use'**
+  String get inventoryStatusInUse;
+
+  /// No description provided for @inventoryStatusLaundry.
+  ///
+  /// In zh, this message translates to:
+  /// **'To wash'**
+  String get inventoryStatusLaundry;
+
+  /// No description provided for @inventoryStatusConsumed.
+  ///
+  /// In zh, this message translates to:
+  /// **'Used up'**
+  String get inventoryStatusConsumed;
+
+  /// No description provided for @inventoryStatusExpired.
+  ///
+  /// In zh, this message translates to:
+  /// **'Expired'**
+  String get inventoryStatusExpired;
+
+  /// No description provided for @inventoryStatusDiscarded.
+  ///
+  /// In zh, this message translates to:
+  /// **'Discarded'**
+  String get inventoryStatusDiscarded;
+
+  /// No description provided for @inventoryStatusDonated.
+  ///
+  /// In zh, this message translates to:
+  /// **'Given away'**
+  String get inventoryStatusDonated;
+
+  /// No description provided for @inventoryStatusLost.
+  ///
+  /// In zh, this message translates to:
+  /// **'Lost'**
+  String get inventoryStatusLost;
+
+  /// No description provided for @inventoryStatusRetired.
+  ///
+  /// In zh, this message translates to:
+  /// **'Retired'**
+  String get inventoryStatusRetired;
+
+  /// No description provided for @inventoryActionPurchase.
+  ///
+  /// In zh, this message translates to:
+  /// **'Stock in'**
+  String get inventoryActionPurchase;
+
+  /// No description provided for @inventoryActionConsume.
+  ///
+  /// In zh, this message translates to:
+  /// **'Consumed'**
+  String get inventoryActionConsume;
+
+  /// No description provided for @inventoryActionAdjust.
+  ///
+  /// In zh, this message translates to:
+  /// **'Stocktake'**
+  String get inventoryActionAdjust;
 }
 
 class _AppLocalizationsDelegate

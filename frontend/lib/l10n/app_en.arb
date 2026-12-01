@@ -149,7 +149,16 @@
   "dealMergeSettle": "Settle multiple",
   "dealShowSettled": "Show settled",
   "dealGroupCount": "{count} items · {open} open",
-  "@dealGroupCount": {"placeholders": {"count": {"type": "int"}, "open": {"type": "int"}}},
+  "@dealGroupCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "open": {
+        "type": "int"
+      }
+    }
+  },
   "dealSettlementAmount": "Settlement amount",
   "dealSettlementFee": "Of which interest/fee",
   "dealAutoFifo": "Auto allocate (oldest first)",
@@ -323,5 +332,77 @@
   "aiExample4": "Where did this month's money go",
   "aiExample5": "Do we still have milk at home",
   "aiProvidersFailed": "Failed to load the provider list",
-  "aiRetry": "Retry"
+  "aiRetry": "Retry",
+  "viewAll": "View all",
+  "bottomNavInventory": "Items",
+  "homeMonthBalance": "Balance this month",
+  "homeIncome": "Income",
+  "homeExpense": "Expense",
+  "homeExpiringTitle": "Expiring soon",
+  "homeExpiringEmpty": "Nothing expires in the next 7 days",
+  "homeZeroTitle": "Time to restock",
+  "homeRecentTransactions": "Recent transactions",
+  "inventoryTitle": "Inventory",
+  "inventorySearchHint": "Search items",
+  "inventoryAdd": "Add item",
+  "inventoryEdit": "Edit item",
+  "inventoryEmpty": "Nothing tracked yet — tap + to add one",
+  "inventoryFilterExpiring": "Expiring in 7 days",
+  "inventoryFilterAvailable": "In stock only",
+  "inventoryFilterZero": "Out of stock",
+  "inventoryFilterLocation": "Location",
+  "inventoryFilterCategory": "Category",
+  "inventoryClearFilters": "Clear filters",
+  "inventoryName": "Name",
+  "inventoryQty": "Quantity",
+  "inventoryUnit": "Unit",
+  "inventoryUnitPiece": "pcs",
+  "inventoryCategory": "Category",
+  "inventoryCategoryHint": "e.g. food/noodle, clothing/top",
+  "inventoryLocation": "Location",
+  "inventoryLocationHint": "e.g. kitchen/fridge, bedroom/wardrobe",
+  "inventoryExpiry": "Expires",
+  "inventoryExpiryNone": "No expiry",
+  "inventoryExpired": "Expired",
+  "inventoryExpiresToday": "Expires today",
+  "inventoryExpiresIn": "Expires in {days} days",
+  "@inventoryExpiresIn": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "inventoryLotCount": "batches",
+  "inventoryLots": "Batches",
+  "inventoryNoLots": "No batches yet",
+  "inventoryLedger": "Recent activity",
+  "inventoryNoLedger": "No activity yet",
+  "inventoryDeleteHint": "Its batches and activity will be deleted as well. This cannot be undone.",
+  "inventoryConsume": "Consume",
+  "inventoryConsumeAll": "Used up",
+  "inventoryConsumeAllConfirm": "Clear all stock of this item?",
+  "inventoryAdjust": "Stocktake",
+  "inventoryActualQty": "Actual quantity",
+  "inventoryLend": "Lend out",
+  "inventoryReturn": "Returned",
+  "inventoryDiscard": "Discard",
+  "inventoryDonate": "Give away",
+  "inventoryMove": "Move",
+  "inventorySetExpiry": "Set expiry",
+  "inventoryNote": "Note",
+  "inventoryNoteLendHint": "Who borrowed it",
+  "inventoryStatusActive": "In stock",
+  "inventoryStatusLent": "Lent",
+  "inventoryStatusInUse": "In use",
+  "inventoryStatusLaundry": "To wash",
+  "inventoryStatusConsumed": "Used up",
+  "inventoryStatusExpired": "Expired",
+  "inventoryStatusDiscarded": "Discarded",
+  "inventoryStatusDonated": "Given away",
+  "inventoryStatusLost": "Lost",
+  "inventoryStatusRetired": "Retired",
+  "inventoryActionPurchase": "Stock in",
+  "inventoryActionConsume": "Consumed",
+  "inventoryActionAdjust": "Stocktake"
 }

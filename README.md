@@ -33,6 +33,8 @@
 
 | 模块 | 功能 |
 |------|------|
+| 生活概览 | 首页汇总：本月收支、临期物品、该补货的东西、最近流水 |
+| 库存 | 家里的东西分批记：名称、分类、位置、数量、到期日；支持消耗（先进先出）、盘点纠偏、借出/归还、丢弃/送人/退役、换位置；每件都有批次与流水可追溯 |
 | 认证 | 本地账号登录 / 修改密码 / 登出（注册关闭，账号由命令行创建） |
 | 资产账户 | 资金载体管理，支持自定义图标、颜色和当前余额，可编辑/删除 |
 | 分类 | 收支通用的分类管理；创建用户时自动生成一份常用分类，之后全部可编辑/删除，支持图标选择 |
@@ -68,7 +70,7 @@ AI 配置按**账号**保存，存在数据库的 `app_settings` 表里，密钥
 
 协议由提供商决定：OpenAI 兼容走 `/chat/completions`，Anthropic 走 `/v1/messages`，Gemini 走 `generateContent`。服务端会把工具 schema 转成各家格式，模型只负责选工具和填参数，金额换算、账户/分类匹配、库存扣减仍由服务端完成。
 
-OpenCode Go 套餐用 OpenAI 兼容接口（`https://opencode.ai/inference/go/openai/v1`）。服务端会自动带 `User-Agent: money-tracker/…`，并把同一对话的 `x-opencode-session` 稳定传给每一次模型请求；模型列表走套餐专用的 `/inference/go/v1/models`。用户只需填 API Key 和模型名。
+OpenCode Go 套餐用 OpenAI 兼容接口（`https://opencode.ai/inference/go/openai/v1`）。服务端会自动带 `User-Agent: homekeeper/…`，并把同一对话的 `x-opencode-session` 稳定传给每一次模型请求；模型列表走套餐专用的 `/inference/go/v1/models`。用户只需填 API Key 和模型名。
 
 ### 自动选择模型
 
@@ -94,7 +96,7 @@ OpenCode Go 套餐用 OpenAI 兼容接口（`https://opencode.ai/inference/go/op
 入口：AI 对话页右上角 **⚙ → 聊天记录归档（WebDAV）**。填写地址（到 `/dav` 为止）、WebDAV 用户名、密码和归档目录；密码只存在本机加密 Hive 里。
 
 ```text
-money-tracker/ai-chat/
+homekeeper/ai-chat/
   2026/
     12/
       chat/
@@ -139,9 +141,9 @@ mcp:
 外部客户端的写操作要**两层开关**同时打开：`mcp.allow_write` 与令牌自身的 `--write`。应用内 AI 使用登录态，不受这两个开关限制。
 
 ```bash
-./money-tracker -d ./data mcp token add --user 1 --name voice --write
-./money-tracker -d ./data mcp token list
-./money-tracker -d ./data mcp token revoke 3
+./homekeeper -d ./data mcp token add --user 1 --name voice --write
+./homekeeper -d ./data mcp token list
+./homekeeper -d ./data mcp token revoke 3
 ```
 
 明文只在创建时输出一次；库里只存 SHA-256。令牌可单独撤销，撤销立即生效。
@@ -149,7 +151,7 @@ mcp:
 ```json
 {
   "mcpServers": {
-    "money-tracker": {
+    "homekeeper": {
       "type": "http",
       "url": "http://<host>:<port>/mcp",
       "headers": { "Authorization": "Bearer mt_xxx" }
@@ -170,7 +172,8 @@ mcp:
 | `list_categories` / `list_tags` | 读 | 分类、标签 |
 | `list_recurring_tasks` | 读 | 定期记账任务 |
 | `deal_summary` / `list_deals` | 读 | 往来汇总与列表 |
-| `inventory_search` / `expiring_soon` | 读 | 库存、临期 |
+| `inventory_search` / `inventory_detail` | 读 | 库存列表、单物品的批次与流水 |
+| `check_before_buy` / `expiring_soon` | 读 | 买前查重、临期列表 |
 | `list_receipts` | 读 | 待确认单据 |
 | `log_expense` | 写 | 记一笔支出/收入，支持 `account_hint`、标签、自动选账户 |
 | `transfer_money` | 写 | 账户间转账 |
@@ -184,9 +187,13 @@ mcp:
 | `log_purchase` | 写 | 采购/小票，可带多行明细，默认落草稿 |
 | `confirm_receipt` | 写 | 草稿确认成交易（幂等） |
 | `delete_receipt` | 写 | 删除未入账的草稿单据 |
-| `log_consume` / `set_expiry` / `move_item` | 写 | 库存消耗、到期、位置 |
+| `log_consume` / `log_adjust` | 写 | 库存消耗（FIFO）、盘点纠偏 |
+| `set_lot_state` | 写 | 借出/归还/丢弃/送人/退役等批次状态 |
+| `set_expiry` / `move_item` | 写 | 到期日、存放位置 |
 
 `log_purchase` 把「一次采购」当单据处理：整单金额与行明细分开存，行金额与整单金额都齐时会校验合计。草稿不产生交易，确认后才入账。`stock=true` 时行项目落成库存批次，记账和库存共用同一张单据。
+
+库存侧的口径与记账一致：工具只做参数校验和调用 service，FIFO 扣减、盘点差额、过期判定都在服务端算好。`log_consume` 的 `all=true` 表示「没了/吃完了」，不要让模型自己估数量；`log_adjust` 传的是**实际数量**而不是增减量；`set_lot_state` 进入丢弃/送人/过期/丢失/退役时会清零批次余量并记负流水，借出只改状态不动数量，归还后还能继续消耗。
 
 设计取向：金额单位是**元**（不是分）；分类与账户按**名字**匹配，匹配不到或多个命中时返回候选让模型反问用户，而不是猜。用户没说账户时，`log_expense` 会依次尝试原话线索、近 30 天最常用账户，最后才让用户选。
 
@@ -200,7 +207,7 @@ mcp:
 ## 项目结构
 
 ```
-money-tracker/
+homekeeper/
 ├── api/                      # ConnectRPC 适配层（各服务的 RPC 实现）
 ├── bootstrap/                # 应用装配（配置 → 日志 → DB → 路由 → HTTP）
 ├── cmd/                      # cobra 命令行入口（server / user / version）
@@ -232,16 +239,18 @@ money-tracker/
 │   │   │   ├── stats/             # 统计页
 │   │   │   ├── assets/            # 资产页
 │   │   │   ├── asset_accounts/    # 资产账户管理页
+│   │   │   ├── inventory/         # 库存列表页、物品详情页
 │   │   │   ├── deal/              # 往来页（含结算核销）
 │   │   │   ├── transaction_form/  # 记账表单页
 │   │   │   ├── recurring_tasks/   # 周期性记账页
 │   │   │   ├── categories/        # 分类管理页
 │   │   │   ├── tags/              # 标签管理页
 │   │   │   ├── login/             # 登录页
-│   │   │   ├── home/              # 首页（遗留页，不在导航中）
+│   │   │   ├── home/              # 生活概览（首页）
 │   │   │   └── settings/          # 设置页（含主题、语言、修改密码、关于）
 │   │   ├── proto/            # 生成的 Protobuf Dart 代码（不入库）
 │   │   ├── router/           # go_router 路由定义（*.g.dart 不入库）
+│   │   ├── widgets/          # 公共组件（底部导航、AI 悬浮入口、库存弹窗）
 │   │   ├── services/         # 本地存储、主题、日志
 │   │   └── utils/            # 工具函数（平台判定等）
 │   ├── resources/            # 图标/启动图源文件（只供 dev.sh icon/splash 用，不打包）
@@ -267,8 +276,8 @@ cp config.example.yaml data/config.yaml
 2. 编译并运行服务：
 
 ```bash
-bash dev.sh build            # 编译（自动注入 git 版本号，产物 ./money-tracker）
-./money-tracker -d ./data    # 启动（等价于 ./money-tracker server -d ./data）
+bash dev.sh build            # 编译（自动注入 git 版本号，产物 ./homekeeper）
+./homekeeper -d ./data    # 启动（等价于 ./homekeeper server -d ./data）
 ```
 
 服务默认监听 `127.0.0.1:10998`。
@@ -278,21 +287,21 @@ bash dev.sh build            # 编译（自动注入 git 版本号，产物 ./mo
 > 建表列由 `internal/db/db.go` 的 `autoMigrate()` 启动时自动完成。
 
 > 账号不通过配置文件创建（避免密码明文落盘）：空库先执行
-> `./money-tracker user add <用户名>` 建号，首个账号会自动接管旧 Casdoor 体系遗留的历史数据。
+> `./homekeeper user add <用户名>` 建号，首个账号会自动接管旧 Casdoor 体系遗留的历史数据。
 
 ### 用户管理（命令行）
 
 注册接口已关闭，账号只能通过命令行创建/维护：
 
 ```bash
-./money-tracker user add <用户名>             # 交互输入密码（终端不回显）
-./money-tracker user reset-password <用户名>  # 重置密码（会使该用户已签发的 token 全部失效）
-./money-tracker user delete <用户名>          # 删除用户并清理其全部业务数据（--force 允许删除最后一个）
-./money-tracker version                       # 查看编译时注入的版本号
+./homekeeper user add <用户名>             # 交互输入密码（终端不回显）
+./homekeeper user reset-password <用户名>  # 重置密码（会使该用户已签发的 token 全部失效）
+./homekeeper user delete <用户名>          # 删除用户并清理其全部业务数据（--force 允许删除最后一个）
+./homekeeper version                       # 查看编译时注入的版本号
 ```
 
 > 非交互场景（脚本/CI）可用管道输入密码：
-> `printf 'pass123\npass123\n' | ./money-tracker user add alice -d ./data`
+> `printf 'pass123\npass123\n' | ./homekeeper user add alice -d ./data`
 
 ### 前端
 
@@ -350,7 +359,7 @@ bash dev.sh build web      # Web（PWA）
 cd frontend
 
 bash dev.sh build web                                   # 产物在 build/web，并打包成 zip
-WEB_BASE_HREF=/money-tracker/ bash dev.sh build web     # 部署在子路径时指定 base href
+WEB_BASE_HREF=/homekeeper/ bash dev.sh build web     # 部署在子路径时指定 base href
 WEB_API_BASE_URL=https://api.example.com bash dev.sh build web   # 注入默认 API 地址
 WEB_WASM=1 bash dev.sh build web                        # WebAssembly 构建（首屏更小、启动更快）
 bash dev.sh run web-server                              # 本地起 Web Server 预览
@@ -414,7 +423,7 @@ grep -o '"useLocalCanvasKit":true' build/web/flutter_bootstrap.js
 | `auth.jwt_secret` | JWT 签名密钥（务必改为长随机串；留空则每次启动随机生成，重启后旧 token 失效） |
 | `auth.jwt_expire_hours` | token 有效期（小时），默认 720（30 天） |
 
-> 账号只能通过 `./money-tracker user add` 创建（注册接口已关闭，也不从配置文件播种），
+> 账号只能通过 `./homekeeper user add` 创建（注册接口已关闭，也不从配置文件播种），
 > 避免用户密码明文落在 `config.yaml` 里。
 
 ## 认证与数据迁移
@@ -422,7 +431,7 @@ grep -o '"useLocalCanvasKit":true' build/web/flutter_bootstrap.js
 - **账号体系**：`users` 表（自增 id、用户名唯一索引、bcrypt 密码哈希、昵称/邮箱/头像、禁用标记），
   JWT 由后端 HS256 自签，`AuthInterceptor` 校验后把 `auth.Claims` 写入 context；
   业务表的 `user_id` 存用户 id 的十进制字符串。
-- **注册已关闭**：账号只能通过 `money-tracker user add` 创建。
+- **注册已关闭**：账号只能通过 `homekeeper user add` 创建。
 - **常用分类**：创建用户时会在同一事务内为该用户生成 16 个常用分类（餐饮/交通/购物/娱乐/医疗/教育/
   住房/通讯/其他/工资/奖金/投资/兼职/红包/出借/借入）。分类**不分收入/支出**，也没有「系统预设」概念，
   全部属于该用户且可自由编辑/删除。
@@ -488,7 +497,9 @@ rsync -a --delete build/web/ <站点目录>/
 
 - Web 端沿用移动端布局（底部导航），暂未做宽屏 `NavigationRail` 响应式改造
 - 未实现预算、多币种、数据导出/备份、图片附件（见设计说明 §1.4）
-- 首页 `/home` 为遗留页面，已注册路由但不在导航中
+- `/home` 是生活概览，但底部导航里不单独占一格（从「流水」进入），避免 6 个入口过挤
+- 库存的分类/位置仍是 `food/noodle` 这样的路径字符串，靠候选值（`known_locations` / `known_categories`）防写散，没有分类树与校验
+- 没有到期推送与购物清单，只有首页和库存页的临期提醒
 
 ## 许可证
 

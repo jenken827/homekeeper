@@ -15,6 +15,8 @@ import 'agent_route.dart' as agent;
 import 'deal_entry_detail_route.dart' as deal_entry_detail;
 import 'login_route.dart' as login;
 import 'change_password_route.dart' as change_password;
+import 'inventory_route.dart' as inventory;
+import 'inventory_detail_route.dart' as inventory_detail;
 
 final GoRouter approuter = GoRouter(
   initialLocation: login.LoginRoute().location,
@@ -35,5 +37,7 @@ final GoRouter approuter = GoRouter(
     ...deal.$appRoutes,
     ...agent.$appRoutes,
     ...deal_entry_detail.$appRoutes,
+    ...inventory.$appRoutes,
+    ...inventory_detail.$appRoutes,
   ],
 );

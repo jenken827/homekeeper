@@ -7,10 +7,9 @@ import 'package:homekeeper/blocs/asset_account_cubit.dart';
 import 'package:homekeeper/l10n/l10n.dart';
 import 'package:homekeeper/proto/native/asset_account_api.pb.dart';
 import 'package:homekeeper/proto/native/enum.pbenum.dart';
-import 'package:homekeeper/router/router.dart';
 import 'package:homekeeper/utils/utils.dart';
 import 'package:homekeeper/widgets/ai_fab.dart';
-import 'package:go_router/go_router.dart';
+import 'package:homekeeper/widgets/main_bottom_nav.dart';
 
 class AssetsPage extends StatelessWidget {
   const AssetsPage({super.key});
@@ -100,7 +99,7 @@ class _AssetsView extends StatelessWidget {
         heroTag: 'ai-fab-assets',
         onReturn: () => context.read<AssetAccountCubit>().load(),
       ),
-      bottomNavigationBar: const _BottomNav(currentIndex: 2),
+      bottomNavigationBar: const MainBottomNav(currentIndex: MainTab.assets),
     );
   }
 
@@ -498,40 +497,6 @@ class _AccountCard extends StatelessWidget {
   }
 }
 
-class _BottomNav extends StatelessWidget {
-  final int currentIndex;
-
-  const _BottomNav({required this.currentIndex});
-
-  @override
-  Widget build(BuildContext context) {
-    final al = AppLocalizations.of(context)!;
-
-    return BottomNavigationBar(
-      currentIndex: currentIndex,
-      type: BottomNavigationBarType.fixed,
-      onTap: (index) {
-        switch (index) {
-          case 0:
-            context.go(TransactionsRoute().location);
-          case 1:
-            context.go(StatsRoute().location);
-          case 3:
-            context.go(DealRoute().location);
-          case 4:
-            context.go(SettingsRoute().location);
-        }
-      },
-      items: [
-        BottomNavigationBarItem(icon: Icon(Icons.receipt_long), label: al.bottomNavTransactions),
-        BottomNavigationBarItem(icon: Icon(Icons.pie_chart), label: al.bottomNavStats),
-        BottomNavigationBarItem(icon: Icon(Icons.account_balance_wallet), label: al.bottomNavAssets),
-        BottomNavigationBarItem(icon: Icon(Icons.compare_arrows), label: al.bottomNavDeal),
-        BottomNavigationBarItem(icon: Icon(Icons.settings), label: al.bottomNavSettings),
-      ],
-    );
-  }
-}
 
 /// 把账户类型归一成 NORMAL / DEAL 两者之一
 ///

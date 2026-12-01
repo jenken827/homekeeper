@@ -44,6 +44,10 @@ func coreTools() []*Tool {
 		toolConfirmReceipt(),
 		toolDeleteReceipt(),
 		toolInventorySearch(),
+		toolInventoryDetail(),
+		toolCheckBeforeBuy(),
+		toolLogAdjust(),
+		toolSetLotState(),
 		toolLogConsume(),
 		toolExpiringSoon(),
 		toolSetExpiry(),
@@ -877,6 +881,7 @@ func toolInventorySearch() *Tool {
 			"properties":{
 				"keyword":{"type":"string","description":"物品名关键词，可省略"},
 				"category":{"type":"string","description":"分类前缀，如 food / clothing，可省略"},
+				"location":{"type":"string","description":"位置前缀，如 kitchen/fridge，可省略"},
 				"only_available":{"type":"boolean","description":"缺省 true：只看还有货的"},
 				"limit":{"type":"integer","description":"缺省 20，上限 100"}
 			},
@@ -884,8 +889,9 @@ func toolInventorySearch() *Tool {
 		}`),
 		Handler: func(ctx context.Context, call *Call) (*Result, error) {
 			userId := call.Principal.UserIDString()
-			rows, e := services.InventorySearch(ctx, userId,
-				call.StrOr("keyword", ""), call.StrOr("category", ""), call.BoolOr("only_available", true))
+			rows, e := services.InventorySearchAt(ctx, userId,
+				call.StrOr("keyword", ""), call.StrOr("category", ""),
+				call.StrOr("location", ""), call.BoolOr("only_available", true))
 			if e != nil {
 				return errorf("查询失败: %v", e.E), nil
 			}

@@ -5,6 +5,7 @@ import 'package:homekeeper/router/router.dart';
 import 'package:homekeeper/services/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:homekeeper/widgets/ai_fab.dart';
+import 'package:homekeeper/widgets/main_bottom_nav.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
@@ -90,29 +91,7 @@ class SettingsPage extends StatelessWidget {
       floatingActionButton: const AiFloatingActionButton(
         heroTag: 'ai-fab-settings',
       ),
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: 4,
-        type: BottomNavigationBarType.fixed,
-        onTap: (index) {
-          switch (index) {
-            case 0:
-              context.go(TransactionsRoute().location);
-            case 1:
-              context.go(StatsRoute().location);
-            case 2:
-              context.go(AssetsRoute().location);
-            case 3:
-              context.go(DealRoute().location);
-          }
-        },
-        items: [
-          BottomNavigationBarItem(icon: Icon(Icons.receipt_long), label: al.bottomNavTransactions),
-          BottomNavigationBarItem(icon: Icon(Icons.pie_chart), label: al.bottomNavStats),
-          BottomNavigationBarItem(icon: Icon(Icons.account_balance_wallet), label: al.bottomNavAssets),
-          BottomNavigationBarItem(icon: Icon(Icons.compare_arrows), label: al.bottomNavDeal),
-          BottomNavigationBarItem(icon: Icon(Icons.settings), label: al.bottomNavSettings),
-        ],
-      ),
+      bottomNavigationBar: const MainBottomNav(currentIndex: MainTab.settings),
     );
   }
 

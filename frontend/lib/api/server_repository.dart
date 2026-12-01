@@ -17,6 +17,7 @@ import '../proto/native/asset_account_api.pb.dart';
 import '../proto/native/category_api.pb.dart';
 import '../proto/native/deal_api.pb.dart';
 import '../proto/native/enum.pbenum.dart';
+import '../proto/native/inventory_api.pb.dart';
 import '../proto/native/tag_api.pb.dart';
 import '../proto/native/transaction_api.pb.dart';
 // PB 的 User 消息与本地模型同名，这里只引入需要的符号避免歧义
@@ -222,6 +223,200 @@ class ServerRepository {
     return _postVoid(
       'native.CategoryService/CategoryDelete',
       CategoryDeleteReq(id: id),
+    );
+  }
+
+  // ========== Inventory（生活管家：库存）API ==========
+
+  Future<ApiResult<InventoryListRespData>> inventoryList({
+    String? keyword,
+    String? categoryPath,
+    String? locationPath,
+    bool onlyAvailable = false,
+    int? expiringDays,
+    int page = 1,
+    int pageSize = 200,
+  }) async {
+    return _post(
+      'native.InventoryService/InventoryList',
+      InventoryListReq(
+        keyword: keyword,
+        categoryPath: categoryPath,
+        locationPath: locationPath,
+        onlyAvailable: onlyAvailable,
+        expiringDays: expiringDays,
+        page: page,
+        pageSize: pageSize,
+      ),
+      InventoryListRespData(),
+    );
+  }
+
+  Future<ApiResult<InventoryGetRespData>> inventoryGet({
+    int? id,
+    String? name,
+  }) async {
+    return _post(
+      'native.InventoryService/InventoryGet',
+      InventoryGetReq(id: id, name: name),
+      InventoryGetRespData(),
+    );
+  }
+
+  Future<ApiResult<InventoryCreateRespData>> inventoryCreate({
+    required String name,
+    String? baseUnit,
+    String? categoryPath,
+    String? locationPath,
+    double? qty,
+    String? unit,
+    String? expiresAt,
+    String? acquiredAt,
+    String? note,
+    List<String> aliases = const [],
+  }) async {
+    return _post(
+      'native.InventoryService/InventoryCreate',
+      InventoryCreateReq(
+        name: name,
+        baseUnit: baseUnit,
+        categoryPath: categoryPath,
+        locationPath: locationPath,
+        qty: qty,
+        unit: unit,
+        expiresAt: expiresAt,
+        acquiredAt: acquiredAt,
+        note: note,
+        aliases: aliases,
+      ),
+      InventoryCreateRespData(),
+    );
+  }
+
+  Future<ApiResult<void>> inventoryUpdate({
+    required int id,
+    String? name,
+    String? baseUnit,
+    String? categoryPath,
+    String? defaultLocation,
+    int? sensitivity,
+    List<String> aliases = const [],
+  }) async {
+    return _postVoid(
+      'native.InventoryService/InventoryUpdate',
+      InventoryUpdateReq(
+        id: id,
+        name: name,
+        baseUnit: baseUnit,
+        categoryPath: categoryPath,
+        defaultLocation: defaultLocation,
+        sensitivity: sensitivity,
+        aliases: aliases,
+      ),
+    );
+  }
+
+  Future<ApiResult<void>> inventoryDelete(int id) async {
+    return _postVoid(
+      'native.InventoryService/InventoryDelete',
+      InventoryDeleteReq(id: id),
+    );
+  }
+
+  Future<ApiResult<InventoryConsumeRespData>> inventoryConsume({
+    required int itemId,
+    double? qty,
+    bool all = false,
+    String? note,
+  }) async {
+    return _post(
+      'native.InventoryService/InventoryConsume',
+      InventoryConsumeReq(itemId: itemId, qty: qty, all: all, note: note),
+      InventoryConsumeRespData(),
+    );
+  }
+
+  Future<ApiResult<InventoryAdjustRespData>> inventoryAdjust({
+    required int itemId,
+    required double actualQty,
+    String? reason,
+  }) async {
+    return _post(
+      'native.InventoryService/InventoryAdjust',
+      InventoryAdjustReq(
+        itemId: itemId,
+        actualQty: actualQty,
+        reason: reason,
+      ),
+      InventoryAdjustRespData(),
+    );
+  }
+
+  Future<ApiResult<InventoryLotStateRespData>> inventorySetLotState({
+    required int itemId,
+    required String state,
+    int? lotId,
+    String? note,
+  }) async {
+    return _post(
+      'native.InventoryService/InventorySetLotState',
+      InventoryLotStateReq(
+        itemId: itemId,
+        state: state,
+        lotId: lotId,
+        note: note,
+      ),
+      InventoryLotStateRespData(),
+    );
+  }
+
+  Future<ApiResult<InventoryMoveRespData>> inventoryMove({
+    required int itemId,
+    required String locationPath,
+    int? lotId,
+  }) async {
+    return _post(
+      'native.InventoryService/InventoryMove',
+      InventoryMoveReq(
+        itemId: itemId,
+        locationPath: locationPath,
+        lotId: lotId,
+      ),
+      InventoryMoveRespData(),
+    );
+  }
+
+  Future<ApiResult<InventorySetExpiryRespData>> inventorySetExpiry({
+    required int itemId,
+    required String expiresAt,
+    int? lotId,
+  }) async {
+    return _post(
+      'native.InventoryService/InventorySetExpiry',
+      InventorySetExpiryReq(
+        itemId: itemId,
+        expiresAt: expiresAt,
+        lotId: lotId,
+      ),
+      InventorySetExpiryRespData(),
+    );
+  }
+
+  Future<ApiResult<InventoryExpiringRespData>> inventoryExpiring({
+    int days = 7,
+  }) async {
+    return _post(
+      'native.InventoryService/InventoryExpiring',
+      InventoryExpiringReq(days: days),
+      InventoryExpiringRespData(),
+    );
+  }
+
+  Future<ApiResult<InventoryVocabularyRespData>> inventoryVocabulary() async {
+    return _post(
+      'native.InventoryService/InventoryVocabulary',
+      InventoryVocabularyReq(),
+      InventoryVocabularyRespData(),
     );
   }
 

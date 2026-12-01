@@ -23,6 +23,7 @@ func route(mux *http.ServeMux) {
 	recurringTaskRoute(mux)
 	dealRoute(mux)
 	receiptRoute(mux)
+	inventoryRoute(mux)
 	agentRoute(mux)
 	mcpRoute(mux)
 	webRoute(mux)
@@ -111,6 +112,15 @@ func recurringTaskRoute(mux *http.ServeMux) {
 func receiptRoute(mux *http.ServeMux) {
 	s := &api.ReceiptServer{}
 	path, handler := nativeconnect.NewReceiptServiceHandler(s, newInterceptors())
+	mux.Handle(path, handler)
+	service := vanguard.NewService(path, handler)
+	vanguardServices = append(vanguardServices, service)
+}
+
+// InventoryRoute 库存服务路由
+func inventoryRoute(mux *http.ServeMux) {
+	s := &api.InventoryServer{}
+	path, handler := nativeconnect.NewInventoryServiceHandler(s, newInterceptors())
 	mux.Handle(path, handler)
 	service := vanguard.NewService(path, handler)
 	vanguardServices = append(vanguardServices, service)

@@ -8,9 +8,8 @@ import 'package:homekeeper/blocs/stats_cubit.dart';
 import 'package:homekeeper/l10n/l10n.dart';
 import 'package:homekeeper/proto/native/enum.pbenum.dart';
 import 'package:fixnum/fixnum.dart';
-import 'package:homekeeper/router/router.dart';
-import 'package:go_router/go_router.dart';
 import 'package:homekeeper/widgets/ai_fab.dart';
+import 'package:homekeeper/widgets/main_bottom_nav.dart';
 import 'package:intl/intl.dart';
 
 class StatsPage extends StatelessWidget {
@@ -95,29 +94,7 @@ class _StatsView extends StatelessWidget {
         heroTag: 'ai-fab-stats',
         onReturn: () => context.read<StatsCubit>().load(),
       ),
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: 1,
-        type: BottomNavigationBarType.fixed,
-        onTap: (index) {
-          switch (index) {
-            case 0:
-              context.go(TransactionsRoute().location);
-            case 2:
-              context.go(AssetsRoute().location);
-            case 3:
-              context.go(DealRoute().location);
-            case 4:
-              context.go(SettingsRoute().location);
-          }
-        },
-        items: [
-          BottomNavigationBarItem(icon: Icon(Icons.receipt_long), label: al.bottomNavTransactions),
-          BottomNavigationBarItem(icon: Icon(Icons.pie_chart), label: al.bottomNavStats),
-          BottomNavigationBarItem(icon: Icon(Icons.account_balance_wallet), label: al.bottomNavAssets),
-          BottomNavigationBarItem(icon: Icon(Icons.compare_arrows), label: al.bottomNavDeal),
-          BottomNavigationBarItem(icon: Icon(Icons.settings), label: al.bottomNavSettings),
-        ],
-      ),
+      bottomNavigationBar: const MainBottomNav(currentIndex: MainTab.stats),
     );
   }
 }

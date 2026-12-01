@@ -153,12 +153,18 @@ func InventoryEnsureItem(ctx context.Context, userId, name, unit string) (*entit
 
 // InventorySearch 查询库存（按关键字/分类/是否还有货过滤）
 func InventorySearch(ctx context.Context, userId, keyword, category string, onlyAvailable bool) ([]StockRow, *models.Err) {
+	return InventorySearchAt(ctx, userId, keyword, category, "", onlyAvailable)
+}
+
+// InventorySearchAt 同 InventorySearch，额外支持按位置前缀过滤（「冰箱里有什么」）
+func InventorySearchAt(ctx context.Context, userId, keyword, category, location string, onlyAvailable bool) ([]StockRow, *models.Err) {
 	rows, err := db.InventoryStock(userId)
 	if err != nil {
 		return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
 	kw := strings.TrimSpace(keyword)
 	cat := strings.TrimSpace(category)
+	loc := strings.TrimSpace(location)
 	today := time.Now().Format("2006-01-02")
 
 	out := make([]StockRow, 0, len(rows))
@@ -170,6 +176,9 @@ func InventorySearch(ctx context.Context, userId, keyword, category string, only
 			continue
 		}
 		if cat != "" && !strings.HasPrefix(row.CategoryPath, cat) {
+			continue
+		}
+		if loc != "" && !strings.HasPrefix(row.Location, loc) {
 			continue
 		}
 		item := StockRow{
@@ -268,16 +277,39 @@ func InventoryConsume(ctx context.Context, userId, name string, qty float64, all
 	if findErr != nil {
 		return nil, findErr
 	}
+	return consumeItem(userId, item, qty, all, "ai", "")
+}
+
+// InventoryConsumeById 按 id/名字消耗（App 与 MCP 共用同一条扣减逻辑）
+func InventoryConsumeById(ctx context.Context, userId string, req *native.InventoryConsumeReq) (*native.InventoryConsumeRespData, *models.Err) {
+	item, e := InventoryResolveItem(ctx, userId, req.GetItemId(), req.GetName())
+	if e != nil {
+		return nil, e
+	}
+	if !req.GetAll() && req.GetQty() <= 0 {
+		return nil, &models.Err{E: errors.New("要么传 qty，要么 all=true"), C: native.RespCode_PARAMS_ERROR}
+	}
+	result, e := consumeItem(userId, item, req.GetQty(), req.GetAll(), "user", req.GetNote())
+	if e != nil {
+		return nil, e
+	}
+	zero := result.Remaining <= 0.0001
+	return &native.InventoryConsumeRespData{
+		ItemId: &result.ItemId, Name: &result.ItemName, Consumed: &result.Consumed,
+		Remaining: &result.Remaining, Unit: &result.Unit, NowZero: &zero,
+	}, nil
+}
+
+// consumeItem 真正的扣减：按到期日先进先出，逐批改余量并记流水
+func consumeItem(userId string, item *entity.InventoryItemORM, qty float64, all bool, actor, note string) (*ConsumeResult, *models.Err) {
 	itemName := ""
 	if item.Name != nil {
 		itemName = *item.Name
 	}
-
 	lots, err := db.InventoryActiveLots(*item.Id)
 	if err != nil {
 		return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
-
 	unit := ""
 	if item.BaseUnit != nil {
 		unit = *item.BaseUnit
@@ -311,18 +343,9 @@ func InventoryConsume(ctx context.Context, userId, name string, qty float64, all
 		if err := db.InventoryLotSetQty(*lot.Id, remaining, status); err != nil {
 			return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
 		}
-
-		negative := -take
-		_ = db.InventoryLedgerAppend(&entity.InventoryLedgerORM{
-			UserId:     &userId,
-			ItemId:     item.Id,
-			LotId:      lot.Id,
-			Delta:      &negative,
-			Unit:       &unit,
-			Action:     strPtrValue("consume"),
-			Actor:      strPtrValue("ai"),
-			OccurredAt: &today,
-		})
+		if e := appendLedger(userId, *item.Id, *lot.Id, -take, unit, "consume", actor, today, note); e != nil {
+			return nil, e
+		}
 
 		expires := ""
 		if lot.ExpiresAt != nil {
@@ -332,19 +355,7 @@ func InventoryConsume(ctx context.Context, userId, name string, qty float64, all
 		result.Consumed += take
 	}
 
-	if result.Consumed == 0 {
-		return result, nil
-	}
-	if !all && result.Consumed < qty-0.0001 {
-		// 扣不满也返回结果，让调用方知道实际扣了多少
-	}
-	if qty > 0 && !all {
-		result.Remaining = 0
-	} else {
-		result.Remaining = 0
-	}
-
-	// 重新算一次剩余量（简单起见直接再查）
+	// 剩余量按库存聚合重新算：all=true 时也要给出「现在是 0」
 	if rows, err := db.InventoryStock(userId); err == nil {
 		for _, row := range rows {
 			if row.ItemId == result.ItemId {
@@ -509,6 +520,14 @@ func pickLot(userId string, itemId, lotId uint32) (*entity.InventoryLotORM, *mod
 	}
 
 	lot, err := db.InventoryLatestActiveLot(itemId)
+	if err == nil {
+		return lot, nil
+	}
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
+	}
+	// 没有 active 批次时退到最近一个非终态批次：借出的东西要能「归还」
+	lot, err = db.InventoryLatestOpenLot(itemId)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, &models.Err{E: errors.New("该物品还没有可用批次"), C: native.RespCode_NOT_FOUND}
@@ -531,4 +550,42 @@ func InventoryVocabulary(ctx context.Context, userId string) (locations []string
 	sort.Strings(locs)
 	sort.Strings(cats)
 	return locs, cats, nil
+}
+
+// InventorySetExpiryById 按 id/名字设置到期日（RPC 入口）
+func InventorySetExpiryById(ctx context.Context, userId string, req *native.InventorySetExpiryReq) (*native.InventorySetExpiryRespData, *models.Err) {
+	item, e := InventoryResolveItem(ctx, userId, req.GetItemId(), req.GetName())
+	if e != nil {
+		return nil, e
+	}
+	result, e := InventorySetExpiry(ctx, userId, itemNameOf(item), req.GetExpiresAt(), req.GetLotId())
+	if e != nil {
+		return nil, e
+	}
+	return &native.InventorySetExpiryRespData{
+		ItemId: &result.ItemId, Name: &result.ItemName, LotId: &result.LotId, ExpiresAt: &result.ExpiresAt,
+	}, nil
+}
+
+// InventoryMoveById 按 id/名字换位置（RPC 入口）
+func InventoryMoveById(ctx context.Context, userId string, req *native.InventoryMoveReq) (*native.InventoryMoveRespData, *models.Err) {
+	item, e := InventoryResolveItem(ctx, userId, req.GetItemId(), req.GetName())
+	if e != nil {
+		return nil, e
+	}
+	result, e := InventoryMove(ctx, userId, itemNameOf(item), req.GetLocationPath(), req.GetLotId())
+	if e != nil {
+		return nil, e
+	}
+	return &native.InventoryMoveRespData{
+		ItemId: &result.ItemId, Name: &result.ItemName, LotId: &result.LotId, LocationPath: &result.Location,
+	}, nil
+}
+
+// itemNameOf 取物品显示名（指针字段统一解包）
+func itemNameOf(item *entity.InventoryItemORM) string {
+	if item == nil || item.Name == nil {
+		return ""
+	}
+	return *item.Name
 }

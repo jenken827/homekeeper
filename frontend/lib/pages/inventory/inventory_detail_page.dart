@@ -1,0 +1,528 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+import 'package:homekeeper/api/server_repository.dart';
+import 'package:homekeeper/blocs/inventory_detail_cubit.dart';
+import 'package:homekeeper/l10n/l10n.dart';
+import 'package:homekeeper/proto/native/inventory_api.pb.dart';
+import 'package:homekeeper/utils/inventory_display.dart';
+import 'package:homekeeper/widgets/ai_fab.dart';
+import 'package:homekeeper/widgets/inventory_dialogs.dart';
+
+/// 物品详情：档案、批次（含借出/丢弃状态）、最近流水，以及所有写操作
+class InventoryDetailPage extends StatelessWidget {
+  final int itemId;
+
+  const InventoryDetailPage({super.key, required this.itemId});
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (_) => InventoryDetailCubit(
+        context.read<ServerRepository>(),
+        itemId,
+      )..load(),
+      child: const _InventoryDetailView(),
+    );
+  }
+}
+
+class _InventoryDetailView extends StatelessWidget {
+  const _InventoryDetailView();
+
+  @override
+  Widget build(BuildContext context) {
+    final al = AppLocalizations.of(context)!;
+
+    return BlocListener<InventoryDetailCubit, InventoryDetailState>(
+      listenWhen: (prev, curr) =>
+          curr.error != prev.error || curr.notice != prev.notice,
+      listener: (context, state) {
+        final text = state.error ?? state.notice;
+        if (text == null || text.isEmpty) {
+          return;
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(text),
+            backgroundColor: state.error != null ? Colors.red : null,
+          ),
+        );
+      },
+      child: BlocBuilder<InventoryDetailCubit, InventoryDetailState>(
+        builder: (context, state) {
+          final item = state.item;
+          return Scaffold(
+            appBar: AppBar(
+              title: Text(item?.name ?? al.inventoryTitle),
+              actions: [
+                if (item != null)
+                  IconButton(
+                    icon: const Icon(Icons.edit),
+                    tooltip: al.inventoryEdit,
+                    onPressed: () => _editItem(context, item),
+                  ),
+                if (item != null)
+                  IconButton(
+                    icon: const Icon(Icons.delete_outline),
+                    tooltip: al.delete,
+                    onPressed: () => _confirmDelete(context, item),
+                  ),
+              ],
+            ),
+            body: state.isLoading && item == null
+                ? const Center(child: CircularProgressIndicator())
+                : RefreshIndicator(
+                    onRefresh: () => context.read<InventoryDetailCubit>().load(),
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+                      children: [
+                        if (item != null) _HeaderCard(item: item),
+                        const SizedBox(height: 12),
+                        _ActionBar(item: item, state: state),
+                        const SizedBox(height: 20),
+                        _SectionTitle(text: al.inventoryLots),
+                        if (state.lots.isEmpty)
+                          Text(al.inventoryNoLots)
+                        else
+                          ...state.lots.map((lot) => _LotTile(lot: lot)),
+                        const SizedBox(height: 20),
+                        _SectionTitle(text: al.inventoryLedger),
+                        if (state.ledger.isEmpty)
+                          Text(al.inventoryNoLedger)
+                        else
+                          ...state.ledger.take(20).map((e) => _LedgerTile(e: e)),
+                      ],
+                    ),
+                  ),
+            floatingActionButton: AiFloatingActionButton(
+              heroTag: 'ai-fab-inventory-detail',
+              onReturn: () => context.read<InventoryDetailCubit>().load(),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _editItem(BuildContext context, InventoryItemView item) async {
+    final al = AppLocalizations.of(context)!;
+    final cubit = context.read<InventoryDetailCubit>();
+    final name = await promptText(
+      context,
+      title: al.inventoryEdit,
+      initial: item.name,
+    );
+    if (name == null || name.isEmpty) {
+      return;
+    }
+    await cubit.updateItem(
+      name: name,
+      baseUnit: item.baseUnit,
+      categoryPath: item.categoryPath,
+      defaultLocation: item.defaultLocation,
+      aliases: item.aliases,
+    );
+  }
+
+  Future<void> _confirmDelete(
+    BuildContext context,
+    InventoryItemView item,
+  ) async {
+    final al = AppLocalizations.of(context)!;
+    final cubit = context.read<InventoryDetailCubit>();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(al.delete),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('${al.delete} "${item.name}"?'),
+            const SizedBox(height: 8),
+            Text(
+              al.inventoryDeleteHint,
+              style: Theme.of(ctx).textTheme.bodySmall,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(al.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(al.delete, style: const TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await cubit.deleteItem();
+      if (context.mounted) {
+        context.pop();
+      }
+    }
+  }
+}
+
+/// 顶部卡片：余量 + 位置 + 到期
+class _HeaderCard extends StatelessWidget {
+  final InventoryItemView item;
+
+  const _HeaderCard({required this.item});
+
+  @override
+  Widget build(BuildContext context) {
+    final hasExpiry = item.soonestExpiry.isNotEmpty;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  inventoryQty(item.qty),
+                  style: const TextStyle(
+                    fontSize: 34,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Text(item.baseUnit),
+                ),
+                const Spacer(),
+                if (item.zero)
+                  Chip(
+                    label: Text(AppLocalizations.of(context)!.inventoryFilterZero),
+                    visualDensity: VisualDensity.compact,
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            if (item.categoryPath.isNotEmpty)
+              _MetaRow(
+                icon: Icons.category_outlined,
+                text: item.categoryPath,
+              ),
+            if (item.defaultLocation.isNotEmpty)
+              _MetaRow(
+                icon: Icons.place_outlined,
+                text: item.defaultLocation,
+              ),
+            if (hasExpiry)
+              _MetaRow(
+                icon: Icons.event_outlined,
+                text:
+                    '${item.soonestExpiry}（${expiryLabel(context, item.expiresInDays, hasExpiry: true)}）',
+                color: expiryColor(item.expiresInDays, hasExpiry: true),
+              ),
+            _MetaRow(
+              icon: Icons.inventory_2_outlined,
+              text: '${item.lotCount} ${AppLocalizations.of(context)!.inventoryLotCount}',
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MetaRow extends StatelessWidget {
+  final IconData icon;
+  final String text;
+  final Color? color;
+
+  const _MetaRow({required this.icon, required this.text, this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        children: [
+          Icon(icon, size: 16, color: color ?? Colors.grey),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(text, style: TextStyle(fontSize: 13, color: color)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 常用动作：消耗 / 用完 / 盘点 / 借出 / 归还 / 丢弃 / 换位置 / 设到期日
+class _ActionBar extends StatelessWidget {
+  final InventoryItemView? item;
+  final InventoryDetailState state;
+
+  const _ActionBar({required this.item, required this.state});
+
+  @override
+  Widget build(BuildContext context) {
+    final al = AppLocalizations.of(context)!;
+    if (item == null) {
+      return const SizedBox.shrink();
+    }
+    final cubit = context.read<InventoryDetailCubit>();
+
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        _action(Icons.remove_circle_outline, al.inventoryConsume, () async {
+          final qty = await promptNumber(
+            context,
+            title: al.inventoryConsume,
+            initial: '1',
+          );
+          if (qty != null && qty > 0) {
+            await cubit.consume(qty: qty);
+          }
+        }),
+        _action(Icons.delete_sweep_outlined, al.inventoryConsumeAll, () async {
+          final ok = await _confirm(context, al.inventoryConsumeAll);
+          if (ok) {
+            await cubit.consume(all: true);
+          }
+        }),
+        _action(Icons.fact_check_outlined, al.inventoryAdjust, () async {
+          final qty = await promptNumber(
+            context,
+            title: al.inventoryActualQty,
+            initial: inventoryQty(item!.qty),
+          );
+          if (qty != null) {
+            await cubit.adjust(qty);
+          }
+        }),
+        _action(Icons.handshake_outlined, al.inventoryLend, () async {
+          final note = await promptText(
+            context,
+            title: al.inventoryLend,
+            hint: al.inventoryNoteLendHint,
+          );
+          if (note != null) {
+            await cubit.setLotState('lent', note: note);
+          }
+        }),
+        _action(Icons.assignment_return_outlined, al.inventoryReturn, () async {
+          await cubit.setLotState('active');
+        }),
+        _action(Icons.delete_outline, al.inventoryDiscard, () async {
+          final note = await promptText(
+            context,
+            title: al.inventoryDiscard,
+            hint: al.inventoryNote,
+          );
+          if (note != null) {
+            await cubit.setLotState('discarded', note: note);
+          }
+        }),
+        _action(Icons.moving_outlined, al.inventoryMove, () async {
+          final location = await pickOrInput(
+            context,
+            title: al.inventoryMove,
+            label: al.inventoryLocation,
+            options: state.locations,
+            initial: item!.defaultLocation,
+          );
+          if (location != null && location.isNotEmpty) {
+            await cubit.move(location);
+          }
+        }),
+        _action(Icons.event_outlined, al.inventorySetExpiry, () async {
+          final date = await pickDate(
+            context,
+            initial: item!.soonestExpiry,
+          );
+          if (date != null) {
+            await cubit.setExpiry(date);
+          }
+        }),
+      ],
+    );
+  }
+
+  Widget _action(IconData icon, String label, VoidCallback onPressed) {
+    return OutlinedButton.icon(
+      onPressed: onPressed,
+      icon: Icon(icon, size: 18),
+      label: Text(label),
+    );
+  }
+
+  Future<bool> _confirm(BuildContext context, String title) async {
+    final al = AppLocalizations.of(context)!;
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title),
+        content: Text(al.inventoryConsumeAllConfirm),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(al.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(al.confirm),
+          ),
+        ],
+      ),
+    );
+    return result == true;
+  }
+}
+
+/// 一个批次
+class _LotTile extends StatelessWidget {
+  final InventoryLotView lot;
+
+  const _LotTile({required this.lot});
+
+  @override
+  Widget build(BuildContext context) {
+    final hasExpiry = lot.expiresAt.isNotEmpty;
+    final status = lot.status.isEmpty ? 'active' : lot.status;
+
+    return Card(
+      margin: const EdgeInsets.only(top: 8),
+      child: ListTile(
+        dense: true,
+        title: Row(
+          children: [
+            Text('${inventoryQty(lot.qty)} ${lot.unit}'),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: lotStatusColor(status).withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Text(
+                lotStatusLabel(context, status),
+                style: TextStyle(fontSize: 11, color: lotStatusColor(status)),
+              ),
+            ),
+          ],
+        ),
+        subtitle: Text(
+          [
+            if (lot.locationPath.isNotEmpty) lot.locationPath,
+            if (hasExpiry)
+              expiryLabel(context, lot.expiresInDays, hasExpiry: true),
+            if (lot.acquiredAt.isNotEmpty) lot.acquiredAt,
+            if (lot.note.isNotEmpty) lot.note,
+          ].join(' · '),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+        trailing: PopupMenuButton<String>(
+          tooltip: AppLocalizations.of(context)!.edit,
+          onSelected: (value) => _onLotAction(context, value),
+          itemBuilder: (ctx) {
+            final al = AppLocalizations.of(ctx)!;
+            return [
+              PopupMenuItem(value: 'lent', child: Text(al.inventoryLend)),
+              PopupMenuItem(value: 'active', child: Text(al.inventoryReturn)),
+              PopupMenuItem(value: 'discarded', child: Text(al.inventoryDiscard)),
+              PopupMenuItem(value: 'donated', child: Text(al.inventoryDonate)),
+              PopupMenuItem(value: 'expiry', child: Text(al.inventorySetExpiry)),
+              PopupMenuItem(value: 'move', child: Text(al.inventoryMove)),
+            ];
+          },
+        ),
+      ),
+    );
+  }
+
+  Future<void> _onLotAction(BuildContext context, String action) async {
+    final al = AppLocalizations.of(context)!;
+    final cubit = context.read<InventoryDetailCubit>();
+    final lotId = lot.id.toInt();
+
+    if (action == 'expiry') {
+      final date = await pickDate(context, initial: lot.expiresAt);
+      if (date != null) {
+        await cubit.setExpiry(date, lotId: lotId);
+      }
+      return;
+    }
+    if (action == 'move') {
+      final location = await pickOrInput(
+        context,
+        title: al.inventoryMove,
+        label: al.inventoryLocation,
+        options: cubit.state.locations,
+        initial: lot.locationPath,
+      );
+      if (location != null && location.isNotEmpty) {
+        await cubit.move(location, lotId: lotId);
+      }
+      return;
+    }
+    String? note;
+    if (action == 'lent' || action == 'discarded') {
+      note = await promptText(
+        context,
+        title: action == 'lent' ? al.inventoryLend : al.inventoryDiscard,
+        hint: action == 'lent' ? al.inventoryNoteLendHint : al.inventoryNote,
+      );
+      if (note == null) {
+        return;
+      }
+    }
+    await cubit.setLotState(action, lotId: lotId, note: note);
+  }
+}
+
+class _LedgerTile extends StatelessWidget {
+  final InventoryLedgerView e;
+
+  const _LedgerTile({required this.e});
+
+  @override
+  Widget build(BuildContext context) {
+    final positive = e.delta > 0;
+    return ListTile(
+      dense: true,
+      leading: Icon(
+        positive ? Icons.add_circle_outline : Icons.remove_circle_outline,
+        color: positive ? Colors.green : Colors.red,
+        size: 20,
+      ),
+      title: Text(ledgerActionLabel(context, e.action)),
+      subtitle: Text(e.occurredAt),
+      trailing: Text(
+        '${positive ? '+' : ''}${inventoryQty(e.delta)} ${e.unit}',
+        style: TextStyle(color: positive ? Colors.green : Colors.red),
+      ),
+    );
+  }
+}
+
+class _SectionTitle extends StatelessWidget {
+  final String text;
+
+  const _SectionTitle({required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Text(
+        text,
+        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+      ),
+    );
+  }
+}
