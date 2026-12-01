@@ -86,6 +86,36 @@ OpenCode Go 套餐用 OpenAI 兼容接口（`https://opencode.ai/inference/go/op
 
 对话历史按账号保存在本机加密存储（最近 200 条，含工具调用摘要；图片只留占位，不存原图），重开页面/重启应用后仍在；「清空对话」会同时清掉本地记录。服务端日志会记录每次 AI 请求的会话、模型分工、工具调用与结果，便于回溯；日志里不保存系统提示词的逐次副本。
 
+### 云端归档（WebDAV）
+
+服务端会把每一轮对话（用户原文、助手回复、工具调用摘要、模型分工）完整写入 `ai_chat_messages` 表；本地 App 只展示最近 200 条，云端不受这个上限影响。
+
+要跨设备留存/直接阅读，把归档同步到 WebDAV 网盘（例如 PFM 的 WebDAV 账号）：
+
+```yaml
+chat_archive:
+  enabled: true
+  webdav_url: "https://<网盘地址>/dav"
+  username: "<WebDAV 用户名>"
+  password: "<WebDAV 密码>"
+  folder: "money-tracker/ai-chat"
+  chunk_messages: 50
+```
+
+目录结构：
+
+```text
+money-tracker/ai-chat/u<用户ID>/
+  _sync.json                         # 同步进度（每个会话的 last_id / part / part_start_id）
+  session-<会话ID>/
+    part-001.md
+    part-002.md
+```
+
+每个 `part-*.md` 最多 `chunk_messages` 条消息，按会话分段；最后一段未满时会原地重写，满了再开新段。`_sync.json` 让服务重启或换客户端后从上次的 `last_id` 继续，不会重复写整段。归档是**异步**的，不阻塞对话；网盘不可用时消息仍留在数据库，恢复后下次对话或服务启动会补传。
+
+> 批量文件同步用 WebDAV，不用 MCP：MCP 适合模型按需读写单个文件，WebDAV 才是标准的整目录增量同步。网盘侧只需一个 WebDAV 账号，不需要把 MCP 地址/令牌填进应用。
+
 ### 网页版 `/web`
 
 服务内置一页轻量 Web 界面：`http://<host>:<port>/web`。用应用账号登录（HttpOnly Cookie），可以看库存、和 AI 对话、改本账号的模型配置。**不再需要 MCP 令牌。**

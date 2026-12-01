@@ -5,6 +5,7 @@ package ai
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/sirupsen/logrus"
 	"jenken827.com/jenken827/money-tracker/internal/agent"
+	"jenken827.com/jenken827/money-tracker/internal/archive"
 	"jenken827.com/jenken827/money-tracker/internal/llog"
 	"jenken827.com/jenken827/money-tracker/internal/mcp"
 	"jenken827.com/jenken827/money-tracker/internal/services"
@@ -62,6 +64,7 @@ func Chat(ctx context.Context, userId string, rt services.AgentRuntime, in Input
 		sessionID = agent.NewSessionID()
 	}
 	rt.SessionID = sessionID
+	archive.RecordUser(userId, sessionID, in.Text, len(in.Images))
 
 	log := llog.L().WithFields(logrus.Fields{
 		"user_id":    userId,
@@ -138,9 +141,15 @@ func Chat(ctx context.Context, userId string, rt services.AgentRuntime, in Input
 		Context: hints,
 	})
 	if err != nil {
+		archive.RecordAssistant(userId, sessionID, err.Error(), "", "", true)
+		archive.Notify(userId)
 		log.WithError(err).Error("ai chat failed")
 		return nil, err
 	}
+	stepsJSON, _ := json.Marshal(runResult.Steps)
+	routeJSON, _ := json.Marshal(route)
+	archive.RecordAssistant(userId, sessionID, runResult.Reply, string(stepsJSON), string(routeJSON), false)
+	archive.Notify(userId)
 	log.WithFields(logrus.Fields{
 		"intent":         route.Intent,
 		"intent_model":   route.IntentModel,

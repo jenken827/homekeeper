@@ -138,6 +138,7 @@ func UserPurgeData(userId string) (map[string]int64, error) {
 			{"tags", &entity.TagORM{}},
 			{"categories", &entity.CategoryORM{}},
 			{"asset_accounts", &entity.AssetAccountORM{}},
+			{"ai_chat_messages", &AiChatMessage{}},
 		}
 		for _, t := range targets {
 			res := tx.Where("user_id = ?", userId).Delete(t.model)
