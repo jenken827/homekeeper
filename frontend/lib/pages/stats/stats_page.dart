@@ -10,6 +10,7 @@ import 'package:money_tracker/proto/native/enum.pbenum.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:money_tracker/router/router.dart';
 import 'package:go_router/go_router.dart';
+import 'package:money_tracker/widgets/ai_fab.dart';
 import 'package:intl/intl.dart';
 
 class StatsPage extends StatelessWidget {
@@ -63,7 +64,7 @@ class _StatsView extends StatelessWidget {
           }
 
           return ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
             children: [
               _PeriodToggle(),
               const SizedBox(height: 8),
@@ -89,6 +90,10 @@ class _StatsView extends StatelessWidget {
             ],
           );
         },
+      ),
+      floatingActionButton: AiFloatingActionButton(
+        heroTag: 'ai-fab-stats',
+        onReturn: () => context.read<StatsCubit>().load(),
       ),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: 1,

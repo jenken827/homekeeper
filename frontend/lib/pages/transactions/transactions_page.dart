@@ -7,6 +7,7 @@ import 'package:money_tracker/proto/native/enum.pbenum.dart';
 import 'package:money_tracker/proto/native/transaction_api.pb.dart';
 import 'package:money_tracker/router/router.dart';
 import 'package:money_tracker/utils/utils.dart';
+import 'package:money_tracker/widgets/ai_fab.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
@@ -192,28 +193,9 @@ class _TransactionsViewState extends State<_TransactionsView> {
             ),
           ],
         ),
-        floatingActionButton: FloatingActionButton(
-          onPressed: () async {
-            final currentType =
-                context.read<TransactionListCubit>().state.filterType;
-            final typeStr = currentType == TransactionType.INCOME
-                ? 'INCOME'
-                : currentType == TransactionType.TRANSFER
-                    ? 'TRANSFER'
-                    : 'EXPENSE';
-            final result = await context.push<TransactionType>(
-              TransactionAddRoute(initialType: typeStr).location,
-            );
-            if (context.mounted) {
-              final cubit = context.read<TransactionListCubit>();
-              if (result != null && result != cubit.state.filterType) {
-                cubit.setTypeFilter(result);
-              } else {
-                cubit.refresh();
-              }
-            }
-          },
-          child: const Icon(Icons.add),
+        floatingActionButton: AiFloatingActionButton(
+          heroTag: 'ai-fab-transactions',
+          onReturn: () => context.read<TransactionListCubit>().refresh(),
         ),
         bottomNavigationBar: BottomNavigationBar(
           currentIndex: 0,
@@ -251,15 +233,29 @@ class _TransactionsViewState extends State<_TransactionsView> {
     );
   }
 
+  Future<void> _openAddTransaction() async {
+    final cubit = context.read<TransactionListCubit>();
+    final currentType = cubit.state.filterType;
+    final typeStr = currentType == TransactionType.INCOME
+        ? 'INCOME'
+        : currentType == TransactionType.TRANSFER
+            ? 'TRANSFER'
+            : 'EXPENSE';
+    final result = await context.push<TransactionType>(
+      TransactionAddRoute(initialType: typeStr).location,
+    );
+    if (!mounted) return;
+    if (result != null && result != cubit.state.filterType) {
+      cubit.setTypeFilter(result);
+    } else {
+      cubit.refresh();
+    }
+  }
+
   PreferredSizeWidget _buildNormalAppBar(AppLocalizations al) {
     return AppBar(
       title: Text(al.transactionTitle),
       actions: [
-        IconButton(
-          tooltip: al.aiTitle,
-          icon: const Icon(Icons.auto_awesome),
-          onPressed: () => context.push(AgentRoute().location),
-        ),
         IconButton(
           icon: const Icon(Icons.search),
           onPressed: () {
@@ -269,6 +265,11 @@ class _TransactionsViewState extends State<_TransactionsView> {
         IconButton(
           icon: const Icon(Icons.filter_list),
           onPressed: () => _showFilterSheet(context),
+        ),
+        IconButton(
+          tooltip: al.transactionAdd,
+          icon: const Icon(Icons.add),
+          onPressed: _openAddTransaction,
         ),
       ],
     );

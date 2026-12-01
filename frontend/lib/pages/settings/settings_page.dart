@@ -4,6 +4,7 @@ import 'package:money_tracker/l10n/l10n.dart';
 import 'package:money_tracker/router/router.dart';
 import 'package:money_tracker/services/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:money_tracker/widgets/ai_fab.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
@@ -17,6 +18,7 @@ class SettingsPage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: Text(al.settingsTitle)),
       body: ListView(
+        padding: const EdgeInsets.only(bottom: 96),
         children: [
           // 配置信息区域
           _buildConfigSection(context, al, colorScheme, ls),
@@ -84,6 +86,9 @@ class SettingsPage extends StatelessWidget {
             onTap: () => _confirmLogout(context, al),
           ),
         ],
+      ),
+      floatingActionButton: const AiFloatingActionButton(
+        heroTag: 'ai-fab-settings',
       ),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: 4,

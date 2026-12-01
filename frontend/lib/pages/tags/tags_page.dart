@@ -4,6 +4,7 @@ import 'package:money_tracker/api/server_repository.dart';
 import 'package:money_tracker/blocs/tag_cubit.dart';
 import 'package:money_tracker/l10n/l10n.dart';
 import 'package:money_tracker/proto/native/tag_api.pb.dart';
+import 'package:money_tracker/widgets/ai_fab.dart';
 
 class TagsPage extends StatelessWidget {
   const TagsPage({super.key});
@@ -36,7 +37,16 @@ class _TagsView extends StatelessWidget {
         );
       },
       child: Scaffold(
-        appBar: AppBar(title: Text(al.tagTitle)),
+        appBar: AppBar(
+          title: Text(al.tagTitle),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.add),
+              tooltip: al.tagAdd,
+              onPressed: () => _showAddDialog(context),
+            ),
+          ],
+        ),
         body: BlocBuilder<TagCubit, TagState>(
           builder: (context, state) {
             if (state.isLoading) {
@@ -67,9 +77,9 @@ class _TagsView extends StatelessWidget {
             );
           },
         ),
-        floatingActionButton: FloatingActionButton(
-          onPressed: () => _showAddDialog(context),
-          child: const Icon(Icons.add),
+        floatingActionButton: AiFloatingActionButton(
+          heroTag: 'ai-fab-tags',
+          onReturn: () => context.read<TagCubit>().load(),
         ),
       ),
     );

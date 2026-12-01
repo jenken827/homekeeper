@@ -7,6 +7,7 @@ import 'package:money_tracker/blocs/category_cubit.dart';
 import 'package:money_tracker/l10n/l10n.dart';
 import 'package:money_tracker/proto/native/category_api.pb.dart';
 import 'package:money_tracker/utils/utils.dart';
+import 'package:money_tracker/widgets/ai_fab.dart';
 
 /// 分类管理页
 ///
@@ -43,7 +44,16 @@ class _CategoriesView extends StatelessWidget {
         );
       },
       child: Scaffold(
-        appBar: AppBar(title: Text(al.categoryTitle)),
+        appBar: AppBar(
+          title: Text(al.categoryTitle),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.add),
+              tooltip: al.categoryAdd,
+              onPressed: () => _showCategoryFormDialog(context),
+            ),
+          ],
+        ),
         body: BlocBuilder<CategoryCubit, CategoryState>(
           builder: (context, state) {
             if (state.isLoading) {
@@ -52,9 +62,9 @@ class _CategoriesView extends StatelessWidget {
             return _CategoryList(categories: state.categories);
           },
         ),
-        floatingActionButton: FloatingActionButton(
-          onPressed: () => _showCategoryFormDialog(context),
-          child: const Icon(Icons.add),
+        floatingActionButton: AiFloatingActionButton(
+          heroTag: 'ai-fab-categories',
+          onReturn: () => context.read<CategoryCubit>().load(),
         ),
       ),
     );

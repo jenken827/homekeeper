@@ -9,6 +9,7 @@ import 'package:money_tracker/proto/native/asset_account_api.pb.dart';
 import 'package:money_tracker/proto/native/enum.pbenum.dart';
 import 'package:money_tracker/router/router.dart';
 import 'package:money_tracker/utils/utils.dart';
+import 'package:money_tracker/widgets/ai_fab.dart';
 import 'package:go_router/go_router.dart';
 
 class AssetsPage extends StatelessWidget {
@@ -38,6 +39,11 @@ class _AssetsView extends StatelessWidget {
             icon: const Icon(Icons.refresh),
             tooltip: 'Recalculate',
             onPressed: () => _recalculateBalance(context),
+          ),
+          IconButton(
+            icon: const Icon(Icons.add),
+            tooltip: al.assetAdd,
+            onPressed: () => _showAccountDialog(context),
           ),
         ],
       ),
@@ -90,9 +96,9 @@ class _AssetsView extends StatelessWidget {
           );
         },
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => _showAccountDialog(context),
-        child: const Icon(Icons.add),
+      floatingActionButton: AiFloatingActionButton(
+        heroTag: 'ai-fab-assets',
+        onReturn: () => context.read<AssetAccountCubit>().load(),
       ),
       bottomNavigationBar: const _BottomNav(currentIndex: 2),
     );

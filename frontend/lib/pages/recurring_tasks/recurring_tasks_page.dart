@@ -8,6 +8,7 @@ import 'package:money_tracker/proto/native/category_api.pb.dart';
 import 'package:money_tracker/proto/native/enum.pbenum.dart';
 import 'package:money_tracker/proto/native/recurring_task_api.pb.dart';
 import 'package:money_tracker/proto/native/tag_api.pb.dart';
+import 'package:money_tracker/widgets/ai_fab.dart';
 
 class RecurringTasksPage extends StatelessWidget {
   const RecurringTasksPage({super.key});
@@ -48,7 +49,16 @@ class _RecurringTasksViewState extends State<_RecurringTasksView> {
         );
       },
       child: Scaffold(
-        appBar: AppBar(title: Text(al.recurringTitle)),
+        appBar: AppBar(
+          title: Text(al.recurringTitle),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.add),
+              tooltip: al.recurringAdd,
+              onPressed: () => showTaskDialog(),
+            ),
+          ],
+        ),
         body: BlocBuilder<RecurringTaskCubit, RecurringTaskState>(
           builder: (context, state) {
             if (state.isLoading) {
@@ -73,9 +83,9 @@ class _RecurringTasksViewState extends State<_RecurringTasksView> {
             );
           },
         ),
-        floatingActionButton: FloatingActionButton(
-          onPressed: () => showTaskDialog(),
-          child: const Icon(Icons.add),
+        floatingActionButton: AiFloatingActionButton(
+          heroTag: 'ai-fab-recurring',
+          onReturn: () => context.read<RecurringTaskCubit>().load(),
         ),
       ),
     );

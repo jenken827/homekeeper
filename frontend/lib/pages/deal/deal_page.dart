@@ -10,6 +10,7 @@ import 'package:money_tracker/proto/native/category_api.pb.dart';
 import 'package:money_tracker/proto/native/deal_api.pb.dart';
 import 'package:money_tracker/proto/native/enum.pbenum.dart';
 import 'package:money_tracker/router/router.dart';
+import 'package:money_tracker/widgets/ai_fab.dart';
 
 /// 往来页：借贷 / 垫付报销 / 先用后付 —— 需要前后呼应、必须单独跟踪的挂账
 class DealPage extends StatelessWidget {
@@ -67,13 +68,18 @@ class _DealView extends StatelessWidget {
                     onPressed: () =>
                         _showMergeSettlementDialog(context, state.activeGroup!),
                   ),
+                IconButton(
+                  icon: const Icon(Icons.add),
+                  tooltip: al.dealAdd,
+                  onPressed: () => _showEntryForm(context),
+                ),
               ],
             ),
             body: _body(context, state, al),
             bottomNavigationBar: _bottomNav(context, al),
-            floatingActionButton: FloatingActionButton(
-              onPressed: () => _showEntryForm(context),
-              child: const Icon(Icons.add),
+            floatingActionButton: AiFloatingActionButton(
+              heroTag: 'ai-fab-deal',
+              onReturn: () => context.read<DealCubit>().load(),
             ),
           );
         },

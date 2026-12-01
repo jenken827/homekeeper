@@ -8,6 +8,7 @@ import 'package:money_tracker/router/router.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:money_tracker/utils/category_icon.dart';
+import 'package:money_tracker/widgets/ai_fab.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
@@ -38,7 +39,21 @@ class _HomeView extends StatelessWidget {
         );
       },
       child: Scaffold(
-        appBar: AppBar(title: const Text('Money Tracker')),
+        appBar: AppBar(
+          title: const Text('Money Tracker'),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.add),
+              tooltip: '记一笔',
+              onPressed: () async {
+                await context.push(TransactionAddRoute().location);
+                if (context.mounted) {
+                  context.read<HomeCubit>().load();
+                }
+              },
+            ),
+          ],
+        ),
         body: BlocBuilder<HomeCubit, HomeState>(
           builder: (context, state) {
             if (state.isLoading) {
@@ -94,14 +109,9 @@ class _HomeView extends StatelessWidget {
             );
           },
         ),
-        floatingActionButton: FloatingActionButton(
-          onPressed: () async {
-            await context.push(TransactionAddRoute().location);
-            if (context.mounted) {
-              context.read<HomeCubit>().load();
-            }
-          },
-          child: const Icon(Icons.add),
+        floatingActionButton: AiFloatingActionButton(
+          heroTag: 'ai-fab-home',
+          onReturn: () => context.read<HomeCubit>().load(),
         ),
         bottomNavigationBar: const _BottomNav(currentIndex: 0),
       ),
