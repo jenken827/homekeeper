@@ -225,10 +225,10 @@ func buildUserContent(text string, images []Image) any {
 	return parts
 }
 
-// historyMessages 把历史转成消息（最多保留最近 12 条，丢空内容）
+// historyMessages 把历史转成消息（最多保留最近 20 条，丢空内容）
 func historyMessages(history []Turn) []Message {
-	if len(history) > 12 {
-		history = history[len(history)-12:]
+	if len(history) > 20 {
+		history = history[len(history)-20:]
 	}
 	out := make([]Message, 0, len(history))
 	for _, turn := range history {
