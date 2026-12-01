@@ -132,11 +132,13 @@ class WebDavArchive {
     // 先读当月文件：既用于拼接，也用于复用已有加密文件的 salt/key。
     final existingBytes = await client.getBytes(monthFile);
     var existing = '';
+    final wasPlaintext =
+        existingBytes != null && !E2eeCrypto.isEnvelope(existingBytes);
     Uint8List? salt;
     int? saltIterations;
     c.SecretKey? key;
     if (existingBytes != null) {
-      if (E2eeCrypto.isEnvelope(existingBytes)) {
+      if (!wasPlaintext) {
         if (crypto == null) {
           throw StateError('云端月份文件已加密，请先在设置里启用端到端加密');
         }
@@ -176,12 +178,19 @@ class WebDavArchive {
     }
 
     final marker = '<!-- turn:${turn.id} -->';
+    var content = existing;
     if (!existing.contains(marker)) {
       final header = existing.trim().isEmpty
           ? '# AI 对话 $year 年 $month 月\n\n> 由 money-tracker 自动归档。\n\n'
           : existing.trimRight();
       final body = _renderTurn(turn, links);
-      final plain = Uint8List.fromList(utf8.encode('$header\n\n$body\n'));
+      content = '$header\n\n$body\n';
+    }
+    // 加密开启时，即使这一轮已存在，也要把历史明文月份文件重写成密文；
+    // 已有密文且无新内容则跳过写入。
+    final mustRewrite = crypto != null && (wasPlaintext || content != existing);
+    if (mustRewrite || (crypto == null && content != existing)) {
+      final plain = Uint8List.fromList(utf8.encode(content));
       final output = crypto == null
           ? plain
           : await crypto.seal(
