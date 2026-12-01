@@ -26,6 +26,7 @@ class WebDavConfig {
     this.e2eePassphrase = '',
   });
 
+  // 沿用改名前的目录名，否则已有归档会变成另一套目录；要迁移请显式改配置并搬文件。
   static const defaultFolder = 'money-tracker/ai-chat';
 
   bool get usable =>
@@ -181,7 +182,7 @@ class WebDavArchive {
     var content = existing;
     if (!existing.contains(marker)) {
       final header = existing.trim().isEmpty
-          ? '# AI 对话 $year 年 $month 月\n\n> 由 money-tracker 自动归档。\n\n'
+          ? '# AI 对话 $year 年 $month 月\n\n> 由生活管家自动归档。\n\n'
           : existing.trimRight();
       final body = _renderTurn(turn, links);
       content = '$header\n\n$body\n';

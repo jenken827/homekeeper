@@ -154,7 +154,7 @@ python3 tools/sync_web_fallback_fonts.py --all   # 需要日/韩/繁体等时：
 
 | 变量 | 作用 |
 |------|------|
-| `WEB_BASE_HREF` | 子路径部署时的 base href，如 `/money-tracker/` |
+| `WEB_BASE_HREF` | 子路径部署时的 base href，如 `/homekeeper/` |
 | `WEB_API_BASE_URL` | 编译期注入默认 API 地址（`--dart-define=API_BASE_URL`） |
 | `WEB_WASM` | 设为 `1` 改用 WebAssembly 构建（自动保留 JS 回退路径） |
 
