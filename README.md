@@ -57,7 +57,7 @@ AI 配置按**账号**保存，存在数据库的 `app_settings` 表里，密钥
 
 | 项 | 说明 |
 |---|---|
-| 提供商 | 内置 OpenAI、DeepSeek、通义千问、Moonshot、智谱、硅基流动、火山方舟、百度千帆、腾讯混元、OpenRouter、Groq、Ollama、Anthropic、Gemini，以及自定义 |
+| 提供商 | 内置 OpenAI、DeepSeek、通义千问、Moonshot、智谱、硅基流动、火山方舟、百度千帆、腾讯混元、OpenRouter、Groq、OpenCode Go、Ollama、Anthropic、Gemini，以及自定义 |
 | 接口地址 | 选择预设后自动填充；自定义时可覆盖。OpenAI 兼容填到 `/v1`，Anthropic 填到 `/v1`，Gemini 填到 `/v1beta` |
 | 主模型 | 支持 function calling / tool use 的模型 |
 | API Key | 只写不读，接口只返回「是否已设置」；Ollama 等本地服务可免密钥 |
@@ -66,6 +66,8 @@ AI 配置按**账号**保存，存在数据库的 `app_settings` 表里，密钥
 | 自动选择模型 | 见下节 |
 
 协议由提供商决定：OpenAI 兼容走 `/chat/completions`，Anthropic 走 `/v1/messages`，Gemini 走 `generateContent`。服务端会把工具 schema 转成各家格式，模型只负责选工具和填参数，金额换算、账户/分类匹配、库存扣减仍由服务端完成。
+
+OpenCode Go 套餐用 OpenAI 兼容接口（`https://opencode.ai/inference/go/openai/v1`）。服务端会自动带 `User-Agent: money-tracker/…`，并把同一对话的 `x-opencode-session` 稳定传给每一次模型请求；模型列表走套餐专用的 `/inference/go/v1/models`。用户只需填 API Key 和模型名。
 
 ### 自动选择模型
 

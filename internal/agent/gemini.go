@@ -95,6 +95,7 @@ func (c *geminiClient) Complete(ctx context.Context, messages []Message, tools [
 	if c.cfg.APIKey != "" {
 		req.Header.Set("x-goog-api-key", c.cfg.APIKey)
 	}
+	applyRequestHeaders(req, c.cfg)
 
 	resp, err := c.http.Do(req)
 	if err != nil {

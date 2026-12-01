@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -77,8 +78,18 @@ class AgentChatState {
   }
 }
 
+String _newSessionId() {
+  final random = Random();
+  final suffix = List.generate(
+    4,
+    (_) => random.nextInt(1 << 16).toRadixString(16).padLeft(4, '0'),
+  ).join();
+  return 'mt-${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}-$suffix';
+}
+
 class AgentChatCubit extends Cubit<AgentChatState> {
   final ServerRepository _repo;
+  String _sessionId = _newSessionId();
 
   AgentChatCubit(this._repo) : super(const AgentChatState());
 
@@ -121,6 +132,7 @@ class AgentChatCubit extends Cubit<AgentChatState> {
       message: trimmed,
       images: images,
       history: history,
+      sessionId: _sessionId,
     );
     if (result.success && result.data != null) {
       final reply = ChatMessage(
@@ -217,6 +229,7 @@ class AgentChatCubit extends Cubit<AgentChatState> {
   }
 
   void clearMessages() {
+    _sessionId = _newSessionId();
     emit(state.copyWith(messages: const [], clearError: true));
   }
 }

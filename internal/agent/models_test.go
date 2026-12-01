@@ -135,3 +135,20 @@ func TestResolveModelIDSuffix(t *testing.T) {
 		t.Fatalf("got %q", got)
 	}
 }
+
+func TestTrimModelsDropsNonChatSpecials(t *testing.T) {
+	models := []string{
+		"deepseek-v4.1-flash", "gpt-6-luna-decision", "jev-1.14",
+		"muse-spark-1.2-contributor", "text-embedding-3-small",
+	}
+	got := trimModels(models, "deepseek-v4.1-flash", 80)
+	joined := strings.Join(got, ",")
+	for _, bad := range []string{"decision", "jev-", "contributor"} {
+		if strings.Contains(joined, bad) {
+			t.Fatalf("trimModels kept %q: %v", bad, got)
+		}
+	}
+	if !strings.Contains(joined, "text-embedding-3-small") {
+		t.Fatalf("trimModels dropped embedding: %v", got)
+	}
+}

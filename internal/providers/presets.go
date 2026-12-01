@@ -12,10 +12,14 @@ const (
 // 界面只负责展示，真正的默认地址 / 协议 / 能力判断都在服务端，
 // 避免前端换一套值就发不出去请求。
 type ProviderPreset struct {
-	ID             string
-	Name           string
-	Protocol       string
-	BaseURL        string
+	ID       string
+	Name     string
+	Protocol string
+	BaseURL  string
+	// ModelsURL 覆盖模型列表地址（OpenCode 等把模型列表放在另一条路径）
+	ModelsURL string
+	// Headers 是该提供商所有请求都要带的固定头（如 OpenCode 的 User-Agent）
+	Headers        map[string]string
 	Models         []string
 	ASRModels      []string
 	AllowNoKey     bool
@@ -126,6 +130,23 @@ var presets = []ProviderPreset{
 		ASRModels:      []string{"whisper-large-v3-turbo", "whisper-large-v3"},
 		SupportsVision: false,
 		SupportsAudio:  true,
+	},
+	{
+		ID: "opencode-go", Name: "OpenCode Go（套餐）", Protocol: ProtocolOpenAI,
+		BaseURL:   "https://opencode.ai/inference/go/openai/v1",
+		ModelsURL: "https://opencode.ai/inference/go/v1/models",
+		// OpenCode 要求客户端用自身 User-Agent，并用会话头做路由/缓存
+		Headers: map[string]string{"User-Agent": "money-tracker/1.0"},
+		// 优先列出便宜、支持 tool calling 的模型；Contributor / decision / embedding 不放进默认列表
+		Models: []string{
+			"deepseek-v4.1-flash", "glm-5.3-flash", "qwen3.8-flash",
+			"mimo-v2.6-flash", "minimax-m3.1-flash", "hy4-flash",
+			"qwen3.7-plus", "deepseek-v4-pro", "glm-5.3",
+			"kimi-k3", "kimi-k3.1-pro", "qwen3.8-max",
+			"minimax-m3", "grok-4.7", "step-5",
+		},
+		SupportsVision: true,
+		SupportsAudio:  false,
 	},
 	{
 		ID: "ollama", Name: "Ollama（本地）", Protocol: ProtocolOpenAI,

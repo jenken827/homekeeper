@@ -31,6 +31,7 @@ func ListModels(ctx context.Context, cfg Config) ([]string, error) {
 		}
 		req.Header.Set("x-api-key", cfg.APIKey)
 		req.Header.Set("anthropic-version", "2023-06-01")
+		applyRequestHeaders(req, cfg)
 		var parsed struct {
 			Data []struct {
 				ID string `json:"id"`
@@ -55,6 +56,7 @@ func ListModels(ctx context.Context, cfg Config) ([]string, error) {
 		if cfg.APIKey != "" {
 			req.Header.Set("x-goog-api-key", cfg.APIKey)
 		}
+		applyRequestHeaders(req, cfg)
 		var parsed struct {
 			Models []struct {
 				Name                       string   `json:"name"`
@@ -78,13 +80,19 @@ func ListModels(ctx context.Context, cfg Config) ([]string, error) {
 		return out, nil
 
 	default:
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/models", nil)
+		// OpenCode 等提供商的模型列表不在 BaseURL 下，单独给 ModelsURL。
+		endpoint := cfg.ModelsURL
+		if endpoint == "" {
+			endpoint = base + "/models"
+		}
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 		if err != nil {
 			return nil, err
 		}
 		if cfg.APIKey != "" {
 			req.Header.Set("Authorization", "Bearer "+cfg.APIKey)
 		}
+		applyRequestHeaders(req, cfg)
 		var parsed struct {
 			Data []struct {
 				ID string `json:"id"`
@@ -145,12 +153,12 @@ func AnalyzePlan(ctx context.Context, cfg Config, models []string) *Plan {
 		{Role: "user", Content: prompt},
 	}, nil)
 	if err == nil {
-		if plan := parsePlan(contentText(reply.Content), models, cfg.Model); plan != nil {
+		if plan := parsePlan(contentText(reply.Content), candidates, cfg.Model); plan != nil {
 			return plan
 		}
 	}
 
-	plan := HeuristicPlan(models, cfg.Model)
+	plan := HeuristicPlan(candidates, cfg.Model)
 	if err != nil {
 		plan.Reason = "主模型分析失败（" + truncate(err.Error(), 120) + "），已按模型名规则分配"
 	} else {
@@ -332,6 +340,18 @@ func trimModels(models []string, primary string, limit int) []string {
 	if primary == "" && len(models) > 0 {
 		primary = models[0]
 	}
+	// 非对话专用的 decision / contributor / 语音 / 绘图模型不参与分工，
+	// 但保留 embedding 供 L2 使用。
+	filtered := make([]string, 0, len(models))
+	for _, model := range models {
+		if isSpecialModel(model) && !looksLikeEmbedding(model) {
+			continue
+		}
+		filtered = append(filtered, model)
+	}
+	if len(filtered) > 0 {
+		models = filtered
+	}
 	if len(models) <= limit {
 		out := make([]string, len(models))
 		copy(out, models)
@@ -406,6 +426,8 @@ func isSpecialModel(model string) bool {
 	for _, keyword := range []string{
 		"whisper", "tts", "dall-e", "moderation", "image", "audio",
 		"embed", "rerank", "sd-", "flux", "stable-diffusion",
+		// OpenCode 的 decision / Jev / Contributor 模型不适合做通用 agent
+		"decision", "jev-", "contributor",
 	} {
 		if strings.Contains(lower, keyword) {
 			return true
@@ -453,6 +475,7 @@ func embedBatch(ctx context.Context, cfg Config, inputs []string) ([][]float32, 
 	if cfg.APIKey != "" {
 		req.Header.Set("Authorization", "Bearer "+cfg.APIKey)
 	}
+	applyRequestHeaders(req, cfg)
 	httpClient := &http.Client{Timeout: 30 * time.Second}
 	resp, err := httpClient.Do(req)
 	if err != nil {

@@ -14,10 +14,14 @@ import (
 
 // AgentRuntime 解析后的模型配置（含明文 key，只在服务端内部用）
 type AgentRuntime struct {
-	Enabled        bool
-	Provider       string
-	Protocol       string
-	BaseURL        string
+	Enabled  bool
+	Provider string
+	Protocol string
+	BaseURL  string
+	// ModelsURL 模型列表地址（OpenCode 等与 BaseURL 不同路径）
+	ModelsURL string
+	// Headers 提供商要求的固定请求头（User-Agent 等）
+	Headers        map[string]string
 	APIKey         string
 	Model          string
 	ASRModel       string
@@ -30,6 +34,8 @@ type AgentRuntime struct {
 	Plan *AgentModelPlan
 	// Source user / file / none
 	Source string
+	// SessionID 当前对话的会话 ID（不落库，仅本次请求使用）
+	SessionID string
 }
 
 // AgentTaskModel 自动选模的一项分工
@@ -184,6 +190,16 @@ func applyAgentPreset(rt *AgentRuntime) {
 	}
 	if rt.TimeoutSeconds <= 0 {
 		rt.TimeoutSeconds = 60
+	}
+	rt.ModelsURL = preset.ModelsURL
+	if len(preset.Headers) > 0 {
+		hdrs := make(map[string]string, len(preset.Headers))
+		for k, v := range preset.Headers {
+			hdrs[k] = v
+		}
+		rt.Headers = hdrs
+	} else {
+		rt.Headers = nil
 	}
 }
 

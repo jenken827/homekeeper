@@ -88,6 +88,7 @@ func (c *anthropicClient) Complete(ctx context.Context, messages []Message, tool
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("x-api-key", c.cfg.APIKey)
 	req.Header.Set("anthropic-version", "2023-06-01")
+	applyRequestHeaders(req, c.cfg)
 
 	resp, err := c.http.Do(req)
 	if err != nil {

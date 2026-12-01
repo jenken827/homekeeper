@@ -22,6 +22,8 @@ type Input struct {
 	Text    string
 	Images  []agent.Image
 	History []agent.Turn
+	// SessionID 同一对话稳定复用（OpenCode 等提供商用于路由 / 缓存）
+	SessionID string
 }
 
 // Route 本轮使用的模型分工
@@ -52,6 +54,12 @@ func Chat(ctx context.Context, userId string, rt services.AgentRuntime, in Input
 	if len(in.Images) > 0 && !rt.Vision {
 		return nil, fmt.Errorf("当前没有开启图片理解，请先在 AI 设置里打开")
 	}
+
+	sessionID := strings.TrimSpace(in.SessionID)
+	if sessionID == "" {
+		sessionID = agent.NewSessionID()
+	}
+	rt.SessionID = sessionID
 
 	timeout := time.Duration(rt.TimeoutSeconds) * time.Second
 	if timeout <= 0 {
@@ -170,8 +178,12 @@ func buildHints(intent *agent.Intent, alignment *agent.Alignment, slots agent.Sl
 // configFor 同一份连接信息，换一个模型名
 func configFor(rt services.AgentRuntime, model string) agent.Config {
 	return agent.Config{
+		Provider:  rt.Provider,
 		Protocol:  rt.Protocol,
 		BaseURL:   rt.BaseURL,
+		ModelsURL: rt.ModelsURL,
+		Headers:   rt.Headers,
+		SessionID: rt.SessionID,
 		APIKey:    rt.APIKey,
 		Model:     model,
 		ASRModel:  rt.ASRModel,

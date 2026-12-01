@@ -94,9 +94,10 @@ func (s *AgentServer) AgentChat(ctx context.Context, req *connect.Request[native
 
 	rt := services.AgentRuntimeConfig(userId)
 	result, err := ai.Chat(ctx, userId, rt, ai.Input{
-		Text:    text,
-		Images:  images,
-		History: chatHistory(req.Msg.GetHistory()),
+		Text:      text,
+		Images:    images,
+		History:   chatHistory(req.Msg.GetHistory()),
+		SessionID: req.Msg.GetSessionId(),
 	})
 	if err != nil {
 		return response.ErrResp(&models.Err{E: err, C: native.RespCode_INTERNAL_ERROR})
@@ -213,8 +214,12 @@ func chatHistory(list []*native.AgentChatTurn) []agent.Turn {
 
 func aiConfig(rt services.AgentRuntime, model string) agent.Config {
 	return agent.Config{
+		Provider:  rt.Provider,
 		Protocol:  rt.Protocol,
 		BaseURL:   rt.BaseURL,
+		ModelsURL: rt.ModelsURL,
+		Headers:   rt.Headers,
+		SessionID: rt.SessionID,
 		APIKey:    rt.APIKey,
 		Model:     model,
 		ASRModel:  rt.ASRModel,

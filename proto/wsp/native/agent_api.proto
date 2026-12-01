@@ -31,6 +31,8 @@ message AgentChatReq {
   optional string message = 1;
   repeated AgentImage images = 2;
   repeated AgentChatTurn history = 3;
+  // 同一对话稳定复用；OpenCode 等提供商用于路由 / prompt caching
+  optional string session_id = 4;
 }
 
 // AgentStep 一次工具调用（前端展示「它做了什么」）

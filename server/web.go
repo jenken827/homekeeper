@@ -342,7 +342,8 @@ func serveChatAPI(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var body struct {
-		Message string `json:"message"`
+		Message   string `json:"message"`
+		SessionID string `json:"session_id"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&body); err != nil {
 		writeJSONError(w, http.StatusBadRequest, "请求体不是合法 JSON")
@@ -358,7 +359,7 @@ func serveChatAPI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	result, err := ai.Chat(r.Context(), userId, rt, ai.Input{Text: text})
+	result, err := ai.Chat(r.Context(), userId, rt, ai.Input{Text: text, SessionID: body.SessionID})
 	if err != nil {
 		writeJSONError(w, http.StatusBadGateway, err.Error())
 		return

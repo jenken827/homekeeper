@@ -18,6 +18,7 @@ func RefreshPlan(ctx context.Context, userId string, rt services.AgentRuntime) (
 	if !rt.AutoModel {
 		return nil, fmt.Errorf("没有开启自动选择模型")
 	}
+	rt.SessionID = agent.NewSessionID()
 	plan, err := buildPlan(ctx, rt)
 	if err != nil {
 		return nil, err
@@ -50,6 +51,9 @@ func ensurePlan(ctx context.Context, userId string, rt services.AgentRuntime) *s
 
 // buildPlan 拉模型列表 → 主模型分析 → 结构化分工
 func buildPlan(ctx context.Context, rt services.AgentRuntime) (*services.AgentModelPlan, error) {
+	if rt.SessionID == "" {
+		rt.SessionID = agent.NewSessionID()
+	}
 	models := candidateModels(ctx, rt)
 	if len(models) == 0 {
 		return nil, fmt.Errorf("没有可用的模型")

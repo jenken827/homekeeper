@@ -74,6 +74,7 @@ func transcribeOpenAI(ctx context.Context, httpClient *http.Client, cfg Config, 
 	if cfg.APIKey != "" {
 		req.Header.Set("Authorization", "Bearer "+cfg.APIKey)
 	}
+	applyRequestHeaders(req, cfg)
 
 	resp, err := httpClient.Do(req)
 	if err != nil {
@@ -135,6 +136,7 @@ func transcribeGemini(ctx context.Context, httpClient *http.Client, cfg Config, 
 	if cfg.APIKey != "" {
 		req.Header.Set("x-goog-api-key", cfg.APIKey)
 	}
+	applyRequestHeaders(req, cfg)
 
 	resp, err := httpClient.Do(req)
 	if err != nil {

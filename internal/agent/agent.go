@@ -16,10 +16,18 @@ import (
 
 // Config 模型接入配置。Protocol 为空时按 OpenAI 兼容处理（历史行为）。
 type Config struct {
+	// Provider 预置提供商 ID（如 opencode-go），用于提供商特有行为
+	Provider string
 	// Protocol openai / anthropic / gemini
 	Protocol string
 	// BaseURL 形如 https://api.example.com/v1（不带 /chat/completions）
 	BaseURL string
+	// ModelsURL 覆盖模型列表地址；为空时按协议拼接
+	ModelsURL string
+	// Headers 所有请求都要带的固定头（User-Agent 等）
+	Headers map[string]string
+	// SessionID 同一轮对话稳定的会话 ID（OpenCode 要求放 x-opencode-session）
+	SessionID string
 	// APIKey 模型服务的密钥
 	APIKey string
 	// Model 模型名
@@ -43,6 +51,9 @@ func (c Config) normalized() Config {
 	}
 	if c.Timeout <= 0 {
 		c.Timeout = 60 * time.Second
+	}
+	if c.SessionID == "" && isOpenCode(c) {
+		c.SessionID = NewSessionID()
 	}
 	return c
 }

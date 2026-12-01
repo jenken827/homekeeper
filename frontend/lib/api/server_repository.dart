@@ -9,6 +9,7 @@ import 'package:protobuf/protobuf.dart';
 import 'package:talker_flutter/talker_flutter.dart';
 
 import 'package:fixnum/fixnum.dart';
+
 import '../proto/native/recurring_task_api.pb.dart';
 
 import '../proto/native/agent_api.pb.dart';
@@ -416,9 +417,7 @@ class ServerRepository {
     String? startDate,
     String? endDate,
   }) async {
-    final req = TransactionStatsBatchReq(
-      categoryStatsType: categoryStatsType,
-    );
+    final req = TransactionStatsBatchReq(categoryStatsType: categoryStatsType);
     if (year != null) req.year = year;
     if (month != null && month > 0) req.month = month;
     if (startDate != null) req.startDate = startDate;
@@ -598,10 +597,7 @@ class ServerRepository {
   }) async {
     final res = await _post(
       'native.UserService/UserChangePassword',
-      UserChangePasswordReq(
-        oldPassword: oldPassword,
-        newPassword: newPassword,
-      ),
+      UserChangePasswordReq(oldPassword: oldPassword, newPassword: newPassword),
       UserChangePasswordRespData(),
     );
     if (!res.success) {
@@ -668,7 +664,10 @@ class ServerRepository {
         data: req.toProto3Json(),
         options: receiveTimeout == null
             ? null
-            : Options(receiveTimeout: receiveTimeout, sendTimeout: receiveTimeout),
+            : Options(
+                receiveTimeout: receiveTimeout,
+                sendTimeout: receiveTimeout,
+              ),
       );
 
       final data = response.data as Map<String, dynamic>;
@@ -678,7 +677,7 @@ class ServerRepository {
         await _handleTokenInvalid();
         return ApiResult(success: false, message: 'Token expired');
       }
-      
+
       final respData = extractRespData<T>(data, respMessage);
       return ApiResult(success: true, data: respData);
     } on DioException catch (e) {
@@ -689,7 +688,6 @@ class ServerRepository {
       return ApiResult(success: false, message: e.toString());
     }
   }
-
 
   // ========== Agent（AI 助手）API ==========
 
@@ -754,6 +752,7 @@ class ServerRepository {
     required String message,
     List<AgentImage> images = const [],
     List<AgentChatTurn> history = const [],
+    String? sessionId,
   }) async {
     return _post(
       'native.AgentService/AgentChat',
@@ -761,6 +760,7 @@ class ServerRepository {
         message: message,
         images: images,
         history: history,
+        sessionId: sessionId,
       ),
       AgentChatRespData(),
       receiveTimeout: const Duration(minutes: 6),
@@ -775,11 +775,7 @@ class ServerRepository {
   }) async {
     return _post(
       'native.AgentService/AgentTranscribe',
-      AgentTranscribeReq(
-        audio: audio,
-        mimeType: mimeType,
-        language: language,
-      ),
+      AgentTranscribeReq(audio: audio, mimeType: mimeType, language: language),
       AgentTranscribeRespData(),
       receiveTimeout: const Duration(minutes: 3),
     );
@@ -983,7 +979,7 @@ class ServerRepository {
         await _handleTokenInvalid();
         return ApiResult(success: false, message: 'Token expired');
       }
-      
+
       final br = BaseResp();
       br.mergeFromProto3Json(data);
       if (br.code != RespCode.SUCCESS) {
