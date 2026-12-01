@@ -77,7 +77,7 @@ class _DealView extends StatelessWidget {
               ],
             ),
             body: _body(context, state, al),
-            bottomNavigationBar: const MainBottomNav(currentIndex: MainTab.deal),
+            bottomNavigationBar: const MainBottomNav(currentIndex: MainTab.assets),
             floatingActionButton: AiFloatingActionButton(
               heroTag: 'ai-fab-deal',
               onReturn: () => context.read<DealCubit>().load(),

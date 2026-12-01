@@ -67,7 +67,7 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   void _navigateToHome() {
-    const TransactionsRoute().go(context);
+    const HomeRoute().go(context);
   }
 
   Future<void> _showServerConfigDialog() async {

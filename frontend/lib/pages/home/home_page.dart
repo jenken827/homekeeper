@@ -151,7 +151,7 @@ class _HomeView extends StatelessWidget {
         ),
         // 首页挂在「流水」这个入口下：它有流水列表，选址不当会让用户以为首页不存在
         bottomNavigationBar:
-            const MainBottomNav(currentIndex: MainTab.transactions),
+            const MainBottomNav(currentIndex: MainTab.home),
       ),
     );
   }

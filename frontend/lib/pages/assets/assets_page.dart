@@ -6,7 +6,9 @@ import 'package:homekeeper/api/server_repository.dart';
 import 'package:homekeeper/blocs/asset_account_cubit.dart';
 import 'package:homekeeper/l10n/l10n.dart';
 import 'package:homekeeper/proto/native/asset_account_api.pb.dart';
+import 'package:go_router/go_router.dart';
 import 'package:homekeeper/proto/native/enum.pbenum.dart';
+import 'package:homekeeper/router/router.dart';
 import 'package:homekeeper/utils/utils.dart';
 import 'package:homekeeper/widgets/ai_fab.dart';
 import 'package:homekeeper/widgets/main_bottom_nav.dart';
@@ -34,6 +36,11 @@ class _AssetsView extends StatelessWidget {
       appBar: AppBar(
         title: Text(al.assetTitle),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.compare_arrows),
+            tooltip: al.bottomNavDeal,
+            onPressed: () => context.push(DealRoute().location),
+          ),
           IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: 'Recalculate',

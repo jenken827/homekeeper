@@ -14,6 +14,8 @@ void main() async {
 
   _initTalkerLogger();
 
+  // 本地存储目录沿用改名前的名字：换掉等于让所有已安装用户丢登录态与本地对话历史，
+  // 目录名不是品牌展示面，不要跟着改名。
   if (kReleaseMode) {
     await Hive.initFlutter('money-tracker');
   } else {
@@ -30,7 +32,7 @@ void main() async {
 
   // 根据登录状态设置初始路由
   if (ls.isLoggedIn) {
-    approuter.go(const TransactionsRoute().location);
+    approuter.go(const HomeRoute().location);
   } else {
     approuter.go(const LoginRoute().location);
   }

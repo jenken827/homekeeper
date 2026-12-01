@@ -8,11 +8,11 @@ import 'package:homekeeper/router/router.dart';
 /// 新增/调整底部入口只改这里和 [MainBottomNav]，各页面只传自己的序号——
 /// 以前每个页面各自复制一份 `_BottomNav`，加一个 tab 要改五六处，漏一处就不一致。
 class MainTab {
-  static const int transactions = 0;
-  static const int inventory = 1;
-  static const int stats = 2;
-  static const int assets = 3;
-  static const int deal = 4;
+  static const int home = 0;
+  static const int transactions = 1;
+  static const int inventory = 2;
+  static const int stats = 3;
+  static const int assets = 4;
   static const int settings = 5;
 }
 
@@ -33,6 +33,10 @@ class MainBottomNav extends StatelessWidget {
       onTap: (index) => _go(context, index),
       items: [
         BottomNavigationBarItem(
+          icon: const Icon(Icons.home_outlined),
+          label: al.bottomNavHome,
+        ),
+        BottomNavigationBarItem(
           icon: const Icon(Icons.receipt_long),
           label: al.bottomNavTransactions,
         ),
@@ -49,10 +53,6 @@ class MainBottomNav extends StatelessWidget {
           label: al.bottomNavAssets,
         ),
         BottomNavigationBarItem(
-          icon: const Icon(Icons.compare_arrows),
-          label: al.bottomNavDeal,
-        ),
-        BottomNavigationBarItem(
           icon: const Icon(Icons.settings),
           label: al.bottomNavSettings,
         ),
@@ -62,6 +62,8 @@ class MainBottomNav extends StatelessWidget {
 
   void _go(BuildContext context, int index) {
     switch (index) {
+      case MainTab.home:
+        context.go(HomeRoute().location);
       case MainTab.transactions:
         context.go(TransactionsRoute().location);
       case MainTab.inventory:
@@ -70,8 +72,6 @@ class MainBottomNav extends StatelessWidget {
         context.go(StatsRoute().location);
       case MainTab.assets:
         context.go(AssetsRoute().location);
-      case MainTab.deal:
-        context.go(DealRoute().location);
       case MainTab.settings:
         context.go(SettingsRoute().location);
     }

@@ -46,6 +46,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get bottomNavTransactions => '流水';
 
   @override
+  String get bottomNavHome => '首页';
+
+  @override
   String get bottomNavStats => '统计';
 
   @override

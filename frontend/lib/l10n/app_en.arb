@@ -12,6 +12,7 @@
   "noData": "No data",
   "error": "Error",
   "bottomNavTransactions": "Transactions",
+  "bottomNavHome": "Home",
   "bottomNavStats": "Stats",
   "bottomNavAssets": "Assets",
   "bottomNavDeal": "Deals",

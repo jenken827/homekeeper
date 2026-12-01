@@ -170,6 +170,12 @@ abstract class AppLocalizations {
   /// **'流水'**
   String get bottomNavTransactions;
 
+  /// No description provided for @bottomNavHome.
+  ///
+  /// In zh, this message translates to:
+  /// **'首页'**
+  String get bottomNavHome;
+
   /// No description provided for @bottomNavStats.
   ///
   /// In zh, this message translates to:

@@ -125,6 +125,8 @@ class _InventorySearchBarState extends State<_InventorySearchBar> {
   }
 
   void _onChanged(String value) {
+    // 清空按钮的显隐跟着输入走
+    setState(() {});
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 300), () {
       if (mounted) {

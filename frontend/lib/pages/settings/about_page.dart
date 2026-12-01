@@ -50,8 +50,8 @@ class _AboutPageState extends State<AboutPage> {
             title: al.aboutBuildNumber,
             // 不直接显示 PackageInfo.buildNumber:--split-per-abi 会把它
             // override 为 abiIndex*1000+base(如 20262817),日期语义丢失。
-            // 改为构建时由 dev.sh 注入真实日期 {{build-number}}。
-            subtitle: '{{build-number}}-{{commit-hash}}',
+            // 改为构建时由 dev.sh 注入真实日期 20261201。
+            subtitle: '20261201-0ed78bf2',
           ),
           const SizedBox(height: 24),
 

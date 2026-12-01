@@ -46,6 +46,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bottomNavTransactions => 'Transactions';
 
   @override
+  String get bottomNavHome => 'Home';
+
+  @override
   String get bottomNavStats => 'Stats';
 
   @override
