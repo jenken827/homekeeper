@@ -2,8 +2,10 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:get_it/get_it.dart';
 import 'package:money_tracker/api/server_repository.dart';
 import 'package:money_tracker/proto/native/agent_api.pb.dart';
+import 'package:money_tracker/services/local_storage.dart';
 
 /// 一条对话消息
 class ChatMessage {
@@ -13,6 +15,8 @@ class ChatMessage {
   final List<AgentStep> steps;
   final AgentChatRoute? route;
   final bool isError;
+  // 历史记录不存图片字节，只记「这条消息带过图」，加载后显示占位。
+  final bool hasImage;
 
   const ChatMessage({
     required this.role,
@@ -21,7 +25,78 @@ class ChatMessage {
     this.steps = const [],
     this.route,
     this.isError = false,
+    this.hasImage = false,
   });
+
+  Map<String, dynamic> toJson() {
+    return {
+      'role': role,
+      'text': text,
+      'is_error': isError,
+      'has_image': hasImage || image != null,
+      'steps': steps
+          .map(
+            (step) => {
+              'tool': step.tool,
+              'title': step.title,
+              'summary': step.summary,
+              'is_error': step.isError,
+              'is_write': step.isWrite,
+            },
+          )
+          .toList(),
+      'route': route == null
+          ? null
+          : {
+              'intent': route!.intent,
+              'intent_model': route!.intentModel,
+              'entity_model': route!.entityModel,
+              'executor_model': route!.executorModel,
+              'fallback_model': route!.fallbackModel,
+              'auto_model': route!.autoModel,
+            },
+    };
+  }
+
+  factory ChatMessage.fromJson(Map<String, dynamic> json) {
+    final rawSteps = json['steps'];
+    final steps = rawSteps is List
+        ? rawSteps
+              .whereType<Map>()
+              .map(
+                (item) => AgentStep(
+                  tool: item['tool']?.toString() ?? '',
+                  title: item['title']?.toString() ?? '',
+                  summary: item['summary']?.toString() ?? '',
+                  isError: item['is_error'] == true,
+                  isWrite: item['is_write'] == true,
+                ),
+              )
+              .toList()
+        : <AgentStep>[];
+
+    AgentChatRoute? route;
+    final rawRoute = json['route'];
+    if (rawRoute is Map) {
+      route = AgentChatRoute(
+        intent: rawRoute['intent']?.toString() ?? '',
+        intentModel: rawRoute['intent_model']?.toString() ?? '',
+        entityModel: rawRoute['entity_model']?.toString() ?? '',
+        executorModel: rawRoute['executor_model']?.toString() ?? '',
+        fallbackModel: rawRoute['fallback_model']?.toString() ?? '',
+        autoModel: rawRoute['auto_model'] == true,
+      );
+    }
+
+    return ChatMessage(
+      role: json['role']?.toString() ?? 'assistant',
+      text: json['text']?.toString() ?? '',
+      steps: steps,
+      route: route,
+      isError: json['is_error'] == true,
+      hasImage: json['has_image'] == true,
+    );
+  }
 }
 
 class AgentChatState {
@@ -93,20 +168,50 @@ class AgentChatCubit extends Cubit<AgentChatState> {
 
   AgentChatCubit(this._repo) : super(const AgentChatState());
 
+  LocalStorage get _storage => GetIt.I<LocalStorage>();
+
+  int? get _userId => _storage.user?.id;
+
   Future<void> load() async {
     emit(state.copyWith(loadingConfig: true, clearError: true));
     final configFuture = _repo.agentConfigGet();
     final providersFuture = _repo.agentProviderList();
     final config = await configFuture;
     final providers = await providersFuture;
+    final saved = _loadHistory();
     emit(
       state.copyWith(
         loadingConfig: false,
         config: config.data,
         providers: providers.data?.list ?? const [],
+        messages: state.messages.isEmpty ? saved : state.messages,
         error: config.success ? null : config.message,
       ),
     );
+  }
+
+  List<ChatMessage> _loadHistory() {
+    final userId = _userId;
+    if (userId == null) return const [];
+    final raw = _storage.agentHistory(userId);
+    if (raw.isEmpty) return const [];
+    return raw
+        .map(ChatMessage.fromJson)
+        .where((message) => message.text.isNotEmpty || message.hasImage)
+        .toList();
+  }
+
+  Future<void> _saveHistory() async {
+    final userId = _userId;
+    if (userId == null) return;
+    try {
+      await _storage.saveAgentHistory(
+        userId,
+        state.messages.map((message) => message.toJson()).toList(),
+      );
+    } catch (_) {
+      // 本地历史写失败不影响本次对话。
+    }
   }
 
   Future<void> send(String text, {List<AgentImage> images = const []}) async {
@@ -119,6 +224,7 @@ class AgentChatCubit extends Cubit<AgentChatState> {
       role: 'user',
       text: trimmed,
       image: images.isEmpty ? null : Uint8List.fromList(images.first.data),
+      hasImage: images.isNotEmpty,
     );
     emit(
       state.copyWith(
@@ -127,6 +233,7 @@ class AgentChatCubit extends Cubit<AgentChatState> {
         clearError: true,
       ),
     );
+    await _saveHistory();
 
     final result = await _repo.agentChat(
       message: trimmed,
@@ -144,6 +251,7 @@ class AgentChatCubit extends Cubit<AgentChatState> {
       emit(
         state.copyWith(sending: false, messages: [...state.messages, reply]),
       );
+      await _saveHistory();
       return;
     }
 
@@ -160,6 +268,7 @@ class AgentChatCubit extends Cubit<AgentChatState> {
         ],
       ),
     );
+    await _saveHistory();
   }
 
   /// 语音转文字；成功返回文本，失败返回 null 并记录错误
@@ -228,8 +337,16 @@ class AgentChatCubit extends Cubit<AgentChatState> {
     );
   }
 
-  void clearMessages() {
+  Future<void> clearMessages() async {
     _sessionId = _newSessionId();
+    final userId = _userId;
+    if (userId != null) {
+      try {
+        await _storage.clearAgentHistory(userId);
+      } catch (_) {
+        // 清理失败也让界面先清空。
+      }
+    }
     emit(state.copyWith(messages: const [], clearError: true));
   }
 }

@@ -743,6 +743,13 @@ class _MessageBubble extends StatelessWidget {
                 ),
               ),
               if (message.text.isNotEmpty) const SizedBox(height: 8),
+            ] else if (message.hasImage) ...[
+              Icon(
+                Icons.image_outlined,
+                size: 32,
+                color: foreground.withValues(alpha: 0.7),
+              ),
+              if (message.text.isNotEmpty) const SizedBox(height: 8),
             ],
             if (message.text.isNotEmpty)
               SelectableText(message.text, style: TextStyle(color: foreground)),

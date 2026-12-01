@@ -11,7 +11,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/sirupsen/logrus"
 	"jenken827.com/jenken827/money-tracker/internal/agent"
+	"jenken827.com/jenken827/money-tracker/internal/llog"
 	"jenken827.com/jenken827/money-tracker/internal/mcp"
 	"jenken827.com/jenken827/money-tracker/internal/services"
 	"jenken827.com/jenken827/money-tracker/proto/gen/native"
@@ -60,6 +62,17 @@ func Chat(ctx context.Context, userId string, rt services.AgentRuntime, in Input
 		sessionID = agent.NewSessionID()
 	}
 	rt.SessionID = sessionID
+
+	log := llog.L().WithFields(logrus.Fields{
+		"user_id":    userId,
+		"session_id": sessionID,
+		"text":       logText(in.Text, 1000),
+		"images":     len(in.Images),
+		"provider":   rt.Provider,
+		"model":      rt.Model,
+		"auto_model": rt.AutoModel,
+	})
+	log.Info("ai chat start")
 
 	timeout := time.Duration(rt.TimeoutSeconds) * time.Second
 	if timeout <= 0 {
@@ -125,9 +138,28 @@ func Chat(ctx context.Context, userId string, rt services.AgentRuntime, in Input
 		Context: hints,
 	})
 	if err != nil {
+		log.WithError(err).Error("ai chat failed")
 		return nil, err
 	}
+	log.WithFields(logrus.Fields{
+		"intent":         route.Intent,
+		"intent_model":   route.IntentModel,
+		"entity_model":   route.EntityModel,
+		"executor_model": route.ExecutorModel,
+		"fallback_model": route.FallbackModel,
+		"steps":          len(runResult.Steps),
+		"reply":          logText(runResult.Reply, 1000),
+	}).Info("ai chat completed")
 	return &Result{Reply: runResult.Reply, Steps: runResult.Steps, Route: route}, nil
+}
+
+// logText 限制日志里的长文本，避免一次对话把日志撑爆。
+func logText(text string, limit int) string {
+	runes := []rune(text)
+	if len(runes) <= limit {
+		return text
+	}
+	return string(runes[:limit]) + "…"
 }
 
 // chooseExecutor 简单/短句走 L3 轻量模型，复杂/图片/未知意图走 L4 兜底

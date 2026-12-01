@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/sirupsen/logrus"
+	"jenken827.com/jenken827/money-tracker/internal/llog"
 	"jenken827.com/jenken827/money-tracker/internal/mcp"
 	"jenken827.com/jenken827/money-tracker/internal/providers"
 )
@@ -282,6 +284,13 @@ func Run(ctx context.Context, client Chat, tools []*mcp.Tool, principal *mcp.Pri
 
 		for _, call := range reply.ToolCalls {
 			output, step := execTool(ctx, byName, principal, settings, call)
+			llog.L().WithFields(logrus.Fields{
+				"user_id":  principal.UserIDString(),
+				"tool":     call.Function.Name,
+				"args":     truncate(call.Function.Arguments, 500),
+				"is_error": step.IsError,
+				"summary":  step.Summary,
+			}).Info("agent tool call")
 			result.Steps = append(result.Steps, step)
 			messages = append(messages, Message{
 				Role:       "tool",
