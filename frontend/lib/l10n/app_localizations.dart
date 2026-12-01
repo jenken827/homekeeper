@@ -1355,7 +1355,7 @@ abstract class AppLocalizations {
   /// No description provided for @loginServerLabel.
   ///
   /// In zh, this message translates to:
-  /// **'API Server: {url}'**
+  /// **'服务器地址：{url}'**
   String loginServerLabel(String url);
 
   /// No description provided for @serverConfigTitle.
@@ -1877,392 +1877,428 @@ abstract class AppLocalizations {
   /// No description provided for @viewAll.
   ///
   /// In zh, this message translates to:
-  /// **'View all'**
+  /// **'查看全部'**
   String get viewAll;
 
   /// No description provided for @bottomNavInventory.
   ///
   /// In zh, this message translates to:
-  /// **'Items'**
+  /// **'库存'**
   String get bottomNavInventory;
 
   /// No description provided for @homeMonthBalance.
   ///
   /// In zh, this message translates to:
-  /// **'Balance this month'**
+  /// **'本月结余'**
   String get homeMonthBalance;
 
   /// No description provided for @homeIncome.
   ///
   /// In zh, this message translates to:
-  /// **'Income'**
+  /// **'收入'**
   String get homeIncome;
 
   /// No description provided for @homeExpense.
   ///
   /// In zh, this message translates to:
-  /// **'Expense'**
+  /// **'支出'**
   String get homeExpense;
 
   /// No description provided for @homeExpiringTitle.
   ///
   /// In zh, this message translates to:
-  /// **'Expiring soon'**
+  /// **'临期'**
   String get homeExpiringTitle;
 
   /// No description provided for @homeExpiringEmpty.
   ///
   /// In zh, this message translates to:
-  /// **'Nothing expires in the next 7 days'**
+  /// **'未来 7 天没有要到期的东西'**
   String get homeExpiringEmpty;
 
   /// No description provided for @homeZeroTitle.
   ///
   /// In zh, this message translates to:
-  /// **'Time to restock'**
+  /// **'该补货了'**
   String get homeZeroTitle;
 
   /// No description provided for @homeRecentTransactions.
   ///
   /// In zh, this message translates to:
-  /// **'Recent transactions'**
+  /// **'最近流水'**
   String get homeRecentTransactions;
 
   /// No description provided for @inventoryTitle.
   ///
   /// In zh, this message translates to:
-  /// **'Inventory'**
+  /// **'库存'**
   String get inventoryTitle;
 
   /// No description provided for @inventorySearchHint.
   ///
   /// In zh, this message translates to:
-  /// **'Search items'**
+  /// **'搜物品'**
   String get inventorySearchHint;
 
   /// No description provided for @inventoryAdd.
   ///
   /// In zh, this message translates to:
-  /// **'Add item'**
+  /// **'新增物品'**
   String get inventoryAdd;
 
   /// No description provided for @inventoryEdit.
   ///
   /// In zh, this message translates to:
-  /// **'Edit item'**
+  /// **'编辑物品'**
   String get inventoryEdit;
 
   /// No description provided for @inventoryEmpty.
   ///
   /// In zh, this message translates to:
-  /// **'Nothing tracked yet — tap + to add one'**
+  /// **'还没有记录——点右上角 + 添加一个'**
   String get inventoryEmpty;
 
   /// No description provided for @inventoryFilterExpiring.
   ///
   /// In zh, this message translates to:
-  /// **'Expiring in 7 days'**
+  /// **'7 天内到期'**
   String get inventoryFilterExpiring;
 
   /// No description provided for @inventoryFilterAvailable.
   ///
   /// In zh, this message translates to:
-  /// **'In stock only'**
+  /// **'只看有货'**
   String get inventoryFilterAvailable;
 
   /// No description provided for @inventoryFilterZero.
   ///
   /// In zh, this message translates to:
-  /// **'Out of stock'**
+  /// **'已用完'**
   String get inventoryFilterZero;
 
   /// No description provided for @inventoryFilterLocation.
   ///
   /// In zh, this message translates to:
-  /// **'Location'**
+  /// **'位置'**
   String get inventoryFilterLocation;
 
   /// No description provided for @inventoryFilterCategory.
   ///
   /// In zh, this message translates to:
-  /// **'Category'**
+  /// **'分类'**
   String get inventoryFilterCategory;
 
   /// No description provided for @inventoryClearFilters.
   ///
   /// In zh, this message translates to:
-  /// **'Clear filters'**
+  /// **'清除筛选'**
   String get inventoryClearFilters;
 
   /// No description provided for @inventoryName.
   ///
   /// In zh, this message translates to:
-  /// **'Name'**
+  /// **'名称'**
   String get inventoryName;
 
   /// No description provided for @inventoryQty.
   ///
   /// In zh, this message translates to:
-  /// **'Quantity'**
+  /// **'数量'**
   String get inventoryQty;
 
   /// No description provided for @inventoryUnit.
   ///
   /// In zh, this message translates to:
-  /// **'Unit'**
+  /// **'单位'**
   String get inventoryUnit;
 
   /// No description provided for @inventoryUnitPiece.
   ///
   /// In zh, this message translates to:
-  /// **'pcs'**
+  /// **'件'**
   String get inventoryUnitPiece;
 
   /// No description provided for @inventoryCategory.
   ///
   /// In zh, this message translates to:
-  /// **'Category'**
+  /// **'分类'**
   String get inventoryCategory;
 
   /// No description provided for @inventoryCategoryHint.
   ///
   /// In zh, this message translates to:
-  /// **'e.g. food/noodle, clothing/top'**
+  /// **'如 food/noodle、clothing/top'**
   String get inventoryCategoryHint;
 
   /// No description provided for @inventoryLocation.
   ///
   /// In zh, this message translates to:
-  /// **'Location'**
+  /// **'位置'**
   String get inventoryLocation;
 
   /// No description provided for @inventoryLocationHint.
   ///
   /// In zh, this message translates to:
-  /// **'e.g. kitchen/fridge, bedroom/wardrobe'**
+  /// **'如 kitchen/fridge、bedroom/wardrobe'**
   String get inventoryLocationHint;
 
   /// No description provided for @inventoryExpiry.
   ///
   /// In zh, this message translates to:
-  /// **'Expires'**
+  /// **'到期日'**
   String get inventoryExpiry;
 
   /// No description provided for @inventoryExpiryNone.
   ///
   /// In zh, this message translates to:
-  /// **'No expiry'**
+  /// **'无到期日'**
   String get inventoryExpiryNone;
 
   /// No description provided for @inventoryExpired.
   ///
   /// In zh, this message translates to:
-  /// **'Expired'**
+  /// **'已过期'**
   String get inventoryExpired;
 
   /// No description provided for @inventoryExpiresToday.
   ///
   /// In zh, this message translates to:
-  /// **'Expires today'**
+  /// **'今天到期'**
   String get inventoryExpiresToday;
 
   /// No description provided for @inventoryExpiresIn.
   ///
   /// In zh, this message translates to:
-  /// **'Expires in {days} days'**
+  /// **'{days} 天后到期'**
   String inventoryExpiresIn(int days);
 
   /// No description provided for @inventoryLotCount.
   ///
   /// In zh, this message translates to:
-  /// **'batches'**
+  /// **'个批次'**
   String get inventoryLotCount;
 
   /// No description provided for @inventoryLots.
   ///
   /// In zh, this message translates to:
-  /// **'Batches'**
+  /// **'批次'**
   String get inventoryLots;
 
   /// No description provided for @inventoryNoLots.
   ///
   /// In zh, this message translates to:
-  /// **'No batches yet'**
+  /// **'还没有批次'**
   String get inventoryNoLots;
 
   /// No description provided for @inventoryLedger.
   ///
   /// In zh, this message translates to:
-  /// **'Recent activity'**
+  /// **'最近变动'**
   String get inventoryLedger;
 
   /// No description provided for @inventoryNoLedger.
   ///
   /// In zh, this message translates to:
-  /// **'No activity yet'**
+  /// **'还没有变动记录'**
   String get inventoryNoLedger;
 
   /// No description provided for @inventoryDeleteHint.
   ///
   /// In zh, this message translates to:
-  /// **'Its batches and activity will be deleted as well. This cannot be undone.'**
+  /// **'它的批次和变动记录也会一起删掉，且不能恢复。'**
   String get inventoryDeleteHint;
 
   /// No description provided for @inventoryConsume.
   ///
   /// In zh, this message translates to:
-  /// **'Consume'**
+  /// **'用掉'**
   String get inventoryConsume;
 
   /// No description provided for @inventoryConsumeAll.
   ///
   /// In zh, this message translates to:
-  /// **'Used up'**
+  /// **'用完了'**
   String get inventoryConsumeAll;
 
   /// No description provided for @inventoryConsumeAllConfirm.
   ///
   /// In zh, this message translates to:
-  /// **'Clear all stock of this item?'**
+  /// **'把这个物品的库存全部清空？'**
   String get inventoryConsumeAllConfirm;
 
   /// No description provided for @inventoryAdjust.
   ///
   /// In zh, this message translates to:
-  /// **'Stocktake'**
+  /// **'盘点'**
   String get inventoryAdjust;
 
   /// No description provided for @inventoryActualQty.
   ///
   /// In zh, this message translates to:
-  /// **'Actual quantity'**
+  /// **'实际数量'**
   String get inventoryActualQty;
 
   /// No description provided for @inventoryLend.
   ///
   /// In zh, this message translates to:
-  /// **'Lend out'**
+  /// **'借出'**
   String get inventoryLend;
 
   /// No description provided for @inventoryReturn.
   ///
   /// In zh, this message translates to:
-  /// **'Returned'**
+  /// **'已归还'**
   String get inventoryReturn;
 
   /// No description provided for @inventoryDiscard.
   ///
   /// In zh, this message translates to:
-  /// **'Discard'**
+  /// **'丢弃'**
   String get inventoryDiscard;
 
   /// No description provided for @inventoryDonate.
   ///
   /// In zh, this message translates to:
-  /// **'Give away'**
+  /// **'送人'**
   String get inventoryDonate;
 
   /// No description provided for @inventoryMove.
   ///
   /// In zh, this message translates to:
-  /// **'Move'**
+  /// **'换位置'**
   String get inventoryMove;
 
   /// No description provided for @inventorySetExpiry.
   ///
   /// In zh, this message translates to:
-  /// **'Set expiry'**
+  /// **'设到期日'**
   String get inventorySetExpiry;
 
   /// No description provided for @inventoryNote.
   ///
   /// In zh, this message translates to:
-  /// **'Note'**
+  /// **'备注'**
   String get inventoryNote;
 
   /// No description provided for @inventoryNoteLendHint.
   ///
   /// In zh, this message translates to:
-  /// **'Who borrowed it'**
+  /// **'借给谁了'**
   String get inventoryNoteLendHint;
 
   /// No description provided for @inventoryStatusActive.
   ///
   /// In zh, this message translates to:
-  /// **'In stock'**
+  /// **'在库'**
   String get inventoryStatusActive;
 
   /// No description provided for @inventoryStatusLent.
   ///
   /// In zh, this message translates to:
-  /// **'Lent'**
+  /// **'已借出'**
   String get inventoryStatusLent;
 
   /// No description provided for @inventoryStatusInUse.
   ///
   /// In zh, this message translates to:
-  /// **'In use'**
+  /// **'在用'**
   String get inventoryStatusInUse;
 
   /// No description provided for @inventoryStatusLaundry.
   ///
   /// In zh, this message translates to:
-  /// **'To wash'**
+  /// **'待洗'**
   String get inventoryStatusLaundry;
 
   /// No description provided for @inventoryStatusConsumed.
   ///
   /// In zh, this message translates to:
-  /// **'Used up'**
+  /// **'已用完'**
   String get inventoryStatusConsumed;
 
   /// No description provided for @inventoryStatusExpired.
   ///
   /// In zh, this message translates to:
-  /// **'Expired'**
+  /// **'已过期'**
   String get inventoryStatusExpired;
 
   /// No description provided for @inventoryStatusDiscarded.
   ///
   /// In zh, this message translates to:
-  /// **'Discarded'**
+  /// **'已丢弃'**
   String get inventoryStatusDiscarded;
 
   /// No description provided for @inventoryStatusDonated.
   ///
   /// In zh, this message translates to:
-  /// **'Given away'**
+  /// **'已送人'**
   String get inventoryStatusDonated;
 
   /// No description provided for @inventoryStatusLost.
   ///
   /// In zh, this message translates to:
-  /// **'Lost'**
+  /// **'已丢失'**
   String get inventoryStatusLost;
 
   /// No description provided for @inventoryStatusRetired.
   ///
   /// In zh, this message translates to:
-  /// **'Retired'**
+  /// **'已退役'**
   String get inventoryStatusRetired;
 
   /// No description provided for @inventoryActionPurchase.
   ///
   /// In zh, this message translates to:
-  /// **'Stock in'**
+  /// **'入库'**
   String get inventoryActionPurchase;
 
   /// No description provided for @inventoryActionConsume.
   ///
   /// In zh, this message translates to:
-  /// **'Consumed'**
+  /// **'消耗'**
   String get inventoryActionConsume;
 
   /// No description provided for @inventoryActionAdjust.
   ///
   /// In zh, this message translates to:
-  /// **'Stocktake'**
+  /// **'盘点'**
   String get inventoryActionAdjust;
+
+  /// No description provided for @assetRecalculating.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在重算余额…'**
+  String get assetRecalculating;
+
+  /// No description provided for @assetRecalculateDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'余额已重算'**
+  String get assetRecalculateDone;
+
+  /// No description provided for @assetRecalculateFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'重算失败：{error}'**
+  String assetRecalculateFailed(String error);
+
+  /// No description provided for @authExpired.
+  ///
+  /// In zh, this message translates to:
+  /// **'登录已过期，请重新登录'**
+  String get authExpired;
+
+  /// No description provided for @statsStartDate.
+  ///
+  /// In zh, this message translates to:
+  /// **'开始日期'**
+  String get statsStartDate;
+
+  /// No description provided for @statsEndDate.
+  ///
+  /// In zh, this message translates to:
+  /// **'结束日期'**
+  String get statsEndDate;
 }
 
 class _AppLocalizationsDelegate

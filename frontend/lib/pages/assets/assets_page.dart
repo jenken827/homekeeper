@@ -112,16 +112,17 @@ class _AssetsView extends StatelessWidget {
 
   void _recalculateBalance(BuildContext context) async {
     final repo = context.read<ServerRepository>();
+    final al = AppLocalizations.of(context)!;
     
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) => const AlertDialog(
+      builder: (ctx) => AlertDialog(
         content: Row(
           children: [
-            CircularProgressIndicator(),
-            SizedBox(width: 16),
-            Text('Recalculating...'),
+            const CircularProgressIndicator(),
+            const SizedBox(width: 16),
+            Text(al.assetRecalculating),
           ],
         ),
       ),
@@ -132,12 +133,17 @@ class _AssetsView extends StatelessWidget {
       Navigator.pop(context); // Close loading dialog
       if (result.success) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Recalculated successfully')),
+          SnackBar(content: Text(al.assetRecalculateDone)),
         );
         context.read<AssetAccountCubit>().load();
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: ${result.message}'), backgroundColor: Colors.red),
+          SnackBar(
+            content: Text(
+              al.assetRecalculateFailed(result.message ?? ''),
+            ),
+            backgroundColor: Colors.red,
+          ),
         );
       }
     }

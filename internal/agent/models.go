@@ -122,7 +122,7 @@ func getJSON(client *http.Client, req *http.Request, out any) error {
 		return err
 	}
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("HTTP %d: %s", resp.StatusCode, truncate(string(payload), 200))
+		return fmt.Errorf("模型列表请求失败：HTTP %d %s", resp.StatusCode, truncate(string(payload), 200))
 	}
 	return json.Unmarshal(payload, out)
 }

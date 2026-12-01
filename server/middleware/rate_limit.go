@@ -211,7 +211,7 @@ func RateLimitHTTPMiddleware(next http.Handler) http.Handler {
 		// Check rate limit
 		if !rateLimiter.Allow(ip, endpoint) {
 			// Return 429 Too Many Requests
-			http.Error(w, "Rate limit exceeded", http.StatusTooManyRequests)
+			http.Error(w, "请求太频繁，稍后再试", http.StatusTooManyRequests)
 			return
 		}
 

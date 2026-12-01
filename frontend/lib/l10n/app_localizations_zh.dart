@@ -652,7 +652,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String loginServerLabel(String url) {
-    return 'API Server: $url';
+    return '服务器地址：$url';
   }
 
   @override
@@ -917,200 +917,219 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiRetry => '重试';
 
   @override
-  String get viewAll => 'View all';
+  String get viewAll => '查看全部';
 
   @override
-  String get bottomNavInventory => 'Items';
+  String get bottomNavInventory => '库存';
 
   @override
-  String get homeMonthBalance => 'Balance this month';
+  String get homeMonthBalance => '本月结余';
 
   @override
-  String get homeIncome => 'Income';
+  String get homeIncome => '收入';
 
   @override
-  String get homeExpense => 'Expense';
+  String get homeExpense => '支出';
 
   @override
-  String get homeExpiringTitle => 'Expiring soon';
+  String get homeExpiringTitle => '临期';
 
   @override
-  String get homeExpiringEmpty => 'Nothing expires in the next 7 days';
+  String get homeExpiringEmpty => '未来 7 天没有要到期的东西';
 
   @override
-  String get homeZeroTitle => 'Time to restock';
+  String get homeZeroTitle => '该补货了';
 
   @override
-  String get homeRecentTransactions => 'Recent transactions';
+  String get homeRecentTransactions => '最近流水';
 
   @override
-  String get inventoryTitle => 'Inventory';
+  String get inventoryTitle => '库存';
 
   @override
-  String get inventorySearchHint => 'Search items';
+  String get inventorySearchHint => '搜物品';
 
   @override
-  String get inventoryAdd => 'Add item';
+  String get inventoryAdd => '新增物品';
 
   @override
-  String get inventoryEdit => 'Edit item';
+  String get inventoryEdit => '编辑物品';
 
   @override
-  String get inventoryEmpty => 'Nothing tracked yet — tap + to add one';
+  String get inventoryEmpty => '还没有记录——点右上角 + 添加一个';
 
   @override
-  String get inventoryFilterExpiring => 'Expiring in 7 days';
+  String get inventoryFilterExpiring => '7 天内到期';
 
   @override
-  String get inventoryFilterAvailable => 'In stock only';
+  String get inventoryFilterAvailable => '只看有货';
 
   @override
-  String get inventoryFilterZero => 'Out of stock';
+  String get inventoryFilterZero => '已用完';
 
   @override
-  String get inventoryFilterLocation => 'Location';
+  String get inventoryFilterLocation => '位置';
 
   @override
-  String get inventoryFilterCategory => 'Category';
+  String get inventoryFilterCategory => '分类';
 
   @override
-  String get inventoryClearFilters => 'Clear filters';
+  String get inventoryClearFilters => '清除筛选';
 
   @override
-  String get inventoryName => 'Name';
+  String get inventoryName => '名称';
 
   @override
-  String get inventoryQty => 'Quantity';
+  String get inventoryQty => '数量';
 
   @override
-  String get inventoryUnit => 'Unit';
+  String get inventoryUnit => '单位';
 
   @override
-  String get inventoryUnitPiece => 'pcs';
+  String get inventoryUnitPiece => '件';
 
   @override
-  String get inventoryCategory => 'Category';
+  String get inventoryCategory => '分类';
 
   @override
-  String get inventoryCategoryHint => 'e.g. food/noodle, clothing/top';
+  String get inventoryCategoryHint => '如 food/noodle、clothing/top';
 
   @override
-  String get inventoryLocation => 'Location';
+  String get inventoryLocation => '位置';
 
   @override
-  String get inventoryLocationHint => 'e.g. kitchen/fridge, bedroom/wardrobe';
+  String get inventoryLocationHint => '如 kitchen/fridge、bedroom/wardrobe';
 
   @override
-  String get inventoryExpiry => 'Expires';
+  String get inventoryExpiry => '到期日';
 
   @override
-  String get inventoryExpiryNone => 'No expiry';
+  String get inventoryExpiryNone => '无到期日';
 
   @override
-  String get inventoryExpired => 'Expired';
+  String get inventoryExpired => '已过期';
 
   @override
-  String get inventoryExpiresToday => 'Expires today';
+  String get inventoryExpiresToday => '今天到期';
 
   @override
   String inventoryExpiresIn(int days) {
-    return 'Expires in $days days';
+    return '$days 天后到期';
   }
 
   @override
-  String get inventoryLotCount => 'batches';
+  String get inventoryLotCount => '个批次';
 
   @override
-  String get inventoryLots => 'Batches';
+  String get inventoryLots => '批次';
 
   @override
-  String get inventoryNoLots => 'No batches yet';
+  String get inventoryNoLots => '还没有批次';
 
   @override
-  String get inventoryLedger => 'Recent activity';
+  String get inventoryLedger => '最近变动';
 
   @override
-  String get inventoryNoLedger => 'No activity yet';
+  String get inventoryNoLedger => '还没有变动记录';
 
   @override
-  String get inventoryDeleteHint =>
-      'Its batches and activity will be deleted as well. This cannot be undone.';
+  String get inventoryDeleteHint => '它的批次和变动记录也会一起删掉，且不能恢复。';
 
   @override
-  String get inventoryConsume => 'Consume';
+  String get inventoryConsume => '用掉';
 
   @override
-  String get inventoryConsumeAll => 'Used up';
+  String get inventoryConsumeAll => '用完了';
 
   @override
-  String get inventoryConsumeAllConfirm => 'Clear all stock of this item?';
+  String get inventoryConsumeAllConfirm => '把这个物品的库存全部清空？';
 
   @override
-  String get inventoryAdjust => 'Stocktake';
+  String get inventoryAdjust => '盘点';
 
   @override
-  String get inventoryActualQty => 'Actual quantity';
+  String get inventoryActualQty => '实际数量';
 
   @override
-  String get inventoryLend => 'Lend out';
+  String get inventoryLend => '借出';
 
   @override
-  String get inventoryReturn => 'Returned';
+  String get inventoryReturn => '已归还';
 
   @override
-  String get inventoryDiscard => 'Discard';
+  String get inventoryDiscard => '丢弃';
 
   @override
-  String get inventoryDonate => 'Give away';
+  String get inventoryDonate => '送人';
 
   @override
-  String get inventoryMove => 'Move';
+  String get inventoryMove => '换位置';
 
   @override
-  String get inventorySetExpiry => 'Set expiry';
+  String get inventorySetExpiry => '设到期日';
 
   @override
-  String get inventoryNote => 'Note';
+  String get inventoryNote => '备注';
 
   @override
-  String get inventoryNoteLendHint => 'Who borrowed it';
+  String get inventoryNoteLendHint => '借给谁了';
 
   @override
-  String get inventoryStatusActive => 'In stock';
+  String get inventoryStatusActive => '在库';
 
   @override
-  String get inventoryStatusLent => 'Lent';
+  String get inventoryStatusLent => '已借出';
 
   @override
-  String get inventoryStatusInUse => 'In use';
+  String get inventoryStatusInUse => '在用';
 
   @override
-  String get inventoryStatusLaundry => 'To wash';
+  String get inventoryStatusLaundry => '待洗';
 
   @override
-  String get inventoryStatusConsumed => 'Used up';
+  String get inventoryStatusConsumed => '已用完';
 
   @override
-  String get inventoryStatusExpired => 'Expired';
+  String get inventoryStatusExpired => '已过期';
 
   @override
-  String get inventoryStatusDiscarded => 'Discarded';
+  String get inventoryStatusDiscarded => '已丢弃';
 
   @override
-  String get inventoryStatusDonated => 'Given away';
+  String get inventoryStatusDonated => '已送人';
 
   @override
-  String get inventoryStatusLost => 'Lost';
+  String get inventoryStatusLost => '已丢失';
 
   @override
-  String get inventoryStatusRetired => 'Retired';
+  String get inventoryStatusRetired => '已退役';
 
   @override
-  String get inventoryActionPurchase => 'Stock in';
+  String get inventoryActionPurchase => '入库';
 
   @override
-  String get inventoryActionConsume => 'Consumed';
+  String get inventoryActionConsume => '消耗';
 
   @override
-  String get inventoryActionAdjust => 'Stocktake';
+  String get inventoryActionAdjust => '盘点';
+
+  @override
+  String get assetRecalculating => '正在重算余额…';
+
+  @override
+  String get assetRecalculateDone => '余额已重算';
+
+  @override
+  String assetRecalculateFailed(String error) {
+    return '重算失败：$error';
+  }
+
+  @override
+  String get authExpired => '登录已过期，请重新登录';
+
+  @override
+  String get statsStartDate => '开始日期';
+
+  @override
+  String get statsEndDate => '结束日期';
 }

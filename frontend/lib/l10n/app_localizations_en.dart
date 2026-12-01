@@ -1133,4 +1133,24 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get inventoryActionAdjust => 'Stocktake';
+
+  @override
+  String get assetRecalculating => 'Recalculating…';
+
+  @override
+  String get assetRecalculateDone => 'Balances recalculated';
+
+  @override
+  String assetRecalculateFailed(String error) {
+    return 'Recalculate failed: $error';
+  }
+
+  @override
+  String get authExpired => 'Session expired, please sign in again';
+
+  @override
+  String get statsStartDate => 'Start date';
+
+  @override
+  String get statsEndDate => 'End date';
 }

@@ -391,5 +391,18 @@
   "inventoryStatusRetired": "Retired",
   "inventoryActionPurchase": "Stock in",
   "inventoryActionConsume": "Consumed",
-  "inventoryActionAdjust": "Stocktake"
+  "inventoryActionAdjust": "Stocktake",
+  "assetRecalculating": "Recalculating…",
+  "assetRecalculateDone": "Balances recalculated",
+  "assetRecalculateFailed": "Recalculate failed: {error}",
+  "authExpired": "Session expired, please sign in again",
+  "@assetRecalculateFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "statsStartDate": "Start date",
+  "statsEndDate": "End date"
 }

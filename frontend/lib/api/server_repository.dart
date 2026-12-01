@@ -871,7 +871,7 @@ class ServerRepository {
       // 先从 JSON 直接检查 code 字段，判断是否 token 失效
       if (_isTokenInvalid(data)) {
         await _handleTokenInvalid();
-        return ApiResult(success: false, message: 'Token expired');
+        return ApiResult(success: false, message: '登录已过期，请重新登录');
       }
 
       final respData = extractRespData<T>(data, respMessage);
@@ -1232,7 +1232,7 @@ class ServerRepository {
       // 先从 JSON 直接检查 code 字段，判断是否 token 失效
       if (_isTokenInvalid(data)) {
         await _handleTokenInvalid();
-        return ApiResult(success: false, message: 'Token expired');
+        return ApiResult(success: false, message: '登录已过期，请重新登录');
       }
 
       final br = BaseResp();

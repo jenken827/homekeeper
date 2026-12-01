@@ -216,6 +216,7 @@ class _MonthSelector extends StatelessWidget {
 class _CustomDateRangeSelector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    final al = AppLocalizations.of(context)!;
     return BlocBuilder<StatsCubit, StatsState>(
       builder: (context, state) {
         final fmt = DateFormat('yyyy-MM-dd');
@@ -227,7 +228,7 @@ class _CustomDateRangeSelector extends StatelessWidget {
               label: Text(
                 state.customStartDate != null
                     ? fmt.format(state.customStartDate!)
-                    : 'Start Date',
+                    : al.statsStartDate,
                 style: TextStyle(
                   fontSize: 14,
                   color: state.customStartDate != null ? null : Colors.grey,
@@ -251,7 +252,7 @@ class _CustomDateRangeSelector extends StatelessWidget {
               label: Text(
                 state.customEndDate != null
                     ? fmt.format(state.customEndDate!)
-                    : 'End Date',
+                    : al.statsEndDate,
                 style: TextStyle(
                   fontSize: 14,
                   color: state.customEndDate != null ? null : Colors.grey,
