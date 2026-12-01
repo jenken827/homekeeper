@@ -363,8 +363,13 @@ $('cfg-save').onclick = async () => {
     clearKey = false;
     $('cfg-status').textContent = agent.enabled ? '已保存，立即生效' : '已保存，但还缺地址/模型/密钥';
     renderPlan();
-    if (agent.enabled && agent.auto_model && (!agent.model_plan || !agent.model_plan.length)) {
-      await refreshPlan();
+    if (agent.enabled) {
+      // 保存成功立即关闭配置弹窗；自动选模分析在后台继续。
+      $('modal').classList.add('off');
+      loadAll();
+      if (agent.auto_model && (!agent.model_plan || !agent.model_plan.length)) {
+        await refreshPlan();
+      }
     }
   } catch (e) {
     $('cfg-status').textContent = '保存失败：' + e.message;
