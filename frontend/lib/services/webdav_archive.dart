@@ -314,6 +314,7 @@ class _WebDavClient {
         options: Options(
           method: 'MKCOL',
           headers: _headers,
+          responseType: ResponseType.plain,
           validateStatus: (status) =>
               status == 200 || status == 201 || status == 405,
         ),
@@ -346,6 +347,7 @@ class _WebDavClient {
       data: text,
       options: Options(
         headers: {..._headers, 'Content-Type': 'text/markdown; charset=utf-8'},
+        responseType: ResponseType.plain,
         validateStatus: (status) =>
             status != null && status >= 200 && status < 300,
       ),
@@ -363,6 +365,7 @@ class _WebDavClient {
       data: bytes,
       options: Options(
         headers: {..._headers, 'Content-Type': contentType},
+        responseType: ResponseType.plain,
         validateStatus: (status) =>
             status != null && status >= 200 && status < 300,
       ),
