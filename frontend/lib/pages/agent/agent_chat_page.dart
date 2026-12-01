@@ -906,6 +906,8 @@ class _AgentSettingsDialogState extends State<_AgentSettingsDialog> {
       _snack(al.aiModelHint);
       return;
     }
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
     await widget.cubit.saveConfig(
       provider: _provider,
       model: _model.text.trim(),
@@ -926,15 +928,19 @@ class _AgentSettingsDialogState extends State<_AgentSettingsDialog> {
       _snack(state.error!);
       return;
     }
-    _snack(al.aiSaved);
+
+    // 保存成功立即关闭设置弹窗；自动选模的分析在后台继续，不阻塞界面。
+    navigator.pop();
+    messenger.showSnackBar(SnackBar(content: Text(al.aiSaved)));
     if (state.config?.enabled == true &&
         state.config?.autoModel == true &&
         (state.config?.modelPlan.isEmpty ?? true)) {
       await widget.cubit.refreshPlan();
-      if (!mounted) return;
-      _snack(widget.cubit.state.error ?? al.aiSaved);
+      if (!messenger.mounted) return;
+      messenger.showSnackBar(
+        SnackBar(content: Text(widget.cubit.state.error ?? al.aiSaved)),
+      );
     }
-    if (mounted) setState(() {});
   }
 
   Future<void> _refreshPlan(AppLocalizations al) async {
