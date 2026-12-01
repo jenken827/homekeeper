@@ -163,9 +163,10 @@ func InventoryListView(ctx context.Context, userId string, req *native.Inventory
 			continue
 		}
 		view := itemView(row)
+		// 已过期的东西也要出现在临期列表里（而且排最前）：用户最需要处理的就是它
 		if expiringDays > 0 {
 			days := view.GetExpiresInDays()
-			if days < 0 || days > int32(expiringDays) {
+			if days > int32(expiringDays) {
 				continue
 			}
 		}
@@ -262,13 +263,13 @@ func InventoryGetView(ctx context.Context, userId string, req *native.InventoryG
 	var soonestDays int32 = -1
 	for _, lot := range lots {
 		lotView := lotToView(lot)
-		if lotView.GetStatus() == "active" && qty > 0 && lotView.GetExpiresInDays() >= 0 {
+		if inStock(lotView.GetStatus()) && qty > 0 && lotView.GetExpiresInDays() >= 0 {
 			if soonest == "" || lotView.GetExpiresAt() < soonest {
 				soonest = lotView.GetExpiresAt()
 				soonestDays = lotView.GetExpiresInDays()
 			}
 		}
-		if lotView.GetStatus() == "active" {
+		if inStock(lotView.GetStatus()) {
 			view.LotCount = int32Ptr(view.GetLotCount() + 1)
 		}
 		data.Lots = append(data.Lots, lotView)
@@ -665,4 +666,14 @@ func lotStatus(lot *entity.InventoryLotORM) string {
 		return ""
 	}
 	return *lot.Status
+}
+
+// inStock 该状态的批次是否算「还在家里」（与 db 层聚合 SQL 的状态集合保持一致）
+func inStock(status string) bool {
+	for _, s := range inStockStatuses {
+		if s == status {
+			return true
+		}
+	}
+	return false
 }

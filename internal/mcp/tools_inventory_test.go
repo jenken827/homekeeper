@@ -3,6 +3,7 @@ package mcp
 import (
 	"context"
 	"testing"
+	"time"
 
 	"jenken827.com/jenken827/homekeeper/internal/db"
 	"jenken827.com/jenken827/homekeeper/internal/services"
@@ -164,5 +165,27 @@ func TestInventoryCreateRejectsDuplicate(t *testing.T) {
 	}
 	if len(items) != 1 {
 		t.Fatalf("items = %d, want 1", len(items))
+	}
+}
+
+func TestExpiringListIncludesExpiredFirst(t *testing.T) {
+	call := newTestCall(t, nil)
+	seedStock(t, call, "过期牛奶", 2, "盒", "2020-01-01")
+	seedStock(t, call, "临期酸奶", 2, "盒", time.Now().AddDate(0, 0, 3).Format("2006-01-02"))
+	seedStock(t, call, "远期大米", 1, "袋", "2030-01-01")
+	userId := call.Principal.UserIDString()
+
+	days := int32(7)
+	list, _, e := services.InventoryListView(context.Background(), userId, &native.InventoryListReq{
+		ExpiringDays: &days,
+	})
+	if e != nil {
+		t.Fatalf("list: %v", e.E)
+	}
+	if len(list) != 2 {
+		t.Fatalf("临期列表应含 1 个已过期 + 1 个 3 天后到期，实际 %d 个", len(list))
+	}
+	if list[0].GetName() != "过期牛奶" {
+		t.Fatalf("已过期的应排最前，实际第 0 个是 %s", list[0].GetName())
 	}
 }

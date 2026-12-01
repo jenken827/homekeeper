@@ -77,11 +77,10 @@ class HomeCubit extends Cubit<HomeState> {
       final items = inventoryRes.success
           ? (inventoryRes.data?.list ?? <InventoryItemView>[])
           : <InventoryItemView>[];
+      // 已过期（expiresInDays < 0）也要提醒，而且排最前
       final expiring = items
           .where((item) =>
-              item.soonestExpiry.isNotEmpty &&
-              item.expiresInDays >= 0 &&
-              item.expiresInDays <= 7)
+              item.soonestExpiry.isNotEmpty && item.expiresInDays <= 7)
           .toList()
         ..sort((a, b) => a.expiresInDays.compareTo(b.expiresInDays));
       final zero = items.where((item) => item.zero).toList();
