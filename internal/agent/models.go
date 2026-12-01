@@ -349,9 +349,14 @@ func trimModels(models []string, primary string, limit int) []string {
 		}
 		filtered = append(filtered, model)
 	}
-	if len(filtered) > 0 {
-		models = filtered
+	if len(filtered) == 0 {
+		filtered = append(filtered, primary)
 	}
+	if primary != "" && !containsString(filtered, primary) {
+		// 用户明确指定的主模型即使在特殊模型列表里也要保留
+		filtered = append([]string{primary}, filtered...)
+	}
+	models = filtered
 	if len(models) <= limit {
 		out := make([]string, len(models))
 		copy(out, models)
