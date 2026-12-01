@@ -7,7 +7,7 @@ import (
 	"text/tabwriter"
 
 	"github.com/spf13/cobra"
-	"jenken827.com/jenken827/money-tracker/internal/services"
+	"jenken827.com/jenken827/homekeeper/internal/services"
 )
 
 // inventoryCmd 库存在终端里看一眼（App 还没有库存页，先给个能看的入口）

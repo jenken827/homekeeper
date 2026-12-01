@@ -1,7 +1,7 @@
 package main
 
 import (
-	"jenken827.com/jenken827/money-tracker/cmd"
+	"jenken827.com/jenken827/homekeeper/cmd"
 )
 
 func main() {

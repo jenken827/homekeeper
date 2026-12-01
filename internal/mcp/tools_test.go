@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"jenken827.com/jenken827/money-tracker/internal/db"
-	"jenken827.com/jenken827/money-tracker/internal/services"
-	"jenken827.com/jenken827/money-tracker/proto/gen/entity"
-	"jenken827.com/jenken827/money-tracker/proto/gen/native"
+	"jenken827.com/jenken827/homekeeper/internal/db"
+	"jenken827.com/jenken827/homekeeper/internal/services"
+	"jenken827.com/jenken827/homekeeper/proto/gen/entity"
+	"jenken827.com/jenken827/homekeeper/proto/gen/native"
 )
 
 // newTestCall 建一个独立的 in-memory 库 + 一个用户（默认分类）+ 一个账户

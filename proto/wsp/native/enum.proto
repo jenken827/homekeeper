@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package native;
 
-option go_package = "jenken827.com/jenken827/money-tracker/proto/gen/native";
+option go_package = "jenken827.com/jenken827/homekeeper/proto/gen/native";
 
 // RespCode 应用状态码
 enum RespCode {

@@ -8,10 +8,10 @@ import (
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 	"gorm.io/gorm"
-	"jenken827.com/jenken827/money-tracker/internal/db"
-	"jenken827.com/jenken827/money-tracker/internal/models"
-	"jenken827.com/jenken827/money-tracker/proto/gen/entity"
-	"jenken827.com/jenken827/money-tracker/proto/gen/native"
+	"jenken827.com/jenken827/homekeeper/internal/db"
+	"jenken827.com/jenken827/homekeeper/internal/models"
+	"jenken827.com/jenken827/homekeeper/proto/gen/entity"
+	"jenken827.com/jenken827/homekeeper/proto/gen/native"
 )
 
 // ReceiptCreate 创建单据（可选地同时生成财务交易）。

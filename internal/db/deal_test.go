@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"jenken827.com/jenken827/money-tracker/proto/gen/entity"
-	"jenken827.com/jenken827/money-tracker/proto/gen/native"
+	"jenken827.com/jenken827/homekeeper/proto/gen/entity"
+	"jenken827.com/jenken827/homekeeper/proto/gen/native"
 )
 
 // ---------- 旧「借还」表 -> 往来三表 ----------

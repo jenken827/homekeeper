@@ -6,9 +6,9 @@ import (
 	"connectrpc.com/connect"
 	"connectrpc.com/validate"
 	"connectrpc.com/vanguard"
-	"jenken827.com/jenken827/money-tracker/api"
-	"jenken827.com/jenken827/money-tracker/proto/gen/native/nativeconnect"
-	"jenken827.com/jenken827/money-tracker/server/middleware"
+	"jenken827.com/jenken827/homekeeper/api"
+	"jenken827.com/jenken827/homekeeper/proto/gen/native/nativeconnect"
+	"jenken827.com/jenken827/homekeeper/server/middleware"
 )
 
 var vanguardServices []*vanguard.Service = make([]*vanguard.Service, 0)

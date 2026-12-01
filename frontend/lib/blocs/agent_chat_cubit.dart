@@ -3,10 +3,10 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:get_it/get_it.dart';
-import 'package:money_tracker/api/server_repository.dart';
-import 'package:money_tracker/proto/native/agent_api.pb.dart';
-import 'package:money_tracker/services/local_storage.dart';
-import 'package:money_tracker/services/webdav_archive.dart';
+import 'package:homekeeper/api/server_repository.dart';
+import 'package:homekeeper/proto/native/agent_api.pb.dart';
+import 'package:homekeeper/services/local_storage.dart';
+import 'package:homekeeper/services/webdav_archive.dart';
 
 /// 一条对话消息
 class ChatMessage {

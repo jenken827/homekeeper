@@ -46,7 +46,7 @@ func TestOpenCodeRequestHeaders(t *testing.T) {
 	if _, err := client.Complete(context.Background(), []Message{{Role: "user", Content: "hi"}}, nil); err != nil {
 		t.Fatalf("Complete: %v", err)
 	}
-	if chatUA != "money-tracker/1.0" {
+	if chatUA != "homekeeper/1.0" {
 		t.Fatalf("User-Agent = %q", chatUA)
 	}
 	if chatSession != "session-123" {

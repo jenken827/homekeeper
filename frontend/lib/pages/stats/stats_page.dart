@@ -3,14 +3,14 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:money_tracker/api/server_repository.dart';
-import 'package:money_tracker/blocs/stats_cubit.dart';
-import 'package:money_tracker/l10n/l10n.dart';
-import 'package:money_tracker/proto/native/enum.pbenum.dart';
+import 'package:homekeeper/api/server_repository.dart';
+import 'package:homekeeper/blocs/stats_cubit.dart';
+import 'package:homekeeper/l10n/l10n.dart';
+import 'package:homekeeper/proto/native/enum.pbenum.dart';
 import 'package:fixnum/fixnum.dart';
-import 'package:money_tracker/router/router.dart';
+import 'package:homekeeper/router/router.dart';
 import 'package:go_router/go_router.dart';
-import 'package:money_tracker/widgets/ai_fab.dart';
+import 'package:homekeeper/widgets/ai_fab.dart';
 import 'package:intl/intl.dart';
 
 class StatsPage extends StatelessWidget {

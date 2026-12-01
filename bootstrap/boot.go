@@ -1,11 +1,11 @@
 package bootstrap
 
 import (
-	"jenken827.com/jenken827/money-tracker/internal/auth"
-	"jenken827.com/jenken827/money-tracker/internal/config"
-	"jenken827.com/jenken827/money-tracker/internal/db"
-	"jenken827.com/jenken827/money-tracker/internal/llog"
-	"jenken827.com/jenken827/money-tracker/internal/services"
+	"jenken827.com/jenken827/homekeeper/internal/auth"
+	"jenken827.com/jenken827/homekeeper/internal/config"
+	"jenken827.com/jenken827/homekeeper/internal/db"
+	"jenken827.com/jenken827/homekeeper/internal/llog"
+	"jenken827.com/jenken827/homekeeper/internal/services"
 )
 
 // Init 初始化

@@ -9,7 +9,7 @@ keystore/
 frontend/pubspec.lock
 
 # 编译产物
-/money-tracker
+/homekeeper
 /pfm
 /coverage.out
 

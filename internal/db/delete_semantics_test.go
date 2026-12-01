@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"jenken827.com/jenken827/money-tracker/proto/gen/entity"
+	"jenken827.com/jenken827/homekeeper/proto/gen/entity"
 )
 
 func mustDate() time.Time { return time.Date(2026, 10, 2, 0, 0, 0, 0, time.Local) }

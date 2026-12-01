@@ -6,8 +6,8 @@ import (
 	"sort"
 	"strings"
 
-	"jenken827.com/jenken827/money-tracker/internal/services"
-	"jenken827.com/jenken827/money-tracker/proto/gen/native"
+	"jenken827.com/jenken827/homekeeper/internal/services"
+	"jenken827.com/jenken827/homekeeper/proto/gen/native"
 )
 
 // ===== list_categories / create_category =====

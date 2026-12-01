@@ -5,11 +5,11 @@ import (
 	"strings"
 	"time"
 
-	"jenken827.com/jenken827/money-tracker/internal/config"
-	"jenken827.com/jenken827/money-tracker/internal/db"
-	"jenken827.com/jenken827/money-tracker/internal/models"
-	"jenken827.com/jenken827/money-tracker/internal/providers"
-	"jenken827.com/jenken827/money-tracker/proto/gen/native"
+	"jenken827.com/jenken827/homekeeper/internal/config"
+	"jenken827.com/jenken827/homekeeper/internal/db"
+	"jenken827.com/jenken827/homekeeper/internal/models"
+	"jenken827.com/jenken827/homekeeper/internal/providers"
+	"jenken827.com/jenken827/homekeeper/proto/gen/native"
 )
 
 // AgentRuntime 解析后的模型配置（含明文 key，只在服务端内部用）

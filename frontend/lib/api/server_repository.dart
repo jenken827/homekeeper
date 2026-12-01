@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
-import 'package:money_tracker/proto/native/common.pb.dart';
+import 'package:homekeeper/proto/native/common.pb.dart';
 import 'package:get_it/get_it.dart';
 import 'package:go_router/go_router.dart';
 import 'package:protobuf/protobuf.dart';

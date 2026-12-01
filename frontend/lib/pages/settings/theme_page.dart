@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flex_color_scheme/flex_color_scheme.dart';
 import 'package:get_it/get_it.dart';
-import 'package:money_tracker/l10n/l10n.dart';
-import 'package:money_tracker/services/services.dart';
+import 'package:homekeeper/l10n/l10n.dart';
+import 'package:homekeeper/services/services.dart';
 
 class ThemePage extends StatelessWidget {
   const ThemePage({super.key});

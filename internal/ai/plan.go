@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"time"
 
-	"jenken827.com/jenken827/money-tracker/internal/agent"
-	"jenken827.com/jenken827/money-tracker/internal/providers"
-	"jenken827.com/jenken827/money-tracker/internal/services"
+	"jenken827.com/jenken827/homekeeper/internal/agent"
+	"jenken827.com/jenken827/homekeeper/internal/providers"
+	"jenken827.com/jenken827/homekeeper/internal/services"
 )
 
 // RefreshPlan 用主模型重新分析模型列表并分配 L1-L4（界面「重新分析」按钮）。

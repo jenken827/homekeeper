@@ -7,8 +7,8 @@ import (
 
 	"github.com/go-viper/mapstructure/v2"
 	"github.com/spf13/viper"
-	"jenken827.com/jenken827/money-tracker/globals"
-	"jenken827.com/jenken827/money-tracker/internal/models"
+	"jenken827.com/jenken827/homekeeper/globals"
+	"jenken827.com/jenken827/homekeeper/internal/models"
 )
 
 var cfg *models.Config

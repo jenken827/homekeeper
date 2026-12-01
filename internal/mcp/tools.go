@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"jenken827.com/jenken827/money-tracker/internal/services"
-	"jenken827.com/jenken827/money-tracker/proto/gen/native"
+	"jenken827.com/jenken827/homekeeper/internal/services"
+	"jenken827.com/jenken827/homekeeper/proto/gen/native"
 )
 
 // coreTools 全部工具（顺序即声明顺序）

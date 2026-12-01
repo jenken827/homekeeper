@@ -7,7 +7,7 @@ import "native/enum.proto";
 import "google/protobuf/timestamp.proto";
 import "sgorm/options.proto";
 
-option go_package = "jenken827.com/jenken827/money-tracker/proto/gen/native";
+option go_package = "jenken827.com/jenken827/homekeeper/proto/gen/native";
 
 // ============================================================
 // 往来（需要前后呼应的挂账）：借贷、垫付报销、先用后付（信用卡/白条）

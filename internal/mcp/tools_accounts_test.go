@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"jenken827.com/jenken827/money-tracker/internal/services"
-	"jenken827.com/jenken827/money-tracker/proto/gen/native"
+	"jenken827.com/jenken827/homekeeper/internal/services"
+	"jenken827.com/jenken827/homekeeper/proto/gen/native"
 )
 
 // addAccount 在测试库里补一个账户

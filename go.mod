@@ -1,4 +1,4 @@
-module jenken827.com/jenken827/money-tracker
+module jenken827.com/jenken827/homekeeper
 
 go 1.25.1
 

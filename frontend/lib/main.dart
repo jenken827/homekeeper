@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:money_tracker/api/server_repository.dart';
-import 'package:money_tracker/hive/hive.dart';
+import 'package:homekeeper/api/server_repository.dart';
+import 'package:homekeeper/hive/hive.dart';
 import 'package:get_it/get_it.dart';
 import 'package:hive_ce_flutter/hive_ce_flutter.dart';
 import 'package:talker_flutter/talker_flutter.dart';

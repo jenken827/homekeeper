@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"time"
 
-	"jenken827.com/jenken827/money-tracker/internal/llog"
+	"jenken827.com/jenken827/homekeeper/internal/llog"
 	"github.com/golang-jwt/jwt/v4"
 	"golang.org/x/crypto/bcrypt"
 )

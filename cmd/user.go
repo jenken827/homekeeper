@@ -6,9 +6,9 @@ import (
 	"os"
 	"strings"
 
-	"jenken827.com/jenken827/money-tracker/bootstrap"
-	"jenken827.com/jenken827/money-tracker/globals"
-	"jenken827.com/jenken827/money-tracker/internal/services"
+	"jenken827.com/jenken827/homekeeper/bootstrap"
+	"jenken827.com/jenken827/homekeeper/globals"
+	"jenken827.com/jenken827/homekeeper/internal/services"
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 )

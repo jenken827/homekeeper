@@ -10,10 +10,10 @@ import (
 	"time"
 
 	"gorm.io/gorm"
-	"jenken827.com/jenken827/money-tracker/internal/db"
-	"jenken827.com/jenken827/money-tracker/internal/models"
-	"jenken827.com/jenken827/money-tracker/proto/gen/entity"
-	"jenken827.com/jenken827/money-tracker/proto/gen/native"
+	"jenken827.com/jenken827/homekeeper/internal/db"
+	"jenken827.com/jenken827/homekeeper/internal/models"
+	"jenken827.com/jenken827/homekeeper/proto/gen/entity"
+	"jenken827.com/jenken827/homekeeper/proto/gen/native"
 )
 
 // StockRow 库存聚合行（给 MCP 与将来的前端用）

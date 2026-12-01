@@ -4,8 +4,8 @@ import (
 	"strings"
 	"time"
 
-	"jenken827.com/jenken827/money-tracker/globals"
-	"jenken827.com/jenken827/money-tracker/internal/config"
+	"jenken827.com/jenken827/homekeeper/globals"
+	"jenken827.com/jenken827/homekeeper/internal/config"
 )
 
 // 缺省值

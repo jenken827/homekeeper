@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"time"
 
-	"jenken827.com/jenken827/money-tracker/internal/config"
-	"jenken827.com/jenken827/money-tracker/internal/services"
+	"jenken827.com/jenken827/homekeeper/internal/config"
+	"jenken827.com/jenken827/homekeeper/internal/services"
 	"github.com/rs/cors"
 )
 

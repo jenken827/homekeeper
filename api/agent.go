@@ -7,13 +7,13 @@ import (
 	"strings"
 
 	"connectrpc.com/connect"
-	"jenken827.com/jenken827/money-tracker/internal/agent"
-	"jenken827.com/jenken827/money-tracker/internal/ai"
-	"jenken827.com/jenken827/money-tracker/internal/models"
-	"jenken827.com/jenken827/money-tracker/internal/services"
-	"jenken827.com/jenken827/money-tracker/proto/gen/native"
-	"jenken827.com/jenken827/money-tracker/proto/gen/native/nativeconnect"
-	"jenken827.com/jenken827/money-tracker/server/response"
+	"jenken827.com/jenken827/homekeeper/internal/agent"
+	"jenken827.com/jenken827/homekeeper/internal/ai"
+	"jenken827.com/jenken827/homekeeper/internal/models"
+	"jenken827.com/jenken827/homekeeper/internal/services"
+	"jenken827.com/jenken827/homekeeper/proto/gen/native"
+	"jenken827.com/jenken827/homekeeper/proto/gen/native/nativeconnect"
+	"jenken827.com/jenken827/homekeeper/server/response"
 )
 
 const (

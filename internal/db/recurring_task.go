@@ -4,7 +4,7 @@ import (
 	"time"
 
 	"gorm.io/gorm"
-	"jenken827.com/jenken827/money-tracker/proto/gen/entity"
+	"jenken827.com/jenken827/homekeeper/proto/gen/entity"
 )
 
 // RecurringTaskCreate 创建周期性任务

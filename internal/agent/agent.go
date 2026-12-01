@@ -9,9 +9,9 @@ import (
 	"time"
 
 	"github.com/sirupsen/logrus"
-	"jenken827.com/jenken827/money-tracker/internal/llog"
-	"jenken827.com/jenken827/money-tracker/internal/mcp"
-	"jenken827.com/jenken827/money-tracker/internal/providers"
+	"jenken827.com/jenken827/homekeeper/internal/llog"
+	"jenken827.com/jenken827/homekeeper/internal/mcp"
+	"jenken827.com/jenken827/homekeeper/internal/providers"
 )
 
 // Protocol / ProviderPreset 定义在 presets.go。

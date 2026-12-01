@@ -9,11 +9,11 @@ import (
 	"strings"
 	"time"
 
-	"jenken827.com/jenken827/money-tracker/internal/ai"
-	"jenken827.com/jenken827/money-tracker/internal/auth"
-	"jenken827.com/jenken827/money-tracker/internal/db"
-	"jenken827.com/jenken827/money-tracker/internal/services"
-	"jenken827.com/jenken827/money-tracker/proto/gen/native"
+	"jenken827.com/jenken827/homekeeper/internal/ai"
+	"jenken827.com/jenken827/homekeeper/internal/auth"
+	"jenken827.com/jenken827/homekeeper/internal/db"
+	"jenken827.com/jenken827/homekeeper/internal/services"
+	"jenken827.com/jenken827/homekeeper/proto/gen/native"
 )
 
 //go:embed web/index.html

@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"strings"
 
-	"jenken827.com/jenken827/money-tracker/internal/db"
-	"jenken827.com/jenken827/money-tracker/internal/llog"
+	"jenken827.com/jenken827/homekeeper/internal/db"
+	"jenken827.com/jenken827/homekeeper/internal/llog"
 )
 
 // RecordUser 记录用户消息（图片只记数量，不落原图）。

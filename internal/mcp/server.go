@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"jenken827.com/jenken827/money-tracker/internal/llog"
+	"jenken827.com/jenken827/homekeeper/internal/llog"
 )
 
 // instructions 给模型的服务器说明（server/discover 与 initialize 都会带）
@@ -367,7 +367,7 @@ func (s *Server) annotate(result map[string]any, legacy bool) {
 func (s *Server) serverMeta() map[string]any {
 	return map[string]any{
 		metaKeyServerInfo: map[string]any{
-			"name":    "money-tracker",
+			"name":    "homekeeper",
 			"version": s.settings.Version,
 		},
 	}
@@ -390,7 +390,7 @@ func (s *Server) serveInitialize(w http.ResponseWriter, req *rpcRequest) {
 	writeResult(w, req.ID, map[string]any{
 		"protocolVersion": version,
 		"capabilities":    map[string]any{"tools": map[string]any{"listChanged": false}},
-		"serverInfo":      map[string]any{"name": "money-tracker", "version": s.settings.Version},
+		"serverInfo":      map[string]any{"name": "homekeeper", "version": s.settings.Version},
 		"instructions":    instructions,
 	})
 }

@@ -3,7 +3,7 @@ package cmd
 import (
 	"fmt"
 
-	"jenken827.com/jenken827/money-tracker/globals"
+	"jenken827.com/jenken827/homekeeper/globals"
 	"github.com/spf13/cobra"
 )
 
@@ -16,7 +16,7 @@ var versionCmd = &cobra.Command{
 		if version == "" {
 			version = "unknown（编译时未注入版本号）"
 		}
-		fmt.Printf("money-tracker version: %s\n", version)
+		fmt.Printf("homekeeper version: %s\n", version)
 	},
 }
 

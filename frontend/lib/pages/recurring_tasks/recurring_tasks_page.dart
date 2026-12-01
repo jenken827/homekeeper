@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:money_tracker/api/server_repository.dart';
-import 'package:money_tracker/blocs/recurring_task_cubit.dart';
-import 'package:money_tracker/l10n/l10n.dart';
-import 'package:money_tracker/proto/native/asset_account_api.pb.dart';
-import 'package:money_tracker/proto/native/category_api.pb.dart';
-import 'package:money_tracker/proto/native/enum.pbenum.dart';
-import 'package:money_tracker/proto/native/recurring_task_api.pb.dart';
-import 'package:money_tracker/proto/native/tag_api.pb.dart';
-import 'package:money_tracker/widgets/ai_fab.dart';
+import 'package:homekeeper/api/server_repository.dart';
+import 'package:homekeeper/blocs/recurring_task_cubit.dart';
+import 'package:homekeeper/l10n/l10n.dart';
+import 'package:homekeeper/proto/native/asset_account_api.pb.dart';
+import 'package:homekeeper/proto/native/category_api.pb.dart';
+import 'package:homekeeper/proto/native/enum.pbenum.dart';
+import 'package:homekeeper/proto/native/recurring_task_api.pb.dart';
+import 'package:homekeeper/proto/native/tag_api.pb.dart';
+import 'package:homekeeper/widgets/ai_fab.dart';
 
 class RecurringTasksPage extends StatelessWidget {
   const RecurringTasksPage({super.key});

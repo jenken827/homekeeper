@@ -4,11 +4,11 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:money_tracker/api/server_repository.dart';
-import 'package:money_tracker/blocs/agent_chat_cubit.dart';
-import 'package:money_tracker/l10n/l10n.dart';
-import 'package:money_tracker/proto/native/agent_api.pb.dart';
-import 'package:money_tracker/services/webdav_archive.dart';
+import 'package:homekeeper/api/server_repository.dart';
+import 'package:homekeeper/blocs/agent_chat_cubit.dart';
+import 'package:homekeeper/l10n/l10n.dart';
+import 'package:homekeeper/proto/native/agent_api.pb.dart';
+import 'package:homekeeper/services/webdav_archive.dart';
 import 'package:record/record.dart';
 
 class AgentChatPage extends StatelessWidget {

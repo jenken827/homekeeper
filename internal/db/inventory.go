@@ -1,7 +1,7 @@
 package db
 
 import (
-	"jenken827.com/jenken827/money-tracker/proto/gen/entity"
+	"jenken827.com/jenken827/homekeeper/proto/gen/entity"
 )
 
 // InventoryItemGetByName 按名字取物品（精确匹配）

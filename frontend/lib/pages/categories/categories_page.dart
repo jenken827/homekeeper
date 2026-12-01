@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_iconpicker/flutter_iconpicker.dart';
 import 'package:flutter_iconpicker/Models/configuration.dart';
-import 'package:money_tracker/api/server_repository.dart';
-import 'package:money_tracker/blocs/category_cubit.dart';
-import 'package:money_tracker/l10n/l10n.dart';
-import 'package:money_tracker/proto/native/category_api.pb.dart';
-import 'package:money_tracker/utils/utils.dart';
-import 'package:money_tracker/widgets/ai_fab.dart';
+import 'package:homekeeper/api/server_repository.dart';
+import 'package:homekeeper/blocs/category_cubit.dart';
+import 'package:homekeeper/l10n/l10n.dart';
+import 'package:homekeeper/proto/native/category_api.pb.dart';
+import 'package:homekeeper/utils/utils.dart';
+import 'package:homekeeper/widgets/ai_fab.dart';
 
 /// 分类管理页
 ///

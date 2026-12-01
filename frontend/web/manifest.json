@@ -1,7 +1,7 @@
 {
-    "name": "Money Tracker",
-    "short_name": "Money Tracker",
-    "description": "跨平台个人记账应用：收支流水、资产账户、统计报表与借贷管理",
+    "name": "生活管家",
+    "short_name": "生活管家",
+    "description": "家庭生活管家：记账、库存、临期与日常事务",
     "lang": "zh-CN",
     "dir": "ltr",
     "start_url": ".",

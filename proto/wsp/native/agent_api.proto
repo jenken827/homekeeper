@@ -4,7 +4,7 @@ package native;
 
 import "native/common.proto";
 
-option go_package = "jenken827.com/jenken827/money-tracker/proto/gen/native";
+option go_package = "jenken827.com/jenken827/homekeeper/proto/gen/native";
 
 // ============================================================
 // AI 助手（App 内置对话页）

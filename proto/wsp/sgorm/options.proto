@@ -17,7 +17,7 @@ package sgorm;
 
 import "google/protobuf/descriptor.proto";
 
-option go_package = "jenken827.com/jenken827/money-tracker/proto/gen/sgorm;sgorm";
+option go_package = "jenken827.com/jenken827/homekeeper/proto/gen/sgorm;sgorm";
 
 extend google.protobuf.MessageOptions {
   // opts 挂在消息上：标记该消息需要生成 ORM 实体。

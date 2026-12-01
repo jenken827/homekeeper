@@ -61,9 +61,9 @@ show_help() {
   $0                         # 默认执行所有任务
 
 环境变量:
-  WEB_BASE_HREF     部署在子路径时指定 base href，例如 WEB_BASE_HREF=/money-tracker/
+  WEB_BASE_HREF     部署在子路径时指定 base href，例如 WEB_BASE_HREF=/homekeeper/
   WEB_API_BASE_URL  注入前端默认 API 地址（--dart-define=API_BASE_URL），
-                    例如 WEB_API_BASE_URL=https://money-tracker.example.com
+                    例如 WEB_API_BASE_URL=https://homekeeper.example.com
                     应用内仍可在登录页覆盖该地址
   WEB_WASM          设为 1 时改用 WebAssembly 构建（--wasm）：首屏更小、启动更快
                     （wasm 编译快于 JS 解析），会自动保留 JS 回退路径
@@ -117,7 +117,7 @@ check_flutter_commands() {
 #   - 只递增 patch：1.0.N → 1.0.(N+1)，minor/major 由人决定
 #   - 构建号 N 固定写 1；dev.sh build 会临时换成 +YYYYMMDD
 #     （Android versionCode 需要单调递增的整数），构建后还原
-#   - APK 文件名 = money_tracker_<X.Y.Z>_<YYYYMMDD>-<commit>_<abi>.apk
+#   - APK 文件名 = homekeeper_<X.Y.Z>_<YYYYMMDD>-<commit>_<abi>.apk
 bump_version() {
     if [[ ! -f "pubspec.yaml" ]]; then
         echo "❌ 错误: pubspec.yaml文件未找到"
@@ -590,7 +590,7 @@ build_web() {
 
     echo "🌐 构建 Web（PWA）..."
 
-    # 子路径部署时通过 WEB_BASE_HREF 指定 base href，例如 /money-tracker/
+    # 子路径部署时通过 WEB_BASE_HREF 指定 base href，例如 /homekeeper/
     local BASE_HREF_ARGS=()
     if [[ -n "$WEB_BASE_HREF" ]]; then
         echo "🔗 base href: $WEB_BASE_HREF"

@@ -2,15 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:fixnum/fixnum.dart';
-import 'package:money_tracker/api/server_repository.dart';
-import 'package:money_tracker/blocs/deal_cubit.dart';
-import 'package:money_tracker/l10n/l10n.dart';
-import 'package:money_tracker/proto/native/asset_account_api.pb.dart';
-import 'package:money_tracker/proto/native/category_api.pb.dart';
-import 'package:money_tracker/proto/native/deal_api.pb.dart';
-import 'package:money_tracker/proto/native/enum.pbenum.dart';
-import 'package:money_tracker/router/router.dart';
-import 'package:money_tracker/widgets/ai_fab.dart';
+import 'package:homekeeper/api/server_repository.dart';
+import 'package:homekeeper/blocs/deal_cubit.dart';
+import 'package:homekeeper/l10n/l10n.dart';
+import 'package:homekeeper/proto/native/asset_account_api.pb.dart';
+import 'package:homekeeper/proto/native/category_api.pb.dart';
+import 'package:homekeeper/proto/native/deal_api.pb.dart';
+import 'package:homekeeper/proto/native/enum.pbenum.dart';
+import 'package:homekeeper/router/router.dart';
+import 'package:homekeeper/widgets/ai_fab.dart';
 
 /// 往来页：借贷 / 垫付报销 / 先用后付 —— 需要前后呼应、必须单独跟踪的挂账
 class DealPage extends StatelessWidget {

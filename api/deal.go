@@ -5,11 +5,11 @@ import (
 	"errors"
 
 	"connectrpc.com/connect"
-	"jenken827.com/jenken827/money-tracker/internal/models"
-	"jenken827.com/jenken827/money-tracker/internal/services"
-	"jenken827.com/jenken827/money-tracker/proto/gen/native"
-	"jenken827.com/jenken827/money-tracker/proto/gen/native/nativeconnect"
-	"jenken827.com/jenken827/money-tracker/server/response"
+	"jenken827.com/jenken827/homekeeper/internal/models"
+	"jenken827.com/jenken827/homekeeper/internal/services"
+	"jenken827.com/jenken827/homekeeper/proto/gen/native"
+	"jenken827.com/jenken827/homekeeper/proto/gen/native/nativeconnect"
+	"jenken827.com/jenken827/homekeeper/server/response"
 )
 
 // DealServer 往来服务（借贷 / 垫付报销 / 先用后付）

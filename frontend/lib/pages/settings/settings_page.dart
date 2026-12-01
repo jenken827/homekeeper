@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
-import 'package:money_tracker/l10n/l10n.dart';
-import 'package:money_tracker/router/router.dart';
-import 'package:money_tracker/services/services.dart';
+import 'package:homekeeper/l10n/l10n.dart';
+import 'package:homekeeper/router/router.dart';
+import 'package:homekeeper/services/services.dart';
 import 'package:go_router/go_router.dart';
-import 'package:money_tracker/widgets/ai_fab.dart';
+import 'package:homekeeper/widgets/ai_fab.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});

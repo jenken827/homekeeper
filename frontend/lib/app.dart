@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:money_tracker/api/server_repository.dart';
+import 'package:homekeeper/api/server_repository.dart';
 import 'package:get_it/get_it.dart';
 import 'services/services.dart';
 import 'l10n/l10n.dart';

@@ -5,7 +5,7 @@ import 'dart:typed_data';
 import 'package:image/image.dart' as img;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:money_tracker/services/webdav_archive.dart';
+import 'package:homekeeper/services/webdav_archive.dart';
 
 void main() {
   test(

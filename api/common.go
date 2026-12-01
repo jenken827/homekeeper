@@ -4,8 +4,8 @@ import (
 	"context"
 	"strconv"
 
-	"jenken827.com/jenken827/money-tracker/globals"
-	"jenken827.com/jenken827/money-tracker/internal/auth"
+	"jenken827.com/jenken827/homekeeper/globals"
+	"jenken827.com/jenken827/homekeeper/internal/auth"
 )
 
 // getUserId 从 context 中获取用户ID（十进制字符串，与各表 user_id 列保持一致）

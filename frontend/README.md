@@ -1,6 +1,6 @@
-# Money Tracker - Flutter 前端
+# 生活管家（homekeeper）- Flutter 前端
 
-个人记账应用的 Flutter 前端项目，支持 Android、iOS、Windows、macOS、Linux 及 Web（PWA）多端运行。
+家庭生活管家的 Flutter 前端项目，支持 Android、iOS、Windows、macOS、Linux 及 Web（PWA）多端运行。
 
 > 后端与整体说明见 [../README.md](../README.md)，设计见设计说明，
 > 排错见排错记录（尤其 Web 构建与图标选择器章节）。

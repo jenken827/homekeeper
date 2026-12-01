@@ -2,9 +2,9 @@ package services
 
 import (
 	"gorm.io/gorm"
-	"jenken827.com/jenken827/money-tracker/internal/db"
-	"jenken827.com/jenken827/money-tracker/internal/llog"
-	"jenken827.com/jenken827/money-tracker/proto/gen/entity"
+	"jenken827.com/jenken827/homekeeper/internal/db"
+	"jenken827.com/jenken827/homekeeper/internal/llog"
+	"jenken827.com/jenken827/homekeeper/proto/gen/entity"
 )
 
 // BackfillDealMirrors 为「已经是往来型账户」的历史交易补建往来镜像（幂等）

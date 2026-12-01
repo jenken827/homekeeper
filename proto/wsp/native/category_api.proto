@@ -6,7 +6,7 @@ import "native/common.proto";
 import "google/protobuf/timestamp.proto";
 import "sgorm/options.proto";
 
-option go_package = "jenken827.com/jenken827/money-tracker/proto/gen/native";
+option go_package = "jenken827.com/jenken827/homekeeper/proto/gen/native";
 
 // Category 分类表
 //

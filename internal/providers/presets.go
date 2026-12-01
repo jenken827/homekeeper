@@ -136,7 +136,7 @@ var presets = []ProviderPreset{
 		BaseURL:   "https://opencode.ai/inference/go/openai/v1",
 		ModelsURL: "https://opencode.ai/inference/go/v1/models",
 		// OpenCode 要求客户端用自身 User-Agent，并用会话头做路由/缓存
-		Headers: map[string]string{"User-Agent": "money-tracker/1.0"},
+		Headers: map[string]string{"User-Agent": "homekeeper/1.0"},
 		// 优先列出便宜、支持 tool calling 的模型；Contributor / decision / embedding 不放进默认列表
 		Models: []string{
 			"deepseek-v4.1-flash", "glm-5.3-flash", "qwen3.8-flash",

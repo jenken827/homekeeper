@@ -2,7 +2,7 @@ package db
 
 import (
 	"gorm.io/gorm"
-	"jenken827.com/jenken827/money-tracker/proto/gen/entity"
+	"jenken827.com/jenken827/homekeeper/proto/gen/entity"
 )
 
 // ReceiptCreate 在一个事务里创建单据与行项目。

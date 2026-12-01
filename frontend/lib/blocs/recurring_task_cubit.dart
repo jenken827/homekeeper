@@ -1,7 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:money_tracker/api/server_repository.dart';
-import 'package:money_tracker/proto/native/enum.pbenum.dart';
-import 'package:money_tracker/proto/native/recurring_task_api.pb.dart';
+import 'package:homekeeper/api/server_repository.dart';
+import 'package:homekeeper/proto/native/enum.pbenum.dart';
+import 'package:homekeeper/proto/native/recurring_task_api.pb.dart';
 
 class RecurringTaskState {
   final bool isLoading;

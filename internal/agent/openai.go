@@ -10,7 +10,7 @@ import (
 	"net/http"
 	"strings"
 
-	"jenken827.com/jenken827/money-tracker/internal/mcp"
+	"jenken827.com/jenken827/homekeeper/internal/mcp"
 )
 
 // openAIClient OpenAI 兼容 /chat/completions 客户端。

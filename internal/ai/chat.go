@@ -13,12 +13,12 @@ import (
 	"time"
 
 	"github.com/sirupsen/logrus"
-	"jenken827.com/jenken827/money-tracker/internal/agent"
-	"jenken827.com/jenken827/money-tracker/internal/archive"
-	"jenken827.com/jenken827/money-tracker/internal/llog"
-	"jenken827.com/jenken827/money-tracker/internal/mcp"
-	"jenken827.com/jenken827/money-tracker/internal/services"
-	"jenken827.com/jenken827/money-tracker/proto/gen/native"
+	"jenken827.com/jenken827/homekeeper/internal/agent"
+	"jenken827.com/jenken827/homekeeper/internal/archive"
+	"jenken827.com/jenken827/homekeeper/internal/llog"
+	"jenken827.com/jenken827/homekeeper/internal/mcp"
+	"jenken827.com/jenken827/homekeeper/internal/services"
+	"jenken827.com/jenken827/homekeeper/proto/gen/native"
 )
 
 // Input 一轮对话输入

@@ -1,21 +1,21 @@
-// Package cmd 定义 money-tracker 命令行入口
+// Package cmd 定义 homekeeper 命令行入口
 package cmd
 
 import (
 	"fmt"
 	"os"
 
-	"jenken827.com/jenken827/money-tracker/globals"
+	"jenken827.com/jenken827/homekeeper/globals"
 	"github.com/spf13/cobra"
 )
 
 // rootCmd 根命令
 //
-// 不带子命令时等同于 `server`，兼容部署脚本里直接 `./money-tracker -d ./data` 的启动方式。
+// 不带子命令时等同于 `server`，兼容部署脚本里直接 `./homekeeper -d ./data` 的启动方式。
 var rootCmd = &cobra.Command{
-	Use:   "money-tracker",
-	Short: "Money Tracker 个人记账应用服务端",
-	Long: `Money Tracker 个人记账应用服务端。
+	Use:   "homekeeper",
+	Short: "生活管家（homekeeper）服务端：记账、库存与日常事务",
+	Long: `生活管家（homekeeper）服务端：家庭记账、物品库存与日常事务。
 
 子命令:
   server                   启动服务器（不带子命令时的默认行为）
@@ -43,5 +43,5 @@ func Execute() {
 func init() {
 	rootCmd.PersistentFlags().StringVarP(&globals.DataDir, "dir", "d", "", "数据目录")
 	rootCmd.PersistentFlags().StringVarP(&globals.ConfigPath, "config", "c", "", "配置文件路径（默认 <数据目录>/config.yaml）")
-	rootCmd.SetVersionTemplate("money-tracker version {{.Version}}\n")
+	rootCmd.SetVersionTemplate("homekeeper version {{.Version}}\n")
 }

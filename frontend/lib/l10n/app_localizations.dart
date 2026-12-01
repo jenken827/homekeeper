@@ -101,7 +101,7 @@ abstract class AppLocalizations {
   /// No description provided for @appName.
   ///
   /// In zh, this message translates to:
-  /// **'记账本'**
+  /// **'生活管家'**
   String get appName;
 
   /// No description provided for @all.

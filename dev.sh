@@ -18,8 +18,8 @@ show_help() {
 用法: $0 [命令] [选项]
 
 命令:
-  build          编译 Go 服务器（自动注入版本号，默认输出 ./money-tracker）
-  run            编译并运行服务器（等价于 ./money-tracker server -d ./data）
+  build          编译 Go 服务器（自动注入版本号，默认输出 ./homekeeper）
+  run            编译并运行服务器（等价于 ./homekeeper server -d ./data）
   proto          生成 protobuf 代码（Go + Dart）
   proto-go       仅生成 Go protobuf 代码
   proto-dart     仅生成 Dart protobuf 代码
@@ -33,11 +33,11 @@ show_help() {
   help           显示此帮助信息
 
 选项 (仅用于 build/run 命令):
-  [输出路径]      位置参数，指定编译产物路径（默认: ./money-tracker）
+  [输出路径]      位置参数，指定编译产物路径（默认: ./homekeeper）
 
 示例:
   $0 build                   # 编译服务器
-  $0 build /usr/local/bin/money-tracker  # 编译到指定路径
+  $0 build /usr/local/bin/homekeeper  # 编译到指定路径
   $0 run                     # 编译并运行
   $0 dev                     # 开发模式运行（不编译）
   $0 proto                   # 生成所有 protobuf 代码
@@ -51,16 +51,16 @@ show_help() {
 
 注意:
   - build 和 run 命令会自动从 git commit hash 和日期生成版本号
-    （通过 -ldflags -X jenken827.com/jenken827/money-tracker/globals.Version 注入）
+    （通过 -ldflags -X jenken827.com/jenken827/homekeeper/globals.Version 注入）
   - proto 命令需要在 proto/ 目录下执行 buf generate
-  - 项目模块路径: jenken827.com/jenken827/money-tracker
+  - 项目模块路径: jenken827.com/jenken827/homekeeper
 
 服务端命令行（cobra，直接执行编译产物）:
-  ./money-tracker server -d ./data          启动服务器（不带子命令时等同 server）
-  ./money-tracker version                   显示编译时注入的版本号
-  ./money-tracker user add <用户名>          创建用户（交互输入密码）
-  ./money-tracker user reset-password <用户名>  重置密码
-  ./money-tracker user delete <用户名>       删除用户（--force 允许删除最后一个）
+  ./homekeeper server -d ./data          启动服务器（不带子命令时等同 server）
+  ./homekeeper version                   显示编译时注入的版本号
+  ./homekeeper user add <用户名>          创建用户（交互输入密码）
+  ./homekeeper user reset-password <用户名>  重置密码
+  ./homekeeper user delete <用户名>       删除用户（--force 允许删除最后一个）
 EOF
 }
 
@@ -89,7 +89,7 @@ check_command() {
 
 # 编译 Go 服务器
 cmd_build() {
-    local OUTPUT="${1:-./money-tracker}"
+    local OUTPUT="${1:-./homekeeper}"
     local VERSION=$(get_version)
 
     echo "🔨 编译 Go 服务器..."
@@ -97,21 +97,21 @@ cmd_build() {
     echo "📌 输出: $OUTPUT"
 
     check_command "go"
-    go build -ldflags "-w -s -X jenken827.com/jenken827/money-tracker/globals.Version=${VERSION}" -o "$OUTPUT" .
+    go build -ldflags "-w -s -X jenken827.com/jenken827/homekeeper/globals.Version=${VERSION}" -o "$OUTPUT" .
 
     echo "✅ 编译完成！版本: $VERSION"
 }
 
 # 编译并运行
 cmd_run() {
-    local OUTPUT="${1:-./money-tracker}"
+    local OUTPUT="${1:-./homekeeper}"
     local VERSION=$(get_version)
 
     echo "🔨 编译并运行 Go 服务器..."
     echo "📌 版本: $VERSION"
 
     check_command "go"
-    go build -ldflags "-w -s -X jenken827.com/jenken827/money-tracker/globals.Version=${VERSION}" -o "$OUTPUT" .
+    go build -ldflags "-w -s -X jenken827.com/jenken827/homekeeper/globals.Version=${VERSION}" -o "$OUTPUT" .
     echo "🚀 启动服务器..."
     "$OUTPUT" -d ./data
 }
@@ -200,7 +200,7 @@ cmd_lint() {
 # 清理构建产物
 cmd_clean() {
     echo "🧹 清理构建产物..."
-    rm -f ./money-tracker
+    rm -f ./homekeeper
     rm -f ./coverage.out
     echo "✅ 清理完成！"
 }

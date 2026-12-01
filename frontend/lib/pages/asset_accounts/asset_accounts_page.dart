@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:money_tracker/api/server_repository.dart';
-import 'package:money_tracker/blocs/asset_account_cubit.dart';
-import 'package:money_tracker/proto/native/asset_account_api.pb.dart';
-import 'package:money_tracker/utils/utils.dart';
+import 'package:homekeeper/api/server_repository.dart';
+import 'package:homekeeper/blocs/asset_account_cubit.dart';
+import 'package:homekeeper/proto/native/asset_account_api.pb.dart';
+import 'package:homekeeper/utils/utils.dart';
 
 class AssetAccountsPage extends StatelessWidget {
   const AssetAccountsPage({super.key});

@@ -5,9 +5,9 @@ import (
 	"strconv"
 
 	"github.com/spf13/cobra"
-	"jenken827.com/jenken827/money-tracker/internal/config"
-	"jenken827.com/jenken827/money-tracker/internal/db"
-	"jenken827.com/jenken827/money-tracker/internal/mcp"
+	"jenken827.com/jenken827/homekeeper/internal/config"
+	"jenken827.com/jenken827/homekeeper/internal/db"
+	"jenken827.com/jenken827/homekeeper/internal/mcp"
 )
 
 // mcpCmd MCP 令牌与工具管理
@@ -47,7 +47,7 @@ var mcpTokenAddCmd = &cobra.Command{
 		read, _ := cmd.Flags().GetBool("read")
 
 		if userID == 0 {
-			return fmt.Errorf("--user 必填（用户 ID，可用 `money-tracker user list` 查）")
+			return fmt.Errorf("--user 必填（用户 ID，可用 `homekeeper user list` 查）")
 		}
 		if _, err := db.UserGetById(userID); err != nil {
 			return fmt.Errorf("用户 %d 不存在: %w", userID, err)

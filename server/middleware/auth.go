@@ -6,13 +6,13 @@ import (
 	"strings"
 
 	"connectrpc.com/connect"
-	"jenken827.com/jenken827/money-tracker/globals"
-	"jenken827.com/jenken827/money-tracker/internal/auth"
-	"jenken827.com/jenken827/money-tracker/internal/db"
-	"jenken827.com/jenken827/money-tracker/internal/llog"
-	"jenken827.com/jenken827/money-tracker/internal/models"
-	"jenken827.com/jenken827/money-tracker/proto/gen/native"
-	"jenken827.com/jenken827/money-tracker/server/response"
+	"jenken827.com/jenken827/homekeeper/globals"
+	"jenken827.com/jenken827/homekeeper/internal/auth"
+	"jenken827.com/jenken827/homekeeper/internal/db"
+	"jenken827.com/jenken827/homekeeper/internal/llog"
+	"jenken827.com/jenken827/homekeeper/internal/models"
+	"jenken827.com/jenken827/homekeeper/proto/gen/native"
+	"jenken827.com/jenken827/homekeeper/server/response"
 	"gorm.io/gorm"
 )
 

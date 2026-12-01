@@ -4,7 +4,7 @@ import (
 	"strconv"
 
 	"gorm.io/gorm"
-	"jenken827.com/jenken827/money-tracker/proto/gen/entity"
+	"jenken827.com/jenken827/homekeeper/proto/gen/entity"
 )
 
 // legacyUserIDModels 带 user_id 列的业务表，用于历史数据接管

@@ -7,10 +7,10 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	"jenken827.com/jenken827/money-tracker/internal/llog"
-	"jenken827.com/jenken827/money-tracker/internal/models"
-	"jenken827.com/jenken827/money-tracker/proto/gen/native"
-	"jenken827.com/jenken827/money-tracker/server/response"
+	"jenken827.com/jenken827/homekeeper/internal/llog"
+	"jenken827.com/jenken827/homekeeper/internal/models"
+	"jenken827.com/jenken827/homekeeper/proto/gen/native"
+	"jenken827.com/jenken827/homekeeper/server/response"
 	"github.com/google/uuid"
 )
 

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"jenken827.com/jenken827/money-tracker/internal/mcp"
+	"jenken827.com/jenken827/homekeeper/internal/mcp"
 )
 
 // fakeLLM 按顺序返回预置响应，并记录收到的请求

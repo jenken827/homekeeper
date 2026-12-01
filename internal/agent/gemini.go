@@ -9,7 +9,7 @@ import (
 	"net/http"
 	"strings"
 
-	"jenken827.com/jenken827/money-tracker/internal/mcp"
+	"jenken827.com/jenken827/homekeeper/internal/mcp"
 )
 
 // geminiClient Google Gemini generateContent 客户端。

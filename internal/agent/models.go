@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"jenken827.com/jenken827/money-tracker/internal/providers"
+	"jenken827.com/jenken827/homekeeper/internal/providers"
 )
 
 // ListModels 向提供商查询可用模型列表。

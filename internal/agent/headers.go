@@ -9,7 +9,7 @@ import (
 )
 
 // defaultUserAgent 标识本应用，避免使用 Go 默认的 Go-http-client。
-const defaultUserAgent = "money-tracker/1.0"
+const defaultUserAgent = "homekeeper/1.0"
 
 // NewSessionID 生成一个会话 ID（同一轮对话内复用，便于服务端路由与缓存）。
 func NewSessionID() string {

@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:money_tracker/api/server_repository.dart';
-import 'package:money_tracker/blocs/home_cubit.dart';
+import 'package:homekeeper/api/server_repository.dart';
+import 'package:homekeeper/blocs/home_cubit.dart';
 import 'package:fixnum/fixnum.dart';
-import 'package:money_tracker/proto/native/transaction_api.pb.dart';
-import 'package:money_tracker/router/router.dart';
+import 'package:homekeeper/proto/native/transaction_api.pb.dart';
+import 'package:homekeeper/router/router.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
-import 'package:money_tracker/utils/category_icon.dart';
-import 'package:money_tracker/widgets/ai_fab.dart';
+import 'package:homekeeper/utils/category_icon.dart';
+import 'package:homekeeper/widgets/ai_fab.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({super.key});

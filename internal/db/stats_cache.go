@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"jenken827.com/jenken827/money-tracker/proto/gen/native"
+	"jenken827.com/jenken827/homekeeper/proto/gen/native"
 )
 
 // statsCache 统计数据内存缓存

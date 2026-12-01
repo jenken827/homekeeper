@@ -1,7 +1,8 @@
-# Money Tracker - 个人记账应用
+# 生活管家（homekeeper）
 
-一款跨平台个人记账应用，支持 Android、iOS、Windows、macOS、Linux 及 Web（PWA）多端运行。
-后端 Go + ConnectRPC + GORM，前端 Flutter，前后端分离、服务端集中存储，多端共享同一账号数据。
+一款跨平台家庭生活管家：以记账为核心，同时管理家里的物品库存、临期食品与日常事务。
+支持 Android、iOS、Windows、macOS、Linux 及 Web（PWA）多端运行，后端 Go + ConnectRPC + GORM，
+前端 Flutter，前后端分离、服务端集中存储，多端共享同一账号数据。
 
 ## 文档导航
 
