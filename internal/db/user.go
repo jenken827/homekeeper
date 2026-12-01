@@ -138,7 +138,23 @@ func UserPurgeData(userId string) (map[string]int64, error) {
 			{"tags", &entity.TagORM{}},
 			{"categories", &entity.CategoryORM{}},
 			{"asset_accounts", &entity.AssetAccountORM{}},
-			{"ai_chat_messages", &AiChatMessage{}},
+			{"agent_messages", &entity.AgentMessageORM{}},
+			{"agent_conversations", &entity.AgentConversationORM{}},
+			{"attachments", &entity.AttachmentORM{}},
+		}
+		// 附件是「用户 → 附件 → 关联表」三层，删用户时先把关联行清掉，
+		// 否则会留下指向已删附件的悬挂记录。
+		for _, link := range []struct {
+			table  string
+			column string
+		}{
+			{"agent_message_attachments", "attachment_id"},
+			{"transaction_attachments", "attachment_id"},
+			{"inventory_item_attachments", "attachment_id"},
+		} {
+			if err := tx.Exec("DELETE FROM "+link.table+" WHERE "+link.column+" IN (SELECT id FROM attachments WHERE user_id = ?)", userId).Error; err != nil {
+				return err
+			}
 		}
 		for _, t := range targets {
 			res := tx.Where("user_id = ?", userId).Delete(t.model)

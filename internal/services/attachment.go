@@ -1,0 +1,338 @@
+package services
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"image"
+	_ "image/gif"
+	_ "image/jpeg"
+	_ "image/png"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	"jenken827.com/jenken827/homekeeper/globals"
+	"jenken827.com/jenken827/homekeeper/internal/db"
+	"jenken827.com/jenken827/homekeeper/internal/models"
+	"jenken827.com/jenken827/homekeeper/proto/gen/entity"
+	"jenken827.com/jenken827/homekeeper/proto/gen/native"
+)
+
+// 图片上限与 api 层保持同一口径（这里再拦一次，防止内部调用绕过）
+const (
+	maxAttachmentBytes = 8 << 20
+	maxAttachmentsTurn = 4
+)
+
+// attachmentSource 允许的来源
+var attachmentSources = map[string]bool{"chat": true, "upload": true}
+
+// AttachmentSave 把图片落盘并建元信息（同内容按 sha256 去重）。
+//
+// 为什么要去重：同一次对话里模型可能被重放、用户可能连拍两张一样的小票，
+// 不去重会攒出一堆同名文件，也让「挂到流水」变成不知道该挂哪一张。
+func AttachmentSave(ctx context.Context, userId string, data []byte, mimeType, source string) (uint32, *models.Err) {
+	if userId == "" {
+		return 0, &models.Err{E: errors.New("用户未登录"), C: native.RespCode_TOKEN_INVALID}
+	}
+	if len(data) == 0 {
+		return 0, &models.Err{E: errors.New("图片内容为空"), C: native.RespCode_PARAMS_ERROR}
+	}
+	if len(data) > maxAttachmentBytes {
+		return 0, &models.Err{E: fmt.Errorf("图片太大（上限 %d MB）", maxAttachmentBytes>>20), C: native.RespCode_PARAMS_ERROR}
+	}
+	mime, ok := sniffImageMime(data, mimeType)
+	if !ok {
+		return 0, &models.Err{E: errors.New("只支持 JPEG / PNG / WebP / GIF 图片"), C: native.RespCode_PARAMS_ERROR}
+	}
+	if source == "" {
+		source = "upload"
+	}
+	if !attachmentSources[source] {
+		return 0, &models.Err{E: errors.New("未知的附件来源"), C: native.RespCode_PARAMS_ERROR}
+	}
+
+	sum := sha256.Sum256(data)
+	sha := hex.EncodeToString(sum[:])
+
+	existing, err := db.AttachmentGetBySha(userId, sha)
+	if err == nil && existing.Id != nil {
+		return *existing.Id, nil
+	}
+
+	rel := filepath.Join("attachments", safePathSegment(userId), sha[:2], sha+extensionOf(mime))
+	full := filepath.Join(globals.DataDir, rel)
+	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+		return 0, &models.Err{E: fmt.Errorf("保存图片失败: %w", err), C: native.RespCode_INTERNAL_ERROR}
+	}
+	// 先写临时文件再改名：中途失败不会留下半张图被当成有效附件。
+	tmp, err := os.CreateTemp(filepath.Dir(full), ".upload-*")
+	if err != nil {
+		return 0, &models.Err{E: fmt.Errorf("保存图片失败: %w", err), C: native.RespCode_INTERNAL_ERROR}
+	}
+	tmpName := tmp.Name()
+	if _, err := tmp.Write(data); err != nil {
+		tmp.Close()
+		os.Remove(tmpName)
+		return 0, &models.Err{E: fmt.Errorf("保存图片失败: %w", err), C: native.RespCode_INTERNAL_ERROR}
+	}
+	if err := tmp.Close(); err != nil {
+		os.Remove(tmpName)
+		return 0, &models.Err{E: fmt.Errorf("保存图片失败: %w", err), C: native.RespCode_INTERNAL_ERROR}
+	}
+	if err := os.Rename(tmpName, full); err != nil {
+		os.Remove(tmpName)
+		return 0, &models.Err{E: fmt.Errorf("保存图片失败: %w", err), C: native.RespCode_INTERNAL_ERROR}
+	}
+
+	width, height := imageSize(data)
+	size := int64(len(data))
+	row := &entity.AttachmentORM{
+		UserId:      strPtrValue(userId),
+		Sha256:      strPtrValue(sha),
+		Mime:        strPtrValue(mime),
+		Size:        &size,
+		Width:       &width,
+		Height:      &height,
+		StoragePath: strPtrValue(rel),
+		Source:      strPtrValue(source),
+	}
+	if err := db.AttachmentCreate(row); err != nil {
+		return 0, &models.Err{E: fmt.Errorf("保存图片失败: %w", err), C: native.RespCode_INTERNAL_ERROR}
+	}
+	return derefUint32(row.Id), nil
+}
+
+// AttachmentLoad 读回图片字节（校验归属）
+func AttachmentLoad(userId string, id uint32) ([]byte, string, *models.Err) {
+	row, err := db.AttachmentGetById(id, userId)
+	if err != nil {
+		return nil, "", &models.Err{E: errors.New("图片不存在"), C: native.RespCode_PARAMS_ERROR}
+	}
+	full := filepath.Join(globals.DataDir, derefStr(row.StoragePath))
+	data, err := os.ReadFile(full)
+	if err != nil {
+		return nil, "", &models.Err{E: errors.New("图片文件已丢失"), C: native.RespCode_INTERNAL_ERROR}
+	}
+	return data, derefStr(row.Mime), nil
+}
+
+// AttachmentViewOf 元信息视图
+func AttachmentViewOf(row *entity.AttachmentORM) *native.AttachmentView {
+	if row == nil {
+		return nil
+	}
+	mime := derefStr(row.Mime)
+	size := derefU64(row.Size)
+	width := derefI32(row.Width)
+	height := derefI32(row.Height)
+	id := derefUint32(row.Id)
+	return &native.AttachmentView{
+		Id:        &id,
+		Mime:      &mime,
+		Size:      &size,
+		Width:     &width,
+		Height:    &height,
+		CreatedAt: timestampOf(row.CreatedAt),
+	}
+}
+
+// AttachmentViewsOf 按 id 批量取元信息
+func AttachmentViewsOf(ids []uint32) []*native.AttachmentView {
+	rows, err := db.AttachmentListByIds(ids)
+	if err != nil {
+		return nil
+	}
+	out := make([]*native.AttachmentView, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, AttachmentViewOf(row))
+	}
+	return out
+}
+
+// AttachmentCreate 手动上传（可同时挂到流水 / 物品）
+func AttachmentCreate(ctx context.Context, userId string, req *native.AttachmentCreateReq) (uint32, *models.Err) {
+	id, e := AttachmentSave(ctx, userId, req.GetData(), req.GetMimeType(), "upload")
+	if e != nil {
+		return 0, e
+	}
+	if txId := req.GetTransactionId(); txId != 0 {
+		if e := AttachmentLinkTransaction(userId, id, txId); e != nil {
+			return 0, e
+		}
+	}
+	if itemId := req.GetInventoryItemId(); itemId != 0 {
+		if e := AttachmentLinkInventoryItem(userId, id, itemId, true); e != nil {
+			return 0, e
+		}
+	}
+	return id, nil
+}
+
+// AttachmentLink 把已有附件挂到流水 / 物品
+func AttachmentLink(userId string, req *native.AttachmentLinkReq) *models.Err {
+	if req.GetAttachmentId() == 0 {
+		return &models.Err{E: errors.New("缺少 attachment_id"), C: native.RespCode_PARAMS_ERROR}
+	}
+	if _, _, e := AttachmentLoad(userId, req.GetAttachmentId()); e != nil {
+		return e
+	}
+	if txId := req.GetTransactionId(); txId != 0 {
+		return AttachmentLinkTransaction(userId, req.GetAttachmentId(), txId)
+	}
+	if itemId := req.GetInventoryItemId(); itemId != 0 {
+		return AttachmentLinkInventoryItem(userId, req.GetAttachmentId(), itemId, req.GetAsCover())
+	}
+	return &models.Err{E: errors.New("要么给 transaction_id，要么给 inventory_item_id"), C: native.RespCode_PARAMS_ERROR}
+}
+
+// AttachmentLinkTransaction 挂到流水
+func AttachmentLinkTransaction(userId string, attachmentId, transactionId uint32) *models.Err {
+	if _, err := db.TransactionGetById(transactionId, userId); err != nil {
+		return &models.Err{E: errors.New("流水不存在"), C: native.RespCode_PARAMS_ERROR}
+	}
+	if err := db.TransactionAttach(transactionId, []uint32{attachmentId}); err != nil {
+		return &models.Err{E: fmt.Errorf("关联图片失败: %w", err), C: native.RespCode_INTERNAL_ERROR}
+	}
+	return nil
+}
+
+// AttachmentLinkInventoryItem 挂到物品（可选设为封面）
+func AttachmentLinkInventoryItem(userId string, attachmentId, itemId uint32, asCover bool) *models.Err {
+	if _, err := db.InventoryItemGetById(itemId, userId); err != nil {
+		return &models.Err{E: errors.New("物品不存在"), C: native.RespCode_PARAMS_ERROR}
+	}
+	if err := db.InventoryItemAttach(itemId, []uint32{attachmentId}); err != nil {
+		return &models.Err{E: fmt.Errorf("关联图片失败: %w", err), C: native.RespCode_INTERNAL_ERROR}
+	}
+	if asCover {
+		if err := db.InventoryItemSetCover(itemId, &attachmentId); err != nil {
+			return &models.Err{E: fmt.Errorf("设置封面失败: %w", err), C: native.RespCode_INTERNAL_ERROR}
+		}
+	}
+	return nil
+}
+
+// ===== 本轮附件（AI 写库时自动挂到新建实体）=====
+
+type attachmentCtxKey struct{}
+
+// WithAttachmentIDs 把本轮上传的图片 id 放进 ctx；MCP 工具写库时据此自动关联。
+func WithAttachmentIDs(ctx context.Context, ids []uint32) context.Context {
+	if len(ids) == 0 {
+		return ctx
+	}
+	return context.WithValue(ctx, attachmentCtxKey{}, ids)
+}
+
+// AttachmentIDsFrom 取 ctx 里的本轮图片
+func AttachmentIDsFrom(ctx context.Context) []uint32 {
+	ids, _ := ctx.Value(attachmentCtxKey{}).([]uint32)
+	return ids
+}
+
+// attachToTransaction 抄送 ctx 里的图片到流水（没有就什么都不做）
+func attachToTransaction(ctx context.Context, transactionId uint32) {
+	ids := AttachmentIDsFrom(ctx)
+	if len(ids) == 0 || transactionId == 0 {
+		return
+	}
+	_ = db.TransactionAttach(transactionId, ids)
+}
+
+// attachToInventoryItem 抄送 ctx 里的图片到物品，并把第一张设成封面
+func attachToInventoryItem(ctx context.Context, itemId uint32) {
+	ids := AttachmentIDsFrom(ctx)
+	if len(ids) == 0 || itemId == 0 {
+		return
+	}
+	_ = db.InventoryItemAttach(itemId, ids)
+	_ = db.InventoryItemSetCover(itemId, &ids[0])
+}
+
+// ===== 内部工具 =====
+
+func sniffImageMime(data []byte, declared string) (string, bool) {
+	declared = strings.ToLower(strings.TrimSpace(declared))
+	if declared == "image/jpg" {
+		declared = "image/jpeg"
+	}
+	// 先看文件头：小票截图常被浏览器报成 application/octet-stream，
+	// 只信声明会把能显示的图拒掉。
+	if mime, _, ok := decodeImage(data); ok {
+		return mime, true
+	}
+	switch declared {
+	case "image/jpeg", "image/png", "image/webp", "image/gif":
+		return declared, true
+	}
+	return "", false
+}
+
+// decodeImage 用标准库嗅探格式（webp 不在标准库，只能信声明的 MIME）
+func decodeImage(data []byte) (string, image.Config, bool) {
+	cfg, format, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil {
+		return "", image.Config{}, false
+	}
+	switch format {
+	case "jpeg":
+		return "image/jpeg", cfg, true
+	case "png":
+		return "image/png", cfg, true
+	case "gif":
+		return "image/gif", cfg, true
+	}
+	return "", image.Config{}, false
+}
+
+func imageSize(data []byte) (int32, int32) {
+	if _, cfg, ok := decodeImage(data); ok {
+		return int32(cfg.Width), int32(cfg.Height)
+	}
+	return 0, 0
+}
+
+func extensionOf(mime string) string {
+	switch mime {
+	case "image/png":
+		return ".png"
+	case "image/webp":
+		return ".webp"
+	case "image/gif":
+		return ".gif"
+	default:
+		return ".jpg"
+	}
+}
+
+func safePathSegment(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		if r == '/' || r == '\\' || r == '.' || r == 0 {
+			b.WriteRune('_')
+			continue
+		}
+		b.WriteRune(r)
+	}
+	out := b.String()
+	if out == "" {
+		out = "unknown"
+	}
+	return out
+}
+
+// timestampOf 时间转 proto（nil 保持 nil）
+func timestampOf(t *time.Time) *timestamppb.Timestamp {
+	if t == nil {
+		return nil
+	}
+	return timestamppb.New(*t)
+}

@@ -20,7 +20,7 @@ var _ = (nativeconnect.RecurringTaskServiceHandler)((*RecurringTaskServer)(nil))
 func (s *RecurringTaskServer) RecurringTaskCreate(ctx context.Context, req *connect.Request[native.RecurringTaskCreateReq]) (*connect.Response[native.BaseResp], error) {
 	userId := getUserId(ctx)
 	if userId == "" {
-		return response.ErrResp(&models.Err{E: errors.New("no user"), C: native.RespCode_TOKEN_INVALID})
+		return response.ErrResp(&models.Err{E: errors.New("用户未登录"), C: native.RespCode_TOKEN_INVALID})
 	}
 	id, err := services.RecurringTaskCreate(ctx, userId, req.Msg)
 	if err != nil {
@@ -34,7 +34,7 @@ func (s *RecurringTaskServer) RecurringTaskCreate(ctx context.Context, req *conn
 func (s *RecurringTaskServer) RecurringTaskList(ctx context.Context, req *connect.Request[native.RecurringTaskListReq]) (*connect.Response[native.BaseResp], error) {
 	userId := getUserId(ctx)
 	if userId == "" {
-		return response.ErrResp(&models.Err{E: errors.New("no user"), C: native.RespCode_TOKEN_INVALID})
+		return response.ErrResp(&models.Err{E: errors.New("用户未登录"), C: native.RespCode_TOKEN_INVALID})
 	}
 	list, total, err := services.RecurringTaskList(ctx, userId, req.Msg)
 	if err != nil {
@@ -50,7 +50,7 @@ func (s *RecurringTaskServer) RecurringTaskList(ctx context.Context, req *connec
 func (s *RecurringTaskServer) RecurringTaskUpdate(ctx context.Context, req *connect.Request[native.RecurringTaskUpdateReq]) (*connect.Response[native.BaseResp], error) {
 	userId := getUserId(ctx)
 	if userId == "" {
-		return response.ErrResp(&models.Err{E: errors.New("no user"), C: native.RespCode_TOKEN_INVALID})
+		return response.ErrResp(&models.Err{E: errors.New("用户未登录"), C: native.RespCode_TOKEN_INVALID})
 	}
 	if err := services.RecurringTaskUpdate(ctx, userId, req.Msg); err != nil {
 		return response.ErrResp(err)
@@ -61,7 +61,7 @@ func (s *RecurringTaskServer) RecurringTaskUpdate(ctx context.Context, req *conn
 func (s *RecurringTaskServer) RecurringTaskDelete(ctx context.Context, req *connect.Request[native.RecurringTaskDeleteReq]) (*connect.Response[native.BaseResp], error) {
 	userId := getUserId(ctx)
 	if userId == "" {
-		return response.ErrResp(&models.Err{E: errors.New("no user"), C: native.RespCode_TOKEN_INVALID})
+		return response.ErrResp(&models.Err{E: errors.New("用户未登录"), C: native.RespCode_TOKEN_INVALID})
 	}
 	if err := services.RecurringTaskDelete(ctx, userId, req.Msg); err != nil {
 		return response.ErrResp(err)
@@ -72,7 +72,7 @@ func (s *RecurringTaskServer) RecurringTaskDelete(ctx context.Context, req *conn
 func (s *RecurringTaskServer) RecurringTaskToggle(ctx context.Context, req *connect.Request[native.RecurringTaskToggleReq]) (*connect.Response[native.BaseResp], error) {
 	userId := getUserId(ctx)
 	if userId == "" {
-		return response.ErrResp(&models.Err{E: errors.New("no user"), C: native.RespCode_TOKEN_INVALID})
+		return response.ErrResp(&models.Err{E: errors.New("用户未登录"), C: native.RespCode_TOKEN_INVALID})
 	}
 	if err := services.RecurringTaskToggle(ctx, userId, req.Msg); err != nil {
 		return response.ErrResp(err)
@@ -83,10 +83,10 @@ func (s *RecurringTaskServer) RecurringTaskToggle(ctx context.Context, req *conn
 func (s *RecurringTaskServer) RecurringTaskRunNow(ctx context.Context, req *connect.Request[native.RecurringTaskDeleteReq]) (*connect.Response[native.BaseResp], error) {
 	userId := getUserId(ctx)
 	if userId == "" {
-		return response.ErrResp(&models.Err{E: errors.New("no user"), C: native.RespCode_TOKEN_INVALID})
+		return response.ErrResp(&models.Err{E: errors.New("用户未登录"), C: native.RespCode_TOKEN_INVALID})
 	}
 	if req.Msg.Id == nil || *req.Msg.Id == 0 {
-		return response.ErrResp(&models.Err{E: errors.New("id is required"), C: native.RespCode_PARAMS_ERROR})
+		return response.ErrResp(&models.Err{E: errors.New("缺少 id"), C: native.RespCode_PARAMS_ERROR})
 	}
 	if err := services.RunRecurringTaskNow(ctx, userId, req.Msg.GetId()); err != nil {
 		return response.ErrResp(err)

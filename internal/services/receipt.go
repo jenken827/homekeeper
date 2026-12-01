@@ -23,10 +23,10 @@ import (
 //   - draft=true 只落单据，不生成交易（AI 写入的默认行为）。
 func ReceiptCreate(ctx context.Context, userId string, req *native.ReceiptCreateReq) (uint32, *models.Err) {
 	if req.GetAmount() < 0 {
-		return 0, &models.Err{E: errors.New("amount must not be negative"), C: native.RespCode_PARAMS_ERROR}
+		return 0, &models.Err{E: errors.New("金额不能为负数"), C: native.RespCode_PARAMS_ERROR}
 	}
 	if len(req.Items) == 0 && req.GetAmount() <= 0 {
-		return 0, &models.Err{E: errors.New("receipt needs amount or items"), C: native.RespCode_PARAMS_ERROR}
+		return 0, &models.Err{E: errors.New("单据要有总金额或明细"), C: native.RespCode_PARAMS_ERROR}
 	}
 
 	// 非草稿会立刻生成交易，交易必须有分类与账户——先校验，
@@ -34,7 +34,7 @@ func ReceiptCreate(ctx context.Context, userId string, req *native.ReceiptCreate
 	if !req.GetDraft() && req.GetAmount() > 0 {
 		if req.GetCategoryId() == 0 || req.GetAssetAccountId() == 0 {
 			return 0, &models.Err{
-				E: errors.New("non-draft receipt requires category_id and asset_account_id"),
+				E: errors.New("要直接入账的单据必须给分类和账户"),
 				C: native.RespCode_PARAMS_ERROR,
 			}
 		}
@@ -45,7 +45,7 @@ func ReceiptCreate(ctx context.Context, userId string, req *native.ReceiptCreate
 	for _, in := range req.Items {
 		amount := in.GetAmount()
 		if amount < 0 {
-			return 0, &models.Err{E: errors.New("line amount must not be negative"), C: native.RespCode_PARAMS_ERROR}
+			return 0, &models.Err{E: errors.New("行金额不能为负数"), C: native.RespCode_PARAMS_ERROR}
 		}
 		// 用户常只说「一瓶酱油 12.8」：数量缺省按 1 件，别让它变成 0 元。
 		qty := in.GetQty()
@@ -83,7 +83,7 @@ func ReceiptCreate(ctx context.Context, userId string, req *native.ReceiptCreate
 	// 只有行金额齐全时才校验合计：用户常常只报总价和物品名，不报单价。
 	if len(items) > 0 && itemSum > 0 && total != itemSum {
 		return 0, &models.Err{
-			E: errors.New("receipt amount does not match sum of line items"),
+			E: errors.New("单据总金额和明细合计对不上"),
 			C: native.RespCode_PARAMS_ERROR,
 		}
 	}
@@ -125,7 +125,7 @@ func ReceiptCreate(ctx context.Context, userId string, req *native.ReceiptCreate
 		return 0, &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
 	if receipt.Id == nil {
-		return 0, &models.Err{E: errors.New("receipt id not returned"), C: native.RespCode_INTERNAL_ERROR}
+		return 0, &models.Err{E: errors.New("单据保存失败（没有拿到 id）"), C: native.RespCode_INTERNAL_ERROR}
 	}
 	receiptId := *receipt.Id
 
@@ -229,12 +229,12 @@ func ReceiptList(ctx context.Context, userId string, req *native.ReceiptListReq)
 // ReceiptGet 单据详情（含行项目）
 func ReceiptGet(ctx context.Context, userId string, req *native.ReceiptGetReq) (*native.ReceiptGetRespData, *models.Err) {
 	if req.GetId() == 0 {
-		return nil, &models.Err{E: errors.New("id is required"), C: native.RespCode_PARAMS_ERROR}
+		return nil, &models.Err{E: errors.New("缺少 id"), C: native.RespCode_PARAMS_ERROR}
 	}
 	receipt, items, err := db.ReceiptGetById(req.GetId(), userId)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, &models.Err{E: errors.New("receipt not found"), C: native.RespCode_NOT_FOUND}
+			return nil, &models.Err{E: errors.New("单据不存在"), C: native.RespCode_NOT_FOUND}
 		}
 		return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
@@ -262,12 +262,12 @@ func ReceiptGet(ctx context.Context, userId string, req *native.ReceiptGetReq) (
 // 草稿阶段 AI 往往只知道金额和明细，分类/账户可能缺，所以这里允许用请求里的值覆盖。
 func ReceiptConfirm(ctx context.Context, userId string, req *native.ReceiptConfirmReq) (*native.ReceiptConfirmRespData, *models.Err) {
 	if req.GetId() == 0 {
-		return nil, &models.Err{E: errors.New("id is required"), C: native.RespCode_PARAMS_ERROR}
+		return nil, &models.Err{E: errors.New("缺少 id"), C: native.RespCode_PARAMS_ERROR}
 	}
 	receipt, _, err := db.ReceiptGetById(req.GetId(), userId)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, &models.Err{E: errors.New("receipt not found"), C: native.RespCode_NOT_FOUND}
+			return nil, &models.Err{E: errors.New("单据不存在"), C: native.RespCode_NOT_FOUND}
 		}
 		return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
@@ -282,7 +282,7 @@ func ReceiptConfirm(ctx context.Context, userId string, req *native.ReceiptConfi
 
 	amount := receiptAmount(receipt)
 	if amount <= 0 {
-		return nil, &models.Err{E: errors.New("receipt amount is zero"), C: native.RespCode_PARAMS_ERROR}
+		return nil, &models.Err{E: errors.New("单据金额不能为 0"), C: native.RespCode_PARAMS_ERROR}
 	}
 
 	categoryId := req.GetCategoryId()
@@ -295,7 +295,7 @@ func ReceiptConfirm(ctx context.Context, userId string, req *native.ReceiptConfi
 	}
 	if categoryId == 0 || accountId == 0 {
 		return nil, &models.Err{
-			E: errors.New("confirm requires category_id and asset_account_id"),
+			E: errors.New("入账需要分类和账户"),
 			C: native.RespCode_PARAMS_ERROR,
 		}
 	}
@@ -339,18 +339,18 @@ func ReceiptConfirm(ctx context.Context, userId string, req *native.ReceiptConfi
 // ReceiptDelete 删除草稿单据；已入账的必须先删交易，避免账实不符
 func ReceiptDelete(ctx context.Context, userId string, req *native.ReceiptDeleteReq) *models.Err {
 	if req.GetId() == 0 {
-		return &models.Err{E: errors.New("id is required"), C: native.RespCode_PARAMS_ERROR}
+		return &models.Err{E: errors.New("缺少 id"), C: native.RespCode_PARAMS_ERROR}
 	}
 	receipt, _, err := db.ReceiptGetById(req.GetId(), userId)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return &models.Err{E: errors.New("receipt not found"), C: native.RespCode_NOT_FOUND}
+			return &models.Err{E: errors.New("单据不存在"), C: native.RespCode_NOT_FOUND}
 		}
 		return &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
 	if receipt.TransactionId != nil && *receipt.TransactionId > 0 {
 		return &models.Err{
-			E: errors.New("receipt already booked; delete the transaction first"),
+			E: errors.New("这张单据已经入账，先删掉对应流水"),
 			C: native.RespCode_PARAMS_ERROR,
 		}
 	}

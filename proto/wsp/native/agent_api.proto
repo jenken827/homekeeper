@@ -2,7 +2,10 @@ syntax = "proto3";
 
 package native;
 
+import "native/attachment_api.proto";
 import "native/common.proto";
+import "google/protobuf/timestamp.proto";
+import "sgorm/options.proto";
 
 option go_package = "jenken827.com/jenken827/homekeeper/proto/gen/native";
 
@@ -33,6 +36,8 @@ message AgentChatReq {
   repeated AgentChatTurn history = 3;
   // 同一对话稳定复用；OpenCode 等提供商用于路由 / prompt caching
   optional string session_id = 4;
+  // 0 = 追加到当前用户最新对话；>0 指定对话
+  optional uint32 conversation_id = 5;
 }
 
 // AgentStep 一次工具调用（前端展示「它做了什么」）
@@ -59,6 +64,9 @@ message AgentChatRespData {
   optional string reply = 1;
   repeated AgentStep steps = 2;
   optional AgentChatRoute route = 3;
+  optional uint32 conversation_id = 4;
+  optional uint32 user_message_id = 5;
+  optional uint32 reply_message_id = 6;
 }
 
 // AgentTaskModel 自动选模的分工结果
@@ -138,6 +146,88 @@ message AgentTranscribeRespData {
   optional string text = 1;
 }
 
+// ============================================================
+// 对话与消息（服务端存储）
+//
+// 以前聊天记录只在手机本地 Hive，另可选同步到用户自己的 WebDAV：图片落在
+// 「聊天归档」目录里，跟它记出来的流水/物品没有任何关联，换设备就找不回。
+// 现在消息与图片都在服务端，图片是 attachment，可以同时挂给流水和物品。
+// ============================================================
+
+// AgentConversation 一段对话（目前一个用户一条主线，保留多段的能力）
+message AgentConversation {
+  option (sgorm.opts).ormable = true;
+
+  optional uint32 id = 1 [(sgorm.field).tag = {primary_key: true, auto_increment: true}];
+  optional google.protobuf.Timestamp created_at = 2 [(sgorm.field).tag = {auto_create_time: true}];
+  optional google.protobuf.Timestamp updated_at = 3 [(sgorm.field).tag = {auto_update_time: true}];
+
+  optional string user_id = 4 [(sgorm.field).tag = {index: "idx_agent_conversations_user"}];
+  optional string title = 5;
+  optional google.protobuf.Timestamp last_message_at = 6;
+}
+
+// AgentMessage 一条消息（用户 / 助手）
+message AgentMessage {
+  option (sgorm.opts).ormable = true;
+
+  optional uint32 id = 1 [(sgorm.field).tag = {primary_key: true, auto_increment: true}];
+  optional google.protobuf.Timestamp created_at = 2 [(sgorm.field).tag = {auto_create_time: true}];
+
+  optional string user_id = 3 [(sgorm.field).tag = {index: "idx_agent_messages_user"}];
+  optional uint32 conversation_id = 4 [(sgorm.field).tag = {index: "idx_agent_messages_conversation"}];
+  optional string role = 5;          // user / assistant
+  optional string text = 6;
+  optional string steps_json = 7;    // 工具调用记录（JSON 数组，原样回放）
+  optional string route_json = 8;    // 本轮模型分工（JSON）
+  optional bool is_error = 9;
+  optional string session_id = 10;   // 提供商的会话 id（prompt caching 用）
+}
+
+// AgentConversationView 对话列表的一行
+message AgentConversationView {
+  optional uint32 id = 1;
+  optional string title = 2;
+  optional google.protobuf.Timestamp last_message_at = 3;
+  optional int32 message_count = 4;
+  optional uint32 last_message_id = 5;
+}
+
+// AgentConversationListReq 对话列表请求
+message AgentConversationListReq {
+  optional int32 limit = 1;          // 缺省 20
+}
+
+message AgentConversationListRespData {
+  repeated AgentConversationView list = 1;
+}
+
+// AgentMessageView 一条消息（带图片附件元信息，图片字节走 AttachmentGet）
+message AgentMessageView {
+  optional uint32 id = 1;
+  optional uint32 conversation_id = 2;
+  optional string role = 3;
+  optional string text = 4;
+  repeated AgentStep steps = 5;
+  optional AgentChatRoute route = 6;
+  optional bool is_error = 7;
+  optional google.protobuf.Timestamp created_at = 8;
+  repeated AttachmentView attachments = 9;
+}
+
+// AgentMessageListReq 拉取历史消息（before_id = 0 表示最新一页）
+message AgentMessageListReq {
+  optional uint32 conversation_id = 1;  // 0 = 当前用户最新一条对话
+  optional uint32 before_id = 2;
+  optional int32 limit = 3;             // 缺省 50，上限 200
+}
+
+message AgentMessageListRespData {
+  repeated AgentMessageView list = 1;
+  optional bool has_more = 2;
+  optional uint32 conversation_id = 3;
+}
+
 service AgentService {
   // AgentConfigGet 读取当前用户的模型配置
   rpc AgentConfigGet(AgentConfigGetReq) returns (BaseResp);
@@ -151,4 +241,8 @@ service AgentService {
   rpc AgentTranscribe(AgentTranscribeReq) returns (BaseResp);
   // AgentModelPlanRefresh 用主模型分析模型列表并分配 L1-L4 任务模型
   rpc AgentModelPlanRefresh(AgentModelPlanRefreshReq) returns (BaseResp);
+  // AgentConversationList 我的对话列表
+  rpc AgentConversationList(AgentConversationListReq) returns (BaseResp);
+  // AgentMessageList 拉取对话历史（含图片附件元信息）
+  rpc AgentMessageList(AgentMessageListReq) returns (BaseResp);
 }

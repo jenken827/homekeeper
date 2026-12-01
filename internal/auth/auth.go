@@ -94,7 +94,7 @@ func ParseToken(tokenString string) (*Claims, error) {
 	claims := &Claims{}
 	token, err := jwt.ParseWithClaims(tokenString, claims, func(t *jwt.Token) (any, error) {
 		if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
-			return nil, errors.New("unexpected signing method")
+			return nil, errors.New("登录凭证签名方式不对")
 		}
 		return signingKey, nil
 	})
@@ -102,10 +102,10 @@ func ParseToken(tokenString string) (*Claims, error) {
 		return nil, err
 	}
 	if !token.Valid {
-		return nil, errors.New("invalid token")
+		return nil, errors.New("登录已失效")
 	}
 	if claims.UserID == 0 {
-		return nil, errors.New("invalid token claims")
+		return nil, errors.New("登录凭证不完整")
 	}
 	return claims, nil
 }

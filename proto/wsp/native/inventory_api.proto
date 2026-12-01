@@ -3,6 +3,7 @@ syntax = "proto3";
 package native;
 
 import "google/protobuf/timestamp.proto";
+import "native/attachment_api.proto";
 import "native/common.proto";
 import "sgorm/options.proto";
 
@@ -27,6 +28,7 @@ message InventoryItem {
   optional int32 sensitivity = 9;      // 0 普通 1 敏感 2 机密
   optional string default_location = 10; // 如 kitchen/cabinet-a
   optional google.protobuf.Timestamp archived_at = 11;
+  optional uint32 cover_attachment_id = 12; // 列表缩略图用的封面
 }
 
 // InventoryLot 批次（一次采购的一行 = 一个批次）
@@ -89,6 +91,7 @@ message InventoryItemView {
   optional int32 lot_count = 11;       // 可用批次数
   optional bool zero = 12;             // 是否已经用完（用于「该补货」提示）
   optional google.protobuf.Timestamp updated_at = 13;
+  optional uint32 cover_attachment_id = 14; // 列表缩略图（0 = 没有图）
 }
 
 // InventoryLotView 一个批次
@@ -144,6 +147,7 @@ message InventoryGetRespData {
   optional InventoryItemView item = 1;
   repeated InventoryLotView lots = 2;
   repeated InventoryLedgerView ledger = 3;
+  repeated AttachmentView attachments = 4;
 }
 
 // InventoryCreateReq 新建物品（可同时入库一批）

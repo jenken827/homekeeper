@@ -13,7 +13,7 @@ import (
 
 func TagCreate(ctx context.Context, userId string, req *native.TagCreateReq) (*native.Tag, *models.Err) {
 	if req.Name == nil || req.GetName() == "" {
-		return nil, &models.Err{E: errors.New("name is required"), C: native.RespCode_PARAMS_ERROR}
+		return nil, &models.Err{E: errors.New("名字不能为空"), C: native.RespCode_PARAMS_ERROR}
 	}
 
 	// 检查是否已存在
@@ -67,13 +67,13 @@ func TagList(ctx context.Context, userId string, req *native.TagListReq) ([]*nat
 
 func TagDelete(ctx context.Context, userId string, req *native.TagDeleteReq) *models.Err {
 	if req.Id == nil || *req.Id == 0 {
-		return &models.Err{E: errors.New("id is required"), C: native.RespCode_PARAMS_ERROR}
+		return &models.Err{E: errors.New("缺少 id"), C: native.RespCode_PARAMS_ERROR}
 	}
 
 	_, err := db.TagGetById(req.GetId(), userId)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return &models.Err{E: errors.New("tag not found"), C: native.RespCode_NOT_FOUND}
+			return &models.Err{E: errors.New("标签不存在"), C: native.RespCode_NOT_FOUND}
 		}
 		return &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}

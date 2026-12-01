@@ -2,6 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:homekeeper/api/server_repository.dart';
 import 'package:homekeeper/proto/native/asset_account_api.pb.dart';
+import 'package:homekeeper/proto/native/attachment_api.pb.dart';
 import 'package:homekeeper/proto/native/category_api.pb.dart';
 import 'package:homekeeper/proto/native/enum.pbenum.dart';
 import 'package:homekeeper/proto/native/tag_api.pb.dart';
@@ -23,6 +24,7 @@ class TransactionFormState {
   final List<AssetAccount> accounts;
   final List<Category> categories;
   final List<Tag> allTags;
+  final List<AttachmentView> attachments;
   final String? error;
 
   TransactionFormState({
@@ -42,6 +44,7 @@ class TransactionFormState {
     this.accounts = const [],
     this.categories = const [],
     this.allTags = const [],
+    this.attachments = const [],
     this.error,
   }) : recordDate = recordDate ?? DateTime.now();
 
@@ -61,6 +64,7 @@ class TransactionFormState {
     List<AssetAccount>? accounts,
     List<Category>? categories,
     List<Tag>? allTags,
+    List<AttachmentView>? attachments,
     String? error,
   }) {
     return TransactionFormState(
@@ -80,6 +84,7 @@ class TransactionFormState {
       accounts: accounts ?? this.accounts,
       categories: categories ?? this.categories,
       allTags: allTags ?? this.allTags,
+      attachments: attachments ?? this.attachments,
       error: error,
     );
   }
@@ -133,6 +138,7 @@ class TransactionFormCubit extends Cubit<TransactionFormState> {
       String note = state.note;
       String location = state.location;
       List<Tag> selectedTags = [];
+      List<AttachmentView> attachments = const [];
 
       if (transactionId != null) {
         final txRes = await _repo.transactionGet(transactionId!);
@@ -155,6 +161,7 @@ class TransactionFormCubit extends Cubit<TransactionFormState> {
           note = tx.note;
           location = tx.location;
           selectedTags = tx.tags;
+          attachments = tx.attachments;
         }
       }
 
@@ -177,6 +184,7 @@ class TransactionFormCubit extends Cubit<TransactionFormState> {
           note: note,
           location: location,
           selectedTags: List<Tag>.from(selectedTags),
+          attachments: attachments,
         ),
       );
     } catch (e) {

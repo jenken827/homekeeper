@@ -65,7 +65,7 @@ func InventoryStockFromReceipt(ctx context.Context, userId string, receiptId uin
 	receipt, items, err := db.ReceiptGetById(receiptId, userId)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return 0, &models.Err{E: errors.New("receipt not found"), C: native.RespCode_NOT_FOUND}
+			return 0, &models.Err{E: errors.New("单据不存在"), C: native.RespCode_NOT_FOUND}
 		}
 		return 0, &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
@@ -94,6 +94,10 @@ func InventoryStockFromReceipt(ctx context.Context, userId string, receiptId uin
 		invItem, err := InventoryEnsureItem(ctx, userId, name, unit)
 		if err != nil {
 			return added, err
+		}
+		// 这一轮对话里的采购凭证，挂到入库的每件物品上（第一张当封面）
+		if invItem.Id != nil {
+			attachToInventoryItem(ctx, *invItem.Id)
 		}
 
 		lot := &entity.InventoryLotORM{
@@ -509,12 +513,12 @@ func pickLot(userId string, itemId, lotId uint32) (*entity.InventoryLotORM, *mod
 		lot, err := db.InventoryLotGetById(lotId, userId)
 		if err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
-				return nil, &models.Err{E: errors.New("lot not found"), C: native.RespCode_NOT_FOUND}
+				return nil, &models.Err{E: errors.New("批次不存在"), C: native.RespCode_NOT_FOUND}
 			}
 			return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
 		}
 		if lot.ItemId == nil || *lot.ItemId != itemId {
-			return nil, &models.Err{E: errors.New("lot does not belong to this item"), C: native.RespCode_PARAMS_ERROR}
+			return nil, &models.Err{E: errors.New("这个批次不属于该物品"), C: native.RespCode_PARAMS_ERROR}
 		}
 		return lot, nil
 	}

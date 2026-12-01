@@ -279,7 +279,12 @@ func autoMigrate() error {
 		&entity.InventoryLotORM{},
 		&entity.InventoryLedgerORM{},
 		&AppSetting{},
-		&AiChatMessage{},
+		&entity.AttachmentORM{},
+		&entity.AgentConversationORM{},
+		&entity.AgentMessageORM{},
+		&TransactionAttachment{},
+		&InventoryItemAttachment{},
+		&AgentMessageAttachment{},
 	)
 }
 

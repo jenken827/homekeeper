@@ -8,7 +8,7 @@ import 'package:homekeeper/api/server_repository.dart';
 import 'package:homekeeper/blocs/agent_chat_cubit.dart';
 import 'package:homekeeper/l10n/l10n.dart';
 import 'package:homekeeper/proto/native/agent_api.pb.dart';
-import 'package:homekeeper/services/webdav_archive.dart';
+import 'package:homekeeper/widgets/attachment_image.dart';
 import 'package:record/record.dart';
 
 class AgentChatPage extends StatelessWidget {
@@ -324,7 +324,7 @@ class _AgentChatViewState extends State<_AgentChatView> {
       ),
     );
     if (ok == true && mounted) {
-      context.read<AgentChatCubit>().clearMessages();
+      context.read<AgentChatCubit>().startNewConversation();
     }
   }
 
@@ -356,13 +356,9 @@ class _AgentChatViewState extends State<_AgentChatView> {
       ),
       body: BlocListener<AgentChatCubit, AgentChatState>(
         listenWhen: (prev, curr) =>
-            (curr.error != null && prev.error != curr.error) ||
-            (curr.archiveError != null &&
-                prev.archiveError != curr.archiveError),
+            curr.error != null && prev.error != curr.error,
         listener: (context, state) {
-          if (state.archiveError != null) {
-            _snack(al.aiWebDavSyncFailed);
-          } else if (state.error != null) {
+          if (state.error != null) {
             _snack(state.error!);
           }
         },
@@ -741,20 +737,22 @@ class _MessageBubble extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (message.image != null) ...[
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 220),
-                  child: Image.memory(message.image!, fit: BoxFit.contain),
-                ),
-              ),
-              if (message.text.isNotEmpty) const SizedBox(height: 8),
-            ] else if (message.hasImage) ...[
-              Icon(
-                Icons.image_outlined,
-                size: 32,
-                color: foreground.withValues(alpha: 0.7),
+            if (message.attachments.isNotEmpty) ...[
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: message.attachments
+                    .map(
+                      (item) => ConstrainedBox(
+                        constraints: const BoxConstraints(maxHeight: 220),
+                        child: AttachmentImage(
+                          id: item.id,
+                          bytes: item.bytes,
+                          fit: BoxFit.contain,
+                        ),
+                      ),
+                    )
+                    .toList(),
               ),
               if (message.text.isNotEmpty) const SizedBox(height: 8),
             ],
@@ -863,13 +861,6 @@ class _AgentSettingsDialogState extends State<_AgentSettingsDialog> {
   late TextEditingController _apiKey;
   late TextEditingController _rounds;
   late TextEditingController _timeout;
-  late TextEditingController _webdavUrl;
-  late TextEditingController _webdavUser;
-  late TextEditingController _webdavPassword;
-  late TextEditingController _webdavFolder;
-  late TextEditingController _e2eePassphrase;
-  bool _webdavEnabled = false;
-  bool _e2eeEnabled = false;
   String? _asrModel;
   bool _vision = true;
   bool _autoModel = false;
@@ -893,16 +884,6 @@ class _AgentSettingsDialogState extends State<_AgentSettingsDialog> {
     _asrModel = config?.asrModel.isNotEmpty == true ? config!.asrModel : null;
     _vision = config?.vision ?? true;
     _autoModel = config?.autoModel ?? false;
-    final webdav = widget.cubit.state.webdav;
-    _webdavEnabled = webdav?.enabled ?? false;
-    _webdavUrl = TextEditingController(text: webdav?.url ?? '');
-    _webdavUser = TextEditingController(text: webdav?.username ?? '');
-    _webdavPassword = TextEditingController(text: webdav?.password ?? '');
-    _webdavFolder = TextEditingController(
-      text: webdav?.folder ?? WebDavConfig.defaultFolder,
-    );
-    _e2eeEnabled = webdav?.e2eeEnabled ?? false;
-    _e2eePassphrase = TextEditingController(text: webdav?.e2eePassphrase ?? '');
   }
 
   @override
@@ -912,11 +893,6 @@ class _AgentSettingsDialogState extends State<_AgentSettingsDialog> {
     _apiKey.dispose();
     _rounds.dispose();
     _timeout.dispose();
-    _webdavUrl.dispose();
-    _webdavUser.dispose();
-    _webdavPassword.dispose();
-    _webdavFolder.dispose();
-    _e2eePassphrase.dispose();
     super.dispose();
   }
 
@@ -938,35 +914,8 @@ class _AgentSettingsDialogState extends State<_AgentSettingsDialog> {
   }
 
   Future<void> _save(AppLocalizations al) async {
-    final webdavUrl = _webdavUrl.text.trim();
-    final webdavUri = Uri.tryParse(webdavUrl);
-    if (_webdavEnabled &&
-        (webdavUrl.isEmpty ||
-            webdavUri == null ||
-            webdavUri.host.isEmpty ||
-            (webdavUri.scheme != 'http' && webdavUri.scheme != 'https'))) {
-      _snack(al.aiWebDavUrlRequired);
-      return;
-    }
-    if (_e2eeEnabled && _e2eePassphrase.text.trim().length < 8) {
-      _snack(al.aiE2eePassphraseRequired);
-      return;
-    }
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    await widget.cubit.saveWebDavConfig(
-      WebDavConfig(
-        enabled: _webdavEnabled,
-        url: webdavUrl,
-        username: _webdavUser.text.trim(),
-        password: _webdavPassword.text,
-        folder: _webdavFolder.text.trim().isEmpty
-            ? WebDavConfig.defaultFolder
-            : _webdavFolder.text.trim(),
-        e2eeEnabled: _e2eeEnabled,
-        e2eePassphrase: _e2eePassphrase.text,
-      ),
-    );
     if (_model.text.trim().isEmpty) {
       _snack(al.aiModelHint);
       return;
@@ -1200,74 +1149,6 @@ class _AgentSettingsDialogState extends State<_AgentSettingsDialog> {
                 ),
               ],
               const SizedBox(height: 10),
-              const Divider(),
-              Text(
-                al.aiWebDavTitle,
-                style: Theme.of(context).textTheme.titleSmall,
-              ),
-              const SizedBox(height: 2),
-              Text(
-                al.aiWebDavHint,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(al.aiWebDavEnabled),
-                value: _webdavEnabled,
-                onChanged: (value) => setState(() => _webdavEnabled = value),
-              ),
-              TextField(
-                controller: _webdavUrl,
-                decoration: InputDecoration(
-                  labelText: al.aiWebDavUrl,
-                  hintText: 'https://example.com/dav',
-                ),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _webdavUser,
-                      decoration: InputDecoration(labelText: al.aiWebDavUser),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: TextField(
-                      controller: _webdavPassword,
-                      obscureText: true,
-                      decoration: InputDecoration(
-                        labelText: al.aiWebDavPassword,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _webdavFolder,
-                decoration: InputDecoration(
-                  labelText: al.aiWebDavFolder,
-                  hintText: WebDavConfig.defaultFolder,
-                ),
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(al.aiE2eeEnabled),
-                subtitle: Text(al.aiE2eeHint),
-                value: _e2eeEnabled,
-                onChanged: (value) => setState(() => _e2eeEnabled = value),
-              ),
-              if (_e2eeEnabled)
-                TextField(
-                  controller: _e2eePassphrase,
-                  obscureText: true,
-                  decoration: InputDecoration(
-                    labelText: al.aiE2eePassphrase,
-                    hintText: al.aiE2eePassphraseHint,
-                  ),
-                ),
               const SizedBox(height: 12),
               Row(
                 children: [

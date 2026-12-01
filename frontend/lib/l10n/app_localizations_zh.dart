@@ -812,49 +812,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiAutoModelHint => '用主模型分析模型列表，按任务分层：意图路由、实体对齐、常规执行、兜底';
 
   @override
-  String get aiWebDavTitle => '聊天记录归档（WebDAV）';
-
-  @override
-  String get aiWebDavHint =>
-      '前端直接上传；按年月保存到 YYYY/MM/chat 与 YYYY/MM/images，图片会压缩。密码只存本机加密存储。';
-
-  @override
-  String get aiWebDavEnabled => '启用 WebDAV 归档';
-
-  @override
-  String get aiWebDavUrl => 'WebDAV 地址';
-
-  @override
-  String get aiWebDavUser => '用户名';
-
-  @override
-  String get aiWebDavPassword => '密码';
-
-  @override
-  String get aiWebDavFolder => '归档目录';
-
-  @override
-  String get aiWebDavUrlRequired => '请填写 WebDAV 地址';
-
-  @override
-  String get aiWebDavSyncFailed => '聊天记录上传 WebDAV 失败，请检查网络和配置';
-
-  @override
-  String get aiE2eeEnabled => '端到端加密';
-
-  @override
-  String get aiE2eeHint => '内容在手机上加密后再上传，网盘只能看到密文；换客户端要输入同一口令，已有密文时不要关闭';
-
-  @override
-  String get aiE2eePassphrase => '加密口令';
-
-  @override
-  String get aiE2eePassphraseHint => '与 WebDAV 密码不同，至少 8 位；只存本机';
-
-  @override
-  String get aiE2eePassphraseRequired => '启用端到端加密后必须填写加密口令（至少 8 位）';
-
-  @override
   String get aiPlanTitle => '自动分工';
 
   @override

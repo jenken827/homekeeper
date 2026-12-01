@@ -116,6 +116,7 @@ func itemView(row db.InventoryStockRow) *native.InventoryItemView {
 		ExpiresInDays:   &expiresIn,
 		LotCount:        &lotCount,
 		Zero:            boolPtr(qty <= 0.0001),
+		CoverAttachmentId: &row.CoverId,
 	}
 }
 
@@ -284,6 +285,10 @@ func InventoryGetView(ctx context.Context, userId string, req *native.InventoryG
 	for _, entry := range ledger {
 		data.Ledger = append(data.Ledger, ledgerToView(entry))
 	}
+	data.Attachments = AgentInventoryAttachments(*item.Id)
+	if item.CoverAttachmentId != nil {
+		view.CoverAttachmentId = item.CoverAttachmentId
+	}
 	return data, nil
 }
 
@@ -374,6 +379,8 @@ func InventoryCreateItem(ctx context.Context, userId string, req *native.Invento
 	if err := db.InventoryItemCreate(row); err != nil {
 		return nil, inventoryErr(err)
 	}
+	// AI 一轮对话里的小票图：挂到物品上，第一张当封面
+	attachToInventoryItem(ctx, *row.Id)
 
 	data := &native.InventoryCreateRespData{ItemId: row.Id}
 	qty := req.GetQty()
@@ -439,7 +446,7 @@ func appendLedger(userId string, itemId, lotId uint32, delta float64, unit, acti
 func InventoryUpdateItem(ctx context.Context, userId string, req *native.InventoryUpdateReq) *models.Err {
 	id := req.GetId()
 	if id == 0 {
-		return &models.Err{E: errors.New("id 必填"), C: native.RespCode_PARAMS_ERROR}
+		return &models.Err{E: errors.New("缺少 id"), C: native.RespCode_PARAMS_ERROR}
 	}
 	fields := map[string]any{}
 	if name := strings.TrimSpace(req.GetName()); name != "" {
@@ -472,7 +479,7 @@ func InventoryUpdateItem(ctx context.Context, userId string, req *native.Invento
 // InventoryDeleteItem 删除物品及其批次、流水（硬删除，与项目其它业务表一致）
 func InventoryDeleteItem(ctx context.Context, userId string, req *native.InventoryDeleteReq) *models.Err {
 	if req.GetId() == 0 {
-		return &models.Err{E: errors.New("id 必填"), C: native.RespCode_PARAMS_ERROR}
+		return &models.Err{E: errors.New("缺少 id"), C: native.RespCode_PARAMS_ERROR}
 	}
 	if _, err := db.InventoryItemGetById(req.GetId(), userId); err != nil {
 		return inventoryErr(err)

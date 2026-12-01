@@ -20,7 +20,7 @@ var _ = (nativeconnect.TagServiceHandler)((*TagServer)(nil))
 func (s *TagServer) TagCreate(ctx context.Context, req *connect.Request[native.TagCreateReq]) (*connect.Response[native.BaseResp], error) {
 	userId := getUserId(ctx)
 	if userId == "" {
-		return response.ErrResp(&models.Err{E: errors.New("no user"), C: native.RespCode_TOKEN_INVALID})
+		return response.ErrResp(&models.Err{E: errors.New("用户未登录"), C: native.RespCode_TOKEN_INVALID})
 	}
 	tag, err := services.TagCreate(ctx, userId, req.Msg)
 	if err != nil {
@@ -32,7 +32,7 @@ func (s *TagServer) TagCreate(ctx context.Context, req *connect.Request[native.T
 func (s *TagServer) TagList(ctx context.Context, req *connect.Request[native.TagListReq]) (*connect.Response[native.BaseResp], error) {
 	userId := getUserId(ctx)
 	if userId == "" {
-		return response.ErrResp(&models.Err{E: errors.New("no user"), C: native.RespCode_TOKEN_INVALID})
+		return response.ErrResp(&models.Err{E: errors.New("用户未登录"), C: native.RespCode_TOKEN_INVALID})
 	}
 	list, total, err := services.TagList(ctx, userId, req.Msg)
 	if err != nil {
@@ -48,7 +48,7 @@ func (s *TagServer) TagList(ctx context.Context, req *connect.Request[native.Tag
 func (s *TagServer) TagDelete(ctx context.Context, req *connect.Request[native.TagDeleteReq]) (*connect.Response[native.BaseResp], error) {
 	userId := getUserId(ctx)
 	if userId == "" {
-		return response.ErrResp(&models.Err{E: errors.New("no user"), C: native.RespCode_TOKEN_INVALID})
+		return response.ErrResp(&models.Err{E: errors.New("用户未登录"), C: native.RespCode_TOKEN_INVALID})
 	}
 	if err := services.TagDelete(ctx, userId, req.Msg); err != nil {
 		return response.ErrResp(err)

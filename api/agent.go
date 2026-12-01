@@ -11,6 +11,7 @@ import (
 	"jenken827.com/jenken827/homekeeper/internal/ai"
 	"jenken827.com/jenken827/homekeeper/internal/models"
 	"jenken827.com/jenken827/homekeeper/internal/services"
+	"jenken827.com/jenken827/homekeeper/proto/gen/entity"
 	"jenken827.com/jenken827/homekeeper/proto/gen/native"
 	"jenken827.com/jenken827/homekeeper/proto/gen/native/nativeconnect"
 	"jenken827.com/jenken827/homekeeper/server/response"
@@ -74,6 +75,10 @@ func (s *AgentServer) AgentProviderList(ctx context.Context, req *connect.Reques
 }
 
 // AgentChat 对话：模型 → 工具 → 回话
+//
+// 这一轮的消息与图片都会落库（消息进 agent_messages、图片进 attachments），
+// 并把图片 id 放进 ctx —— MCP 工具记流水/入库时据此自动把图片挂到新实体上。
+// 模型上下文用服务端最近的消息，不再依赖客户端回放 history。
 func (s *AgentServer) AgentChat(ctx context.Context, req *connect.Request[native.AgentChatReq]) (*connect.Response[native.BaseResp], error) {
 	userId := getUserId(ctx)
 	if userId == "" {
@@ -92,18 +97,50 @@ func (s *AgentServer) AgentChat(ctx context.Context, req *connect.Request[native
 		return response.ErrResp(&models.Err{E: err, C: native.RespCode_PARAMS_ERROR})
 	}
 
+	conversation, e := services.AgentConversationEnsure(userId, req.Msg.GetConversationId())
+	if e != nil {
+		return response.ErrResp(e)
+	}
+	conversationId := derefConversationId(conversation)
+
+	// 先存图：附件 id 要跟着这一轮走，工具写库时才能认出来
+	attachmentIds := make([]uint32, 0, len(images))
+	for _, image := range images {
+		id, saveErr := services.AttachmentSave(ctx, userId, image.Data, image.MIMEType, "chat")
+		if saveErr != nil {
+			return response.ErrResp(saveErr)
+		}
+		attachmentIds = append(attachmentIds, id)
+	}
+
+	userMessageId, e := services.AgentMessageAppendUser(conversationId, userId, text, attachmentIds)
+	if e != nil {
+		return response.ErrResp(e)
+	}
+	services.AgentConversationTouch(conversationId, userId, text)
+
+	history := chatHistory(req.Msg.GetHistory())
+	if len(history) == 0 {
+		history = serverChatHistory(conversationId)
+	}
+
 	rt := services.AgentRuntimeConfig(userId)
-	result, err := ai.Chat(ctx, userId, rt, ai.Input{
+	// 让工具能拿到本轮图片：写库后自动关联
+	chatCtx := services.WithAttachmentIDs(ctx, attachmentIds)
+	result, err := ai.Chat(chatCtx, userId, rt, ai.Input{
 		Text:      text,
 		Images:    images,
-		History:   chatHistory(req.Msg.GetHistory()),
+		History:   history,
 		SessionID: req.Msg.GetSessionId(),
 	})
 	if err != nil {
+		// 失败也留一条消息，用户翻历史能看到当时为什么没成
+		_, _ = services.AgentMessageAppendReply(conversationId, userId, err.Error(), nil, nil, true, req.Msg.GetSessionId())
 		return response.ErrResp(&models.Err{E: err, C: native.RespCode_INTERNAL_ERROR})
 	}
 
 	steps := make([]*native.AgentStep, 0, len(result.Steps))
+	storedSteps := make([]services.AgentMessageSteps, 0, len(result.Steps))
 	for _, step := range result.Steps {
 		toolName, title, summary := step.Tool, step.Title, step.Summary
 		isError, isWrite := step.IsError, step.IsWrite
@@ -111,10 +148,77 @@ func (s *AgentServer) AgentChat(ctx context.Context, req *connect.Request[native
 			Tool: &toolName, Title: &title, Summary: &summary,
 			IsError: &isError, IsWrite: &isWrite,
 		})
+		storedSteps = append(storedSteps, services.AgentMessageSteps{
+			Tool: step.Tool, Title: step.Title, Summary: step.Summary,
+			IsError: step.IsError, IsWrite: step.IsWrite,
+		})
 	}
+	route := chatRouteToPB(result.Route)
+	storedRoute := &services.AgentMessageRoute{
+		Intent: result.Route.Intent, IntentModel: result.Route.IntentModel,
+		EntityModel: result.Route.EntityModel, ExecutorModel: result.Route.ExecutorModel,
+		FallbackModel: result.Route.FallbackModel, AutoModel: result.Route.AutoModel,
+	}
+	replyMessageId, e := services.AgentMessageAppendReply(conversationId, userId, result.Reply, storedSteps, storedRoute, false, req.Msg.GetSessionId())
+	if e != nil {
+		return response.ErrResp(e)
+	}
+	services.AgentConversationTouch(conversationId, userId, "")
+
 	reply := result.Reply
-	resp := &native.AgentChatRespData{Reply: &reply, Steps: steps, Route: chatRouteToPB(result.Route)}
+	resp := &native.AgentChatRespData{
+		Reply: &reply, Steps: steps, Route: route,
+		ConversationId: &conversationId,
+		UserMessageId:  &userMessageId,
+		ReplyMessageId: &replyMessageId,
+	}
 	return response.SuccessResp(resp)
+}
+
+// AgentConversationList 我的对话列表
+func (s *AgentServer) AgentConversationList(ctx context.Context, req *connect.Request[native.AgentConversationListReq]) (*connect.Response[native.BaseResp], error) {
+	userId := getUserId(ctx)
+	if userId == "" {
+		return response.ErrResp(noUserErr())
+	}
+	list := services.AgentConversationList(userId, int(req.Msg.GetLimit()))
+	return response.SuccessResp(&native.AgentConversationListRespData{List: list})
+}
+
+// AgentMessageList 拉取历史消息（含图片附件元信息）
+func (s *AgentServer) AgentMessageList(ctx context.Context, req *connect.Request[native.AgentMessageListReq]) (*connect.Response[native.BaseResp], error) {
+	userId := getUserId(ctx)
+	if userId == "" {
+		return response.ErrResp(noUserErr())
+	}
+	conversationId := req.Msg.GetConversationId()
+	if conversationId == 0 {
+		row, e := services.AgentConversationEnsure(userId, 0)
+		if e != nil {
+			return response.ErrResp(e)
+		}
+		conversationId = derefConversationId(row)
+	} else if _, e := services.AgentConversationEnsure(userId, conversationId); e != nil {
+		return response.ErrResp(e)
+	}
+	list, hasMore, convId := services.AgentMessageListView(conversationId, req.Msg.GetBeforeId(), int(req.Msg.GetLimit()))
+	return response.SuccessResp(&native.AgentMessageListRespData{
+		List: list, HasMore: &hasMore, ConversationId: &convId,
+	})
+}
+
+// serverChatHistory 服务端保存的最近几轮，转成模型上下文
+func serverChatHistory(conversationId uint32) []agent.Turn {
+	rows := services.AgentHistoryForModel(conversationId, maxHistoryTurns*2)
+	// 最后一条是本轮用户消息，别重复喂给模型
+	if len(rows) > 0 {
+		rows = rows[:len(rows)-1]
+	}
+	out := make([]agent.Turn, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, agent.Turn{Role: row.Role, Content: row.Text})
+	}
+	return out
 }
 
 // AgentTranscribe 语音 → 文字
@@ -161,7 +265,7 @@ func (s *AgentServer) AgentModelPlanRefresh(ctx context.Context, req *connect.Re
 // ===== 辅助 =====
 
 func noUserErr() *models.Err {
-	return &models.Err{E: errors.New("no user"), C: native.RespCode_TOKEN_INVALID}
+	return &models.Err{E: errors.New("用户未登录"), C: native.RespCode_TOKEN_INVALID}
 }
 
 func chatImages(list []*native.AgentImage) ([]agent.Image, error) {
@@ -268,3 +372,11 @@ func chatRouteToPB(route ai.Route) *native.AgentChatRoute {
 func int32Ptr(value int32) *int32 { return &value }
 
 func strPtr(value string) *string { return &value }
+
+// derefConversationId 取对话 id（生成的结构体只有指针字段）
+func derefConversationId(row *entity.AgentConversationORM) uint32 {
+	if row == nil || row.Id == nil {
+		return 0
+	}
+	return *row.Id
+}

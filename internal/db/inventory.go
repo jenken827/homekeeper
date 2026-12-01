@@ -78,6 +78,7 @@ type InventoryStockRow struct {
 	SoonestExpiry string
 	Location      string
 	LotCount      int64
+	CoverId       uint32
 }
 
 // InventoryStock 按物品聚合并发量（只算 active 批次）
@@ -95,7 +96,8 @@ func InventoryStock(userId string) ([]InventoryStockRow, error) {
 		       COALESCE(SUM(CASE WHEN l.status IN ('active','in_use','laundry') THEN l.qty ELSE 0 END), 0) AS qty,
 		       COALESCE(MIN(CASE WHEN l.status IN ('active','in_use','laundry') AND l.expires_at != '' THEN l.expires_at END), '') AS soonest_expiry,
 		       COALESCE(MAX(CASE WHEN l.status IN ('active','in_use','laundry') THEN l.location_path END), i.default_location, '') AS location,
-		       COUNT(CASE WHEN l.status IN ('active','in_use','laundry') THEN 1 END) AS lot_count
+		       COUNT(CASE WHEN l.status IN ('active','in_use','laundry') THEN 1 END) AS lot_count,
+		       COALESCE(i.cover_attachment_id, 0) AS cover_id
 		FROM inventory_items i
 		LEFT JOIN inventory_lots l ON l.item_id = i.id
 		WHERE i.user_id = ? AND i.archived_at IS NULL

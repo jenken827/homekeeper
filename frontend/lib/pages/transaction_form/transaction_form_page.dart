@@ -6,6 +6,8 @@ import 'package:flutter_iconpicker/Models/configuration.dart';
 import 'package:homekeeper/api/server_repository.dart';
 import 'package:homekeeper/blocs/transaction_form_cubit.dart';
 import 'package:homekeeper/l10n/l10n.dart';
+import 'package:homekeeper/widgets/attachment_image.dart';
+import 'package:homekeeper/proto/native/attachment_api.pb.dart';
 import 'package:homekeeper/proto/native/enum.pbenum.dart';
 import 'package:homekeeper/utils/utils.dart';
 import 'package:go_router/go_router.dart';
@@ -60,6 +62,10 @@ class _TransactionFormView extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      if (state.attachments.isNotEmpty) ...[
+                        _AttachmentStrip(attachments: state.attachments),
+                        const SizedBox(height: 16),
+                      ],
                       _TypeSelector(),
                       const SizedBox(height: 16),
                       _AmountInput(),
@@ -678,6 +684,38 @@ class _LocationInput extends StatelessWidget {
               context.read<TransactionFormCubit>().setLocation(v),
         );
       },
+    );
+  }
+}
+
+/// 流水上的小票 / 截图（AI 记账时自动挂上来的）
+class _AttachmentStrip extends StatelessWidget {
+  final List<AttachmentView> attachments;
+
+  const _AttachmentStrip({required this.attachments});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          height: 96,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: attachments.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 8),
+            itemBuilder: (context, index) {
+              final item = attachments[index];
+              return AttachmentImage(
+                id: item.id,
+                width: 96,
+                height: 96,
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 }

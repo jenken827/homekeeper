@@ -274,8 +274,8 @@ func TestLogPurchaseAmountMismatch(t *testing.T) {
 	if !result.IsError {
 		t.Fatalf("expected mismatch error, got %#v", result.Structured)
 	}
-	if text := result.Content[0].Text; !strings.Contains(text, "不匹配") &&
-		!strings.Contains(text, "match") {
+	if text := result.Content[0].Text; !strings.Contains(text, "对不上") &&
+		!strings.Contains(text, "不匹配") {
 		t.Fatalf("unexpected error text: %q", text)
 	}
 }

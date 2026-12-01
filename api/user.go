@@ -30,7 +30,7 @@ func (s *UserServer) UserLogin(ctx context.Context, req *connect.Request[native.
 func (s *UserServer) UserProfile(ctx context.Context, req *connect.Request[native.UserProfileReq]) (*connect.Response[native.BaseResp], error) {
 	userId := getUserId(ctx)
 	if userId == "" {
-		return response.ErrResp(&models.Err{E: errors.New("no user"), C: native.RespCode_TOKEN_INVALID})
+		return response.ErrResp(&models.Err{E: errors.New("用户未登录"), C: native.RespCode_TOKEN_INVALID})
 	}
 	data, err := services.UserProfile(ctx, userId)
 	if err != nil {
@@ -43,7 +43,7 @@ func (s *UserServer) UserProfile(ctx context.Context, req *connect.Request[nativ
 func (s *UserServer) UserChangePassword(ctx context.Context, req *connect.Request[native.UserChangePasswordReq]) (*connect.Response[native.BaseResp], error) {
 	userId := getUserId(ctx)
 	if userId == "" {
-		return response.ErrResp(&models.Err{E: errors.New("no user"), C: native.RespCode_TOKEN_INVALID})
+		return response.ErrResp(&models.Err{E: errors.New("用户未登录"), C: native.RespCode_TOKEN_INVALID})
 	}
 	data, err := services.UserChangePassword(ctx, userId, req.Msg)
 	if err != nil {

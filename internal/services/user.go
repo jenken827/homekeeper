@@ -30,13 +30,13 @@ func UserCreate(username, password, nickname string) (*entity.UserORM, int64, *m
 	username = strings.TrimSpace(username)
 	if !usernamePattern.MatchString(username) {
 		return nil, 0, &models.Err{
-			E: errors.New("username must be 3-32 characters of letters, digits, _ or -"),
+			E: errors.New("用户名只能是 3-32 位字母、数字、下划线或短横线"),
 			C: native.RespCode_PARAMS_ERROR,
 		}
 	}
 	if len(password) < minPasswordLen {
 		return nil, 0, &models.Err{
-			E: fmt.Errorf("password must be at least %d characters", minPasswordLen),
+			E: fmt.Errorf("密码至少 %d 位", minPasswordLen),
 			C: native.RespCode_PARAMS_ERROR,
 		}
 	}
@@ -45,7 +45,7 @@ func UserCreate(username, password, nickname string) (*entity.UserORM, int64, *m
 	}
 
 	if _, err := db.UserGetByUsername(username); err == nil {
-		return nil, 0, &models.Err{E: errors.New("username already exists"), C: native.RespCode_ALREADY_EXISTS}
+		return nil, 0, &models.Err{E: errors.New("用户名已存在"), C: native.RespCode_ALREADY_EXISTS}
 	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, 0, &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
@@ -91,22 +91,22 @@ func UserLogin(ctx context.Context, req *native.UserLoginReq) (*native.UserLogin
 	username := strings.TrimSpace(req.GetUsername())
 	password := req.GetPassword()
 	if username == "" || password == "" {
-		return nil, &models.Err{E: errors.New("username and password are required"), C: native.RespCode_PARAMS_ERROR}
+		return nil, &models.Err{E: errors.New("用户名和密码不能为空"), C: native.RespCode_PARAMS_ERROR}
 	}
 
 	u, err := db.UserGetByUsername(username)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			// 不区分账号不存在与密码错误，避免账号探测
-			return nil, &models.Err{E: errors.New("invalid username or password"), C: native.RespCode_PARAMS_ERROR}
+			return nil, &models.Err{E: errors.New("用户名或密码不对"), C: native.RespCode_PARAMS_ERROR}
 		}
 		return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
 	if u.Disabled != nil && *u.Disabled {
-		return nil, &models.Err{E: errors.New("user is disabled"), C: native.RespCode_PERMISSION_DENIED}
+		return nil, &models.Err{E: errors.New("该用户已停用"), C: native.RespCode_PERMISSION_DENIED}
 	}
 	if !auth.VerifyPassword(derefStr(u.PasswordHash), password) {
-		return nil, &models.Err{E: errors.New("invalid username or password"), C: native.RespCode_PARAMS_ERROR}
+		return nil, &models.Err{E: errors.New("用户名或密码不对"), C: native.RespCode_PARAMS_ERROR}
 	}
 
 	token, expiresAt, err := auth.GenerateToken(
@@ -138,7 +138,7 @@ func UserProfile(ctx context.Context, userId string) (*native.UserProfileRespDat
 func UserChangePassword(ctx context.Context, userId string, req *native.UserChangePasswordReq) (*native.UserChangePasswordRespData, *models.Err) {
 	if len(req.GetNewPassword()) < minPasswordLen {
 		return nil, &models.Err{
-			E: fmt.Errorf("new password must be at least %d characters", minPasswordLen),
+			E: fmt.Errorf("新密码至少 %d 位", minPasswordLen),
 			C: native.RespCode_PARAMS_ERROR,
 		}
 	}
@@ -148,7 +148,7 @@ func UserChangePassword(ctx context.Context, userId string, req *native.UserChan
 		return nil, err
 	}
 	if !auth.VerifyPassword(derefStr(u.PasswordHash), req.GetOldPassword()) {
-		return nil, &models.Err{E: errors.New("old password is incorrect"), C: native.RespCode_PARAMS_ERROR}
+		return nil, &models.Err{E: errors.New("原密码不对"), C: native.RespCode_PARAMS_ERROR}
 	}
 
 	hash, herr := auth.HashPassword(req.GetNewPassword())
@@ -180,7 +180,7 @@ func UserResetPassword(username, newPassword string) *models.Err {
 	username = strings.TrimSpace(username)
 	if len(newPassword) < minPasswordLen {
 		return &models.Err{
-			E: fmt.Errorf("password must be at least %d characters", minPasswordLen),
+			E: fmt.Errorf("密码至少 %d 位", minPasswordLen),
 			C: native.RespCode_PARAMS_ERROR,
 		}
 	}
@@ -188,7 +188,7 @@ func UserResetPassword(username, newPassword string) *models.Err {
 	u, err := db.UserGetByUsername(username)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return &models.Err{E: fmt.Errorf("user %s not found", username), C: native.RespCode_NOT_FOUND}
+			return &models.Err{E: fmt.Errorf("用户 %s 不存在", username), C: native.RespCode_NOT_FOUND}
 		}
 		return &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
@@ -213,7 +213,7 @@ func UserDelete(username string, force bool) (*entity.UserORM, map[string]int64,
 	u, err := db.UserGetByUsername(username)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, nil, &models.Err{E: fmt.Errorf("user %s not found", username), C: native.RespCode_NOT_FOUND}
+			return nil, nil, &models.Err{E: fmt.Errorf("用户 %s 不存在", username), C: native.RespCode_NOT_FOUND}
 		}
 		return nil, nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
@@ -225,7 +225,7 @@ func UserDelete(username string, force bool) (*entity.UserORM, map[string]int64,
 		}
 		if count <= 1 {
 			return nil, nil, &models.Err{
-				E: errors.New("refusing to delete the last user, use --force to override"),
+				E: errors.New("不能删掉最后一个用户；确实要删请加 --force"),
 				C: native.RespCode_PERMISSION_DENIED,
 			}
 		}
@@ -248,13 +248,13 @@ func UserDelete(username string, force bool) (*entity.UserORM, map[string]int64,
 func getUserById(userId string) (*entity.UserORM, *models.Err) {
 	id, err := strconv.ParseUint(userId, 10, 32)
 	if err != nil {
-		return nil, &models.Err{E: errors.New("invalid user id"), C: native.RespCode_TOKEN_INVALID}
+		return nil, &models.Err{E: errors.New("用户不存在"), C: native.RespCode_TOKEN_INVALID}
 	}
 
 	u, err := db.UserGetById(uint32(id))
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, &models.Err{E: errors.New("user not found"), C: native.RespCode_NOT_FOUND}
+			return nil, &models.Err{E: errors.New("用户不存在"), C: native.RespCode_NOT_FOUND}
 		}
 		return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}

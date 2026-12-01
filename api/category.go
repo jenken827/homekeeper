@@ -20,7 +20,7 @@ var _ = (nativeconnect.CategoryServiceHandler)((*CategoryServer)(nil))
 func (s *CategoryServer) CategoryCreate(ctx context.Context, req *connect.Request[native.CategoryCreateReq]) (*connect.Response[native.BaseResp], error) {
 	userId := getUserId(ctx)
 	if userId == "" {
-		return response.ErrResp(&models.Err{E: errors.New("no user"), C: native.RespCode_TOKEN_INVALID})
+		return response.ErrResp(&models.Err{E: errors.New("用户未登录"), C: native.RespCode_TOKEN_INVALID})
 	}
 	id, err := services.CategoryCreate(ctx, userId, req.Msg)
 	if err != nil {
@@ -34,7 +34,7 @@ func (s *CategoryServer) CategoryCreate(ctx context.Context, req *connect.Reques
 func (s *CategoryServer) CategoryList(ctx context.Context, req *connect.Request[native.CategoryListReq]) (*connect.Response[native.BaseResp], error) {
 	userId := getUserId(ctx)
 	if userId == "" {
-		return response.ErrResp(&models.Err{E: errors.New("no user"), C: native.RespCode_TOKEN_INVALID})
+		return response.ErrResp(&models.Err{E: errors.New("用户未登录"), C: native.RespCode_TOKEN_INVALID})
 	}
 	list, total, err := services.CategoryList(ctx, userId, req.Msg)
 	if err != nil {
@@ -50,7 +50,7 @@ func (s *CategoryServer) CategoryList(ctx context.Context, req *connect.Request[
 func (s *CategoryServer) CategoryUpdate(ctx context.Context, req *connect.Request[native.CategoryUpdateReq]) (*connect.Response[native.BaseResp], error) {
 	userId := getUserId(ctx)
 	if userId == "" {
-		return response.ErrResp(&models.Err{E: errors.New("no user"), C: native.RespCode_TOKEN_INVALID})
+		return response.ErrResp(&models.Err{E: errors.New("用户未登录"), C: native.RespCode_TOKEN_INVALID})
 	}
 	if err := services.CategoryUpdate(ctx, userId, req.Msg); err != nil {
 		return response.ErrResp(err)
@@ -61,7 +61,7 @@ func (s *CategoryServer) CategoryUpdate(ctx context.Context, req *connect.Reques
 func (s *CategoryServer) CategoryDelete(ctx context.Context, req *connect.Request[native.CategoryDeleteReq]) (*connect.Response[native.BaseResp], error) {
 	userId := getUserId(ctx)
 	if userId == "" {
-		return response.ErrResp(&models.Err{E: errors.New("no user"), C: native.RespCode_TOKEN_INVALID})
+		return response.ErrResp(&models.Err{E: errors.New("用户未登录"), C: native.RespCode_TOKEN_INVALID})
 	}
 	if err := services.CategoryDelete(ctx, userId, req.Msg); err != nil {
 		return response.ErrResp(err)

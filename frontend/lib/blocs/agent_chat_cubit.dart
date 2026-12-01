@@ -1,101 +1,55 @@
-import 'dart:math';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:get_it/get_it.dart';
 import 'package:homekeeper/api/server_repository.dart';
 import 'package:homekeeper/proto/native/agent_api.pb.dart';
-import 'package:homekeeper/services/local_storage.dart';
-import 'package:homekeeper/services/webdav_archive.dart';
 
-/// 一条对话消息
+/// 消息里的一张图
+///
+/// `bytes` 只在「刚发出去、服务端还没回消息 id」时用；历史消息按 [id] 取。
+class ChatAttachment {
+  final int id;
+  final String mime;
+  final Uint8List? bytes;
+
+  const ChatAttachment({
+    required this.id,
+    this.mime = 'image/jpeg',
+    this.bytes,
+  });
+}
+
+/// 一条对话消息（服务端存储，图片是附件 id）
 class ChatMessage {
+  final int id; // 服务端消息 id；本地乐观消息为 0
   final String role; // user / assistant
   final String text;
-  final Uint8List? image;
+  final List<ChatAttachment> attachments;
   final List<AgentStep> steps;
   final AgentChatRoute? route;
   final bool isError;
-  // 历史记录不存图片字节，只记「这条消息带过图」，加载后显示占位。
-  final bool hasImage;
 
   const ChatMessage({
+    this.id = 0,
     required this.role,
     required this.text,
-    this.image,
+    this.attachments = const [],
     this.steps = const [],
     this.route,
     this.isError = false,
-    this.hasImage = false,
   });
 
-  Map<String, dynamic> toJson() {
-    return {
-      'role': role,
-      'text': text,
-      'is_error': isError,
-      'has_image': hasImage || image != null,
-      'steps': steps
-          .map(
-            (step) => {
-              'tool': step.tool,
-              'title': step.title,
-              'summary': step.summary,
-              'is_error': step.isError,
-              'is_write': step.isWrite,
-            },
-          )
-          .toList(),
-      'route': route == null
-          ? null
-          : {
-              'intent': route!.intent,
-              'intent_model': route!.intentModel,
-              'entity_model': route!.entityModel,
-              'executor_model': route!.executorModel,
-              'fallback_model': route!.fallbackModel,
-              'auto_model': route!.autoModel,
-            },
-    };
-  }
-
-  factory ChatMessage.fromJson(Map<String, dynamic> json) {
-    final rawSteps = json['steps'];
-    final steps = rawSteps is List
-        ? rawSteps
-              .whereType<Map>()
-              .map(
-                (item) => AgentStep(
-                  tool: item['tool']?.toString() ?? '',
-                  title: item['title']?.toString() ?? '',
-                  summary: item['summary']?.toString() ?? '',
-                  isError: item['is_error'] == true,
-                  isWrite: item['is_write'] == true,
-                ),
-              )
-              .toList()
-        : <AgentStep>[];
-
-    AgentChatRoute? route;
-    final rawRoute = json['route'];
-    if (rawRoute is Map) {
-      route = AgentChatRoute(
-        intent: rawRoute['intent']?.toString() ?? '',
-        intentModel: rawRoute['intent_model']?.toString() ?? '',
-        entityModel: rawRoute['entity_model']?.toString() ?? '',
-        executorModel: rawRoute['executor_model']?.toString() ?? '',
-        fallbackModel: rawRoute['fallback_model']?.toString() ?? '',
-        autoModel: rawRoute['auto_model'] == true,
-      );
-    }
-
+  /// 从服务端历史消息转换
+  factory ChatMessage.fromPb(AgentMessageView view) {
     return ChatMessage(
-      role: json['role']?.toString() ?? 'assistant',
-      text: json['text']?.toString() ?? '',
-      steps: steps,
-      route: route,
-      isError: json['is_error'] == true,
-      hasImage: json['has_image'] == true,
+      id: view.id,
+      role: view.role,
+      text: view.text,
+      attachments: view.attachments
+          .map((a) => ChatAttachment(id: a.id, mime: a.mime))
+          .toList(),
+      steps: view.steps,
+      route: view.hasRoute() ? view.route : null,
+      isError: view.isError,
     );
   }
 }
@@ -104,25 +58,23 @@ class AgentChatState {
   final bool loadingConfig;
   final bool sending;
   final bool transcribing;
+  final bool loadingHistory;
   final AgentConfigView? config;
   final List<AgentProvider> providers;
   final List<ChatMessage> messages;
+  final int conversationId;
   final String? error;
-  final WebDavConfig? webdav;
-  final bool archiving;
-  final String? archiveError;
 
   const AgentChatState({
     this.loadingConfig = false,
     this.sending = false,
     this.transcribing = false,
+    this.loadingHistory = false,
     this.config,
     this.providers = const [],
     this.messages = const [],
+    this.conversationId = 0,
     this.error,
-    this.webdav,
-    this.archiving = false,
-    this.archiveError,
   });
 
   bool get configured => config?.enabled ?? false;
@@ -131,119 +83,76 @@ class AgentChatState {
     bool? loadingConfig,
     bool? sending,
     bool? transcribing,
+    bool? loadingHistory,
     AgentConfigView? config,
     List<AgentProvider>? providers,
     List<ChatMessage>? messages,
+    int? conversationId,
     String? error,
     bool clearError = false,
-    WebDavConfig? webdav,
-    bool? archiving,
-    String? archiveError,
-    bool clearArchiveError = false,
   }) {
     return AgentChatState(
       loadingConfig: loadingConfig ?? this.loadingConfig,
       sending: sending ?? this.sending,
       transcribing: transcribing ?? this.transcribing,
+      loadingHistory: loadingHistory ?? this.loadingHistory,
       config: config ?? this.config,
       providers: providers ?? this.providers,
       messages: messages ?? this.messages,
+      conversationId: conversationId ?? this.conversationId,
       error: clearError ? null : (error ?? this.error),
-      webdav: webdav ?? this.webdav,
-      archiving: archiving ?? this.archiving,
-      archiveError: clearArchiveError
-          ? null
-          : (archiveError ?? this.archiveError),
     );
   }
-
-  /// 只保留最近 20 条文本消息作为上下文
-  List<AgentChatTurn> get history {
-    final turns = messages
-        .where((m) => !m.isError && m.text.trim().isNotEmpty)
-        .toList();
-    final recent = turns.length > 20 ? turns.sublist(turns.length - 20) : turns;
-    return recent
-        .map((m) => AgentChatTurn(role: m.role, content: m.text))
-        .toList();
-  }
-}
-
-String _newSessionId() {
-  final random = Random();
-  final suffix = List.generate(
-    4,
-    (_) => random.nextInt(1 << 16).toRadixString(16).padLeft(4, '0'),
-  ).join();
-  return 'mt-${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}-$suffix';
 }
 
 class AgentChatCubit extends Cubit<AgentChatState> {
   final ServerRepository _repo;
   String _sessionId = _newSessionId();
-  Future<void> _archiveQueue = Future<void>.value();
 
   AgentChatCubit(this._repo) : super(const AgentChatState());
 
-  LocalStorage get _storage => GetIt.I<LocalStorage>();
+  static String _newSessionId() {
+    final now = DateTime.now().microsecondsSinceEpoch.toRadixString(36);
+    return 'app-$now';
+  }
 
-  int? get _userId => _storage.user?.id;
-
+  /// 加载模型配置 + 服务端历史消息
   Future<void> load() async {
-    emit(state.copyWith(loadingConfig: true, clearError: true));
+    emit(state.copyWith(
+      loadingConfig: true,
+      loadingHistory: true,
+      clearError: true,
+    ));
     final configFuture = _repo.agentConfigGet();
     final providersFuture = _repo.agentProviderList();
     final config = await configFuture;
     final providers = await providersFuture;
-    final saved = _loadHistory();
-    final webdav = _loadWebDav();
     emit(
       state.copyWith(
         loadingConfig: false,
         config: config.data,
         providers: providers.data?.list ?? const [],
-        messages: state.messages.isEmpty ? saved : state.messages,
         error: config.success ? null : config.message,
-        webdav: webdav,
       ),
     );
+    await loadHistory();
   }
 
-  WebDavConfig? _loadWebDav() {
-    final userId = _userId;
-    if (userId == null) return null;
-    final raw = _storage.webDavConfig(userId);
-    return raw == null ? null : WebDavConfig.fromJson(raw);
-  }
-
-  Future<void> saveWebDavConfig(WebDavConfig config) async {
-    final userId = _userId;
-    if (userId == null) return;
-    await _storage.saveWebDavConfig(userId, config.toJson());
-    emit(state.copyWith(webdav: config, clearArchiveError: true));
-  }
-
-  List<ChatMessage> _loadHistory() {
-    final userId = _userId;
-    if (userId == null) return const [];
-    final raw = _storage.agentHistory(userId);
-    if (raw.isEmpty) return const [];
-    return raw
-        .map(ChatMessage.fromJson)
-        .where((message) => message.text.isNotEmpty || message.hasImage)
-        .toList();
-  }
-
-  Future<void> _saveHistory() async {
-    final userId = _userId;
-    if (userId == null) return;
-    try {
-      await _storage.saveAgentHistory(
-        userId,
-        state.messages.map((message) => message.toJson()).toList(),
+  /// 从服务端拉历史（最近 50 条）
+  Future<void> loadHistory() async {
+    final result = await _repo.agentMessageList(
+      conversationId: state.conversationId,
+    );
+    if (result.success && result.data != null) {
+      emit(
+        state.copyWith(
+          loadingHistory: false,
+          conversationId: result.data!.conversationId,
+          messages: result.data!.list.map(ChatMessage.fromPb).toList(),
+        ),
       );
-    } catch (_) {
-      // 本地历史写失败不影响本次对话。
+    } else {
+      emit(state.copyWith(loadingHistory: false, error: result.message));
     }
   }
 
@@ -252,146 +161,58 @@ class AgentChatCubit extends Cubit<AgentChatState> {
     final trimmed = text.trim();
     if (trimmed.isEmpty && images.isEmpty) return;
 
-    final history = state.history;
-    final turnId = _newTurnId();
-    final sentAt = DateTime.now();
-    final archiveConfig = state.webdav;
-    final userMessage = ChatMessage(
+    final local = ChatMessage(
       role: 'user',
       text: trimmed,
-      image: images.isEmpty ? null : Uint8List.fromList(images.first.data),
-      hasImage: images.isNotEmpty,
+      attachments: images
+          .map(
+            (image) => ChatAttachment(
+              id: 0,
+              mime: image.mimeType.isEmpty ? 'image/jpeg' : image.mimeType,
+              bytes: Uint8List.fromList(image.data),
+            ),
+          )
+          .toList(),
     );
     emit(
       state.copyWith(
         sending: true,
-        messages: [...state.messages, userMessage],
+        messages: [...state.messages, local],
         clearError: true,
       ),
     );
-    await _saveHistory();
 
     final result = await _repo.agentChat(
       message: trimmed,
       images: images,
-      history: history,
       sessionId: _sessionId,
+      conversationId: state.conversationId,
     );
-    if (result.success && result.data != null) {
-      final reply = ChatMessage(
+    if (!result.success || result.data == null) {
+      final errorReply = ChatMessage(
         role: 'assistant',
-        text: result.data!.reply,
-        steps: result.data!.steps,
-        route: result.data!.hasRoute() ? result.data!.route : null,
+        text: result.message ?? '请求失败',
+        isError: true,
       );
       emit(
-        state.copyWith(sending: false, messages: [...state.messages, reply]),
-      );
-      await _saveHistory();
-      _archiveTurn(
-        config: archiveConfig,
-        turnId: turnId,
-        at: sentAt,
-        text: trimmed,
-        images: images,
-        reply: reply,
+        state.copyWith(
+          sending: false,
+          messages: [...state.messages, errorReply],
+          error: result.message,
+        ),
       );
       return;
     }
 
-    final errorReply = ChatMessage(
-      role: 'assistant',
-      text: result.message ?? '请求失败',
-      isError: true,
-    );
+    // 服务端已存好这一轮（含图片附件 id），以服务端为准重拉：
+    // 本地乐观消息和真实 id 对不上，后面点大图、翻历史都靠 id。
     emit(
-      state.copyWith(sending: false, messages: [...state.messages, errorReply]),
+      state.copyWith(
+        sending: false,
+        conversationId: result.data!.conversationId,
+      ),
     );
-    await _saveHistory();
-    _archiveTurn(
-      config: archiveConfig,
-      turnId: turnId,
-      at: sentAt,
-      text: trimmed,
-      images: images,
-      reply: errorReply,
-    );
-  }
-
-  String _newTurnId() {
-    final random = Random();
-    return '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}-'
-        '${random.nextInt(1 << 30).toRadixString(36)}';
-  }
-
-  void _archiveTurn({
-    required WebDavConfig? config,
-    required String turnId,
-    required DateTime at,
-    required String text,
-    required List<AgentImage> images,
-    required ChatMessage reply,
-  }) {
-    if (config == null || !config.usable) return;
-    final turn = WebDavTurn(
-      id: turnId,
-      userText: text,
-      images: images
-          .map(
-            (image) => WebDavImage(
-              bytes: Uint8List.fromList(image.data),
-              mimeType: image.mimeType,
-            ),
-          )
-          .toList(),
-      assistantText: reply.text,
-      steps: reply.steps
-          .map(
-            (step) => {
-              'tool': step.tool,
-              'title': step.title,
-              'summary': step.summary,
-              'is_error': step.isError,
-              'is_write': step.isWrite,
-            },
-          )
-          .toList(),
-      route: reply.route == null
-          ? null
-          : {
-              'intent': reply.route!.intent,
-              'executor_model': reply.route!.executorModel,
-              'auto_model': reply.route!.autoModel,
-            },
-      isError: reply.isError,
-      at: at,
-    );
-    // 串行上传，避免同一轮对话的下一轮先于上一轮写入月份文件。
-    _archiveQueue = _archiveQueue.then((_) async {
-      if (isClosed) return;
-      emit(state.copyWith(archiving: true, clearArchiveError: true));
-      try {
-        final result = await WebDavArchive.upload(config, turn);
-        final userId = _userId;
-        if (userId != null) {
-          await _storage.saveWebDavSync(userId, {
-            'month_file': result.monthFile,
-            'sync_file': result.syncFile,
-            'last_turn_id': turn.id,
-            'synced_at': DateTime.now().toIso8601String(),
-            'images': result.imageCount,
-          });
-        }
-        if (!isClosed) emit(state.copyWith(archiving: false));
-      } catch (error) {
-        debugPrint('WebDAV archive failed: $error');
-        if (!isClosed) {
-          emit(
-            state.copyWith(archiving: false, archiveError: error.toString()),
-          );
-        }
-      }
-    });
+    await loadHistory();
   }
 
   /// 语音转文字；成功返回文本，失败返回 null 并记录错误
@@ -460,16 +281,9 @@ class AgentChatCubit extends Cubit<AgentChatState> {
     );
   }
 
-  Future<void> clearMessages() async {
+  /// 开一段新对话（旧对话仍在服务端，可以在将来做会话列表）
+  void startNewConversation() {
     _sessionId = _newSessionId();
-    final userId = _userId;
-    if (userId != null) {
-      try {
-        await _storage.clearAgentHistory(userId);
-      } catch (_) {
-        // 清理失败也让界面先清空。
-      }
-    }
-    emit(state.copyWith(messages: const [], clearError: true));
+    emit(state.copyWith(messages: const [], conversationId: 0, clearError: true));
   }
 }

@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:homekeeper/api/server_repository.dart';
 import 'package:homekeeper/blocs/inventory_detail_cubit.dart';
 import 'package:homekeeper/l10n/l10n.dart';
+import 'package:homekeeper/widgets/attachment_image.dart';
+import 'package:homekeeper/proto/native/attachment_api.pb.dart';
 import 'package:homekeeper/proto/native/inventory_api.pb.dart';
 import 'package:homekeeper/utils/inventory_display.dart';
 import 'package:homekeeper/widgets/ai_fab.dart';
@@ -78,6 +80,10 @@ class _InventoryDetailView extends StatelessWidget {
                       padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
                       children: [
                         if (item != null) _HeaderCard(item: item),
+                        if (state.attachments.isNotEmpty) ...[
+                          const SizedBox(height: 12),
+                          _AttachmentStrip(attachments: state.attachments),
+                        ],
                         const SizedBox(height: 12),
                         _ActionBar(item: item, state: state),
                         const SizedBox(height: 20),
@@ -522,6 +528,30 @@ class _SectionTitle extends StatelessWidget {
       child: Text(
         text,
         style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+      ),
+    );
+  }
+}
+
+/// 物品图片（小票 / 实物照）
+class _AttachmentStrip extends StatelessWidget {
+  final List<AttachmentView> attachments;
+
+  const _AttachmentStrip({required this.attachments});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 112,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: attachments.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        itemBuilder: (context, index) => AttachmentImage(
+          id: attachments[index].id,
+          width: 112,
+          height: 112,
+        ),
       ),
     );
   }

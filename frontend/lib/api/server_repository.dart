@@ -13,6 +13,7 @@ import 'package:fixnum/fixnum.dart';
 import '../proto/native/recurring_task_api.pb.dart';
 
 import '../proto/native/agent_api.pb.dart';
+import '../proto/native/attachment_api.pb.dart';
 import '../proto/native/asset_account_api.pb.dart';
 import '../proto/native/category_api.pb.dart';
 import '../proto/native/deal_api.pb.dart';
@@ -948,6 +949,7 @@ class ServerRepository {
     List<AgentImage> images = const [],
     List<AgentChatTurn> history = const [],
     String? sessionId,
+    int conversationId = 0,
   }) async {
     return _post(
       'native.AgentService/AgentChat',
@@ -956,9 +958,67 @@ class ServerRepository {
         images: images,
         history: history,
         sessionId: sessionId,
+        conversationId: conversationId,
       ),
       AgentChatRespData(),
       receiveTimeout: const Duration(minutes: 6),
+    );
+  }
+
+  /// 对话列表（服务端存储）
+  Future<ApiResult<AgentConversationListRespData>> agentConversationList({
+    int limit = 20,
+  }) async {
+    return _post(
+      'native.AgentService/AgentConversationList',
+      AgentConversationListReq(limit: limit),
+      AgentConversationListRespData(),
+    );
+  }
+
+  /// 历史消息（含图片附件元信息）
+  Future<ApiResult<AgentMessageListRespData>> agentMessageList({
+    int conversationId = 0,
+    int beforeId = 0,
+    int limit = 50,
+  }) async {
+    return _post(
+      'native.AgentService/AgentMessageList',
+      AgentMessageListReq(
+        conversationId: conversationId,
+        beforeId: beforeId,
+        limit: limit,
+      ),
+      AgentMessageListRespData(),
+    );
+  }
+
+  /// 取图片字节（App 用 Image.memory 渲染）
+  Future<ApiResult<AttachmentGetRespData>> attachmentGet(int id) async {
+    return _post(
+      'native.AttachmentService/AttachmentGet',
+      AttachmentGetReq(id: id),
+      AttachmentGetRespData(),
+    );
+  }
+
+  /// 手动上传图片（可同时挂到流水 / 物品）
+  Future<ApiResult<AttachmentCreateRespData>> attachmentCreate({
+    required List<int> data,
+    required String mimeType,
+    int transactionId = 0,
+    int inventoryItemId = 0,
+  }) async {
+    return _post(
+      'native.AttachmentService/AttachmentCreate',
+      AttachmentCreateReq(
+        data: data,
+        mimeType: mimeType,
+        transactionId: transactionId,
+        inventoryItemId: inventoryItemId,
+      ),
+      AttachmentCreateRespData(),
+      receiveTimeout: const Duration(minutes: 2),
     );
   }
 

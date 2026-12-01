@@ -20,7 +20,7 @@ var _ = (nativeconnect.TransactionServiceHandler)((*TransactionServer)(nil))
 func (s *TransactionServer) TransactionCreate(ctx context.Context, req *connect.Request[native.TransactionCreateReq]) (*connect.Response[native.BaseResp], error) {
 	userId := getUserId(ctx)
 	if userId == "" {
-		return response.ErrResp(&models.Err{E: errors.New("no user"), C: native.RespCode_TOKEN_INVALID})
+		return response.ErrResp(&models.Err{E: errors.New("用户未登录"), C: native.RespCode_TOKEN_INVALID})
 	}
 	id, err := services.TransactionCreate(ctx, userId, req.Msg)
 	if err != nil {
@@ -34,7 +34,7 @@ func (s *TransactionServer) TransactionCreate(ctx context.Context, req *connect.
 func (s *TransactionServer) TransactionUpdate(ctx context.Context, req *connect.Request[native.TransactionUpdateReq]) (*connect.Response[native.BaseResp], error) {
 	userId := getUserId(ctx)
 	if userId == "" {
-		return response.ErrResp(&models.Err{E: errors.New("no user"), C: native.RespCode_TOKEN_INVALID})
+		return response.ErrResp(&models.Err{E: errors.New("用户未登录"), C: native.RespCode_TOKEN_INVALID})
 	}
 	if err := services.TransactionUpdate(ctx, userId, req.Msg); err != nil {
 		return response.ErrResp(err)
@@ -45,7 +45,7 @@ func (s *TransactionServer) TransactionUpdate(ctx context.Context, req *connect.
 func (s *TransactionServer) TransactionDelete(ctx context.Context, req *connect.Request[native.TransactionDeleteReq]) (*connect.Response[native.BaseResp], error) {
 	userId := getUserId(ctx)
 	if userId == "" {
-		return response.ErrResp(&models.Err{E: errors.New("no user"), C: native.RespCode_TOKEN_INVALID})
+		return response.ErrResp(&models.Err{E: errors.New("用户未登录"), C: native.RespCode_TOKEN_INVALID})
 	}
 	if err := services.TransactionDelete(ctx, userId, req.Msg); err != nil {
 		return response.ErrResp(err)
@@ -56,7 +56,7 @@ func (s *TransactionServer) TransactionDelete(ctx context.Context, req *connect.
 func (s *TransactionServer) TransactionGet(ctx context.Context, req *connect.Request[native.TransactionGetReq]) (*connect.Response[native.BaseResp], error) {
 	userId := getUserId(ctx)
 	if userId == "" {
-		return response.ErrResp(&models.Err{E: errors.New("no user"), C: native.RespCode_TOKEN_INVALID})
+		return response.ErrResp(&models.Err{E: errors.New("用户未登录"), C: native.RespCode_TOKEN_INVALID})
 	}
 	item, err := services.TransactionGet(ctx, userId, req.Msg)
 	if err != nil {
@@ -68,7 +68,7 @@ func (s *TransactionServer) TransactionGet(ctx context.Context, req *connect.Req
 func (s *TransactionServer) TransactionList(ctx context.Context, req *connect.Request[native.TransactionListReq]) (*connect.Response[native.BaseResp], error) {
 	userId := getUserId(ctx)
 	if userId == "" {
-		return response.ErrResp(&models.Err{E: errors.New("no user"), C: native.RespCode_TOKEN_INVALID})
+		return response.ErrResp(&models.Err{E: errors.New("用户未登录"), C: native.RespCode_TOKEN_INVALID})
 	}
 	list, total, err := services.TransactionList(ctx, userId, req.Msg)
 	if err != nil {
@@ -84,7 +84,7 @@ func (s *TransactionServer) TransactionList(ctx context.Context, req *connect.Re
 func (s *TransactionServer) TransactionSummary(ctx context.Context, req *connect.Request[native.TransactionSummaryReq]) (*connect.Response[native.BaseResp], error) {
 	userId := getUserId(ctx)
 	if userId == "" {
-		return response.ErrResp(&models.Err{E: errors.New("no user"), C: native.RespCode_TOKEN_INVALID})
+		return response.ErrResp(&models.Err{E: errors.New("用户未登录"), C: native.RespCode_TOKEN_INVALID})
 	}
 	data, err := services.TransactionSummary(ctx, userId, req.Msg)
 	if err != nil {
@@ -96,7 +96,7 @@ func (s *TransactionServer) TransactionSummary(ctx context.Context, req *connect
 func (s *TransactionServer) TransactionCategoryStats(ctx context.Context, req *connect.Request[native.TransactionCategoryStatsReq]) (*connect.Response[native.BaseResp], error) {
 	userId := getUserId(ctx)
 	if userId == "" {
-		return response.ErrResp(&models.Err{E: errors.New("no user"), C: native.RespCode_TOKEN_INVALID})
+		return response.ErrResp(&models.Err{E: errors.New("用户未登录"), C: native.RespCode_TOKEN_INVALID})
 	}
 	data, err := services.TransactionCategoryStats(ctx, userId, req.Msg)
 	if err != nil {
@@ -108,7 +108,7 @@ func (s *TransactionServer) TransactionCategoryStats(ctx context.Context, req *c
 func (s *TransactionServer) TransactionAssetAccountStats(ctx context.Context, req *connect.Request[native.TransactionAssetAccountStatsReq]) (*connect.Response[native.BaseResp], error) {
 	userId := getUserId(ctx)
 	if userId == "" {
-		return response.ErrResp(&models.Err{E: errors.New("no user"), C: native.RespCode_TOKEN_INVALID})
+		return response.ErrResp(&models.Err{E: errors.New("用户未登录"), C: native.RespCode_TOKEN_INVALID})
 	}
 	data, err := services.TransactionAssetAccountStats(ctx, userId, req.Msg)
 	if err != nil {
@@ -120,7 +120,7 @@ func (s *TransactionServer) TransactionAssetAccountStats(ctx context.Context, re
 func (s *TransactionServer) TransactionTagStats(ctx context.Context, req *connect.Request[native.TransactionTagStatsReq]) (*connect.Response[native.BaseResp], error) {
 	userId := getUserId(ctx)
 	if userId == "" {
-		return response.ErrResp(&models.Err{E: errors.New("no user"), C: native.RespCode_TOKEN_INVALID})
+		return response.ErrResp(&models.Err{E: errors.New("用户未登录"), C: native.RespCode_TOKEN_INVALID})
 	}
 	data, err := services.TransactionTagStats(ctx, userId, req.Msg)
 	if err != nil {
@@ -132,7 +132,7 @@ func (s *TransactionServer) TransactionTagStats(ctx context.Context, req *connec
 func (s *TransactionServer) TransactionStatsBatch(ctx context.Context, req *connect.Request[native.TransactionStatsBatchReq]) (*connect.Response[native.BaseResp], error) {
 	userId := getUserId(ctx)
 	if userId == "" {
-		return response.ErrResp(&models.Err{E: errors.New("no user"), C: native.RespCode_TOKEN_INVALID})
+		return response.ErrResp(&models.Err{E: errors.New("用户未登录"), C: native.RespCode_TOKEN_INVALID})
 	}
 	data, err := services.TransactionStatsBatch(ctx, userId, req.Msg)
 	if err != nil {
@@ -144,7 +144,7 @@ func (s *TransactionServer) TransactionStatsBatch(ctx context.Context, req *conn
 func (s *TransactionServer) TransactionTrend(ctx context.Context, req *connect.Request[native.TransactionTrendReq]) (*connect.Response[native.BaseResp], error) {
 	userId := getUserId(ctx)
 	if userId == "" {
-		return response.ErrResp(&models.Err{E: errors.New("no user"), C: native.RespCode_TOKEN_INVALID})
+		return response.ErrResp(&models.Err{E: errors.New("用户未登录"), C: native.RespCode_TOKEN_INVALID})
 	}
 	data, err := services.TransactionTrend(ctx, userId, req.Msg)
 	if err != nil {

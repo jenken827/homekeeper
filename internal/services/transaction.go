@@ -16,44 +16,44 @@ import (
 
 func TransactionCreate(ctx context.Context, userId string, req *native.TransactionCreateReq) (uint32, *models.Err) {
 	if req.Amount == nil || req.GetAmount() <= 0 {
-		return 0, &models.Err{E: errors.New("amount is required and must be positive"), C: native.RespCode_PARAMS_ERROR}
+		return 0, &models.Err{E: errors.New("金额不能为空且必须大于 0"), C: native.RespCode_PARAMS_ERROR}
 	}
 	if req.Type == nil || *req.Type == native.TransactionType_TRANSACTION_TYPE_UNSPECIFIED {
-		return 0, &models.Err{E: errors.New("type is required"), C: native.RespCode_PARAMS_ERROR}
+		return 0, &models.Err{E: errors.New("缺少类型"), C: native.RespCode_PARAMS_ERROR}
 	}
 	if req.AssetAccountId == nil || *req.AssetAccountId == 0 {
-		return 0, &models.Err{E: errors.New("asset_account_id is required"), C: native.RespCode_PARAMS_ERROR}
+		return 0, &models.Err{E: errors.New("缺少账户"), C: native.RespCode_PARAMS_ERROR}
 	}
 
 	// 转账验证
 	if req.GetType() == native.TransactionType_TRANSFER {
 		if req.TransferAccountId == nil || *req.TransferAccountId == 0 {
-			return 0, &models.Err{E: errors.New("transfer_account_id is required for transfer"), C: native.RespCode_PARAMS_ERROR}
+			return 0, &models.Err{E: errors.New("转账需要填写对方账户"), C: native.RespCode_PARAMS_ERROR}
 		}
 		if req.GetAssetAccountId() == req.GetTransferAccountId() {
-			return 0, &models.Err{E: errors.New("cannot transfer to same account"), C: native.RespCode_PARAMS_ERROR}
+			return 0, &models.Err{E: errors.New("转出和转入不能是同一个账户"), C: native.RespCode_PARAMS_ERROR}
 		}
 		// 验证转入账户存在
 		_, err := db.AssetAccountGetById(req.GetTransferAccountId(), userId)
 		if err != nil {
-			return 0, &models.Err{E: errors.New("transfer account not found"), C: native.RespCode_NOT_FOUND}
+			return 0, &models.Err{E: errors.New("对方账户不存在"), C: native.RespCode_NOT_FOUND}
 		}
 	} else {
 		// 收支类型需要分类
 		if req.CategoryId == nil || *req.CategoryId == 0 {
-			return 0, &models.Err{E: errors.New("category_id is required"), C: native.RespCode_PARAMS_ERROR}
+			return 0, &models.Err{E: errors.New("缺少分类"), C: native.RespCode_PARAMS_ERROR}
 		}
 		// 验证分类存在
 		_, err := db.CategoryGetById(req.GetCategoryId(), userId)
 		if err != nil {
-			return 0, &models.Err{E: errors.New("category not found"), C: native.RespCode_NOT_FOUND}
+			return 0, &models.Err{E: errors.New("分类不存在"), C: native.RespCode_NOT_FOUND}
 		}
 	}
 
 	// 验证账户存在
 	_, err := db.AssetAccountGetById(req.GetAssetAccountId(), userId)
 	if err != nil {
-		return 0, &models.Err{E: errors.New("asset account not found"), C: native.RespCode_NOT_FOUND}
+		return 0, &models.Err{E: errors.New("账户不存在"), C: native.RespCode_NOT_FOUND}
 	}
 
 	recordDate := time.Now()
@@ -90,18 +90,20 @@ func TransactionCreate(ctx context.Context, userId string, req *native.Transacti
 	if err != nil {
 		return 0, &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
+	// AI 一轮对话里带的小票/截图，自动挂到刚记的这笔上（普通接口调用 ctx 里没有）
+	attachToTransaction(ctx, *orm.Id)
 	return *orm.Id, nil
 }
 
 func TransactionUpdate(ctx context.Context, userId string, req *native.TransactionUpdateReq) *models.Err {
 	if req.Id == nil || *req.Id == 0 {
-		return &models.Err{E: errors.New("id is required"), C: native.RespCode_PARAMS_ERROR}
+		return &models.Err{E: errors.New("缺少 id"), C: native.RespCode_PARAMS_ERROR}
 	}
 
 	existing, err := db.TransactionGetById(req.GetId(), userId)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return &models.Err{E: errors.New("transaction not found"), C: native.RespCode_NOT_FOUND}
+			return &models.Err{E: errors.New("流水不存在"), C: native.RespCode_NOT_FOUND}
 		}
 		return &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
@@ -109,19 +111,19 @@ func TransactionUpdate(ctx context.Context, userId string, req *native.Transacti
 	if req.CategoryId != nil && *req.CategoryId > 0 {
 		_, err := db.CategoryGetById(req.GetCategoryId(), userId)
 		if err != nil {
-			return &models.Err{E: errors.New("category not found"), C: native.RespCode_NOT_FOUND}
+			return &models.Err{E: errors.New("分类不存在"), C: native.RespCode_NOT_FOUND}
 		}
 	}
 	if req.AssetAccountId != nil && *req.AssetAccountId > 0 {
 		_, err := db.AssetAccountGetById(req.GetAssetAccountId(), userId)
 		if err != nil {
-			return &models.Err{E: errors.New("asset account not found"), C: native.RespCode_NOT_FOUND}
+			return &models.Err{E: errors.New("账户不存在"), C: native.RespCode_NOT_FOUND}
 		}
 	}
 	if req.TransferAccountId != nil && *req.TransferAccountId > 0 {
 		_, err := db.AssetAccountGetById(req.GetTransferAccountId(), userId)
 		if err != nil {
-			return &models.Err{E: errors.New("transfer account not found"), C: native.RespCode_NOT_FOUND}
+			return &models.Err{E: errors.New("对方账户不存在"), C: native.RespCode_NOT_FOUND}
 		}
 	}
 
@@ -150,10 +152,10 @@ func TransactionUpdate(ctx context.Context, userId string, req *native.Transacti
 			assetAccountId = req.GetAssetAccountId()
 		}
 		if transferAccountId == 0 {
-			return &models.Err{E: errors.New("transfer_account_id is required for transfer"), C: native.RespCode_PARAMS_ERROR}
+			return &models.Err{E: errors.New("转账需要填写对方账户"), C: native.RespCode_PARAMS_ERROR}
 		}
 		if assetAccountId == transferAccountId {
-			return &models.Err{E: errors.New("cannot transfer to same account"), C: native.RespCode_PARAMS_ERROR}
+			return &models.Err{E: errors.New("转出和转入不能是同一个账户"), C: native.RespCode_PARAMS_ERROR}
 		}
 	}
 
@@ -211,13 +213,13 @@ func TransactionUpdate(ctx context.Context, userId string, req *native.Transacti
 
 func TransactionDelete(ctx context.Context, userId string, req *native.TransactionDeleteReq) *models.Err {
 	if req.Id == nil || *req.Id == 0 {
-		return &models.Err{E: errors.New("id is required"), C: native.RespCode_PARAMS_ERROR}
+		return &models.Err{E: errors.New("缺少 id"), C: native.RespCode_PARAMS_ERROR}
 	}
 
 	existing, err := db.TransactionGetById(req.GetId(), userId)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return &models.Err{E: errors.New("transaction not found"), C: native.RespCode_NOT_FOUND}
+			return &models.Err{E: errors.New("流水不存在"), C: native.RespCode_NOT_FOUND}
 		}
 		return &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
@@ -237,13 +239,13 @@ func TransactionDelete(ctx context.Context, userId string, req *native.Transacti
 
 func TransactionGet(ctx context.Context, userId string, req *native.TransactionGetReq) (*native.TransactionItem, *models.Err) {
 	if req.Id == nil || *req.Id == 0 {
-		return nil, &models.Err{E: errors.New("id is required"), C: native.RespCode_PARAMS_ERROR}
+		return nil, &models.Err{E: errors.New("缺少 id"), C: native.RespCode_PARAMS_ERROR}
 	}
 
 	orm, err := db.TransactionGetById(req.GetId(), userId)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, &models.Err{E: errors.New("transaction not found"), C: native.RespCode_NOT_FOUND}
+			return nil, &models.Err{E: errors.New("流水不存在"), C: native.RespCode_NOT_FOUND}
 		}
 		return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
@@ -299,7 +301,7 @@ func TransactionList(ctx context.Context, userId string, req *native.Transaction
 
 func TransactionSummary(ctx context.Context, userId string, req *native.TransactionSummaryReq) (*native.TransactionSummaryRespData, *models.Err) {
 	if req.Year == nil {
-		return nil, &models.Err{E: errors.New("year is required"), C: native.RespCode_PARAMS_ERROR}
+		return nil, &models.Err{E: errors.New("缺少年份"), C: native.RespCode_PARAMS_ERROR}
 	}
 
 	income, expense, err := db.TransactionSummary(userId, int(req.GetYear()), int(req.GetMonth()), nil, nil)
@@ -316,10 +318,10 @@ func TransactionSummary(ctx context.Context, userId string, req *native.Transact
 
 func TransactionCategoryStats(ctx context.Context, userId string, req *native.TransactionCategoryStatsReq) ([]*native.CategoryStat, *models.Err) {
 	if req.Year == nil {
-		return nil, &models.Err{E: errors.New("year is required"), C: native.RespCode_PARAMS_ERROR}
+		return nil, &models.Err{E: errors.New("缺少年份"), C: native.RespCode_PARAMS_ERROR}
 	}
 	if req.Type == nil || *req.Type == native.TransactionType_TRANSACTION_TYPE_UNSPECIFIED {
-		return nil, &models.Err{E: errors.New("type is required"), C: native.RespCode_PARAMS_ERROR}
+		return nil, &models.Err{E: errors.New("缺少类型"), C: native.RespCode_PARAMS_ERROR}
 	}
 
 	stats, err := db.TransactionCategoryStats(userId, int(req.GetYear()), int(req.GetMonth()), req.GetType(), nil, nil)
@@ -331,7 +333,7 @@ func TransactionCategoryStats(ctx context.Context, userId string, req *native.Tr
 
 func TransactionAssetAccountStats(ctx context.Context, userId string, req *native.TransactionAssetAccountStatsReq) ([]*native.AssetAccountStat, *models.Err) {
 	if req.Year == nil {
-		return nil, &models.Err{E: errors.New("year is required"), C: native.RespCode_PARAMS_ERROR}
+		return nil, &models.Err{E: errors.New("缺少年份"), C: native.RespCode_PARAMS_ERROR}
 	}
 
 	stats, err := db.TransactionAssetAccountStats(userId, int(req.GetYear()), int(req.GetMonth()), nil, nil, nil)
@@ -343,7 +345,7 @@ func TransactionAssetAccountStats(ctx context.Context, userId string, req *nativ
 
 func TransactionTagStats(ctx context.Context, userId string, req *native.TransactionTagStatsReq) ([]*native.TagStat, *models.Err) {
 	if req.Year == nil || req.Month == nil {
-		return nil, &models.Err{E: errors.New("year and month are required"), C: native.RespCode_PARAMS_ERROR}
+		return nil, &models.Err{E: errors.New("缺少年份或月份"), C: native.RespCode_PARAMS_ERROR}
 	}
 
 	stats, err := db.TransactionTagStats(userId, int(req.GetYear()), int(req.GetMonth()), req.Type, nil, nil)
@@ -369,7 +371,7 @@ func TransactionStatsBatch(ctx context.Context, userId string, req *native.Trans
 	// 自定义区间模式不需要 year
 	if customStart == nil || customEnd == nil {
 		if req.Year == nil {
-			return nil, &models.Err{E: errors.New("year is required when start_date/end_date not provided"), C: native.RespCode_PARAMS_ERROR}
+			return nil, &models.Err{E: errors.New("不传起止日期时必须给年份"), C: native.RespCode_PARAMS_ERROR}
 		}
 	}
 
@@ -402,6 +404,10 @@ func buildTransactionItem(ctx context.Context, t *entity.TransactionORM) (*nativ
 	}
 	if t.CreatedAt != nil {
 		item.CreatedAt = timestamppb.New(*t.CreatedAt)
+	}
+	// 小票 / 支付截图：列表不展开，详情靠这个字段渲染
+	if t.Id != nil {
+		item.Attachments = AgentTransactionAttachments(*t.Id)
 	}
 
 	userId := ""
@@ -457,14 +463,14 @@ func buildTransactionItem(ctx context.Context, t *entity.TransactionORM) (*nativ
 func TransactionTrend(ctx context.Context, userId string, req *native.TransactionTrendReq) (*native.TransactionTrendRespData, *models.Err) {
 	start, err := parseTrendDate(req.GetStartDate())
 	if err != nil {
-		return nil, &models.Err{E: errors.New("start_date 必须是 YYYY-MM-DD"), C: native.RespCode_PARAMS_ERROR}
+		return nil, &models.Err{E: errors.New("开始日期必须是 YYYY-MM-DD"), C: native.RespCode_PARAMS_ERROR}
 	}
 	end, err := parseTrendDate(req.GetEndDate())
 	if err != nil {
-		return nil, &models.Err{E: errors.New("end_date 必须是 YYYY-MM-DD"), C: native.RespCode_PARAMS_ERROR}
+		return nil, &models.Err{E: errors.New("结束日期必须是 YYYY-MM-DD"), C: native.RespCode_PARAMS_ERROR}
 	}
 	if end.Before(start) {
-		return nil, &models.Err{E: errors.New("end_date 不能早于 start_date"), C: native.RespCode_PARAMS_ERROR}
+		return nil, &models.Err{E: errors.New("结束日期不能早于开始日期"), C: native.RespCode_PARAMS_ERROR}
 	}
 
 	granularity := req.GetGranularity()

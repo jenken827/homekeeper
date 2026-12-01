@@ -13,7 +13,7 @@ import (
 
 func CategoryCreate(ctx context.Context, userId string, req *native.CategoryCreateReq) (uint32, *models.Err) {
 	if req.Name == nil || req.GetName() == "" {
-		return 0, &models.Err{E: errors.New("name is required"), C: native.RespCode_PARAMS_ERROR}
+		return 0, &models.Err{E: errors.New("名字不能为空"), C: native.RespCode_PARAMS_ERROR}
 	}
 
 	orm := &entity.CategoryORM{
@@ -54,13 +54,13 @@ func CategoryList(ctx context.Context, userId string, req *native.CategoryListRe
 
 func CategoryUpdate(ctx context.Context, userId string, req *native.CategoryUpdateReq) *models.Err {
 	if req.Id == nil || *req.Id == 0 {
-		return &models.Err{E: errors.New("id is required"), C: native.RespCode_PARAMS_ERROR}
+		return &models.Err{E: errors.New("缺少 id"), C: native.RespCode_PARAMS_ERROR}
 	}
 
 	// CategoryGetById 已按 user_id 过滤，只能改到自己的分类
 	if _, err := db.CategoryGetById(req.GetId(), userId); err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return &models.Err{E: errors.New("category not found"), C: native.RespCode_NOT_FOUND}
+			return &models.Err{E: errors.New("分类不存在"), C: native.RespCode_NOT_FOUND}
 		}
 		return &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
@@ -79,12 +79,12 @@ func CategoryUpdate(ctx context.Context, userId string, req *native.CategoryUpda
 
 func CategoryDelete(ctx context.Context, userId string, req *native.CategoryDeleteReq) *models.Err {
 	if req.Id == nil || *req.Id == 0 {
-		return &models.Err{E: errors.New("id is required"), C: native.RespCode_PARAMS_ERROR}
+		return &models.Err{E: errors.New("缺少 id"), C: native.RespCode_PARAMS_ERROR}
 	}
 
 	if err := db.CategoryDelete(req.GetId(), userId); err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return &models.Err{E: errors.New("category not found"), C: native.RespCode_NOT_FOUND}
+			return &models.Err{E: errors.New("分类不存在"), C: native.RespCode_NOT_FOUND}
 		}
 		return &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}

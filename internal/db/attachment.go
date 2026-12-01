@@ -1,0 +1,170 @@
+package db
+
+import (
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+	"jenken827.com/jenken827/homekeeper/proto/gen/entity"
+)
+
+// TransactionAttachment 流水 ↔ 附件（一笔流水可以有多张图：小票、支付截图）
+type TransactionAttachment struct {
+	TransactionId uint32 `gorm:"primaryKey"`
+	AttachmentId  uint32 `gorm:"primaryKey"`
+}
+
+// TableName 指定表名
+func (TransactionAttachment) TableName() string { return "transaction_attachments" }
+
+// InventoryItemAttachment 物品 ↔ 附件（详情页多图）
+type InventoryItemAttachment struct {
+	ItemId       uint32 `gorm:"primaryKey"`
+	AttachmentId uint32 `gorm:"primaryKey"`
+}
+
+// TableName 指定表名
+func (InventoryItemAttachment) TableName() string { return "inventory_item_attachments" }
+
+// AgentMessageAttachment 对话消息 ↔ 附件
+type AgentMessageAttachment struct {
+	MessageId    uint32 `gorm:"primaryKey"`
+	AttachmentId uint32 `gorm:"primaryKey"`
+	Position     int32
+}
+
+// TableName 指定表名
+func (AgentMessageAttachment) TableName() string { return "agent_message_attachments" }
+
+// AttachmentCreate 落一条附件元信息
+func AttachmentCreate(row *entity.AttachmentORM) error {
+	return db.Create(row).Error
+}
+
+// AttachmentGetBySha 取该用户已存在的同内容附件（去重）
+func AttachmentGetBySha(userId, sha string) (*entity.AttachmentORM, error) {
+	var row entity.AttachmentORM
+	err := db.Where("user_id = ? AND sha256 = ?", userId, sha).First(&row).Error
+	if err != nil {
+		return nil, err
+	}
+	return &row, nil
+}
+
+// AttachmentGetById 按 ID 取附件（校验归属）
+func AttachmentGetById(id uint32, userId string) (*entity.AttachmentORM, error) {
+	var row entity.AttachmentORM
+	err := db.Where("id = ? AND user_id = ?", id, userId).First(&row).Error
+	if err != nil {
+		return nil, err
+	}
+	return &row, nil
+}
+
+// AttachmentListByIds 批量取（保持传入顺序，缺失的跳过）
+func AttachmentListByIds(ids []uint32) ([]*entity.AttachmentORM, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	var rows []*entity.AttachmentORM
+	if err := db.Where("id IN ?", ids).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	byId := make(map[uint32]*entity.AttachmentORM, len(rows))
+	for _, row := range rows {
+		if row.Id != nil {
+			byId[*row.Id] = row
+		}
+	}
+	out := make([]*entity.AttachmentORM, 0, len(ids))
+	for _, id := range ids {
+		if row, ok := byId[id]; ok {
+			out = append(out, row)
+		}
+	}
+	return out, nil
+}
+
+// AttachmentIDsOfTransaction 某笔流水的图片（按附件 id 升序）
+func AttachmentIDsOfTransaction(transactionId uint32) ([]uint32, error) {
+	return attachmentIDsOf("transaction_attachments", "transaction_id", transactionId)
+}
+
+// AttachmentIDsOfInventoryItem 某个物品的图片
+func AttachmentIDsOfInventoryItem(itemId uint32) ([]uint32, error) {
+	return attachmentIDsOf("inventory_item_attachments", "item_id", itemId)
+}
+
+// AttachmentIDsOfMessage 某条消息的图片（按发送顺序）
+func AttachmentIDsOfMessage(messageId uint32) ([]uint32, error) {
+	var rows []AgentMessageAttachment
+	if err := db.Where("message_id = ?", messageId).Order("position ASC, attachment_id ASC").Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	ids := make([]uint32, 0, len(rows))
+	for _, row := range rows {
+		ids = append(ids, row.AttachmentId)
+	}
+	return ids, nil
+}
+
+func attachmentIDsOf(table, column string, id uint32) ([]uint32, error) {
+	type row struct {
+		AttachmentId uint32
+	}
+	var rows []row
+	if err := db.Table(table).Select("attachment_id").
+		Where(column+" = ?", id).Order("attachment_id ASC").Scan(&rows).Error; err != nil {
+		return nil, err
+	}
+	ids := make([]uint32, 0, len(rows))
+	for _, r := range rows {
+		ids = append(ids, r.AttachmentId)
+	}
+	return ids, nil
+}
+
+// TransactionAttach 把附件挂到流水上（已存在的跳过）
+func TransactionAttach(transactionId uint32, attachmentIds []uint32) error {
+	return attachAll("transaction_attachments", "transaction_id", transactionId, attachmentIds)
+}
+
+// InventoryItemAttach 把附件挂到物品上（已存在的跳过）
+func InventoryItemAttach(itemId uint32, attachmentIds []uint32) error {
+	return attachAll("inventory_item_attachments", "item_id", itemId, attachmentIds)
+}
+
+// AgentMessageAttach 把附件按顺序挂到消息上
+func AgentMessageAttach(messageId uint32, attachmentIds []uint32) error {
+	if len(attachmentIds) == 0 {
+		return nil
+	}
+	return db.Transaction(func(tx *gorm.DB) error {
+		for i, id := range attachmentIds {
+			row := AgentMessageAttachment{MessageId: messageId, AttachmentId: id, Position: int32(i)}
+			if err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&row).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// InventoryItemSetCover 设封面（0 = 清空）
+func InventoryItemSetCover(itemId uint32, attachmentId *uint32) error {
+	return db.Model(&entity.InventoryItemORM{}).Where("id = ?", itemId).
+		Update("cover_attachment_id", attachmentId).Error
+}
+
+func attachAll(table, column string, id uint32, attachmentIds []uint32) error {
+	if len(attachmentIds) == 0 {
+		return nil
+	}
+	return db.Transaction(func(tx *gorm.DB) error {
+		for _, aid := range attachmentIds {
+			row := map[string]any{column: id, "attachment_id": aid}
+			if err := tx.Table(table).Clauses(clause.OnConflict{DoNothing: true}).Create(row).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}

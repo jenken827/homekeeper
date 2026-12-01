@@ -21,7 +21,7 @@ var _ = (nativeconnect.ReceiptServiceHandler)((*ReceiptServer)(nil))
 func (s *ReceiptServer) ReceiptList(ctx context.Context, req *connect.Request[native.ReceiptListReq]) (*connect.Response[native.BaseResp], error) {
 	userId := getUserId(ctx)
 	if userId == "" {
-		return response.ErrResp(&models.Err{E: errors.New("no user"), C: native.RespCode_TOKEN_INVALID})
+		return response.ErrResp(&models.Err{E: errors.New("用户未登录"), C: native.RespCode_TOKEN_INVALID})
 	}
 	list, total, err := services.ReceiptList(ctx, userId, req.Msg)
 	if err != nil {
@@ -35,7 +35,7 @@ func (s *ReceiptServer) ReceiptList(ctx context.Context, req *connect.Request[na
 func (s *ReceiptServer) ReceiptGet(ctx context.Context, req *connect.Request[native.ReceiptGetReq]) (*connect.Response[native.BaseResp], error) {
 	userId := getUserId(ctx)
 	if userId == "" {
-		return response.ErrResp(&models.Err{E: errors.New("no user"), C: native.RespCode_TOKEN_INVALID})
+		return response.ErrResp(&models.Err{E: errors.New("用户未登录"), C: native.RespCode_TOKEN_INVALID})
 	}
 	data, err := services.ReceiptGet(ctx, userId, req.Msg)
 	if err != nil {
@@ -48,7 +48,7 @@ func (s *ReceiptServer) ReceiptGet(ctx context.Context, req *connect.Request[nat
 func (s *ReceiptServer) ReceiptConfirm(ctx context.Context, req *connect.Request[native.ReceiptConfirmReq]) (*connect.Response[native.BaseResp], error) {
 	userId := getUserId(ctx)
 	if userId == "" {
-		return response.ErrResp(&models.Err{E: errors.New("no user"), C: native.RespCode_TOKEN_INVALID})
+		return response.ErrResp(&models.Err{E: errors.New("用户未登录"), C: native.RespCode_TOKEN_INVALID})
 	}
 	data, err := services.ReceiptConfirm(ctx, userId, req.Msg)
 	if err != nil {
@@ -61,7 +61,7 @@ func (s *ReceiptServer) ReceiptConfirm(ctx context.Context, req *connect.Request
 func (s *ReceiptServer) ReceiptDelete(ctx context.Context, req *connect.Request[native.ReceiptDeleteReq]) (*connect.Response[native.BaseResp], error) {
 	userId := getUserId(ctx)
 	if userId == "" {
-		return response.ErrResp(&models.Err{E: errors.New("no user"), C: native.RespCode_TOKEN_INVALID})
+		return response.ErrResp(&models.Err{E: errors.New("用户未登录"), C: native.RespCode_TOKEN_INVALID})
 	}
 	if err := services.ReceiptDelete(ctx, userId, req.Msg); err != nil {
 		return response.ErrResp(err)

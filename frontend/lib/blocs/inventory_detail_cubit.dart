@@ -1,5 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:homekeeper/api/server_repository.dart';
+import 'package:homekeeper/proto/native/attachment_api.pb.dart';
 import 'package:homekeeper/proto/native/inventory_api.pb.dart';
 
 /// 库存详情状态
@@ -8,6 +9,7 @@ class InventoryDetailState {
   final InventoryItemView? item;
   final List<InventoryLotView> lots;
   final List<InventoryLedgerView> ledger;
+  final List<AttachmentView> attachments;
   final List<String> locations;
   final String? error;
   final String? notice;
@@ -17,6 +19,7 @@ class InventoryDetailState {
     this.item,
     this.lots = const [],
     this.ledger = const [],
+    this.attachments = const [],
     this.locations = const [],
     this.error,
     this.notice,
@@ -27,6 +30,7 @@ class InventoryDetailState {
     InventoryItemView? item,
     List<InventoryLotView>? lots,
     List<InventoryLedgerView>? ledger,
+    List<AttachmentView>? attachments,
     List<String>? locations,
     String? error,
     String? notice,
@@ -36,6 +40,7 @@ class InventoryDetailState {
       item: item ?? this.item,
       lots: lots ?? this.lots,
       ledger: ledger ?? this.ledger,
+      attachments: attachments ?? this.attachments,
       locations: locations ?? this.locations,
       error: error,
       notice: notice,
@@ -62,6 +67,7 @@ class InventoryDetailCubit extends Cubit<InventoryDetailState> {
       item: res.data!.item,
       lots: res.data!.lots,
       ledger: res.data!.ledger,
+      attachments: res.data!.attachments,
     ));
     _loadVocabulary();
   }

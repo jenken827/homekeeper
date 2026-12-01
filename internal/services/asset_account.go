@@ -13,7 +13,7 @@ import (
 
 func AssetAccountCreate(ctx context.Context, userId string, req *native.AssetAccountCreateReq) (uint32, *models.Err) {
 	if req.Name == nil || req.GetName() == "" {
-		return 0, &models.Err{E: errors.New("name is required"), C: native.RespCode_PARAMS_ERROR}
+		return 0, &models.Err{E: errors.New("名字不能为空"), C: native.RespCode_PARAMS_ERROR}
 	}
 
 	accountType := native.AccountType_NORMAL
@@ -62,18 +62,18 @@ func AssetAccountList(ctx context.Context, userId string, req *native.AssetAccou
 
 func AssetAccountUpdate(ctx context.Context, userId string, req *native.AssetAccountUpdateReq) *models.Err {
 	if req.Id == nil || *req.Id == 0 {
-		return &models.Err{E: errors.New("id is required"), C: native.RespCode_PARAMS_ERROR}
+		return &models.Err{E: errors.New("缺少 id"), C: native.RespCode_PARAMS_ERROR}
 	}
 
 	existing, err := db.AssetAccountGetById(req.GetId(), userId)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return &models.Err{E: errors.New("asset account not found"), C: native.RespCode_NOT_FOUND}
+			return &models.Err{E: errors.New("账户不存在"), C: native.RespCode_NOT_FOUND}
 		}
 		return &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
 	if existing.UserId != nil && *existing.UserId != userId {
-		return &models.Err{E: errors.New("permission denied"), C: native.RespCode_PERMISSION_DENIED}
+		return &models.Err{E: errors.New("没有权限"), C: native.RespCode_PERMISSION_DENIED}
 	}
 
 	orm := &entity.AssetAccountORM{
@@ -95,13 +95,13 @@ func AssetAccountUpdate(ctx context.Context, userId string, req *native.AssetAcc
 
 func AssetAccountDelete(ctx context.Context, userId string, req *native.AssetAccountDeleteReq) *models.Err {
 	if req.Id == nil || *req.Id == 0 {
-		return &models.Err{E: errors.New("id is required"), C: native.RespCode_PARAMS_ERROR}
+		return &models.Err{E: errors.New("缺少 id"), C: native.RespCode_PARAMS_ERROR}
 	}
 
 	_, err := db.AssetAccountGetById(req.GetId(), userId)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return &models.Err{E: errors.New("asset account not found"), C: native.RespCode_NOT_FOUND}
+			return &models.Err{E: errors.New("账户不存在"), C: native.RespCode_NOT_FOUND}
 		}
 		return &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}

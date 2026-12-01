@@ -24,6 +24,7 @@ func route(mux *http.ServeMux) {
 	dealRoute(mux)
 	receiptRoute(mux)
 	inventoryRoute(mux)
+	attachmentRoute(mux)
 	agentRoute(mux)
 	mcpRoute(mux)
 	webRoute(mux)
@@ -121,6 +122,15 @@ func receiptRoute(mux *http.ServeMux) {
 func inventoryRoute(mux *http.ServeMux) {
 	s := &api.InventoryServer{}
 	path, handler := nativeconnect.NewInventoryServiceHandler(s, newInterceptors())
+	mux.Handle(path, handler)
+	service := vanguard.NewService(path, handler)
+	vanguardServices = append(vanguardServices, service)
+}
+
+// attachmentRoute 图片附件路由
+func attachmentRoute(mux *http.ServeMux) {
+	s := &api.AttachmentServer{}
+	path, handler := nativeconnect.NewAttachmentServiceHandler(s, newInterceptors())
 	mux.Handle(path, handler)
 	service := vanguard.NewService(path, handler)
 	vanguardServices = append(vanguardServices, service)

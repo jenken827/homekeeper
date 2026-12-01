@@ -9,6 +9,7 @@ import 'package:homekeeper/l10n/l10n.dart';
 import 'package:homekeeper/proto/native/inventory_api.pb.dart';
 import 'package:homekeeper/router/router.dart';
 import 'package:homekeeper/utils/inventory_display.dart';
+import 'package:homekeeper/widgets/attachment_image.dart';
 import 'package:homekeeper/widgets/ai_fab.dart';
 import 'package:homekeeper/widgets/inventory_dialogs.dart';
 import 'package:homekeeper/widgets/main_bottom_nav.dart';
@@ -306,9 +307,16 @@ class _InventoryTile extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
-        leading: CircleAvatar(
-          child: Icon(inventoryIcon(item.categoryPath), size: 20),
-        ),
+        leading: item.coverAttachmentId != 0
+            ? AttachmentImage(
+                id: item.coverAttachmentId,
+                width: 40,
+                height: 40,
+                borderRadius: BorderRadius.circular(10),
+              )
+            : CircleAvatar(
+                child: Icon(inventoryIcon(item.categoryPath), size: 20),
+              ),
         title: Row(
           children: [
             Expanded(

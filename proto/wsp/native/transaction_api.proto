@@ -4,6 +4,7 @@ package native;
 
 import "native/common.proto";
 import "native/enum.proto";
+import "native/attachment_api.proto";
 import "native/tag_api.proto";
 import "google/protobuf/timestamp.proto";
 import "sgorm/options.proto";
@@ -99,6 +100,7 @@ message TransactionItem {
   optional string transfer_account_name = 14; // 转账对方账户名称
   optional string location = 15;  // 位置描述（用户输入文本）
   optional bool exclude_from_stats = 16;       // true = 不计入收支统计
+  repeated AttachmentView attachments = 17;    // 小票 / 支付截图等
 }
 
 // TransactionListRespData 交易列表响应数据

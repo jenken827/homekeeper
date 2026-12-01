@@ -20,7 +20,7 @@ var _ = (nativeconnect.AssetAccountServiceHandler)((*AssetAccountServer)(nil))
 func (s *AssetAccountServer) AssetAccountCreate(ctx context.Context, req *connect.Request[native.AssetAccountCreateReq]) (*connect.Response[native.BaseResp], error) {
 	userId := getUserId(ctx)
 	if userId == "" {
-		return response.ErrResp(&models.Err{E: errors.New("no user"), C: native.RespCode_TOKEN_INVALID})
+		return response.ErrResp(&models.Err{E: errors.New("用户未登录"), C: native.RespCode_TOKEN_INVALID})
 	}
 	id, err := services.AssetAccountCreate(ctx, userId, req.Msg)
 	if err != nil {
@@ -34,7 +34,7 @@ func (s *AssetAccountServer) AssetAccountCreate(ctx context.Context, req *connec
 func (s *AssetAccountServer) AssetAccountList(ctx context.Context, req *connect.Request[native.AssetAccountListReq]) (*connect.Response[native.BaseResp], error) {
 	userId := getUserId(ctx)
 	if userId == "" {
-		return response.ErrResp(&models.Err{E: errors.New("no user"), C: native.RespCode_TOKEN_INVALID})
+		return response.ErrResp(&models.Err{E: errors.New("用户未登录"), C: native.RespCode_TOKEN_INVALID})
 	}
 	list, total, err := services.AssetAccountList(ctx, userId, req.Msg)
 	if err != nil {
@@ -50,7 +50,7 @@ func (s *AssetAccountServer) AssetAccountList(ctx context.Context, req *connect.
 func (s *AssetAccountServer) AssetAccountUpdate(ctx context.Context, req *connect.Request[native.AssetAccountUpdateReq]) (*connect.Response[native.BaseResp], error) {
 	userId := getUserId(ctx)
 	if userId == "" {
-		return response.ErrResp(&models.Err{E: errors.New("no user"), C: native.RespCode_TOKEN_INVALID})
+		return response.ErrResp(&models.Err{E: errors.New("用户未登录"), C: native.RespCode_TOKEN_INVALID})
 	}
 	if err := services.AssetAccountUpdate(ctx, userId, req.Msg); err != nil {
 		return response.ErrResp(err)
@@ -61,7 +61,7 @@ func (s *AssetAccountServer) AssetAccountUpdate(ctx context.Context, req *connec
 func (s *AssetAccountServer) AssetAccountDelete(ctx context.Context, req *connect.Request[native.AssetAccountDeleteReq]) (*connect.Response[native.BaseResp], error) {
 	userId := getUserId(ctx)
 	if userId == "" {
-		return response.ErrResp(&models.Err{E: errors.New("no user"), C: native.RespCode_TOKEN_INVALID})
+		return response.ErrResp(&models.Err{E: errors.New("用户未登录"), C: native.RespCode_TOKEN_INVALID})
 	}
 	if err := services.AssetAccountDelete(ctx, userId, req.Msg); err != nil {
 		return response.ErrResp(err)
@@ -72,7 +72,7 @@ func (s *AssetAccountServer) AssetAccountDelete(ctx context.Context, req *connec
 func (s *AssetAccountServer) AssetAccountSummary(ctx context.Context, req *connect.Request[native.AssetAccountListReq]) (*connect.Response[native.BaseResp], error) {
 	userId := getUserId(ctx)
 	if userId == "" {
-		return response.ErrResp(&models.Err{E: errors.New("no user"), C: native.RespCode_TOKEN_INVALID})
+		return response.ErrResp(&models.Err{E: errors.New("用户未登录"), C: native.RespCode_TOKEN_INVALID})
 	}
 	data, err := services.AssetAccountSummary(ctx, userId)
 	if err != nil {
@@ -84,7 +84,7 @@ func (s *AssetAccountServer) AssetAccountSummary(ctx context.Context, req *conne
 func (s *AssetAccountServer) AssetAccountRecalculateBalance(ctx context.Context, req *connect.Request[native.AssetAccountListReq]) (*connect.Response[native.BaseResp], error) {
 	userId := getUserId(ctx)
 	if userId == "" {
-		return response.ErrResp(&models.Err{E: errors.New("no user"), C: native.RespCode_TOKEN_INVALID})
+		return response.ErrResp(&models.Err{E: errors.New("用户未登录"), C: native.RespCode_TOKEN_INVALID})
 	}
 	if err := services.AssetAccountRecalculateBalance(ctx, userId); err != nil {
 		return response.ErrResp(err)

@@ -110,29 +110,29 @@ func calcNextRun(expr string) time.Time {
 
 func RecurringTaskCreate(ctx context.Context, userId string, req *native.RecurringTaskCreateReq) (uint32, *models.Err) {
 	if req.Name == nil || req.GetName() == "" {
-		return 0, &models.Err{E: errors.New("name is required"), C: native.RespCode_PARAMS_ERROR}
+		return 0, &models.Err{E: errors.New("名字不能为空"), C: native.RespCode_PARAMS_ERROR}
 	}
 	if req.Amount == nil || req.GetAmount() <= 0 {
-		return 0, &models.Err{E: errors.New("amount is required"), C: native.RespCode_PARAMS_ERROR}
+		return 0, &models.Err{E: errors.New("缺少金额"), C: native.RespCode_PARAMS_ERROR}
 	}
 	if req.Type == nil || *req.Type == native.TransactionType_TRANSACTION_TYPE_UNSPECIFIED {
-		return 0, &models.Err{E: errors.New("type is required"), C: native.RespCode_PARAMS_ERROR}
+		return 0, &models.Err{E: errors.New("缺少类型"), C: native.RespCode_PARAMS_ERROR}
 	}
 	if req.CategoryId == nil || *req.CategoryId == 0 {
-		return 0, &models.Err{E: errors.New("category_id is required"), C: native.RespCode_PARAMS_ERROR}
+		return 0, &models.Err{E: errors.New("缺少分类"), C: native.RespCode_PARAMS_ERROR}
 	}
 	if req.AssetAccountId == nil || *req.AssetAccountId == 0 {
-		return 0, &models.Err{E: errors.New("asset_account_id is required"), C: native.RespCode_PARAMS_ERROR}
+		return 0, &models.Err{E: errors.New("缺少账户"), C: native.RespCode_PARAMS_ERROR}
 	}
 
 	// 验证分类和账户
 	_, err := db.CategoryGetById(req.GetCategoryId(), userId)
 	if err != nil {
-		return 0, &models.Err{E: errors.New("category not found"), C: native.RespCode_NOT_FOUND}
+		return 0, &models.Err{E: errors.New("分类不存在"), C: native.RespCode_NOT_FOUND}
 	}
 	_, err = db.AssetAccountGetById(req.GetAssetAccountId(), userId)
 	if err != nil {
-		return 0, &models.Err{E: errors.New("asset account not found"), C: native.RespCode_NOT_FOUND}
+		return 0, &models.Err{E: errors.New("账户不存在"), C: native.RespCode_NOT_FOUND}
 	}
 
 	cronExpr := req.GetCronExpr()
@@ -190,13 +190,13 @@ func RecurringTaskList(ctx context.Context, userId string, req *native.Recurring
 
 func RecurringTaskUpdate(ctx context.Context, userId string, req *native.RecurringTaskUpdateReq) *models.Err {
 	if req.Id == nil || *req.Id == 0 {
-		return &models.Err{E: errors.New("id is required"), C: native.RespCode_PARAMS_ERROR}
+		return &models.Err{E: errors.New("缺少 id"), C: native.RespCode_PARAMS_ERROR}
 	}
 
 	existing, err := db.RecurringTaskGetById(req.GetId(), userId)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return &models.Err{E: errors.New("recurring task not found"), C: native.RespCode_NOT_FOUND}
+			return &models.Err{E: errors.New("周期任务不存在"), C: native.RespCode_NOT_FOUND}
 		}
 		return &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
@@ -240,7 +240,7 @@ func RecurringTaskUpdate(ctx context.Context, userId string, req *native.Recurri
 
 func RecurringTaskDelete(ctx context.Context, userId string, req *native.RecurringTaskDeleteReq) *models.Err {
 	if req.Id == nil || *req.Id == 0 {
-		return &models.Err{E: errors.New("id is required"), C: native.RespCode_PARAMS_ERROR}
+		return &models.Err{E: errors.New("缺少 id"), C: native.RespCode_PARAMS_ERROR}
 	}
 
 	if err := db.RecurringTaskDelete(req.GetId(), userId); err != nil {
@@ -251,13 +251,13 @@ func RecurringTaskDelete(ctx context.Context, userId string, req *native.Recurri
 
 func RecurringTaskToggle(ctx context.Context, userId string, req *native.RecurringTaskToggleReq) *models.Err {
 	if req.Id == nil || *req.Id == 0 {
-		return &models.Err{E: errors.New("id is required"), C: native.RespCode_PARAMS_ERROR}
+		return &models.Err{E: errors.New("缺少 id"), C: native.RespCode_PARAMS_ERROR}
 	}
 
 	_, err := db.RecurringTaskGetById(req.GetId(), userId)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return &models.Err{E: errors.New("recurring task not found"), C: native.RespCode_NOT_FOUND}
+			return &models.Err{E: errors.New("周期任务不存在"), C: native.RespCode_NOT_FOUND}
 		}
 		return &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
@@ -273,7 +273,7 @@ func RunRecurringTaskNow(ctx context.Context, userId string, taskId uint32) *mod
 	task, err := db.RecurringTaskGetById(taskId, userId)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return &models.Err{E: errors.New("recurring task not found"), C: native.RespCode_NOT_FOUND}
+			return &models.Err{E: errors.New("周期任务不存在"), C: native.RespCode_NOT_FOUND}
 		}
 		return &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}

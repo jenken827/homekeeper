@@ -1,0 +1,174 @@
+package services
+
+import (
+	"bytes"
+	"context"
+	"image"
+	"image/color"
+	"image/png"
+	"testing"
+
+	"jenken827.com/jenken827/homekeeper/globals"
+	"jenken827.com/jenken827/homekeeper/internal/db"
+	"jenken827.com/jenken827/homekeeper/proto/gen/native"
+)
+
+// testPNG 造一张 2x2 的 PNG（够通过 DecodeConfig，也不需要真实图片资源）
+func testPNG(t *testing.T) []byte {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, 2, 2))
+	img.Set(0, 0, color.White)
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+func setupAttachmentTest(t *testing.T) context.Context {
+	t.Helper()
+	if _, err := db.NewTestDB("svc_" + t.Name()); err != nil {
+		t.Fatal(err)
+	}
+	// 附件写到临时目录，别污染真实数据目录
+	globals.DataDir = t.TempDir()
+	if err := ensureTestUser(t); err != nil {
+		t.Fatal(err)
+	}
+	return context.Background()
+}
+
+func TestAttachmentSaveDedupes(t *testing.T) {
+	ctx := setupAttachmentTest(t)
+	data := testPNG(t)
+
+	first, e := AttachmentSave(ctx, testUser, data, "image/png", "chat")
+	if e != nil {
+		t.Fatalf("save: %v", e)
+	}
+	second, e := AttachmentSave(ctx, testUser, data, "image/png", "chat")
+	if e != nil {
+		t.Fatalf("save again: %v", e)
+	}
+	if first != second {
+		t.Fatalf("同内容应当去重：%d != %d", first, second)
+	}
+
+	loaded, mime, e := AttachmentLoad(testUser, first)
+	if e != nil {
+		t.Fatalf("load: %v", e)
+	}
+	if !bytes.Equal(loaded, data) || mime != "image/png" {
+		t.Fatalf("load 内容不对: mime=%q len=%d", mime, len(loaded))
+	}
+
+	// 别人不能读
+	if _, _, e := AttachmentLoad("2", first); e == nil {
+		t.Fatal("其他用户不应读到别人的图片")
+	}
+}
+
+func TestAttachmentRejectsNonImage(t *testing.T) {
+	ctx := setupAttachmentTest(t)
+	if _, e := AttachmentSave(ctx, testUser, []byte("not an image"), "text/plain", "chat"); e == nil {
+		t.Fatal("非图片应当被拒")
+	}
+}
+
+func TestChatTurnAttachesImagesToCreatedTransaction(t *testing.T) {
+	ctx := setupAttachmentTest(t)
+	data := testPNG(t)
+	imageId, e := AttachmentSave(ctx, testUser, data, "image/png", "chat")
+	if e != nil {
+		t.Fatalf("save: %v", e)
+	}
+
+	accountId := newAccount(t, "微信", native.AccountType_NORMAL)
+	categoryId := newCategory(t, "餐饮")
+	amount := int64(3500)
+	turnCtx := WithAttachmentIDs(ctx, []uint32{imageId})
+	txId, e := TransactionCreate(turnCtx, testUser, &native.TransactionCreateReq{
+		Amount: &amount, Type: native.TransactionType_EXPENSE.Enum(),
+		CategoryId: &categoryId, AssetAccountId: &accountId,
+	})
+	if e != nil {
+		t.Fatalf("create transaction: %v", e)
+	}
+
+	ids, err := db.AttachmentIDsOfTransaction(txId)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ids) != 1 || ids[0] != imageId {
+		t.Fatalf("流水应当挂上本轮图片，得到 %v", ids)
+	}
+
+	// 普通调用（没有 ctx 附件）不该乱挂
+	tx2, e := TransactionCreate(ctx, testUser, &native.TransactionCreateReq{
+		Amount: &amount, Type: native.TransactionType_EXPENSE.Enum(),
+		CategoryId: &categoryId, AssetAccountId: &accountId,
+	})
+	if e != nil {
+		t.Fatalf("create 2: %v", e)
+	}
+	ids, _ = db.AttachmentIDsOfTransaction(tx2)
+	if len(ids) != 0 {
+		t.Fatalf("没有 ctx 附件时不该关联: %v", ids)
+	}
+}
+
+func TestChatMessagesAreStoredAndListed(t *testing.T) {
+	ctx := setupAttachmentTest(t)
+	imageId, e := AttachmentSave(ctx, testUser, testPNG(t), "image/png", "chat")
+	if e != nil {
+		t.Fatalf("save: %v", e)
+	}
+
+	conv, e2 := AgentConversationEnsure(testUser, 0)
+	if e2 != nil {
+		t.Fatalf("ensure conversation: %v", e2)
+	}
+	convId := derefUint32(conv.Id)
+
+	userId := testUser
+	text := "昨天买了挂面 12 块"
+	userMsg, e2 := AgentMessageAppendUser(convId, userId, text, []uint32{imageId})
+	if e2 != nil {
+		t.Fatalf("append user: %v", e2)
+	}
+	if _, e2 := AgentMessageAppendReply(convId, userId, "记好了", nil, nil, false, "s1"); e2 != nil {
+		t.Fatalf("append reply: %v", e2)
+	}
+	AgentConversationTouch(convId, userId, text)
+
+	list, hasMore, gotConv := AgentMessageListView(convId, 0, 50)
+	if gotConv != convId || hasMore {
+		t.Fatalf("conversation id / has_more 不对: %d %v", gotConv, hasMore)
+	}
+	if len(list) != 2 {
+		t.Fatalf("应有两条消息，得到 %d", len(list))
+	}
+	if list[0].GetId() != userMsg || len(list[0].Attachments) != 1 {
+		t.Fatalf("用户消息应带一张图: %+v", list[0])
+	}
+	if list[0].Attachments[0].GetId() != imageId {
+		t.Fatalf("附件 id 不对: %d", list[0].Attachments[0].GetId())
+	}
+
+	// 第二条对话：标题取第一条用户消息
+	convs := AgentConversationList(userId, 10)
+	if len(convs) != 1 || convs[0].GetTitle() != text {
+		t.Fatalf("对话列表/标题不对: %+v", convs)
+	}
+}
+
+// ensureTestUser 建一个用户（部分服务会校验归属）
+func ensureTestUser(t *testing.T) error {
+	t.Helper()
+	uid := testUser
+	name := "u" + testUser
+	return db.GetDB().Exec(
+		"INSERT OR IGNORE INTO users (id, username, password_hash) VALUES (?, ?, ?)",
+		uid, name, "x",
+	).Error
+}

@@ -1,0 +1,86 @@
+syntax = "proto3";
+
+package native;
+
+import "native/common.proto";
+import "google/protobuf/timestamp.proto";
+import "sgorm/options.proto";
+
+option go_package = "jenken827.com/jenken827/homekeeper/proto/gen/native";
+
+// ============================================================
+// 附件（图片）
+//
+// 图片只有落到这张表、拿到稳定 id，才可能「跟着流水/物品走」：
+// 聊天记录、交易、库存都只存 attachment id，字节放磁盘
+// （<数据目录>/attachments/<用户>/<sha256 前两位>/<sha256>），按内容去重。
+//
+// 为什么不塞进各自的表：一张小票可能同时是「一笔流水」和「一次采购入库」
+// 的凭证，复制多份既浪费又会各自漂移。
+// ============================================================
+
+// Attachment 一份上传的文件（目前只有图片）
+message Attachment {
+  option (sgorm.opts).ormable = true;
+
+  optional uint32 id = 1 [(sgorm.field).tag = {primary_key: true, auto_increment: true}];
+  optional google.protobuf.Timestamp created_at = 2 [(sgorm.field).tag = {auto_create_time: true}];
+
+  optional string user_id = 3 [(sgorm.field).tag = {index: "idx_attachments_user"}];
+  optional string sha256 = 4 [(sgorm.field).tag = {index: "idx_attachments_sha"}];
+  optional string mime = 5;
+  optional int64 size = 6;
+  optional int32 width = 7;
+  optional int32 height = 8;
+  optional string storage_path = 9;    // 相对数据目录，如 attachments/u1/ab/<sha256>
+  optional string source = 10;         // chat | upload
+}
+
+// AttachmentView 附件元信息（下载走 AttachmentGet）
+message AttachmentView {
+  optional uint32 id = 1;
+  optional string mime = 2;
+  optional int64 size = 3;
+  optional int32 width = 4;
+  optional int32 height = 5;
+  optional google.protobuf.Timestamp created_at = 6;
+}
+
+// AttachmentGetReq 取一张图（字节）
+message AttachmentGetReq {
+  optional uint32 id = 1;
+}
+
+message AttachmentGetRespData {
+  optional bytes data = 1;
+  optional string mime = 2;
+}
+
+// AttachmentCreateReq 手动上传一张图（可选地直接挂到流水或物品上）
+message AttachmentCreateReq {
+  optional bytes data = 1;
+  optional string mime_type = 2;
+  optional uint32 transaction_id = 3;
+  optional uint32 inventory_item_id = 4;
+}
+
+message AttachmentCreateRespData {
+  optional uint32 id = 1;
+}
+
+// AttachmentLinkReq 把已有图片挂到某笔流水 / 某个物品
+message AttachmentLinkReq {
+  optional uint32 attachment_id = 1;
+  optional uint32 transaction_id = 2;
+  optional uint32 inventory_item_id = 3;
+  optional bool as_cover = 4;          // true = 同时设成物品封面
+}
+
+service AttachmentService {
+  // AttachmentGet 取图片字节（App 用 Image.memory 渲染）
+  rpc AttachmentGet(AttachmentGetReq) returns (BaseResp);
+  // AttachmentCreate 上传一张图片
+  rpc AttachmentCreate(AttachmentCreateReq) returns (BaseResp);
+  // AttachmentLink 关联到流水 / 物品
+  rpc AttachmentLink(AttachmentLinkReq) returns (BaseResp);
+}
