@@ -445,8 +445,20 @@ class _AgentChatViewState extends State<_AgentChatView> {
                   separatorBuilder: (_, _) => const SizedBox(width: 8),
                   itemBuilder: (context, index) => _ImagePreview(
                     bytes: _images[index].bytes,
+                    indexLabel: al.aiOcrImageIndex(index + 1),
                     removeLabel: al.aiRemoveImage,
                     onRemove: () => setState(() => _images.removeAt(index)),
+                  ),
+                ),
+              ),
+            if (_images.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(10, 0, 10, 4),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    al.aiOcrHint,
+                    style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ),
               ),
@@ -612,11 +624,13 @@ class _PickedImage {
 
 class _ImagePreview extends StatelessWidget {
   final Uint8List bytes;
+  final String indexLabel;
   final String removeLabel;
   final VoidCallback onRemove;
 
   const _ImagePreview({
     required this.bytes,
+    required this.indexLabel,
     required this.removeLabel,
     required this.onRemove,
   });
@@ -628,6 +642,22 @@ class _ImagePreview extends StatelessWidget {
         ClipRRect(
           borderRadius: BorderRadius.circular(8),
           child: Image.memory(bytes, width: 64, height: 64, fit: BoxFit.cover),
+        ),
+        // 序号：用户要写 ocr:2 时得知道哪张是第 2 张
+        Positioned(
+          left: 4,
+          bottom: 4,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+            decoration: BoxDecoration(
+              color: Colors.black54,
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Text(
+              indexLabel,
+              style: const TextStyle(color: Colors.white, fontSize: 10),
+            ),
+          ),
         ),
         Positioned(
           top: -6,

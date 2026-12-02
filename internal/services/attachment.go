@@ -220,6 +220,32 @@ func AttachmentLinkInventoryItem(userId string, attachmentId, itemId uint32, asC
 	return nil
 }
 
+// AttachImagesToItem 把一批图片挂到指定物品（没有封面时用第一张）
+func AttachImagesToItem(userId string, itemId uint32, ids []uint32) *models.Err {
+	if _, err := db.InventoryItemGetById(itemId, userId); err != nil {
+		return &models.Err{E: errors.New("物品不存在"), C: native.RespCode_PARAMS_ERROR}
+	}
+	if len(ids) == 0 {
+		return &models.Err{E: errors.New("没有可关联的图片"), C: native.RespCode_PARAMS_ERROR}
+	}
+	attachImagesToInventoryItem(itemId, ids)
+	return nil
+}
+
+// AttachImagesToTransaction 把一批图片挂到指定流水
+func AttachImagesToTransaction(userId string, transactionId uint32, ids []uint32) *models.Err {
+	if _, err := db.TransactionGetById(transactionId, userId); err != nil {
+		return &models.Err{E: errors.New("流水不存在"), C: native.RespCode_PARAMS_ERROR}
+	}
+	if len(ids) == 0 {
+		return &models.Err{E: errors.New("没有可关联的图片"), C: native.RespCode_PARAMS_ERROR}
+	}
+	if err := db.TransactionAttach(transactionId, ids); err != nil {
+		return &models.Err{E: fmt.Errorf("关联图片失败: %w", err), C: native.RespCode_INTERNAL_ERROR}
+	}
+	return nil
+}
+
 // ===== 本轮附件（AI 写库时自动挂到新建实体）=====
 
 type attachmentCtxKey struct{}
@@ -247,14 +273,31 @@ func attachToTransaction(ctx context.Context, transactionId uint32) {
 	_ = db.TransactionAttach(transactionId, ids)
 }
 
-// attachToInventoryItem 抄送 ctx 里的图片到物品，并把第一张设成封面
+// attachToInventoryItem 抄送 ctx 里的图片到物品；物品还没有封面时，第一张当封面
+//
+// 不覆盖已有封面：后补的一张细节图不该把主图挤掉。
 func attachToInventoryItem(ctx context.Context, itemId uint32) {
-	ids := AttachmentIDsFrom(ctx)
+	attachImagesToInventoryItem(itemId, AttachmentIDsFrom(ctx))
+}
+
+// attachImagesToInventoryItem 把指定图片挂到物品（不覆盖已有封面）
+func attachImagesToInventoryItem(itemId uint32, ids []uint32) {
 	if len(ids) == 0 || itemId == 0 {
 		return
 	}
 	_ = db.InventoryItemAttach(itemId, ids)
-	_ = db.InventoryItemSetCover(itemId, &ids[0])
+	if db.InventoryItemCoverId(itemId) == 0 {
+		_ = db.InventoryItemSetCover(itemId, &ids[0])
+	}
+}
+
+// attachToReceipt 抄送 ctx 里的图片到单据（小票原图；入库时再抄给物品）
+func attachToReceipt(ctx context.Context, receiptId uint32) {
+	ids := AttachmentIDsFrom(ctx)
+	if len(ids) == 0 || receiptId == 0 {
+		return
+	}
+	_ = db.ReceiptAttach(receiptId, ids)
 }
 
 // ===== 内部工具 =====

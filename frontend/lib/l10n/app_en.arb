@@ -404,5 +404,14 @@
     }
   },
   "statsStartDate": "Start date",
-  "statsEndDate": "End date"
+  "statsEndDate": "End date",
+  "aiOcrHint": "Only receipts need OCR: add ocr:1 for the 1st image (ocr:1,3 for several). Images without it are stored as attachments",
+  "aiOcrImageIndex": "Image {index}",
+  "@aiOcrImageIndex": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  }
 }

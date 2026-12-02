@@ -2299,6 +2299,18 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'结束日期'**
   String get statsEndDate;
+
+  /// No description provided for @aiOcrHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'只有票据需要识别：在消息里写 ocr:1（第 1 张图），多张写 ocr:1,3；不写的图只当附件保存'**
+  String get aiOcrHint;
+
+  /// No description provided for @aiOcrImageIndex.
+  ///
+  /// In zh, this message translates to:
+  /// **'第 {index} 张'**
+  String aiOcrImageIndex(int index);
 }
 
 class _AppLocalizationsDelegate

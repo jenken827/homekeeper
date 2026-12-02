@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
+	"strconv"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -84,7 +86,10 @@ func (s *AgentServer) AgentChat(ctx context.Context, req *connect.Request[native
 	if userId == "" {
 		return response.ErrResp(noUserErr())
 	}
-	text := strings.TrimSpace(req.Msg.GetMessage())
+	// ocr:n = 只识别第 n 张图。没写 ocr 的图片只存起来当附件（物品照片没有识别价值），
+	// 这样「随手拍张物品照」不会白白多花一次视觉推理，也不会被当成小票乱记账。
+	rawText := strings.TrimSpace(req.Msg.GetMessage())
+	text, ocrImages := splitOCRDirective(rawText)
 	if text == "" && len(req.Msg.GetImages()) == 0 {
 		return response.ErrResp(&models.Err{E: errors.New("消息不能为空"), C: native.RespCode_PARAMS_ERROR})
 	}
@@ -95,6 +100,14 @@ func (s *AgentServer) AgentChat(ctx context.Context, req *connect.Request[native
 	images, err := chatImages(req.Msg.GetImages())
 	if err != nil {
 		return response.ErrResp(&models.Err{E: err, C: native.RespCode_PARAMS_ERROR})
+	}
+	for _, index := range ocrImages {
+		if index > len(images) {
+			return response.ErrResp(&models.Err{
+				E: fmt.Errorf("ocr:%d 对不上：这次只有 %d 张图片", index, len(images)),
+				C: native.RespCode_PARAMS_ERROR,
+			})
+		}
 	}
 
 	conversation, e := services.AgentConversationEnsure(userId, req.Msg.GetConversationId())
@@ -119,6 +132,39 @@ func (s *AgentServer) AgentChat(ctx context.Context, req *connect.Request[native
 	}
 	services.AgentConversationTouch(conversationId, userId, text)
 
+	// 只存图、不识别：给一句明确的操作提示，不白跑一次模型
+	if len(ocrImages) == 0 {
+		if text == "" {
+			hint := imageOnlyHint(len(images))
+			replyId, _ := services.AgentMessageAppendReply(conversationId, userId, hint, nil, nil, false, req.Msg.GetSessionId())
+			return response.SuccessResp(&native.AgentChatRespData{
+				Reply: &hint, Steps: []*native.AgentStep{}, Route: nil,
+				ConversationId: &conversationId,
+				UserMessageId:  &userMessageId,
+				ReplyMessageId: &replyId,
+			})
+		}
+		// 有文字没 ocr：正常走纯文本链路，图片只作为附件跟着这一轮
+		images = nil
+	} else {
+		picked := make([]agent.Image, 0, len(ocrImages))
+		for _, index := range ocrImages {
+			picked = append(picked, images[index-1])
+		}
+		images = picked
+		if text == "" {
+			text = "请识别这张图片的内容，按需要处理。"
+		}
+	}
+
+	// 图片不进模型，但要告诉模型「这一轮带了图」，否则用户说「这张图」时会答非所问
+	promptText := text
+	if len(images) == 0 && len(attachmentIds) > 0 {
+		promptText = text + fmt.Sprintf(
+			"\n\n（本轮另附 %d 张图片，未做识别，已存为附件；如需挂到物品或流水可调用 attach_image，需要识别内容则请用户加 ocr:序号。）",
+			len(attachmentIds))
+	}
+
 	history := chatHistory(req.Msg.GetHistory())
 	if len(history) == 0 {
 		history = serverChatHistory(conversationId)
@@ -128,7 +174,7 @@ func (s *AgentServer) AgentChat(ctx context.Context, req *connect.Request[native
 	// 让工具能拿到本轮图片：写库后自动关联
 	chatCtx := services.WithAttachmentIDs(ctx, attachmentIds)
 	result, err := ai.Chat(chatCtx, userId, rt, ai.Input{
-		Text:      text,
+		Text:      promptText,
 		Images:    images,
 		History:   history,
 		SessionID: req.Msg.GetSessionId(),
@@ -379,4 +425,47 @@ func derefConversationId(row *entity.AgentConversationORM) uint32 {
 		return 0
 	}
 	return *row.Id
+}
+
+// splitOCRDirective 从消息里取出 ocr:n 指令，返回（去掉指令的文本, 需要识别的图片序号）
+//
+// 支持 `ocr:2`、`ocr:1,3`、`ocr：1`（全角冒号）；序号从 1 开始。
+// 指令会被从正文里删掉——它只是给客户端的开关，不该进聊天记录或喂给模型。
+func splitOCRDirective(text string) (string, []int) {
+	re := regexp.MustCompile(`(?i)\bocr\s*[:：]\s*([0-9][0-9,\s、]*)`)
+	matches := re.FindAllStringSubmatchIndex(text, -1)
+	if len(matches) == 0 {
+		return text, nil
+	}
+	var indexes []int
+	for _, m := range matches {
+		for _, part := range regexp.MustCompile(`[0-9]+`).FindAllString(text[m[2]:m[3]], -1) {
+			if n, err := strconv.Atoi(part); err == nil && n > 0 {
+				indexes = append(indexes, n)
+			}
+		}
+	}
+	cleaned := re.ReplaceAllString(text, " ")
+	return strings.TrimSpace(strings.Join(strings.Fields(cleaned), " ")), dedupeInts(indexes)
+}
+
+func dedupeInts(in []int) []int {
+	seen := make(map[int]bool, len(in))
+	out := make([]int, 0, len(in))
+	for _, v := range in {
+		if seen[v] {
+			continue
+		}
+		seen[v] = true
+		out = append(out, v)
+	}
+	return out
+}
+
+// imageOnlyHint 只发图没写指令时的提示
+func imageOnlyHint(count int) string {
+	if count == 1 {
+		return "图片已存好。需要识别内容（比如小票）时，在图后面写上 ocr:1 再发一次。"
+	}
+	return fmt.Sprintf("图片已存好（共 %d 张）。需要识别哪张就在消息里写 ocr:序号，例如识别第 2 张写 ocr:2。", count)
 }

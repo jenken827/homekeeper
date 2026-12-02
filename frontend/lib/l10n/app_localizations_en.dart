@@ -1153,4 +1153,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get statsEndDate => 'End date';
+
+  @override
+  String get aiOcrHint =>
+      'Only receipts need OCR: add ocr:1 for the 1st image (ocr:1,3 for several). Images without it are stored as attachments';
+
+  @override
+  String aiOcrImageIndex(int index) {
+    return 'Image $index';
+  }
 }

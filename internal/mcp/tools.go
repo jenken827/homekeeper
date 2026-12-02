@@ -52,6 +52,7 @@ func coreTools() []*Tool {
 		toolExpiringSoon(),
 		toolSetExpiry(),
 		toolMoveItem(),
+		toolAttachImage(),
 	}
 }
 

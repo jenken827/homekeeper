@@ -149,6 +149,7 @@ func UserPurgeData(userId string) (map[string]int64, error) {
 			column string
 		}{
 			{"agent_message_attachments", "attachment_id"},
+			{"receipt_attachments", "attachment_id"},
 			{"transaction_attachments", "attachment_id"},
 			{"inventory_item_attachments", "attachment_id"},
 		} {

@@ -74,6 +74,11 @@ func InventoryStockFromReceipt(ctx context.Context, userId string, receiptId uin
 	if acquiredAt == "" {
 		acquiredAt = time.Now().Format("2006-01-02")
 	}
+	// 小票图从单据带到物品：用户先传图、后说「登记入库」也能看到图
+	receiptImages, _ := db.AttachmentIDsOfReceipt(receiptId)
+	if len(receiptImages) == 0 {
+		receiptImages = AttachmentIDsFrom(ctx)
+	}
 
 	added := 0
 	for _, item := range items {
@@ -95,8 +100,9 @@ func InventoryStockFromReceipt(ctx context.Context, userId string, receiptId uin
 		if err != nil {
 			return added, err
 		}
-		// 这一轮对话里的采购凭证，挂到入库的每件物品上（第一张当封面）
+		// 采购凭证挂到入库的每件物品上（没有封面时第一张当封面）
 		if invItem.Id != nil {
+			attachImagesToInventoryItem(*invItem.Id, receiptImages)
 			attachToInventoryItem(ctx, *invItem.Id)
 		}
 
@@ -146,7 +152,7 @@ func InventoryEnsureItem(ctx context.Context, userId, name, unit string) (*entit
 		UserId:       &userId,
 		Name:         &name,
 		BaseUnit:     &baseUnit,
-		CategoryPath: strPtrValue(""),
+		CategoryPath: strPtrValue(inferInventoryCategory(name)),
 		Sensitivity:  &sensitivity,
 	}
 	if err := db.InventoryItemCreate(row); err != nil {

@@ -20,6 +20,8 @@ const instructions = "生活管家（homekeeper）是家庭记账 + 物品库存
 	"库存侧：问『还有没有/剩多少』用 inventory_search 或 inventory_detail；问『快过期了』用 expiring_soon；" +
 	"买之前先用 check_before_buy 查重；『没了/吃完了』用 log_consume(all=true)；盘点用 log_adjust（传实际数量）；" +
 	"借出/归还/丢弃/送人用 set_lot_state，note 里写清借给谁或原因；换位置用 move_item。" +
+	"用户发来物品照片或给已有流水补小票时用 attach_image 建立关联（只针对本轮随消息发来的图片）。" +
+	"图片内容只有用户写了 ocr:序号 才会被识别；没写指令的图只是附件，不要假设自己看见了。" +
 	"写入后必须复述返回的 human_summary，并把 transaction_id / item_id 告诉用户，方便他改错。" +
 	"记账明细与药品等敏感物品属于隐私：不要在回复里罗列历史账单或敏感分类，除非用户明确要求。"
 

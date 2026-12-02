@@ -367,6 +367,9 @@ func InventoryCreateItem(ctx context.Context, userId string, req *native.Invento
 	}
 	aliases := aliasJSON(req.GetAliases())
 	category := strings.TrimSpace(req.GetCategoryPath())
+	if category == "" {
+		category = inferInventoryCategory(name)
+	}
 	location := strings.TrimSpace(req.GetLocationPath())
 	sensitivity := req.GetSensitivity()
 	row := &entity.InventoryItemORM{

@@ -24,6 +24,15 @@ type InventoryItemAttachment struct {
 // TableName 指定表名
 func (InventoryItemAttachment) TableName() string { return "inventory_item_attachments" }
 
+// ReceiptAttachment 单据 ↔ 附件（小票原图；入库时再抄给物品）
+type ReceiptAttachment struct {
+	ReceiptId    uint32 `gorm:"primaryKey"`
+	AttachmentId uint32 `gorm:"primaryKey"`
+}
+
+// TableName 指定表名
+func (ReceiptAttachment) TableName() string { return "receipt_attachments" }
+
 // AgentMessageAttachment 对话消息 ↔ 附件
 type AgentMessageAttachment struct {
 	MessageId    uint32 `gorm:"primaryKey"`
@@ -93,6 +102,11 @@ func AttachmentIDsOfInventoryItem(itemId uint32) ([]uint32, error) {
 	return attachmentIDsOf("inventory_item_attachments", "item_id", itemId)
 }
 
+// AttachmentIDsOfReceipt 某张单据的图片
+func AttachmentIDsOfReceipt(receiptId uint32) ([]uint32, error) {
+	return attachmentIDsOf("receipt_attachments", "receipt_id", receiptId)
+}
+
 // AttachmentIDsOfMessage 某条消息的图片（按发送顺序）
 func AttachmentIDsOfMessage(messageId uint32) ([]uint32, error) {
 	var rows []AgentMessageAttachment
@@ -125,6 +139,11 @@ func attachmentIDsOf(table, column string, id uint32) ([]uint32, error) {
 // TransactionAttach 把附件挂到流水上（已存在的跳过）
 func TransactionAttach(transactionId uint32, attachmentIds []uint32) error {
 	return attachAll("transaction_attachments", "transaction_id", transactionId, attachmentIds)
+}
+
+// ReceiptAttach 把附件挂到单据上（已存在的跳过）
+func ReceiptAttach(receiptId uint32, attachmentIds []uint32) error {
+	return attachAll("receipt_attachments", "receipt_id", receiptId, attachmentIds)
 }
 
 // InventoryItemAttach 把附件挂到物品上（已存在的跳过）

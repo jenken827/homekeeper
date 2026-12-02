@@ -445,5 +445,14 @@
     }
   },
   "statsStartDate": "开始日期",
-  "statsEndDate": "结束日期"
+  "statsEndDate": "结束日期",
+  "aiOcrHint": "只有票据需要识别：在消息里写 ocr:1（第 1 张图），多张写 ocr:1,3；不写的图只当附件保存",
+  "aiOcrImageIndex": "第 {index} 张",
+  "@aiOcrImageIndex": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  }
 }

@@ -29,6 +29,14 @@ func InventoryItemGetById(id uint32, userId string) (*entity.InventoryItemORM, e
 	return &row, nil
 }
 
+// InventoryItemCoverId 取物品当前封面（0 = 没有）
+func InventoryItemCoverId(itemId uint32) uint32 {
+	var row struct{ CoverId uint32 }
+	_ = db.Model(&entity.InventoryItemORM{}).Select("COALESCE(cover_attachment_id,0) AS cover_id").
+		Where("id = ?", itemId).Scan(&row).Error
+	return row.CoverId
+}
+
 // InventoryItemList 列出该用户的物品
 func InventoryItemList(userId string) ([]*entity.InventoryItemORM, error) {
 	var rows []*entity.InventoryItemORM

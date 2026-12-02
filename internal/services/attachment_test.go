@@ -162,6 +162,53 @@ func TestChatMessagesAreStoredAndListed(t *testing.T) {
 	}
 }
 
+func TestReceiptImageFlowsToStockedItem(t *testing.T) {
+	ctx := setupAttachmentTest(t)
+	imageId, e := AttachmentSave(ctx, testUser, testPNG(t), "image/png", "chat")
+	if e != nil {
+		t.Fatalf("save: %v", e)
+	}
+
+	amount := int64(7422)
+	// 先传图、建单据（草稿）；这一轮图片挂在单据上
+	turnCtx := WithAttachmentIDs(ctx, []uint32{imageId})
+	receiptId, e := ReceiptCreate(turnCtx, testUser, &native.ReceiptCreateReq{
+		Amount: &amount,
+		Items: []*native.LineItemInput{
+			{Phrase: strPtrValue("蓝牙键盘"), Qty: ptrFloat64(1), Amount: &amount},
+		},
+		Draft: ptrBool(true),
+	})
+	if e != nil {
+		t.Fatalf("create receipt: %v", e)
+	}
+
+	ids, err := db.AttachmentIDsOfReceipt(receiptId)
+	if err != nil || len(ids) != 1 || ids[0] != imageId {
+		t.Fatalf("单据应当挂上本轮图片: %v %v", ids, err)
+	}
+
+	// 下一轮（没有图片）说「登记入库」，图要从单据跟到物品上
+	if _, e := InventoryStockFromReceipt(ctx, testUser, receiptId); e != nil {
+		t.Fatalf("stock from receipt: %v", e)
+	}
+	item, err := db.InventoryItemGetByName(testUser, "蓝牙键盘")
+	if err != nil {
+		t.Fatal(err)
+	}
+	itemIds, err := db.AttachmentIDsOfInventoryItem(*item.Id)
+	if err != nil || len(itemIds) != 1 || itemIds[0] != imageId {
+		t.Fatalf("物品应当从单据继承图片: %v %v", itemIds, err)
+	}
+	if cover := db.InventoryItemCoverId(*item.Id); cover != imageId {
+		t.Fatalf("物品封面应当是那张图: %d", cover)
+	}
+	// 自动分类：蓝牙键盘 → electronics/computer
+	if item.CategoryPath == nil || *item.CategoryPath != "electronics/computer" {
+		t.Fatalf("分类应自动推断: %v", item.CategoryPath)
+	}
+}
+
 // ensureTestUser 建一个用户（部分服务会校验归属）
 func ensureTestUser(t *testing.T) error {
 	t.Helper()

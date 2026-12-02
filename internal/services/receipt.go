@@ -128,6 +128,8 @@ func ReceiptCreate(ctx context.Context, userId string, req *native.ReceiptCreate
 		return 0, &models.Err{E: errors.New("单据保存失败（没有拿到 id）"), C: native.RespCode_INTERNAL_ERROR}
 	}
 	receiptId := *receipt.Id
+	// 小票原图挂在单据上：入库时再抄给物品，入账时抄给流水
+	attachToReceipt(ctx, receiptId)
 
 	// 草稿：到此为止，等用户在 App 里确认；非草稿：立刻生成交易并回填。
 	if req.GetDraft() || total == 0 {

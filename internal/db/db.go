@@ -283,6 +283,7 @@ func autoMigrate() error {
 		&entity.AgentConversationORM{},
 		&entity.AgentMessageORM{},
 		&TransactionAttachment{},
+		&ReceiptAttachment{},
 		&InventoryItemAttachment{},
 		&AgentMessageAttachment{},
 	)

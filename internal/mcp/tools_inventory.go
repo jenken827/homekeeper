@@ -361,3 +361,70 @@ func stateLabel(state string) string {
 		return state
 	}
 }
+
+// toolAttachImage 把本轮图片挂到已有物品/流水
+//
+// 场景：用户先拍一张物品照片（没有 ocr 指令，不会被识别），再说「这是蓝牙键盘的照片」，
+// 或「把这张小票挂到最后那笔账上」。图已经在 ctx 里，工具只负责建立关联。
+func toolAttachImage() *Tool {
+	return &Tool{
+		Name:     "attach_image",
+		Title:    "把图片挂到物品或流水",
+		ReadOnly: false,
+		Description: "用户发来物品照片、或要给已有的流水补一张小票/截图时调用。\n" +
+			"只能关联**这一轮**随消息发来的图片；图片内容不会被识别（要识别请在消息里写 ocr:n）。\n" +
+			"参数二选一：item（物品名，库里已有）或 transaction_id（流水 id）。\n" +
+			"用户只是单纯发了张图、没说要挂到哪，就不要调用，先问清楚。",
+		Schema: mustSchema(`{
+			"type":"object",
+			"properties":{
+				"item":{"type":"string","description":"物品名，如「蓝牙键盘」"},
+				"transaction_id":{"type":"number","description":"流水 id"}
+			},
+			"additionalProperties":false
+		}`),
+		Handler: func(ctx context.Context, call *Call) (*Result, error) {
+			userId := call.Principal.UserIDString()
+			ids := services.AttachmentIDsFrom(ctx)
+			if len(ids) == 0 {
+				return errorf("这一轮没有图片，没法关联"), nil
+			}
+
+			if itemName := strings.TrimSpace(call.StrOr("item", "")); itemName != "" {
+				item, e := services.InventoryResolveItem(ctx, userId, 0, itemName)
+				if e != nil || item == nil || item.Id == nil {
+					return errorf("库存里没有「%s」", itemName), nil
+				}
+				itemId := *item.Id
+				if e := services.AttachImagesToItem(userId, itemId, ids); e != nil {
+					return errorf("关联失败：%v", e.E), nil
+				}
+				name := itemName
+				if item.Name != nil {
+					name = *item.Name
+				}
+				return jsonResult(map[string]any{
+					"ok":            true,
+					"item_id":       itemId,
+					"item":          name,
+					"image_count":   len(ids),
+					"human_summary": fmt.Sprintf("已把 %d 张图片挂到「%s」", len(ids), name),
+				}), nil
+			}
+
+			txNumber, _ := call.Number("transaction_id")
+			if txId := uint32(txNumber); txId != 0 {
+				if e := services.AttachImagesToTransaction(userId, txId, ids); e != nil {
+					return errorf("关联失败：%v", e.E), nil
+				}
+				return jsonResult(map[string]any{
+					"ok":             true,
+					"transaction_id": txId,
+					"image_count":    len(ids),
+					"human_summary":  fmt.Sprintf("已把 %d 张图片挂到这笔流水上", len(ids)),
+				}), nil
+			}
+			return errorf("要么给 item（物品名），要么给 transaction_id"), nil
+		},
+	}
+}
