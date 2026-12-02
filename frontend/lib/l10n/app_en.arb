@@ -345,7 +345,6 @@
   "inventoryUnit": "Unit",
   "inventoryUnitPiece": "pcs",
   "inventoryCategory": "Category",
-  "inventoryCategoryHint": "e.g. food/noodle, clothing/top",
   "inventoryLocation": "Location",
   "inventoryLocationHint": "e.g. kitchen/fridge, bedroom/wardrobe",
   "inventoryExpiry": "Expires",
@@ -413,5 +412,30 @@
         "type": "int"
       }
     }
-  }
+  },
+  "invCatFoodNoodle": "Noodles & pasta",
+  "invCatFoodStaple": "Staples",
+  "invCatFoodSeasoning": "Seasoning",
+  "invCatFoodDrink": "Drinks",
+  "invCatFoodSnack": "Snacks",
+  "invCatFoodEggDairy": "Eggs & dairy",
+  "invCatFoodMeat": "Meat",
+  "invCatFoodVegetable": "Vegetables",
+  "invCatFoodFruit": "Fruit",
+  "invCatFoodFrozen": "Frozen",
+  "invCatHouseholdPaper": "Paper goods",
+  "invCatHouseholdCleaning": "Cleaning",
+  "invCatHouseholdBath": "Bath & care",
+  "invCatHealthMedicine": "Medicine",
+  "invCatClothingTop": "Tops",
+  "invCatClothingBottom": "Bottoms",
+  "invCatClothingUnderwear": "Underwear",
+  "invCatClothingShoes": "Shoes",
+  "invCatElectronicsComputer": "Computer gear",
+  "invCatElectronicsPhone": "Phones & gadgets",
+  "invCatElectronicsHome": "Appliances",
+  "invCatKitchenUtensil": "Kitchenware",
+  "invCatStationery": "Stationery",
+  "invCatPetFood": "Pet food",
+  "invCatUnset": "Uncategorized"
 }

@@ -2024,12 +2024,6 @@ abstract class AppLocalizations {
   /// **'分类'**
   String get inventoryCategory;
 
-  /// No description provided for @inventoryCategoryHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'如 food/noodle、clothing/top'**
-  String get inventoryCategoryHint;
-
   /// No description provided for @inventoryLocation.
   ///
   /// In zh, this message translates to:
@@ -2311,6 +2305,156 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'第 {index} 张'**
   String aiOcrImageIndex(int index);
+
+  /// No description provided for @invCatFoodNoodle.
+  ///
+  /// In zh, this message translates to:
+  /// **'面食'**
+  String get invCatFoodNoodle;
+
+  /// No description provided for @invCatFoodStaple.
+  ///
+  /// In zh, this message translates to:
+  /// **'主食'**
+  String get invCatFoodStaple;
+
+  /// No description provided for @invCatFoodSeasoning.
+  ///
+  /// In zh, this message translates to:
+  /// **'调味'**
+  String get invCatFoodSeasoning;
+
+  /// No description provided for @invCatFoodDrink.
+  ///
+  /// In zh, this message translates to:
+  /// **'饮料'**
+  String get invCatFoodDrink;
+
+  /// No description provided for @invCatFoodSnack.
+  ///
+  /// In zh, this message translates to:
+  /// **'零食'**
+  String get invCatFoodSnack;
+
+  /// No description provided for @invCatFoodEggDairy.
+  ///
+  /// In zh, this message translates to:
+  /// **'蛋奶'**
+  String get invCatFoodEggDairy;
+
+  /// No description provided for @invCatFoodMeat.
+  ///
+  /// In zh, this message translates to:
+  /// **'肉类'**
+  String get invCatFoodMeat;
+
+  /// No description provided for @invCatFoodVegetable.
+  ///
+  /// In zh, this message translates to:
+  /// **'蔬菜'**
+  String get invCatFoodVegetable;
+
+  /// No description provided for @invCatFoodFruit.
+  ///
+  /// In zh, this message translates to:
+  /// **'水果'**
+  String get invCatFoodFruit;
+
+  /// No description provided for @invCatFoodFrozen.
+  ///
+  /// In zh, this message translates to:
+  /// **'冷冻'**
+  String get invCatFoodFrozen;
+
+  /// No description provided for @invCatHouseholdPaper.
+  ///
+  /// In zh, this message translates to:
+  /// **'纸品'**
+  String get invCatHouseholdPaper;
+
+  /// No description provided for @invCatHouseholdCleaning.
+  ///
+  /// In zh, this message translates to:
+  /// **'清洁'**
+  String get invCatHouseholdCleaning;
+
+  /// No description provided for @invCatHouseholdBath.
+  ///
+  /// In zh, this message translates to:
+  /// **'洗护'**
+  String get invCatHouseholdBath;
+
+  /// No description provided for @invCatHealthMedicine.
+  ///
+  /// In zh, this message translates to:
+  /// **'药品'**
+  String get invCatHealthMedicine;
+
+  /// No description provided for @invCatClothingTop.
+  ///
+  /// In zh, this message translates to:
+  /// **'上装'**
+  String get invCatClothingTop;
+
+  /// No description provided for @invCatClothingBottom.
+  ///
+  /// In zh, this message translates to:
+  /// **'下装'**
+  String get invCatClothingBottom;
+
+  /// No description provided for @invCatClothingUnderwear.
+  ///
+  /// In zh, this message translates to:
+  /// **'内衣'**
+  String get invCatClothingUnderwear;
+
+  /// No description provided for @invCatClothingShoes.
+  ///
+  /// In zh, this message translates to:
+  /// **'鞋'**
+  String get invCatClothingShoes;
+
+  /// No description provided for @invCatElectronicsComputer.
+  ///
+  /// In zh, this message translates to:
+  /// **'电脑外设'**
+  String get invCatElectronicsComputer;
+
+  /// No description provided for @invCatElectronicsPhone.
+  ///
+  /// In zh, this message translates to:
+  /// **'手机数码'**
+  String get invCatElectronicsPhone;
+
+  /// No description provided for @invCatElectronicsHome.
+  ///
+  /// In zh, this message translates to:
+  /// **'家电'**
+  String get invCatElectronicsHome;
+
+  /// No description provided for @invCatKitchenUtensil.
+  ///
+  /// In zh, this message translates to:
+  /// **'厨具'**
+  String get invCatKitchenUtensil;
+
+  /// No description provided for @invCatStationery.
+  ///
+  /// In zh, this message translates to:
+  /// **'文具'**
+  String get invCatStationery;
+
+  /// No description provided for @invCatPetFood.
+  ///
+  /// In zh, this message translates to:
+  /// **'宠物'**
+  String get invCatPetFood;
+
+  /// No description provided for @invCatUnset.
+  ///
+  /// In zh, this message translates to:
+  /// **'未分类'**
+  String get invCatUnset;
 }
 
 class _AppLocalizationsDelegate

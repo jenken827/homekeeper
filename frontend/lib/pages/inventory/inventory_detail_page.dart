@@ -216,7 +216,7 @@ class _HeaderCard extends StatelessWidget {
             if (item.categoryPath.isNotEmpty)
               _MetaRow(
                 icon: Icons.category_outlined,
-                text: item.categoryPath,
+                text: inventoryCategoryLabel(context, item.categoryPath),
               ),
             if (item.defaultLocation.isNotEmpty)
               _MetaRow(

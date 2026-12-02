@@ -386,7 +386,6 @@
   "inventoryUnit": "单位",
   "inventoryUnitPiece": "件",
   "inventoryCategory": "分类",
-  "inventoryCategoryHint": "如 food/noodle、clothing/top",
   "inventoryLocation": "位置",
   "inventoryLocationHint": "如 kitchen/fridge、bedroom/wardrobe",
   "inventoryExpiry": "到期日",
@@ -454,5 +453,30 @@
         "type": "int"
       }
     }
-  }
+  },
+  "invCatFoodNoodle": "面食",
+  "invCatFoodStaple": "主食",
+  "invCatFoodSeasoning": "调味",
+  "invCatFoodDrink": "饮料",
+  "invCatFoodSnack": "零食",
+  "invCatFoodEggDairy": "蛋奶",
+  "invCatFoodMeat": "肉类",
+  "invCatFoodVegetable": "蔬菜",
+  "invCatFoodFruit": "水果",
+  "invCatFoodFrozen": "冷冻",
+  "invCatHouseholdPaper": "纸品",
+  "invCatHouseholdCleaning": "清洁",
+  "invCatHouseholdBath": "洗护",
+  "invCatHealthMedicine": "药品",
+  "invCatClothingTop": "上装",
+  "invCatClothingBottom": "下装",
+  "invCatClothingUnderwear": "内衣",
+  "invCatClothingShoes": "鞋",
+  "invCatElectronicsComputer": "电脑外设",
+  "invCatElectronicsPhone": "手机数码",
+  "invCatElectronicsHome": "家电",
+  "invCatKitchenUtensil": "厨具",
+  "invCatStationery": "文具",
+  "invCatPetFood": "宠物",
+  "invCatUnset": "未分类"
 }

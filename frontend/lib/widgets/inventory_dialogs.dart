@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:homekeeper/l10n/l10n.dart';
+import 'package:homekeeper/utils/inventory_display.dart';
 
 /// 库存相关的通用输入弹窗。
 ///
@@ -179,7 +180,7 @@ Future<void> showAddItemDialog(
   final nameCtrl = TextEditingController();
   final unitCtrl = TextEditingController(text: al.inventoryUnitPiece);
   final qtyCtrl = TextEditingController();
-  final categoryCtrl = TextEditingController();
+  String? selectedCategory;
   final locationCtrl = TextEditingController();
   final expiryCtrl = TextEditingController();
 
@@ -218,25 +219,31 @@ Future<void> showAddItemDialog(
                 ],
               ),
               const SizedBox(height: 12),
-              TextField(
-                controller: categoryCtrl,
-                decoration: InputDecoration(
-                  labelText: al.inventoryCategory,
-                  hintText: al.inventoryCategoryHint,
-                ),
+              // 分类用下拉：库里存英文路径，界面显示中文；手输路径只会让人困惑
+              DropdownButtonFormField<String>(
+                initialValue: selectedCategory,
+                isExpanded: true,
+                decoration: InputDecoration(labelText: al.inventoryCategory),
+                items: [
+                  DropdownMenuItem(value: '', child: Text(al.invCatUnset)),
+                  ...inventoryCategoryPaths.map(
+                    (path) => DropdownMenuItem(
+                      value: path,
+                      child: Text(inventoryCategoryLabel(ctx, path)),
+                    ),
+                  ),
+                  // 服务端已有、但不在内置列表里的分类原样保留
+                  ...categories
+                      .where((path) => !inventoryCategoryPaths.contains(path))
+                      .map(
+                        (path) => DropdownMenuItem(
+                          value: path,
+                          child: Text(path),
+                        ),
+                      ),
+                ],
+                onChanged: (value) => setState(() => selectedCategory = value),
               ),
-              if (categories.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  children: categories.take(8).map((category) {
-                    return ActionChip(
-                      label: Text(category),
-                      onPressed: () => setState(() => categoryCtrl.text = category),
-                    );
-                  }).toList(),
-                ),
-              ],
               const SizedBox(height: 12),
               TextField(
                 controller: locationCtrl,
@@ -297,9 +304,10 @@ Future<void> showAddItemDialog(
                 baseUnit: unitCtrl.text.trim().isEmpty
                     ? null
                     : unitCtrl.text.trim(),
-                categoryPath: categoryCtrl.text.trim().isEmpty
-                    ? null
-                    : categoryCtrl.text.trim(),
+                categoryPath:
+                    (selectedCategory == null || selectedCategory!.isEmpty)
+                        ? null
+                        : selectedCategory,
                 locationPath: locationCtrl.text.trim().isEmpty
                     ? null
                     : locationCtrl.text.trim(),
@@ -318,7 +326,6 @@ Future<void> showAddItemDialog(
   nameCtrl.dispose();
   unitCtrl.dispose();
   qtyCtrl.dispose();
-  categoryCtrl.dispose();
   locationCtrl.dispose();
   expiryCtrl.dispose();
 }

@@ -992,9 +992,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get inventoryCategory => '分类';
 
   @override
-  String get inventoryCategoryHint => '如 food/noodle、clothing/top';
-
-  @override
   String get inventoryLocation => '位置';
 
   @override
@@ -1140,4 +1137,79 @@ class AppLocalizationsZh extends AppLocalizations {
   String aiOcrImageIndex(int index) {
     return '第 $index 张';
   }
+
+  @override
+  String get invCatFoodNoodle => '面食';
+
+  @override
+  String get invCatFoodStaple => '主食';
+
+  @override
+  String get invCatFoodSeasoning => '调味';
+
+  @override
+  String get invCatFoodDrink => '饮料';
+
+  @override
+  String get invCatFoodSnack => '零食';
+
+  @override
+  String get invCatFoodEggDairy => '蛋奶';
+
+  @override
+  String get invCatFoodMeat => '肉类';
+
+  @override
+  String get invCatFoodVegetable => '蔬菜';
+
+  @override
+  String get invCatFoodFruit => '水果';
+
+  @override
+  String get invCatFoodFrozen => '冷冻';
+
+  @override
+  String get invCatHouseholdPaper => '纸品';
+
+  @override
+  String get invCatHouseholdCleaning => '清洁';
+
+  @override
+  String get invCatHouseholdBath => '洗护';
+
+  @override
+  String get invCatHealthMedicine => '药品';
+
+  @override
+  String get invCatClothingTop => '上装';
+
+  @override
+  String get invCatClothingBottom => '下装';
+
+  @override
+  String get invCatClothingUnderwear => '内衣';
+
+  @override
+  String get invCatClothingShoes => '鞋';
+
+  @override
+  String get invCatElectronicsComputer => '电脑外设';
+
+  @override
+  String get invCatElectronicsPhone => '手机数码';
+
+  @override
+  String get invCatElectronicsHome => '家电';
+
+  @override
+  String get invCatKitchenUtensil => '厨具';
+
+  @override
+  String get invCatStationery => '文具';
+
+  @override
+  String get invCatPetFood => '宠物';
+
+  @override
+  String get invCatUnset => '未分类';
 }

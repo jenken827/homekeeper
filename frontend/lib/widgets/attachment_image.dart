@@ -9,25 +9,34 @@ import 'package:homekeeper/api/server_repository.dart';
 /// 一张小票会在列表缩略图、详情大图、聊天消息里各出现一次；不去重的话
 /// 翻一页库存要把同一张图下载好几遍。
 class AttachmentCache {
-  static final Map<int, Uint8List> _bytes = {};
-  static final Map<int, Future<Uint8List?>> _inflight = {};
+  static final Map<String, Uint8List> _bytes = {};
+  static final Map<String, Future<Uint8List?>> _inflight = {};
 
-  static Uint8List? peek(int id) => _bytes[id];
+  /// 缩略图和原图分开缓存：一张小票列表要缩略图、点开要大图，不能互相顶掉
+  static String _key(int id, bool thumb) => '$id:${thumb ? 't' : 'o'}';
 
-  static Future<Uint8List?> load(BuildContext context, int id) {
-    final cached = _bytes[id];
+  static Uint8List? peek(int id, {bool thumb = true}) =>
+      _bytes[_key(id, thumb)];
+
+  static Future<Uint8List?> load(
+    BuildContext context,
+    int id, {
+    bool thumb = true,
+  }) {
+    final key = _key(id, thumb);
+    final cached = _bytes[key];
     if (cached != null) return Future.value(cached);
-    return _inflight[id] ??= () async {
+    return _inflight[key] ??= () async {
       final repo = context.read<ServerRepository>();
-      final result = await repo.attachmentGet(id);
+      final result = await repo.attachmentGet(id, thumb: thumb);
       final raw = result.data?.data;
       if (raw != null && raw.isNotEmpty) {
         final data = Uint8List.fromList(raw);
-        _bytes[id] = data;
+        _bytes[key] = data;
         return data;
       }
       return null;
-    }().whenComplete(() => _inflight.remove(id));
+    }().whenComplete(() => _inflight.remove(key));
   }
 
   static void clear() {
@@ -48,6 +57,9 @@ class AttachmentImage extends StatelessWidget {
   final BorderRadius? borderRadius;
   final bool tappable;
 
+  /// 取缩略图（列表、封面、聊天气泡都够用）；大图查看器另有原图请求
+  final bool useThumb;
+
   const AttachmentImage({
     super.key,
     required this.id,
@@ -57,6 +69,7 @@ class AttachmentImage extends StatelessWidget {
     this.fit = BoxFit.cover,
     this.borderRadius,
     this.tappable = true,
+    this.useThumb = true,
   });
 
   @override
@@ -64,7 +77,13 @@ class AttachmentImage extends StatelessWidget {
     final radius = borderRadius ?? BorderRadius.circular(8);
     final image = bytes != null
         ? Image.memory(bytes!, width: width, height: height, fit: fit)
-        : _RemoteImage(id: id, width: width, height: height, fit: fit);
+        : _RemoteImage(
+            id: id,
+            thumb: useThumb,
+            width: width,
+            height: height,
+            fit: fit,
+          );
     final clipped = ClipRRect(borderRadius: radius, child: image);
     if (!tappable) return clipped;
     return GestureDetector(
@@ -76,12 +95,14 @@ class AttachmentImage extends StatelessWidget {
 
 class _RemoteImage extends StatefulWidget {
   final int id;
+  final bool thumb;
   final double? width;
   final double? height;
   final BoxFit fit;
 
   const _RemoteImage({
     required this.id,
+    required this.thumb,
     this.width,
     this.height,
     required this.fit,
@@ -98,12 +119,13 @@ class _RemoteImageState extends State<_RemoteImage> {
   @override
   void initState() {
     super.initState();
-    _bytes = AttachmentCache.peek(widget.id);
+    _bytes = AttachmentCache.peek(widget.id, thumb: widget.thumb);
     if (_bytes == null) _fetch();
   }
 
   Future<void> _fetch() async {
-    final data = await AttachmentCache.load(context, widget.id);
+    final data =
+        await AttachmentCache.load(context, widget.id, thumb: widget.thumb);
     if (!mounted) return;
     setState(() {
       _bytes = data;
@@ -158,7 +180,7 @@ Future<void> showAttachmentViewer(
                 child: bytes != null
                     ? Image.memory(bytes)
                     : FutureBuilder<Uint8List?>(
-                        future: AttachmentCache.load(context, id),
+                        future: AttachmentCache.load(context, id, thumb: false),
                         builder: (context, snapshot) {
                           final data = snapshot.data;
                           if (data == null) {

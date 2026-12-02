@@ -209,6 +209,7 @@ class _InventoryFilterBar extends StatelessWidget {
                 current: state.categoryFilter,
                 options: state.categories,
                 onSelected: cubit.setCategory,
+                labelOf: inventoryCategoryLabel,
               ),
               if (state.hasFilters) ...[
                 const SizedBox(width: 8),
@@ -230,7 +231,11 @@ class _InventoryFilterBar extends StatelessWidget {
     required String? current,
     required List<String> options,
     required void Function(String?) onSelected,
+    // 分类存的是英文路径，菜单里要显示本地化名字
+    String Function(BuildContext, String)? labelOf,
   }) {
+    String display(BuildContext ctx, String raw) =>
+        labelOf == null ? raw : labelOf(ctx, raw);
     return PopupMenuButton<String>(
       tooltip: label,
       onSelected: (value) => onSelected(value.isEmpty ? null : value),
@@ -238,12 +243,16 @@ class _InventoryFilterBar extends StatelessWidget {
         PopupMenuItem(value: '', child: Text('$label：${AppLocalizations.of(ctx)!.all}')),
         ...options.map((option) => PopupMenuItem(
               value: option,
-              child: Text(option),
+              child: Text(display(ctx, option)),
             )),
       ],
       child: Chip(
         avatar: const Icon(Icons.filter_list, size: 18),
-        label: Text(current == null ? label : '$label · $current'),
+        label: Text(
+          current == null
+              ? label
+              : '$label · ${display(context, current)}',
+        ),
         backgroundColor: current == null
             ? null
             : Theme.of(context).colorScheme.secondaryContainer,

@@ -54,7 +54,7 @@ func TestAttachmentSaveDedupes(t *testing.T) {
 		t.Fatalf("同内容应当去重：%d != %d", first, second)
 	}
 
-	loaded, mime, e := AttachmentLoad(testUser, first)
+	loaded, mime, e := AttachmentLoad(testUser, first, false)
 	if e != nil {
 		t.Fatalf("load: %v", e)
 	}
@@ -63,7 +63,7 @@ func TestAttachmentSaveDedupes(t *testing.T) {
 	}
 
 	// 别人不能读
-	if _, _, e := AttachmentLoad("2", first); e == nil {
+	if _, _, e := AttachmentLoad("2", first, false); e == nil {
 		t.Fatal("其他用户不应读到别人的图片")
 	}
 }

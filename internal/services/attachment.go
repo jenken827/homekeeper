@@ -91,6 +91,8 @@ func AttachmentSave(ctx context.Context, userId string, data []byte, mimeType, s
 		os.Remove(tmpName)
 		return 0, &models.Err{E: fmt.Errorf("保存图片失败: %w", err), C: native.RespCode_INTERNAL_ERROR}
 	}
+	// 顺手把缩略图也做出来：列表翻页时就不用等现场缩放
+	writeAttachmentThumb(data, rel)
 
 	width, height := imageSize(data)
 	size := int64(len(data))
@@ -111,17 +113,73 @@ func AttachmentSave(ctx context.Context, userId string, data []byte, mimeType, s
 }
 
 // AttachmentLoad 读回图片字节（校验归属）
-func AttachmentLoad(userId string, id uint32) ([]byte, string, *models.Err) {
+//
+// thumb=true 时尽量给缩略图：列表里一次要显示十几张原图的话，流量和内存都吃不消。
+// 老数据可能还没有缩略图文件，这里现场生成一次并落盘；实在生成不了（webp、小图）
+// 就回退原图——宁可慢一点，也别让用户看到破图。
+func AttachmentLoad(userId string, id uint32, thumb bool) ([]byte, string, *models.Err) {
 	row, err := db.AttachmentGetById(id, userId)
 	if err != nil {
 		return nil, "", &models.Err{E: errors.New("图片不存在"), C: native.RespCode_PARAMS_ERROR}
 	}
-	full := filepath.Join(globals.DataDir, derefStr(row.StoragePath))
+	rel := derefStr(row.StoragePath)
+	full := filepath.Join(globals.DataDir, rel)
+
+	if thumb {
+		if data, err := os.ReadFile(attachmentThumbPath(rel)); err == nil && len(data) > 0 {
+			return data, "image/jpeg", nil
+		}
+		if original, err := os.ReadFile(full); err == nil {
+			if data, ok := writeAttachmentThumb(original, rel); ok {
+				return data, "image/jpeg", nil
+			}
+		}
+		// 生成不了就往下走，回退原图
+	}
+
 	data, err := os.ReadFile(full)
 	if err != nil {
 		return nil, "", &models.Err{E: errors.New("图片文件已丢失"), C: native.RespCode_INTERNAL_ERROR}
 	}
 	return data, derefStr(row.Mime), nil
+}
+
+// attachmentThumbPath 缩略图与原图同目录，加 .thumb.jpg 后缀
+//
+// 用后缀而不是另建目录：清理/备份时原图和缩略图永远待在一起，不会漏。
+func attachmentThumbPath(storagePath string) string {
+	return filepath.Join(globals.DataDir, storagePath) + ".thumb.jpg"
+}
+
+// writeAttachmentThumb 生成缩略图并落盘（失败就返回 ok=false，不报错）
+func writeAttachmentThumb(original []byte, storagePath string) ([]byte, bool) {
+	data, ok := makeThumbnail(original, attachmentThumbSide)
+	if !ok {
+		return nil, false
+	}
+	thumbPath := attachmentThumbPath(storagePath)
+	if err := os.MkdirAll(filepath.Dir(thumbPath), 0o755); err != nil {
+		return data, true
+	}
+	// 并发请求可能同时生成：各写各的临时文件，rename 保证不会读到半张图
+	tmp, err := os.CreateTemp(filepath.Dir(thumbPath), ".thumb-*")
+	if err != nil {
+		return data, true
+	}
+	tmpName := tmp.Name()
+	if _, err := tmp.Write(data); err != nil {
+		tmp.Close()
+		os.Remove(tmpName)
+		return data, true
+	}
+	if err := tmp.Close(); err != nil {
+		os.Remove(tmpName)
+		return data, true
+	}
+	if err := os.Rename(tmpName, thumbPath); err != nil {
+		os.Remove(tmpName)
+	}
+	return data, true
 }
 
 // AttachmentViewOf 元信息视图
@@ -181,7 +239,7 @@ func AttachmentLink(userId string, req *native.AttachmentLinkReq) *models.Err {
 	if req.GetAttachmentId() == 0 {
 		return &models.Err{E: errors.New("缺少 attachment_id"), C: native.RespCode_PARAMS_ERROR}
 	}
-	if _, _, e := AttachmentLoad(userId, req.GetAttachmentId()); e != nil {
+	if _, _, e := AttachmentLoad(userId, req.GetAttachmentId(), false); e != nil {
 		return e
 	}
 	if txId := req.GetTransactionId(); txId != 0 {

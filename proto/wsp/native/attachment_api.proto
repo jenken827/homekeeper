@@ -49,6 +49,7 @@ message AttachmentView {
 // AttachmentGetReq 取一张图（字节）
 message AttachmentGetReq {
   optional uint32 id = 1;
+  optional bool thumb = 2;             // true = 要缩略图（列表用，长边 400px JPEG）
 }
 
 message AttachmentGetRespData {

@@ -1012,9 +1012,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get inventoryCategory => 'Category';
 
   @override
-  String get inventoryCategoryHint => 'e.g. food/noodle, clothing/top';
-
-  @override
   String get inventoryLocation => 'Location';
 
   @override
@@ -1162,4 +1159,79 @@ class AppLocalizationsEn extends AppLocalizations {
   String aiOcrImageIndex(int index) {
     return 'Image $index';
   }
+
+  @override
+  String get invCatFoodNoodle => 'Noodles & pasta';
+
+  @override
+  String get invCatFoodStaple => 'Staples';
+
+  @override
+  String get invCatFoodSeasoning => 'Seasoning';
+
+  @override
+  String get invCatFoodDrink => 'Drinks';
+
+  @override
+  String get invCatFoodSnack => 'Snacks';
+
+  @override
+  String get invCatFoodEggDairy => 'Eggs & dairy';
+
+  @override
+  String get invCatFoodMeat => 'Meat';
+
+  @override
+  String get invCatFoodVegetable => 'Vegetables';
+
+  @override
+  String get invCatFoodFruit => 'Fruit';
+
+  @override
+  String get invCatFoodFrozen => 'Frozen';
+
+  @override
+  String get invCatHouseholdPaper => 'Paper goods';
+
+  @override
+  String get invCatHouseholdCleaning => 'Cleaning';
+
+  @override
+  String get invCatHouseholdBath => 'Bath & care';
+
+  @override
+  String get invCatHealthMedicine => 'Medicine';
+
+  @override
+  String get invCatClothingTop => 'Tops';
+
+  @override
+  String get invCatClothingBottom => 'Bottoms';
+
+  @override
+  String get invCatClothingUnderwear => 'Underwear';
+
+  @override
+  String get invCatClothingShoes => 'Shoes';
+
+  @override
+  String get invCatElectronicsComputer => 'Computer gear';
+
+  @override
+  String get invCatElectronicsPhone => 'Phones & gadgets';
+
+  @override
+  String get invCatElectronicsHome => 'Appliances';
+
+  @override
+  String get invCatKitchenUtensil => 'Kitchenware';
+
+  @override
+  String get invCatStationery => 'Stationery';
+
+  @override
+  String get invCatPetFood => 'Pet food';
+
+  @override
+  String get invCatUnset => 'Uncategorized';
 }

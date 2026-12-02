@@ -994,10 +994,14 @@ class ServerRepository {
   }
 
   /// 取图片字节（App 用 Image.memory 渲染）
-  Future<ApiResult<AttachmentGetRespData>> attachmentGet(int id) async {
+  /// 取图片字节；[thumb] 为 true 时取服务端缩略图（列表/封面用，长边 400px）
+  Future<ApiResult<AttachmentGetRespData>> attachmentGet(
+    int id, {
+    bool thumb = false,
+  }) async {
     return _post(
       'native.AttachmentService/AttachmentGet',
-      AttachmentGetReq(id: id),
+      AttachmentGetReq(id: id, thumb: thumb),
       AttachmentGetRespData(),
     );
   }

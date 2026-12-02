@@ -139,3 +139,91 @@ String ledgerActionLabel(BuildContext context, String action) {
       return action;
   }
 }
+
+/// 分类路径 → 本地化名称
+///
+/// 库里存的是稳定的英文路径（`food/drink`），界面必须显示中文。
+/// 认不出的路径原样返回：用户自建的分类（或以后新增的规则）不该被吞成「未分类」。
+String inventoryCategoryLabel(BuildContext context, String categoryPath) {
+  final al = AppLocalizations.of(context)!;
+  switch (categoryPath) {
+    case 'food/noodle':
+      return al.invCatFoodNoodle;
+    case 'food/staple':
+      return al.invCatFoodStaple;
+    case 'food/seasoning':
+      return al.invCatFoodSeasoning;
+    case 'food/drink':
+      return al.invCatFoodDrink;
+    case 'food/snack':
+      return al.invCatFoodSnack;
+    case 'food/egg_dairy':
+      return al.invCatFoodEggDairy;
+    case 'food/meat':
+      return al.invCatFoodMeat;
+    case 'food/vegetable':
+      return al.invCatFoodVegetable;
+    case 'food/fruit':
+      return al.invCatFoodFruit;
+    case 'food/frozen':
+      return al.invCatFoodFrozen;
+    case 'household/paper':
+      return al.invCatHouseholdPaper;
+    case 'household/cleaning':
+      return al.invCatHouseholdCleaning;
+    case 'household/bath':
+      return al.invCatHouseholdBath;
+    case 'health/medicine':
+      return al.invCatHealthMedicine;
+    case 'clothing/top':
+      return al.invCatClothingTop;
+    case 'clothing/bottom':
+      return al.invCatClothingBottom;
+    case 'clothing/underwear':
+      return al.invCatClothingUnderwear;
+    case 'clothing/shoes':
+      return al.invCatClothingShoes;
+    case 'electronics/computer':
+      return al.invCatElectronicsComputer;
+    case 'electronics/phone':
+      return al.invCatElectronicsPhone;
+    case 'electronics/home':
+      return al.invCatElectronicsHome;
+    case 'kitchen/utensil':
+      return al.invCatKitchenUtensil;
+    case 'stationery':
+      return al.invCatStationery;
+    case 'pet/food':
+      return al.invCatPetFood;
+  }
+  if (categoryPath.isEmpty) return al.invCatUnset;
+  return categoryPath;
+}
+
+/// 可选分类（顺序即下拉/筛选里的顺序），与后端推断规则保持一致
+const inventoryCategoryPaths = <String>[
+  'food/noodle',
+  'food/staple',
+  'food/seasoning',
+  'food/drink',
+  'food/snack',
+  'food/egg_dairy',
+  'food/meat',
+  'food/vegetable',
+  'food/fruit',
+  'food/frozen',
+  'household/paper',
+  'household/cleaning',
+  'household/bath',
+  'health/medicine',
+  'clothing/top',
+  'clothing/bottom',
+  'clothing/underwear',
+  'clothing/shoes',
+  'electronics/computer',
+  'electronics/phone',
+  'electronics/home',
+  'kitchen/utensil',
+  'stationery',
+  'pet/food',
+];
