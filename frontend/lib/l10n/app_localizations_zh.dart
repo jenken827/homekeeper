@@ -1215,4 +1215,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get attachmentRetry => '重新加载';
+
+  @override
+  String get inventoryAddPhoto => '加图';
 }

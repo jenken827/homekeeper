@@ -375,11 +375,77 @@ func attachToTransaction(ctx context.Context, transactionId uint32) {
 	_ = db.TransactionAttach(transactionId, ids)
 }
 
+type conversationCtxKey struct{}
+
+// WithConversationID 把当前对话 id 放进 ctx
+//
+// 用途：用户常常「先发图、后建物品」。物品那一轮 ctx 里没有图，
+// 靠这个 id 回头找同一段对话最近上传、还没归属的图片。
+func WithConversationID(ctx context.Context, conversationId uint32) context.Context {
+	if conversationId == 0 {
+		return ctx
+	}
+	return context.WithValue(ctx, conversationCtxKey{}, conversationId)
+}
+
+// ConversationIDFrom 取 ctx 里的对话 id（没有就是 0）
+func ConversationIDFrom(ctx context.Context) uint32 {
+	id, _ := ctx.Value(conversationCtxKey{}).(uint32)
+	return id
+}
+
+// 跨轮次补图的时间窗：同一段对话里，半小时内发过、还没挂到任何实体的图
+const crossTurnImageWindow = 30 * time.Minute
+
+// attachImagesForNewEntity 给新建的实体挂图：先本轮，再回头找同一段对话里没归属的图
+func attachImagesForNewEntity(ctx context.Context, attach func(ids []uint32)) {
+	ids := AttachmentIDsFrom(ctx)
+	if len(ids) == 0 {
+		ids = recentUnattachedConversationImages(ctx)
+	}
+	if len(ids) == 0 {
+		return
+	}
+	attach(ids)
+}
+
+// recentUnattachedConversationImages 同一段对话里最近发过、但还没挂到流水/物品/单据的图
+//
+// 只认「同一段对话 + 30 分钟内 + 没归属」三条都满足的图，避免把别的小票算进来。
+func recentUnattachedConversationImages(ctx context.Context) []uint32 {
+	conversationId := ConversationIDFrom(ctx)
+	if conversationId == 0 {
+		return nil
+	}
+	candidates, err := db.AttachmentIDsOfConversationSince(conversationId, time.Now().Add(-crossTurnImageWindow))
+	if err != nil || len(candidates) == 0 {
+		return nil
+	}
+	linked, err := db.AttachmentIDsLinked(candidates)
+	if err != nil {
+		return nil
+	}
+	out := make([]uint32, 0, len(candidates))
+	for _, id := range candidates {
+		if !linked[id] {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
 // attachToInventoryItem 抄送 ctx 里的图片到物品；物品还没有封面时，第一张当封面
 //
 // 不覆盖已有封面：后补的一张细节图不该把主图挤掉。
 func attachToInventoryItem(ctx context.Context, itemId uint32) {
 	attachImagesToInventoryItem(itemId, AttachmentIDsFrom(ctx))
+}
+
+// attachImagesToNewInventoryItem 新物品挂图：本轮图片优先，没有就找同对话里没归属的图
+func attachImagesToNewInventoryItem(ctx context.Context, itemId uint32) {
+	attachImagesForNewEntity(ctx, func(ids []uint32) {
+		attachImagesToInventoryItem(itemId, ids)
+	})
 }
 
 // attachImagesToInventoryItem 把指定图片挂到物品（不覆盖已有封面）

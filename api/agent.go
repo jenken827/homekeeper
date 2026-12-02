@@ -172,7 +172,7 @@ func (s *AgentServer) AgentChat(ctx context.Context, req *connect.Request[native
 
 	rt := services.AgentRuntimeConfig(userId)
 	// 让工具能拿到本轮图片：写库后自动关联
-	chatCtx := services.WithAttachmentIDs(ctx, attachmentIds)
+	chatCtx := services.WithConversationID(services.WithAttachmentIDs(ctx, attachmentIds), conversationId)
 	result, err := ai.Chat(chatCtx, userId, rt, ai.Input{
 		Text:      promptText,
 		Images:    images,

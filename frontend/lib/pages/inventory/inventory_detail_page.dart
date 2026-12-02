@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:homekeeper/api/server_repository.dart';
 import 'package:homekeeper/blocs/inventory_detail_cubit.dart';
 import 'package:homekeeper/l10n/l10n.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:homekeeper/widgets/attachment_image.dart';
 import 'package:homekeeper/proto/native/attachment_api.pb.dart';
 import 'package:homekeeper/proto/native/inventory_api.pb.dart';
@@ -80,10 +81,11 @@ class _InventoryDetailView extends StatelessWidget {
                       padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
                       children: [
                         if (item != null) _HeaderCard(item: item),
-                        if (state.attachments.isNotEmpty) ...[
-                          const SizedBox(height: 12),
-                          _AttachmentStrip(attachments: state.attachments),
-                        ],
+                        const SizedBox(height: 12),
+                        _AttachmentStrip(
+                          attachments: state.attachments,
+                          itemId: item?.id.toInt() ?? 0,
+                        ),
                         const SizedBox(height: 12),
                         _ActionBar(item: item, state: state),
                         const SizedBox(height: 20),
@@ -536,23 +538,124 @@ class _SectionTitle extends StatelessWidget {
 /// 物品图片（小票 / 实物照）
 class _AttachmentStrip extends StatelessWidget {
   final List<AttachmentView> attachments;
+  final int itemId;
 
-  const _AttachmentStrip({required this.attachments});
+  const _AttachmentStrip({required this.attachments, required this.itemId});
 
   @override
   Widget build(BuildContext context) {
+    final al = AppLocalizations.of(context)!;
+    // 没有图时也占一行：否则用户没地方点「加图」
     return SizedBox(
       height: 112,
-      child: ListView.separated(
+      child: ListView(
         scrollDirection: Axis.horizontal,
-        itemCount: attachments.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
-        itemBuilder: (context, index) => AttachmentImage(
-          id: attachments[index].id,
-          width: 112,
-          height: 112,
+        children: [
+          for (final attachment in attachments) ...[
+            AttachmentImage(
+              id: attachment.id,
+              width: 112,
+              height: 112,
+            ),
+            const SizedBox(width: 8),
+          ],
+          _AddPhotoTile(itemId: itemId, label: al.inventoryAddPhoto),
+        ],
+      ),
+    );
+  }
+}
+
+/// 「加图」按钮：给已有物品补一张照片（AI 没挂上时的兜底）
+class _AddPhotoTile extends StatelessWidget {
+  final int itemId;
+  final String label;
+
+  const _AddPhotoTile({required this.itemId, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: itemId == 0 ? null : () => _addPhoto(context, itemId),
+      child: Container(
+        width: 112,
+        height: 112,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: Theme.of(context).dividerColor),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.add_a_photo_outlined, size: 24),
+            const SizedBox(height: 6),
+            Text(label, style: Theme.of(context).textTheme.bodySmall),
+          ],
         ),
       ),
     );
+  }
+
+  Future<void> _addPhoto(BuildContext context, int itemId) async {
+    final al = AppLocalizations.of(context)!;
+    final messenger = ScaffoldMessenger.of(context);
+    final cubit = context.read<InventoryDetailCubit>();
+    final repo = context.read<ServerRepository>();
+
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: Text(al.aiCamera),
+              onTap: () => Navigator.pop(ctx, ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: Text(al.aiGallery),
+              onTap: () => Navigator.pop(ctx, ImageSource.gallery),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (source == null) return;
+
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: source,
+        maxWidth: 1600,
+        imageQuality: 82,
+      );
+      if (picked == null) return;
+      final bytes = await picked.readAsBytes();
+      final mime = picked.mimeType ?? _guessMime(picked.path);
+      final result = await repo.attachmentCreate(
+        data: bytes,
+        mimeType: mime,
+        inventoryItemId: itemId,
+      );
+      if (!result.success) {
+        messenger.showSnackBar(SnackBar(content: Text(result.message ?? al.error)));
+        return;
+      }
+      AttachmentCache.instance.clear();
+      await cubit.load();
+      messenger.showSnackBar(SnackBar(content: Text(al.inventoryAddPhoto)));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('$e')));
+    }
+  }
+
+  static String _guessMime(String path) {
+    final lower = path.toLowerCase();
+    if (lower.endsWith('.png')) return 'image/png';
+    if (lower.endsWith('.webp')) return 'image/webp';
+    if (lower.endsWith('.gif')) return 'image/gif';
+    return 'image/jpeg';
   }
 }

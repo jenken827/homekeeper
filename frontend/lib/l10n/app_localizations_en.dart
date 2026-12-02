@@ -1237,4 +1237,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get attachmentRetry => 'Reload';
+
+  @override
+  String get inventoryAddPhoto => 'Add photo';
 }

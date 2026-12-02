@@ -103,7 +103,7 @@ func InventoryStockFromReceipt(ctx context.Context, userId string, receiptId uin
 		// 采购凭证挂到入库的每件物品上（没有封面时第一张当封面）
 		if invItem.Id != nil {
 			attachImagesToInventoryItem(*invItem.Id, receiptImages)
-			attachToInventoryItem(ctx, *invItem.Id)
+			attachImagesToNewInventoryItem(ctx, *invItem.Id)
 		}
 
 		lot := &entity.InventoryLotORM{
@@ -158,6 +158,8 @@ func InventoryEnsureItem(ctx context.Context, userId, name, unit string) (*entit
 	if err := db.InventoryItemCreate(row); err != nil {
 		return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
+	// 新建物品时把图挂上（本轮没图就找同一段对话里刚发过、还没归属的图）
+	attachImagesToNewInventoryItem(ctx, derefUint32(row.Id))
 	return row, nil
 }
 

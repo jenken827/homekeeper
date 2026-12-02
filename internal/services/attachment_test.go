@@ -260,3 +260,69 @@ func TestBackfillAttachmentThumbs(t *testing.T) {
 		t.Fatalf("缩略图没变小: %d vs %d", len(thumb), len(data))
 	}
 }
+
+func TestItemInheritsEarlierConversationImage(t *testing.T) {
+	ctx := setupAttachmentTest(t)
+
+	// 用户先发图（只说「11.29 玄关柜，淘宝买的」），这一轮并没有建物品
+	imageId, e := AttachmentSave(ctx, testUser, makeTestPNG(t, 800, 600), "image/png", "chat")
+	if e != nil {
+		t.Fatalf("save: %v", e)
+	}
+	conversation, e := AgentConversationEnsure(testUser, 0)
+	if e != nil {
+		t.Fatalf("ensure conversation: %v", e)
+	}
+	conversationId := *conversation.Id
+	if _, e := AgentMessageAppendUser(conversationId, testUser, "11.29 玄关柜，淘宝买的", []uint32{imageId}); e != nil {
+		t.Fatalf("append message: %v", e)
+	}
+
+	// 下一轮才说「入库」：这一轮 ctx 里没有图，只有对话 id
+	turnCtx := WithConversationID(context.Background(), conversationId)
+	item, e := InventoryEnsureItem(turnCtx, testUser, "玄关柜", "个")
+	if e != nil {
+		t.Fatalf("ensure item: %v", e)
+	}
+
+	ids, err := db.AttachmentIDsOfInventoryItem(*item.Id)
+	if err != nil || len(ids) != 1 || ids[0] != imageId {
+		t.Fatalf("新物品应当继承同一段对话里没归属的图片: %v %v", ids, err)
+	}
+	if cover := db.InventoryItemCoverId(*item.Id); cover != imageId {
+		t.Fatalf("封面应当是那张图: %d", cover)
+	}
+}
+
+func TestAttachedImageIsNotReusedAcrossTurns(t *testing.T) {
+	ctx := setupAttachmentTest(t)
+
+	imageId, e := AttachmentSave(ctx, testUser, makeTestPNG(t, 800, 600), "image/png", "chat")
+	if e != nil {
+		t.Fatalf("save: %v", e)
+	}
+	conversation, e := AgentConversationEnsure(testUser, 0)
+	if e != nil {
+		t.Fatalf("conversation: %v", e)
+	}
+	conversationId := *conversation.Id
+	if _, e := AgentMessageAppendUser(conversationId, testUser, "小票", []uint32{imageId}); e != nil {
+		t.Fatal(e)
+	}
+
+	// 这张图已经挂到物品上了，后面再建的物品不能再抢它
+	if _, e := InventoryEnsureItem(WithConversationID(context.Background(), conversationId), testUser, "第一件", "个"); e != nil {
+		t.Fatal(e)
+	}
+	second, e := InventoryEnsureItem(WithConversationID(context.Background(), conversationId), testUser, "第二件", "个")
+	if e != nil {
+		t.Fatal(e)
+	}
+	ids, err := db.AttachmentIDsOfInventoryItem(*second.Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ids) != 0 {
+		t.Fatalf("已经归属过的图片不该再挂给新物品: %v", ids)
+	}
+}

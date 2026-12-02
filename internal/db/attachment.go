@@ -1,6 +1,8 @@
 package db
 
 import (
+	"time"
+
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 	"jenken827.com/jenken827/homekeeper/proto/gen/entity"
@@ -66,6 +68,36 @@ func AttachmentGetById(id uint32, userId string) (*entity.AttachmentORM, error) 
 		return nil, err
 	}
 	return &row, nil
+}
+
+// AttachmentIDsOfConversationSince 某段对话在 since 之后收到过的图片
+func AttachmentIDsOfConversationSince(conversationId uint32, since time.Time) ([]uint32, error) {
+	var ids []uint32
+	err := db.Table("agent_message_attachments AS ama").
+		Joins("JOIN agent_messages AS m ON m.id = ama.message_id").
+		Where("m.conversation_id = ? AND m.created_at >= ?", conversationId, since).
+		Distinct().Order("ama.attachment_id").Pluck("ama.attachment_id", &ids).Error
+	return ids, err
+}
+
+// AttachmentIDsLinked 已挂到流水/物品/单据上的图片（用来找"还没归属"的图）
+func AttachmentIDsLinked(ids []uint32) (map[uint32]bool, error) {
+	linked := make(map[uint32]bool, len(ids))
+	if len(ids) == 0 {
+		return linked, nil
+	}
+	tables := []string{"transaction_attachments", "inventory_item_attachments", "receipt_attachments"}
+	for _, table := range tables {
+		var found []uint32
+		if err := db.Table(table).Where("attachment_id IN ?", ids).
+			Pluck("attachment_id", &found).Error; err != nil {
+			return nil, err
+		}
+		for _, id := range found {
+			linked[id] = true
+		}
+	}
+	return linked, nil
 }
 
 // AttachmentListAll 列出所有附件（只给启动时的缩略图补建用）

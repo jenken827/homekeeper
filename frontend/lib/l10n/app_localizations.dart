@@ -2461,6 +2461,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'重新加载'**
   String get attachmentRetry;
+
+  /// No description provided for @inventoryAddPhoto.
+  ///
+  /// In zh, this message translates to:
+  /// **'加图'**
+  String get inventoryAddPhoto;
 }
 
 class _AppLocalizationsDelegate

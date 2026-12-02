@@ -479,5 +479,6 @@
   "invCatStationery": "文具",
   "invCatPetFood": "宠物",
   "invCatUnset": "未分类",
-  "attachmentRetry": "重新加载"
+  "attachmentRetry": "重新加载",
+  "inventoryAddPhoto": "加图"
 }

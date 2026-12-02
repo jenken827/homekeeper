@@ -383,7 +383,7 @@ func InventoryCreateItem(ctx context.Context, userId string, req *native.Invento
 		return nil, inventoryErr(err)
 	}
 	// AI 一轮对话里的小票图：挂到物品上，第一张当封面
-	attachToInventoryItem(ctx, *row.Id)
+	attachImagesToNewInventoryItem(ctx, *row.Id)
 
 	data := &native.InventoryCreateRespData{ItemId: row.Id}
 	qty := req.GetQty()

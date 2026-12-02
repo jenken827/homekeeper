@@ -438,5 +438,6 @@
   "invCatStationery": "Stationery",
   "invCatPetFood": "Pet food",
   "invCatUnset": "Uncategorized",
-  "attachmentRetry": "Reload"
+  "attachmentRetry": "Reload",
+  "inventoryAddPhoto": "Add photo"
 }

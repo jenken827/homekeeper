@@ -183,6 +183,11 @@ func DealEntryCreate(ctx context.Context, userId string, req *native.DealEntryCr
 	if err != nil {
 		return 0, errDB(err)
 	}
+	// 创建往来会顺手记一笔交易：本轮的支付截图/小票要挂到那笔交易上，
+	// 否则用户在流水详情里看不到图（排错记录 4.30）
+	if entry.TransactionId != nil {
+		attachToTransaction(ctx, *entry.TransactionId)
+	}
 	return *entry.Id, nil
 }
 
