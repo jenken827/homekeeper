@@ -167,6 +167,32 @@ String inventoryCategoryLabel(BuildContext context, String categoryPath) {
       return al.invCatFoodFruit;
     case 'food/frozen':
       return al.invCatFoodFrozen;
+    case 'household/furniture':
+      return al.invCatHouseholdFurniture;
+    case 'household/storage':
+      return al.invCatHouseholdStorage;
+    case 'household/decor':
+      return al.invCatHouseholdDecor;
+    case 'household':
+      return al.invCatHousehold;
+    case 'tools':
+      return al.invCatTools;
+    case 'books':
+      return al.invCatBooks;
+    case 'sports':
+      return al.invCatSports;
+    case 'toys':
+      return al.invCatToys;
+    case 'baby':
+      return al.invCatBaby;
+    case 'electronics':
+      return al.invCatElectronics;
+    case 'clothing':
+      return al.invCatClothing;
+    case 'health':
+      return al.invCatHealth;
+    case 'kitchen':
+      return al.invCatKitchen;
     case 'household/paper':
       return al.invCatHouseholdPaper;
     case 'household/cleaning':
@@ -212,6 +238,9 @@ const inventoryCategoryPaths = <String>[
   'food/vegetable',
   'food/fruit',
   'food/frozen',
+  'household/furniture',
+  'household/storage',
+  'household/decor',
   'household/paper',
   'household/cleaning',
   'household/bath',
@@ -224,6 +253,11 @@ const inventoryCategoryPaths = <String>[
   'electronics/phone',
   'electronics/home',
   'kitchen/utensil',
+  'tools',
   'stationery',
+  'books',
+  'sports',
+  'toys',
+  'baby',
   'pet/food',
 ];

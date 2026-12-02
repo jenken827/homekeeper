@@ -11,6 +11,12 @@ func TestInferInventoryCategory(t *testing.T) {
 		"拉格啤酒":    "food/drink",
 		"儿童维生素C":  "health/medicine",
 		"牛仔裤":     "clothing/bottom",
+		"玄关柜":     "household/furniture",
+		"书柜":       "household/furniture",
+		"收纳箱":     "household/storage",
+		"螺丝刀套装":   "tools",
+		"三体（书）":    "books",
+		"瑜伽垫":     "sports",
 		"不明物品":    "",
 	}
 	for name, want := range cases {

@@ -2467,6 +2467,84 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'加图'**
   String get inventoryAddPhoto;
+
+  /// No description provided for @invCatHouseholdFurniture.
+  ///
+  /// In zh, this message translates to:
+  /// **'家具'**
+  String get invCatHouseholdFurniture;
+
+  /// No description provided for @invCatHouseholdStorage.
+  ///
+  /// In zh, this message translates to:
+  /// **'收纳'**
+  String get invCatHouseholdStorage;
+
+  /// No description provided for @invCatHouseholdDecor.
+  ///
+  /// In zh, this message translates to:
+  /// **'装饰'**
+  String get invCatHouseholdDecor;
+
+  /// No description provided for @invCatTools.
+  ///
+  /// In zh, this message translates to:
+  /// **'工具'**
+  String get invCatTools;
+
+  /// No description provided for @invCatBooks.
+  ///
+  /// In zh, this message translates to:
+  /// **'书籍'**
+  String get invCatBooks;
+
+  /// No description provided for @invCatSports.
+  ///
+  /// In zh, this message translates to:
+  /// **'运动'**
+  String get invCatSports;
+
+  /// No description provided for @invCatToys.
+  ///
+  /// In zh, this message translates to:
+  /// **'玩具'**
+  String get invCatToys;
+
+  /// No description provided for @invCatBaby.
+  ///
+  /// In zh, this message translates to:
+  /// **'母婴'**
+  String get invCatBaby;
+
+  /// No description provided for @invCatHousehold.
+  ///
+  /// In zh, this message translates to:
+  /// **'家居'**
+  String get invCatHousehold;
+
+  /// No description provided for @invCatElectronics.
+  ///
+  /// In zh, this message translates to:
+  /// **'数码'**
+  String get invCatElectronics;
+
+  /// No description provided for @invCatClothing.
+  ///
+  /// In zh, this message translates to:
+  /// **'衣物'**
+  String get invCatClothing;
+
+  /// No description provided for @invCatHealth.
+  ///
+  /// In zh, this message translates to:
+  /// **'健康'**
+  String get invCatHealth;
+
+  /// No description provided for @invCatKitchen.
+  ///
+  /// In zh, this message translates to:
+  /// **'厨房'**
+  String get invCatKitchen;
 }
 
 class _AppLocalizationsDelegate

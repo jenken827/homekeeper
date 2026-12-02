@@ -34,6 +34,8 @@ func Init() {
 
 	// 补建缺失的图片缩略图：不阻塞启动，补完写一行日志
 	go services.BackfillAttachmentThumbs()
+	// 规则表补了新词后，把还没分类的物品补上（只填空的，不动手动分类）
+	go services.BackfillInventoryCategories()
 
 	// 初始化缓存
 	// cache.Init()

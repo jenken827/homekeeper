@@ -1240,4 +1240,43 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get inventoryAddPhoto => 'Add photo';
+
+  @override
+  String get invCatHouseholdFurniture => 'Furniture';
+
+  @override
+  String get invCatHouseholdStorage => 'Storage';
+
+  @override
+  String get invCatHouseholdDecor => 'Decor';
+
+  @override
+  String get invCatTools => 'Tools';
+
+  @override
+  String get invCatBooks => 'Books';
+
+  @override
+  String get invCatSports => 'Sports';
+
+  @override
+  String get invCatToys => 'Toys';
+
+  @override
+  String get invCatBaby => 'Baby';
+
+  @override
+  String get invCatHousehold => 'Household';
+
+  @override
+  String get invCatElectronics => 'Electronics';
+
+  @override
+  String get invCatClothing => 'Clothing';
+
+  @override
+  String get invCatHealth => 'Health';
+
+  @override
+  String get invCatKitchen => 'Kitchen';
 }

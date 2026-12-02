@@ -1218,4 +1218,43 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get inventoryAddPhoto => '加图';
+
+  @override
+  String get invCatHouseholdFurniture => '家具';
+
+  @override
+  String get invCatHouseholdStorage => '收纳';
+
+  @override
+  String get invCatHouseholdDecor => '装饰';
+
+  @override
+  String get invCatTools => '工具';
+
+  @override
+  String get invCatBooks => '书籍';
+
+  @override
+  String get invCatSports => '运动';
+
+  @override
+  String get invCatToys => '玩具';
+
+  @override
+  String get invCatBaby => '母婴';
+
+  @override
+  String get invCatHousehold => '家居';
+
+  @override
+  String get invCatElectronics => '数码';
+
+  @override
+  String get invCatClothing => '衣物';
+
+  @override
+  String get invCatHealth => '健康';
+
+  @override
+  String get invCatKitchen => '厨房';
 }

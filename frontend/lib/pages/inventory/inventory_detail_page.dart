@@ -215,11 +215,11 @@ class _HeaderCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 8),
-            if (item.categoryPath.isNotEmpty)
-              _MetaRow(
-                icon: Icons.category_outlined,
-                text: inventoryCategoryLabel(context, item.categoryPath),
-              ),
+            // 没有分类也要显示「未分类」：空着会让人以为界面坏了
+            _MetaRow(
+              icon: Icons.category_outlined,
+              text: inventoryCategoryLabel(context, item.categoryPath),
+            ),
             if (item.defaultLocation.isNotEmpty)
               _MetaRow(
                 icon: Icons.place_outlined,

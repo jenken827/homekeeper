@@ -29,6 +29,19 @@ func InventoryItemGetById(id uint32, userId string) (*entity.InventoryItemORM, e
 	return &row, nil
 }
 
+// InventoryItemListAll 列出所有用户的物品（启动时的分类补全用）
+func InventoryItemListAll() ([]*entity.InventoryItemORM, error) {
+	var rows []*entity.InventoryItemORM
+	err := db.Model(&entity.InventoryItemORM{}).Find(&rows).Error
+	return rows, err
+}
+
+// InventoryItemSetCategory 只改分类
+func InventoryItemSetCategory(itemId uint32, categoryPath string) error {
+	return db.Model(&entity.InventoryItemORM{}).Where("id = ?", itemId).
+		Update("category_path", categoryPath).Error
+}
+
 // InventoryItemCoverId 取物品当前封面（0 = 没有）
 func InventoryItemCoverId(itemId uint32) uint32 {
 	var row struct{ CoverId uint32 }

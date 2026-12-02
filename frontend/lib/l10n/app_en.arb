@@ -439,5 +439,18 @@
   "invCatPetFood": "Pet food",
   "invCatUnset": "Uncategorized",
   "attachmentRetry": "Reload",
-  "inventoryAddPhoto": "Add photo"
+  "inventoryAddPhoto": "Add photo",
+  "invCatHouseholdFurniture": "Furniture",
+  "invCatHouseholdStorage": "Storage",
+  "invCatHouseholdDecor": "Decor",
+  "invCatTools": "Tools",
+  "invCatBooks": "Books",
+  "invCatSports": "Sports",
+  "invCatToys": "Toys",
+  "invCatBaby": "Baby",
+  "invCatHousehold": "Household",
+  "invCatElectronics": "Electronics",
+  "invCatClothing": "Clothing",
+  "invCatHealth": "Health",
+  "invCatKitchen": "Kitchen"
 }

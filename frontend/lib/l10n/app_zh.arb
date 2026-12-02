@@ -480,5 +480,18 @@
   "invCatPetFood": "宠物",
   "invCatUnset": "未分类",
   "attachmentRetry": "重新加载",
-  "inventoryAddPhoto": "加图"
+  "inventoryAddPhoto": "加图",
+  "invCatHouseholdFurniture": "家具",
+  "invCatHouseholdStorage": "收纳",
+  "invCatHouseholdDecor": "装饰",
+  "invCatTools": "工具",
+  "invCatBooks": "书籍",
+  "invCatSports": "运动",
+  "invCatToys": "玩具",
+  "invCatBaby": "母婴",
+  "invCatHousehold": "家居",
+  "invCatElectronics": "数码",
+  "invCatClothing": "衣物",
+  "invCatHealth": "健康",
+  "invCatKitchen": "厨房"
 }
