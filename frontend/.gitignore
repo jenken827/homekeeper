@@ -54,3 +54,5 @@ app.*.map.json
 
 # DataStructure and api defination，stored in server repository
 lib/proto/
+# 构建脚本的临时备份（dev.sh build 期间生成）
+*.backup
