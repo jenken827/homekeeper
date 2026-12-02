@@ -294,6 +294,8 @@ generate_icons() {
     echo "🎨 生成应用图标..."
     python3 resources/icon/render_icons.py
     puro flutter pub run flutter_launcher_icons
+    # favicon 放在最后：launcher_icons 会用 maskable 版本覆盖它，16px 下看不清
+    python3 resources/icon/render_icons.py --favicon
     echo "✅ 应用图标生成完成"
 }
 

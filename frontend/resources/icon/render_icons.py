@@ -16,12 +16,14 @@
   resources/icon/icon_background.png  Android 自适应图标背景层（满幅渐变）
   resources/icon/png/icon-<尺寸>.png  常用尺寸合集（48…1024）
   resources/splash_screen.png       启动页居中大图（1152，内容 58%）
-  （web/favicon.png 与 web/icons/* 由 flutter_launcher_icons 从 logo_pwa.png 生成）
+  web/icons/*                       由 flutter_launcher_icons 从 logo_pwa.png 生成
+  web/favicon.png                   32px 整图标（生成流程最后一步，避免用 maskable 版本）
 """
 
 from __future__ import annotations
 
 import io
+import sys
 from pathlib import Path
 
 import cairosvg
@@ -97,7 +99,20 @@ def save(image: Image.Image, path: Path, opaque: bool = False) -> None:
     print(f"  {path.relative_to(FRONTEND)}  {image.width}×{image.height}")
 
 
+def write_favicon() -> None:
+    """浏览器标签页图标。
+
+    单独一步：flutter_launcher_icons 会用 maskable（图形缩到 62%）当 favicon，
+    16px 下只剩一个小点，所以铺完各平台后再用整图标覆盖成 32px。
+    """
+    save(render(ICON_SVG, 32), FRONTEND / "web" / "favicon.png", opaque=True)
+
+
 def main() -> None:
+    if "--favicon" in sys.argv:
+        write_favicon()
+        return
+
     print("🎨 生成图标 PNG…")
     glyph = glyph_layer(1024)
 
