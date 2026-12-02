@@ -6,6 +6,7 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"os"
 	"testing"
 
 	"jenken827.com/jenken827/homekeeper/globals"
@@ -218,4 +219,44 @@ func ensureTestUser(t *testing.T) error {
 		"INSERT OR IGNORE INTO users (id, username, password_hash) VALUES (?, ?, ?)",
 		uid, name, "x",
 	).Error
+}
+
+func TestBackfillAttachmentThumbs(t *testing.T) {
+	ctx := setupAttachmentTest(t)
+	data := makeTestPNG(t, 1200, 900)
+	imageId, e := AttachmentSave(ctx, testUser, data, "image/png", "upload")
+	if e != nil {
+		t.Fatalf("save: %v", e)
+	}
+
+	row, err := db.AttachmentGetById(imageId, testUser)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rel := *row.StoragePath
+	thumbPath := attachmentThumbPath(rel)
+	if _, err := os.Stat(thumbPath); err != nil {
+		t.Fatalf("保存时就该生成缩略图: %v", err)
+	}
+
+	// 模拟老数据：删掉缩略图，再跑补建
+	if err := os.Remove(thumbPath); err != nil {
+		t.Fatal(err)
+	}
+	BackfillAttachmentThumbs()
+	if _, err := os.Stat(thumbPath); err != nil {
+		t.Fatalf("补建后应当有缩略图: %v", err)
+	}
+
+	// 读缩略图：应当是 jpeg 且比原图小
+	thumb, mime, e := AttachmentLoad(testUser, imageId, true)
+	if e != nil {
+		t.Fatalf("load thumb: %v", e)
+	}
+	if mime != "image/jpeg" {
+		t.Fatalf("缩略图 mime 应当是 image/jpeg，实际 %s", mime)
+	}
+	if len(thumb) >= len(data) {
+		t.Fatalf("缩略图没变小: %d vs %d", len(thumb), len(data))
+	}
 }

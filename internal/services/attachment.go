@@ -14,12 +14,14 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"jenken827.com/jenken827/homekeeper/globals"
 	"jenken827.com/jenken827/homekeeper/internal/db"
+	"jenken827.com/jenken827/homekeeper/internal/llog"
 	"jenken827.com/jenken827/homekeeper/internal/models"
 	"jenken827.com/jenken827/homekeeper/proto/gen/entity"
 	"jenken827.com/jenken827/homekeeper/proto/gen/native"
@@ -180,6 +182,48 @@ func writeAttachmentThumb(original []byte, storagePath string) ([]byte, bool) {
 		os.Remove(tmpName)
 	}
 	return data, true
+}
+
+// BackfillAttachmentThumbs 启动时补建缺失的缩略图
+//
+// 为什么要补：缩略图是随保存生成的，早于这个功能上传的图没有。
+// 第一次有人翻到它时现场生成会让那一次请求变慢（要解码整张原图），
+// 启动时花几毫秒处理掉更省事。失败（webp、文件丢失）就跳过，不影响启动。
+func BackfillAttachmentThumbs() {
+	rows, err := db.AttachmentListAll()
+	if err != nil {
+		llog.L().Warnf("扫描附件失败，跳过缩略图补建: %v", err)
+		return
+	}
+
+	var missing int
+	sem := make(chan struct{}, 2)
+	var wg sync.WaitGroup
+	for _, row := range rows {
+		rel := derefStr(row.StoragePath)
+		if rel == "" {
+			continue
+		}
+		if _, err := os.Stat(attachmentThumbPath(rel)); err == nil {
+			continue
+		}
+		missing++
+		wg.Add(1)
+		sem <- struct{}{}
+		go func(rel string) {
+			defer wg.Done()
+			defer func() { <-sem }()
+			original, err := os.ReadFile(filepath.Join(globals.DataDir, rel))
+			if err != nil {
+				return
+			}
+			writeAttachmentThumb(original, rel)
+		}(rel)
+	}
+	if missing > 0 {
+		wg.Wait()
+		llog.L().Infof("已补建 %d 张缩略图", missing)
+	}
 }
 
 // AttachmentViewOf 元信息视图

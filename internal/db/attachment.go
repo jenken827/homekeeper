@@ -68,6 +68,13 @@ func AttachmentGetById(id uint32, userId string) (*entity.AttachmentORM, error) 
 	return &row, nil
 }
 
+// AttachmentListAll 列出所有附件（只给启动时的缩略图补建用）
+func AttachmentListAll() ([]*entity.AttachmentORM, error) {
+	var rows []*entity.AttachmentORM
+	err := db.Model(&entity.AttachmentORM{}).Find(&rows).Error
+	return rows, err
+}
+
 // AttachmentListByIds 批量取（保持传入顺序，缺失的跳过）
 func AttachmentListByIds(ids []uint32) ([]*entity.AttachmentORM, error) {
 	if len(ids) == 0 {

@@ -32,6 +32,9 @@ func Init() {
 	// 自愈：核销对不上的镜像结算单重跑一遍（正常启动是零开销）
 	services.ReallocateBrokenMirrorSettlements()
 
+	// 补建缺失的图片缩略图：不阻塞启动，补完写一行日志
+	go services.BackfillAttachmentThumbs()
+
 	// 初始化缓存
 	// cache.Init()
 }

@@ -1234,4 +1234,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get invCatUnset => 'Uncategorized';
+
+  @override
+  String get attachmentRetry => 'Reload';
 }

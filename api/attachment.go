@@ -3,8 +3,10 @@ package api
 import (
 	"context"
 	"errors"
+	"time"
 
 	"connectrpc.com/connect"
+	"jenken827.com/jenken827/homekeeper/internal/llog"
 	"jenken827.com/jenken827/homekeeper/internal/models"
 	"jenken827.com/jenken827/homekeeper/internal/services"
 	"jenken827.com/jenken827/homekeeper/proto/gen/native"
@@ -26,10 +28,14 @@ func (s *AttachmentServer) AttachmentGet(ctx context.Context, req *connect.Reque
 	if req.Msg.GetId() == 0 {
 		return response.ErrResp(&models.Err{E: errors.New("缺少图片 id"), C: native.RespCode_PARAMS_ERROR})
 	}
+	start := time.Now()
 	data, mime, e := services.AttachmentLoad(userId, req.Msg.GetId(), req.Msg.GetThumb())
 	if e != nil {
 		return response.ErrResp(e)
 	}
+	// 一行一个请求：排查「图片加载慢」时能直接看出是哪一步慢、传了多少字节
+	llog.L().Infof("attachment served id=%d thumb=%v bytes=%d read=%v",
+		req.Msg.GetId(), req.Msg.GetThumb(), len(data), time.Since(start))
 	return response.SuccessResp(&native.AttachmentGetRespData{Data: data, Mime: &mime})
 }
 

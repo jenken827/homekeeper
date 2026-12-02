@@ -2455,6 +2455,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'未分类'**
   String get invCatUnset;
+
+  /// No description provided for @attachmentRetry.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新加载'**
+  String get attachmentRetry;
 }
 
 class _AppLocalizationsDelegate

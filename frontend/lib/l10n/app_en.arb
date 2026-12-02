@@ -437,5 +437,6 @@
   "invCatKitchenUtensil": "Kitchenware",
   "invCatStationery": "Stationery",
   "invCatPetFood": "Pet food",
-  "invCatUnset": "Uncategorized"
+  "invCatUnset": "Uncategorized",
+  "attachmentRetry": "Reload"
 }

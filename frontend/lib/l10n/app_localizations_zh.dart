@@ -1212,4 +1212,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get invCatUnset => '未分类';
+
+  @override
+  String get attachmentRetry => '重新加载';
 }

@@ -1003,6 +1003,8 @@ class ServerRepository {
       'native.AttachmentService/AttachmentGet',
       AttachmentGetReq(id: id, thumb: thumb),
       AttachmentGetRespData(),
+      // 图片走「下载」语义：给个上限，别让网络卡住时列表一直转圈
+      receiveTimeout: const Duration(seconds: 20),
     );
   }
 

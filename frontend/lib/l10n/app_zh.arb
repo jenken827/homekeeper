@@ -478,5 +478,6 @@
   "invCatKitchenUtensil": "厨具",
   "invCatStationery": "文具",
   "invCatPetFood": "宠物",
-  "invCatUnset": "未分类"
+  "invCatUnset": "未分类",
+  "attachmentRetry": "重新加载"
 }

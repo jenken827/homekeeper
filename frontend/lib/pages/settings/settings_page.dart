@@ -4,7 +4,9 @@ import 'package:homekeeper/l10n/l10n.dart';
 import 'package:homekeeper/router/router.dart';
 import 'package:homekeeper/services/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:homekeeper/services/attachment_store.dart';
 import 'package:homekeeper/widgets/ai_fab.dart';
+import 'package:homekeeper/widgets/attachment_image.dart';
 import 'package:homekeeper/widgets/main_bottom_nav.dart';
 
 class SettingsPage extends StatelessWidget {
@@ -206,6 +208,9 @@ class SettingsPage extends StatelessWidget {
             onPressed: () async {
               Navigator.pop(ctx);
               final ls = GetIt.I<LocalStorage>();
+              // 图片缓存里有上一个账号的东西，换账号前必须清掉
+              AttachmentCache.instance.clear();
+              await AttachmentStore.instance.clear();
               await ls.clearLoginInfo();
               if (context.mounted) {
                 context.go(LoginRoute().location);

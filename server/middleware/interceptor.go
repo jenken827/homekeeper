@@ -33,7 +33,12 @@ func GInterceptor() connect.UnaryInterceptorFunc {
 						E: errors.New("internal server error")})
 
 				}
-				llog.L().Infof("request completed! uuid: %s, procedure: %s, duration: %v", uuid, req.Spec().Procedure, time.Since(start))
+				elapsed := time.Since(start)
+				llog.L().Infof("request completed! uuid: %s, procedure: %s, duration: %v", uuid, req.Spec().Procedure, elapsed)
+				// 慢请求单独提出来：正常接口都是毫秒级，超过 200ms 值得看一眼
+				if elapsed > 200*time.Millisecond {
+					llog.L().Warnf("slow request: procedure=%s duration=%v", req.Spec().Procedure, elapsed)
+				}
 			}()
 			r, e = next(ctx, req)
 			if e != nil {
