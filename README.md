@@ -88,6 +88,18 @@ OpenCode Go 套餐用 OpenAI 兼容接口（`https://opencode.ai/inference/go/op
 
 语音：客户端录 16kHz 单声道 WAV，上传后由服务端转写；Web 端麦克风需要 HTTPS（`localhost` 除外）。图片最多 4 张，客户端压缩到长边 1600px 再上传。
 
+## 应用图标
+
+`frontend/resources/icon/app_icon.svg` 是唯一的设计源（圆角方块 + 房子 + 对勾），
+各平台尺寸由 `resources/icon/render_icons.py` 生成：
+
+```bash
+bash dev.sh flutter icon     # PG/Maskable/自适应图标/Windows .ico + 48…1024 常用尺寸
+bash dev.sh flutter splash   # 启动页
+```
+
+只改 SVG，不要去改生成的 `mipmap-*` / `web/icons/*`（会被覆盖）。
+
 图片会生成缩略图（长边 400px）供列表使用，点开看原图。
 
 **只有票据才识别**：默认发图只存为附件（物品照片没必要花一次视觉推理），要识别就在消息里写

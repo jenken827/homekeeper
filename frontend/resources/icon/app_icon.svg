@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  生活管家 / homekeeper 应用图标（1024×1024）
+
+  设计：圆角方块底色 + 白色房子剪影 + 房子里的对勾（对勾与底色使用同一渐变，
+  视觉上相当于"挖空"）。房子 = 一个家；对勾 = 家里的事都安排妥当。
+
+  改完这个文件后执行（在 frontend/ 下）：
+      bash dev.sh icon      # 重新生成 PNG / Android / Web / Windows 图标
+      bash dev.sh splash    # 重新生成启动页
+  中间尺寸的裁剪由 resources/icon/render_icons.py 完成。
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg" gradientUnits="userSpaceOnUse" x1="60" y1="0" x2="964" y2="1024">
+      <stop offset="0" stop-color="#6EDFB5"/>
+      <stop offset="0.5" stop-color="#2CBE8B"/>
+      <stop offset="1" stop-color="#0B8A6C"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 底板：圆角 230 与主流启动器/商店的圆角比例接近 -->
+  <rect width="1024" height="1024" rx="230" fill="url(#bg)"/>
+
+  <!-- 房子：五边形加圆角描边，得到均匀圆润的轮廓 -->
+  <path d="M512 246 L800 512 L800 792 L224 792 L224 512 Z"
+        fill="#ffffff" stroke="#ffffff" stroke-width="120"
+        stroke-linejoin="round" stroke-linecap="round"/>
+
+  <!-- 对勾：用底色渐变填充，等于在房子上挖了个对勾形的洞 -->
+  <path d="M404 668 L488 752 L652 570"
+        fill="none" stroke="url(#bg)" stroke-width="100"
+        stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

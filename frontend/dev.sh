@@ -287,8 +287,12 @@ restore_commit_hash_in_about() {
 }
 
 # 生成应用图标
+#
+# 两步：先把 resources/icon/app_icon.svg 渲染成各尺寸 PNG（需要 python3 + cairosvg + Pillow），
+# 再交给 flutter_launcher_icons 铺到 Android / Web / Windows。
 generate_icons() {
     echo "🎨 生成应用图标..."
+    python3 resources/icon/render_icons.py
     puro flutter pub run flutter_launcher_icons
     echo "✅ 应用图标生成完成"
 }

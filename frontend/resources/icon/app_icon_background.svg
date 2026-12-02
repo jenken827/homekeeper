@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  图标底板（1024×1024，满幅不留透明边）。
+  用途：Android 自适应图标背景层，以及 render_icons.py 从 app_icon.svg 反解前景层的参考图。
+  渐变坐标必须与 app_icon.svg 完全一致，否则前景层抠不干净。
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg" gradientUnits="userSpaceOnUse" x1="60" y1="0" x2="964" y2="1024">
+      <stop offset="0" stop-color="#6EDFB5"/>
+      <stop offset="0.5" stop-color="#2CBE8B"/>
+      <stop offset="1" stop-color="#0B8A6C"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+</svg>
