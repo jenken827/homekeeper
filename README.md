@@ -325,6 +325,7 @@ pfm:
 ./homekeeper pfm migrate --user alice --dry-run      # 先看要搬多少
 ./homekeeper pfm migrate --user alice                # 搬 + 回填指针（保留本地副本）
 ./homekeeper pfm migrate --user alice --purge-local  # 搬完删本地副本
+./homekeeper pfm prune-local --user alice            # 迁移时没删，事后清本地副本（--dry-run 只统计）
 ```
 
 ### 前端
