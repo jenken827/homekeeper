@@ -279,12 +279,22 @@ Future<void> showAttachmentViewer(
               ),
             ),
           ),
+          // 关闭按钮要压一层半透明底：图常常是大片白色（小票、白底商品图），
+          // 纯白图标在这种背景上等于看不见；SafeArea 再避开状态栏 / 刘海。
           Positioned(
-            top: 8,
-            right: 8,
-            child: IconButton(
-              icon: const Icon(Icons.close, color: Colors.white),
-              onPressed: () => Navigator.of(context).pop(),
+            top: 0,
+            right: 0,
+            child: SafeArea(
+              minimum: const EdgeInsets.all(8),
+              child: IconButton(
+                tooltip: AppLocalizations.of(context)!.close,
+                style: IconButton.styleFrom(
+                  backgroundColor: Colors.black54,
+                  foregroundColor: Colors.white,
+                ),
+                icon: const Icon(Icons.close),
+                onPressed: () => Navigator.of(context).pop(),
+              ),
             ),
           ),
         ],

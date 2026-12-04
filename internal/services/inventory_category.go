@@ -12,20 +12,39 @@ import (
 // 库存分类与记账分类是两套：记账关心「花了多少钱在餐饮上」，库存关心「柜子里还有没有挂面」。
 // 这里只求「能分到大致类别」，不做词典穷举——猜错时用户可以在 App 里改。
 //
-// 规则按顺序匹配，先具体后笼统；`categoryRules` 里的顺序就是优先级。
-var categoryRules = []struct {
+// 匹配规则：**命中的关键词越长越优先**（同长度按表的顺序，先具体后笼统）。
+// 光按表顺序会出「油菜」被 `油` 抢成调味品、「料酒」被 `酒` 抢成饮料这类误判；
+// 长度相同时的顺序仍然有意义（`挂面` 与 `面` 都命中时，先出现的 `food/noodle` 胜）。
+type categoryRule = struct {
 	path     string
 	keywords []string
-}{
+}
+
+var categoryRules = []categoryRule{
 	{"food/noodle", []string{"挂面", "面条", "面", "意面", "拉面", "粉丝", "米粉", "方便面"}},
 	{"food/staple", []string{"米", "大米", "面粉", "馒头", "面包", "燕麦", "杂粮"}},
-	{"food/seasoning", []string{"油", "盐", "酱油", "醋", "糖", "酱", "料酒", "胡椒", "花椒", "味精", "蚝油"}},
+	{"food/seasoning", []string{
+		"油", "盐", "酱油", "生抽", "老抽", "醋", "糖", "酱", "料酒", "胡椒", "花椒", "味精", "蚝油",
+		"辣椒粉", "辣椒面", "辣椒酱", "番茄酱", "淀粉", "五香粉", "咖喱",
+	}},
 	{"food/drink", []string{"啤酒", "可乐", "矿泉水", "饮料", "咖啡", "茶", "牛奶", "酸奶", "果汁", "酒"}},
-	{"food/snack", []string{"薯片", "饼干", "巧克力", "坚果", "糖果", "零食"}},
+	{"food/snack", []string{"薯片", "饼干", "巧克力", "坚果", "糖果", "零食", "花生", "核桃", "瓜子"}},
 	{"food/egg_dairy", []string{"鸡蛋", "蛋", "豆腐", "芝士", "黄油"}},
 	{"food/meat", []string{"猪肉", "牛肉", "鸡肉", "排骨", "鱼", "虾", "火腿", "香肠"}},
-	{"food/vegetable", []string{"菜", "西红柿", "土豆", "黄瓜", "白菜", "萝卜", "葱", "姜", "蒜", "蘑菇"}},
-	{"food/fruit", []string{"苹果", "香蕉", "橙", "梨", "葡萄", "西瓜", "水果"}},
+	{"food/vegetable", []string{
+		"蔬菜", "西红柿", "番茄", "土豆", "黄瓜", "白菜", "青菜", "菠菜", "生菜", "油菜", "茼蒿",
+		"空心菜", "芥兰", "娃娃菜", "芹菜", "西芹", "香芹", "韭菜", "韭黄", "蒜苗", "蒜薹",
+		"大葱", "小葱", "洋葱", "姜", "蒜", "萝卜", "胡萝卜", "冬瓜", "南瓜", "丝瓜", "苦瓜",
+		"西葫芦", "茄子", "豆角", "豆芽", "毛豆", "荷兰豆", "四季豆", "西兰花", "花菜", "菜花",
+		"莲藕", "藕", "山药", "芋头", "红薯", "玉米", "竹笋", "笋", "木耳", "银耳", "香菇",
+		"蘑菇", "金针菇", "平菇", "杏鲍菇", "青椒", "尖椒", "彩椒", "螺丝椒", "线椒", "杭椒",
+		"椒", "泡菜", "咸菜", "酸菜",
+	}},
+	{"food/fruit", []string{
+		"苹果", "香蕉", "橙", "梨", "葡萄", "西瓜", "水果", "圣女果", "牛油果", "柑橘", "橘子",
+		"柚子", "柠檬", "草莓", "蓝莓", "樱桃", "芒果", "菠萝", "荔枝", "龙眼", "猕猴桃",
+		"哈密瓜", "香瓜", "火龙果", "石榴", "枇杷", "杨梅", "山楂", "枣",
+	}},
 	{"food/frozen", []string{"速冻", "水饺", "汤圆", "冰淇淋"}},
 	{"household/paper", []string{"纸巾", "抽纸", "卫生纸", "湿巾", "厨房纸"}},
 	{"household/cleaning", []string{"洗洁精", "洗衣液", "洗衣粉", "消毒", "清洁", "垃圾袋", "洗碗"}},
@@ -54,16 +73,40 @@ var categoryRules = []struct {
 // 组级兜底：叶子规则没命中时再按这些更宽的词归类
 //
 // 有兜底才不会出现「柜子、螺丝刀、书」这种明显该有分类的东西落在未分类里。
-var categoryGroupRules = []struct {
-	path     string
-	keywords []string
-}{
+// `food/vegetable` 的「菜」放在最后：它太宽（菜刀、菜板都是厨具），
+// 只有在更具体的规则全都没命中时才该兜到这里。
+var categoryGroupRules = []categoryRule{
 	{"household/furniture", []string{"柜", "桌", "椅", "床", "沙发", "架"}},
 	{"household", []string{"家居", "日用", "打扫", "收纳", "装饰", "摆件", "窗帘", "地垫"}},
 	{"kitchen/utensil", []string{"厨", "碗", "盘", "锅", "刀叉", "餐具"}},
 	{"electronics", []string{"电子", "数码", "充电", "电池", "电器"}},
 	{"clothing", []string{"衣服", "衣", "裤", "裙", "帽", "围巾", "手套"}},
 	{"health", []string{"保健", "护理", "医", "药"}},
+	{"food/vegetable", []string{"菜"}},
+}
+
+// matchCategoryRule 命中的关键词**越长越优先**（同长度按表的顺序）
+//
+// 只按表顺序会误判：「油菜」先撞上调味品的 `油`、「料酒」先撞上饮料的 `酒`。
+// 长度相同时保留先出现的规则，所以「先具体后笼统」仍然成立。
+func matchCategoryRule(rules []categoryRule, text string) string {
+	best, bestLen := "", 0
+	for _, rule := range rules {
+		for _, keyword := range rule.keywords {
+			key := strings.ToLower(keyword)
+			if key == "" {
+				continue
+			}
+			size := len([]rune(key))
+			if size <= bestLen {
+				continue
+			}
+			if strings.Contains(text, key) {
+				best, bestLen = rule.path, size
+			}
+		}
+	}
+	return best
 }
 
 // inferInventoryCategory 按物品名猜分类；猜不出返回空串（前端显示「未分类」，不要瞎填）
@@ -72,21 +115,10 @@ func inferInventoryCategory(name string) string {
 	if lower == "" {
 		return ""
 	}
-	for _, rule := range categoryRules {
-		for _, keyword := range rule.keywords {
-			if strings.Contains(lower, strings.ToLower(keyword)) {
-				return rule.path
-			}
-		}
+	if path := matchCategoryRule(categoryRules, lower); path != "" {
+		return path
 	}
-	for _, rule := range categoryGroupRules {
-		for _, keyword := range rule.keywords {
-			if strings.Contains(lower, strings.ToLower(keyword)) {
-				return rule.path
-			}
-		}
-	}
-	return ""
+	return matchCategoryRule(categoryGroupRules, lower)
 }
 
 // BackfillInventoryCategories 启动时给「分类还是空」的物品补一次分类
