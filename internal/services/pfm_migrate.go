@@ -74,6 +74,47 @@ func AttachmentMigrateToPfm(ctx context.Context, userId string, limit int, purge
 	}
 }
 
+// AttachmentPruneLocal 删掉「已进 PFM」的附件的本地副本（腾空间用）。
+//
+// 只处理 pfm_state=stored 且 storage_path 非空的行：PFM 那份是唯一可信副本，本地只是迁移时
+// 留下的缓存。先删字节再清指针（中间失败只会留孤儿文件，不会丢数据）。
+func AttachmentPruneLocal(ctx context.Context, userId string, limit int, dryRun bool) (PfmMigrateStats, error) {
+	var stats PfmMigrateStats
+	const batch = 50
+	afterID := uint32(0)
+	for {
+		rows, err := db.AttachmentListStoredWithLocalCopy(userId, afterID, batch)
+		if err != nil {
+			return stats, fmt.Errorf("查询可清理附件失败: %w", err)
+		}
+		if len(rows) == 0 {
+			return stats, nil
+		}
+		for _, row := range rows {
+			if limit > 0 && stats.Scanned >= limit {
+				return stats, nil
+			}
+			stats.Scanned++
+			afterID = derefUint32(row.Id)
+			if dryRun {
+				continue
+			}
+			rel := derefStr(row.StoragePath)
+			_ = os.Remove(filepath.Join(globals.DataDir, rel))
+			_ = os.Remove(attachmentThumbPath(rel))
+			if err := db.AttachmentClearLocalPath(derefUint32(row.Id)); err != nil {
+				llog.L().Warnf("prune local failed: id=%d err=%v", derefUint32(row.Id), err)
+				stats.Failed++
+				continue
+			}
+			stats.Purged++
+		}
+		if limit > 0 && stats.Scanned >= limit {
+			return stats, nil
+		}
+	}
+}
+
 // migrateOneAttachment 迁移一条：上传 → 回填指针 → （可选）删本地副本
 func migrateOneAttachment(ctx context.Context, row *entity.AttachmentORM, purgeLocal bool) (ok, purged bool) {
 	userID := derefStr(row.UserId)

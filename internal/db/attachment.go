@@ -265,3 +265,20 @@ func AttachmentClearLocalPath(id uint32) error {
 	return db.Model(&entity.AttachmentORM{}).Where("id = ?", id).
 		Update("storage_path", nil).Error
 }
+
+// AttachmentListStoredWithLocalCopy 列出「已进 PFM 但本地还留着副本」的附件
+//
+// 迁移时没删本地副本的行（pfm_state=stored 且 storage_path 非空），用于事后腾空间。
+func AttachmentListStoredWithLocalCopy(userId string, afterID uint32, limit int) ([]*entity.AttachmentORM, error) {
+	var rows []*entity.AttachmentORM
+	q := db.Where("user_id = ? AND id > ? AND pfm_state = ?", userId, afterID, "stored").
+		Where("storage_path IS NOT NULL AND storage_path <> ''").
+		Order("id ASC")
+	if limit > 0 {
+		q = q.Limit(limit)
+	}
+	if err := q.Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	return rows, nil
+}
