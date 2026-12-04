@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:get_it/get_it.dart';
+import 'package:homekeeper/blocs/agent_chat_cubit.dart';
 import 'package:homekeeper/l10n/l10n.dart';
 import 'package:homekeeper/router/router.dart';
 import 'package:homekeeper/services/services.dart';
@@ -208,6 +210,8 @@ class SettingsPage extends StatelessWidget {
             onPressed: () async {
               Navigator.pop(ctx);
               final ls = GetIt.I<LocalStorage>();
+              // 对话状态挂在应用级（见 App），换账号前必须清掉，否则会串号
+              context.read<AgentChatCubit>().reset();
               // 图片缓存里有上一个账号的东西，换账号前必须清掉
               AttachmentCache.instance.clear();
               await AttachmentStore.instance.clear();

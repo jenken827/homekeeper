@@ -4,7 +4,6 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:homekeeper/api/server_repository.dart';
 import 'package:homekeeper/blocs/agent_chat_cubit.dart';
 import 'package:homekeeper/l10n/l10n.dart';
 import 'package:homekeeper/proto/native/agent_api.pb.dart';
@@ -16,10 +15,9 @@ class AgentChatPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (_) => AgentChatCubit(context.read<ServerRepository>())..load(),
-      child: const _AgentChatView(),
-    );
+    // Cubit 挂在应用级（见 App），这里不再随页面 dispose：
+    // 切页面/切应用时请求继续跑，回来还能拿到回复。
+    return const _AgentChatView();
   }
 }
 
@@ -43,6 +41,13 @@ class _AgentChatViewState extends State<_AgentChatView> {
   Timer? _timer;
   bool _recording = false;
   int _recordSeconds = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    // 配置只拉一次，历史每次打开刷一遍；上一轮没回话的会自己接着等
+    context.read<AgentChatCubit>().ensureLoaded();
+  }
 
   @override
   void dispose() {
@@ -407,14 +412,14 @@ class _AgentChatViewState extends State<_AgentChatView> {
     // 新消息也始终在视野内侧（正序 + 打开后 jumpTo(maxScrollExtent) 不可靠：
     // 懒加载只量到已构建的 item，图片异步撑高后 maxScrollExtent 还会继续变大）。
     final messages = state.messages;
-    final sending = state.sending;
+    final busy = state.busy;
     return ListView.builder(
       controller: _scroll,
       reverse: true,
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-      itemCount: messages.length + (sending ? 1 : 0),
+      itemCount: messages.length + (busy ? 1 : 0),
       itemBuilder: (context, index) {
-        if (sending && index == 0) {
+        if (busy && index == 0) {
           return Padding(
             padding: const EdgeInsets.symmetric(vertical: 10),
             child: Row(
@@ -430,7 +435,7 @@ class _AgentChatViewState extends State<_AgentChatView> {
             ),
           );
         }
-        final offset = sending ? index - 1 : index;
+        final offset = busy ? index - 1 : index;
         final message = messages[messages.length - 1 - offset];
         return _MessageBubble(message: message, al: al);
       },
@@ -521,12 +526,12 @@ class _AgentChatViewState extends State<_AgentChatView> {
                         ? Theme.of(context).colorScheme.error
                         : null,
                   ),
-                  onPressed: state.sending ? null : _toggleRecord,
+                  onPressed: state.busy ? null : _toggleRecord,
                 ),
                 IconButton.filled(
                   tooltip: al.aiSend,
                   icon: const Icon(Icons.arrow_upward),
-                  onPressed: state.sending ? null : _send,
+                  onPressed: state.busy ? null : _send,
                 ),
               ],
             ),
