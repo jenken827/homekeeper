@@ -54,12 +54,14 @@ class _AgentChatViewState extends State<_AgentChatView> {
     super.dispose();
   }
 
+  /// 回到最新一条。列表是 reverse 的，最新一条在 offset = minScrollExtent（0）处。
   void _scrollToBottom() {
-    if (!_scroll.hasClients) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_scroll.hasClients) return;
+      final target = _scroll.position.minScrollExtent;
+      if ((_scroll.offset - target).abs() < 1) return;
       _scroll.animateTo(
-        _scroll.position.maxScrollExtent,
+        target,
         duration: const Duration(milliseconds: 200),
         curve: Curves.easeOut,
       );
@@ -72,13 +74,16 @@ class _AgentChatViewState extends State<_AgentChatView> {
     final images = List<_PickedImage>.of(_images);
     _input.clear();
     setState(() => _images.clear());
-    await context.read<AgentChatCubit>().send(
+    // send 在第一个 await 之前就已经把本地消息入列了，先滚到最新，
+    // 免得用户正翻着旧消息时只看到自己的气泡被追加在屏幕外。
+    final sending = context.read<AgentChatCubit>().send(
       text,
       images: images
           .map((item) => AgentImage(data: item.bytes, mimeType: item.mimeType))
           .toList(),
     );
     _scrollToBottom();
+    await sending;
   }
 
   Future<void> _pickImage(ImageSource source) async {
@@ -386,6 +391,10 @@ class _AgentChatViewState extends State<_AgentChatView> {
 
   Widget _buildMessages(AppLocalizations al, AgentChatState state) {
     if (state.messages.isEmpty) {
+      // 历史还在路上：别先闪一下「示例问题」，再跳成一段长对话
+      if (state.loadingHistory) {
+        return const Center(child: CircularProgressIndicator());
+      }
       return _EmptyState(
         al: al,
         onPick: (text) {
@@ -394,12 +403,18 @@ class _AgentChatViewState extends State<_AgentChatView> {
         },
       );
     }
+    // 列表用 reverse：offset 0 就是最新一条，所以一打开页面就停在底部，
+    // 新消息也始终在视野内侧（正序 + 打开后 jumpTo(maxScrollExtent) 不可靠：
+    // 懒加载只量到已构建的 item，图片异步撑高后 maxScrollExtent 还会继续变大）。
+    final messages = state.messages;
+    final sending = state.sending;
     return ListView.builder(
       controller: _scroll,
+      reverse: true,
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-      itemCount: state.messages.length + (state.sending ? 1 : 0),
+      itemCount: messages.length + (sending ? 1 : 0),
       itemBuilder: (context, index) {
-        if (index >= state.messages.length) {
+        if (sending && index == 0) {
           return Padding(
             padding: const EdgeInsets.symmetric(vertical: 10),
             child: Row(
@@ -415,7 +430,9 @@ class _AgentChatViewState extends State<_AgentChatView> {
             ),
           );
         }
-        return _MessageBubble(message: state.messages[index], al: al);
+        final offset = sending ? index - 1 : index;
+        final message = messages[messages.length - 1 - offset];
+        return _MessageBubble(message: message, al: al);
       },
     );
   }
