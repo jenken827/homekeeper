@@ -32,6 +32,9 @@ func Init() {
 	// 自愈：核销对不上的镜像结算单重跑一遍（正常启动是零开销）
 	services.ReallocateBrokenMirrorSettlements()
 
+	// 上一轮被重启打断的对话补一条错误消息（量很小，同步做完）
+	services.AgentRecoverInterruptedRuns()
+
 	// 补建缺失的图片缩略图：不阻塞启动，补完写一行日志
 	go services.BackfillAttachmentThumbs()
 	// 规则表补了新词后，把还没分类的物品补上（只填空的，不动手动分类）

@@ -40,8 +40,15 @@ class ApiResult<T> {
   final T? data;
   final String? message;
   final bool success;
+  /// 没拿到响应（断网 / 超时 / 连接被掐）。请求可能仍在服务端跑，别当成失败。
+  final bool disconnected;
 
-  ApiResult({this.data, this.message, required this.success});
+  ApiResult({
+    this.data,
+    this.message,
+    required this.success,
+    this.disconnected = false,
+  });
 }
 
 /// 全局 Navigator Key 用于在拦截器中导航
@@ -878,7 +885,19 @@ class ServerRepository {
       return ApiResult(success: true, data: respData);
     } on DioException catch (e) {
       _logger.error('API Error: ${e.message}');
-      return ApiResult(success: false, message: e.toString());
+      final lost = switch (e.type) {
+        DioExceptionType.connectionTimeout ||
+        DioExceptionType.receiveTimeout ||
+        DioExceptionType.sendTimeout ||
+        DioExceptionType.connectionError ||
+        DioExceptionType.unknown => true,
+        _ => false,
+      };
+      return ApiResult(
+        success: false,
+        message: e.toString(),
+        disconnected: lost,
+      );
     } catch (e) {
       _logger.error('API Error: $e');
       return ApiResult(success: false, message: e.toString());
@@ -900,36 +919,6 @@ class ServerRepository {
       'native.AgentService/AgentProviderList',
       AgentConfigGetReq(),
       AgentProviderListRespData(),
-    );
-  }
-
-  Future<ApiResult<AgentConfigView>> agentConfigSave({
-    required String provider,
-    String? baseUrl,
-    required String model,
-    String? apiKey,
-    bool clearApiKey = false,
-    String? asrModel,
-    bool? vision,
-    bool autoModel = false,
-    int? maxRounds,
-    int? timeoutSeconds,
-  }) async {
-    return _post(
-      'native.AgentService/AgentConfigSave',
-      AgentConfigSaveReq(
-        provider: provider,
-        baseUrl: baseUrl,
-        model: model,
-        apiKey: apiKey,
-        removeApiKey: clearApiKey,
-        asrModel: asrModel,
-        vision: vision,
-        autoModel: autoModel,
-        maxRounds: maxRounds,
-        timeoutSeconds: timeoutSeconds,
-      ),
-      AgentConfigView(),
     );
   }
 

@@ -234,14 +234,15 @@ class AgentChatCubit extends Cubit<AgentChatState> {
     emit(state.copyWith(waitingReply: true));
     final epoch = _epoch;
     var ticks = 0;
-    // 3 秒一次、最多 2 分钟：只用来接住「人走开了」的那段时间，
+    // 3 秒一次、最多 5 分钟：只用来接住「人走开了」的那段时间。
+    // 服务端一轮最多 (max_rounds+3)×timeout_seconds，所以给足窗口；
     // 正常在本页等的时候走的是 send() 自己的响应，不用轮询
     _pendingTimer = Timer.periodic(const Duration(seconds: 3), (timer) async {
       if (isClosed || epoch != _epoch) {
         timer.cancel();
         return;
       }
-      if (++ticks > 40) {
+      if (++ticks > 100) {
         _stopPendingPoll();
         return;
       }
@@ -293,6 +294,13 @@ class AgentChatCubit extends Cubit<AgentChatState> {
     );
     if (isClosed || epoch != _epoch) return;
     if (!result.success || result.data == null) {
+      // 请求没回来（断网 / 超时 / 切后台被掐）：这一轮在**服务端**还在跑，
+      // 结果会落库。拉一次历史，末条仍是用户消息就进入等待轮询，别伪造一条报错。
+      if (result.disconnected) {
+        emit(state.copyWith(sending: false));
+        await loadHistory();
+        return;
+      }
       final errorReply = ChatMessage(
         role: 'assistant',
         text: result.message ?? '请求失败',
@@ -335,41 +343,6 @@ class AgentChatCubit extends Cubit<AgentChatState> {
       ),
     );
     return result.data?.text;
-  }
-
-  Future<void> saveConfig({
-    required String provider,
-    required String model,
-    String? baseUrl,
-    String? apiKey,
-    String? asrModel,
-    bool? vision,
-    bool removeApiKey = false,
-    required bool autoModel,
-    int? maxRounds,
-    int? timeoutSeconds,
-  }) async {
-    emit(state.copyWith(loadingConfig: true, clearError: true));
-    final result = await _repo.agentConfigSave(
-      provider: provider,
-      model: model,
-      baseUrl: baseUrl,
-      apiKey: apiKey,
-      asrModel: asrModel,
-      vision: vision,
-      clearApiKey: removeApiKey,
-      autoModel: autoModel,
-      maxRounds: maxRounds,
-      timeoutSeconds: timeoutSeconds,
-    );
-    emit(
-      state.copyWith(
-        loadingConfig: false,
-        config: result.data ?? state.config,
-        error: result.success ? null : result.message,
-        clearError: result.success,
-      ),
-    );
   }
 
   Future<void> refreshPlan() async {

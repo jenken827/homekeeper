@@ -145,3 +145,25 @@ func AgentMessageRecent(conversationId uint32, n int) ([]*entity.AgentMessageORM
 	}
 	return rows, nil
 }
+
+// AgentAwaitingReply 一段「有去无回」的对话
+type AgentAwaitingReply struct {
+	ConversationId uint32
+	UserId         string
+	LastMessageId  uint32
+}
+
+// AgentConversationsAwaitingReply 找出最后一条还是用户消息的对话。
+//
+// 正常一轮对话一定会落一条助手消息（成功或报错），所以这种对话只可能是
+// 服务重启 / 进程被杀时那一轮没跑完——启动时给它补一条错误消息，别让界面一直等。
+func AgentConversationsAwaitingReply() ([]AgentAwaitingReply, error) {
+	var rows []AgentAwaitingReply
+	err := db.Table("agent_messages AS m").
+		Select("m.conversation_id AS conversation_id, m.user_id AS user_id, m.id AS last_message_id").
+		Joins("JOIN (SELECT conversation_id AS cid, MAX(id) AS max_id FROM agent_messages GROUP BY conversation_id) AS t "+
+			"ON t.cid = m.conversation_id AND t.max_id = m.id").
+		Where("m.role = ?", "user").
+		Scan(&rows).Error
+	return rows, err
+}

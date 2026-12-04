@@ -12,9 +12,9 @@ option go_package = "jenken827.com/jenken827/homekeeper/proto/gen/native";
 // ============================================================
 // AI 助手（App 内置对话页）
 //
-// 模型配置按用户保存（DB 里 agent:<user_id>），密钥 AES-GCM 加密；
-// 未配置时回退 config.yaml 的 agent 段。对话走进程内的同一套 MCP 工具，
-// 用户登录后不需要再配置 MCP 地址或令牌。
+// 模型配置只在服务端 config.yaml 的 agent 段（运维统一配一次，所有账号共用），
+// App 里只读不写。对话走进程内的同一套 MCP 工具，用户登录后不需要再配置 MCP 地址或令牌。
+// 一轮对话是服务端独立任务：客户端断开/切后台不会中断，结果照样落库，重连拉历史即可。
 // ============================================================
 
 // AgentImage 随消息上传的图片（小票、支付截图等）
@@ -104,7 +104,7 @@ message AgentConfigView {
   optional bool api_key_set = 5;
   optional int32 max_rounds = 6;
   optional int32 timeout_seconds = 7;
-  optional string source = 8;     // user / file / none
+  optional string source = 8;     // file / none（配置只来自服务端 config.yaml）
   optional string asr_model = 9;
   optional bool asr_enabled = 10;
   optional bool vision = 11;
@@ -116,20 +116,6 @@ message AgentConfigView {
 
 // AgentConfigGetReq 读取配置请求
 message AgentConfigGetReq {}
-
-// AgentConfigSaveReq 保存配置请求
-message AgentConfigSaveReq {
-  optional string provider = 1;
-  optional string base_url = 2;
-  optional string model = 3;
-  optional string api_key = 4;       // 空 = 沿用已存的密钥
-  optional bool remove_api_key = 5;  // true = 清除密钥
-  optional string asr_model = 6;
-  optional int32 max_rounds = 7;
-  optional int32 timeout_seconds = 8;
-  optional bool vision = 9;
-  optional bool auto_model = 10;
-}
 
 // AgentModelPlanRefreshReq 触发一次「用主模型分析模型列表」请求
 message AgentModelPlanRefreshReq {}
@@ -231,8 +217,6 @@ message AgentMessageListRespData {
 service AgentService {
   // AgentConfigGet 读取当前用户的模型配置
   rpc AgentConfigGet(AgentConfigGetReq) returns (BaseResp);
-  // AgentConfigSave 保存当前用户的模型配置（立即生效）
-  rpc AgentConfigSave(AgentConfigSaveReq) returns (BaseResp);
   // AgentProviderList 预置提供商与常用模型
   rpc AgentProviderList(AgentConfigGetReq) returns (BaseResp);
   // AgentChat 一句话/一张图 → 模型 → 工具 → 回话

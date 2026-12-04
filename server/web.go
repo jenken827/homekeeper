@@ -226,45 +226,12 @@ func serveAgentAPI(w http.ResponseWriter, r *http.Request) {
 	}
 	userId := strconv.FormatUint(uint64(claims.UserID), 10)
 
-	switch r.Method {
-	case http.MethodGet:
-		writeJSON(w, agentConfigPayload(userId))
-	case http.MethodPost:
-		var body struct {
-			Provider       string `json:"provider"`
-			BaseURL        string `json:"base_url"`
-			Model          string `json:"model"`
-			APIKey         string `json:"api_key"`
-			RemoveAPIKey   bool   `json:"remove_api_key"`
-			ASRModel       string `json:"asr_model"`
-			Vision         *bool  `json:"vision"`
-			AutoModel      bool   `json:"auto_model"`
-			MaxRounds      int    `json:"max_rounds"`
-			TimeoutSeconds int    `json:"timeout_seconds"`
-		}
-		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&body); err != nil {
-			writeJSONError(w, http.StatusBadRequest, "请求体不是合法 JSON")
-			return
-		}
-		if e := services.AgentSave(userId, services.AgentSaveInput{
-			Provider:       body.Provider,
-			BaseURL:        body.BaseURL,
-			Model:          body.Model,
-			APIKey:         body.APIKey,
-			ClearAPIKey:    body.RemoveAPIKey,
-			ASRModel:       body.ASRModel,
-			Vision:         body.Vision,
-			AutoModel:      body.AutoModel,
-			MaxRounds:      body.MaxRounds,
-			TimeoutSeconds: body.TimeoutSeconds,
-		}); e != nil {
-			writeJSONError(w, http.StatusBadRequest, e.E.Error())
-			return
-		}
-		writeJSON(w, agentConfigPayload(userId))
-	default:
-		writeJSONError(w, http.StatusMethodNotAllowed, "只接受 GET / POST")
+	if r.Method != http.MethodGet {
+		// 配置只来自服务端 config.yaml，页面里不再提供写入口
+		writeJSONError(w, http.StatusMethodNotAllowed, "模型配置由服务端 config.yaml 统一维护，这里只能查看")
+		return
 	}
+	writeJSON(w, agentConfigPayload(userId))
 }
 
 // serveAgentPlanAPI 用主模型分析模型列表并分工

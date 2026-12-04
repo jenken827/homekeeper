@@ -88,22 +88,11 @@ type AgentView struct {
 	Source         string           `json:"source"`
 }
 
-// AgentSaveInput 页面提交的改动
-type AgentSaveInput struct {
-	Provider string
-	BaseURL  string
-	Model    string
-	// APIKey 为空表示「不改」；要清空用 ClearAPIKey
-	APIKey         string
-	ClearAPIKey    bool
-	ASRModel       string
-	Vision         *bool
-	AutoModel      bool
-	MaxRounds      int
-	TimeoutSeconds int
-}
-
-// AgentRuntimeConfig 运行时配置：当前用户的数据库配置优先，没有再回退配置文件
+// AgentRuntimeConfig 运行时配置：**只来自服务端 config.yaml**
+//
+// 早先是「当前用户的数据库配置优先，没有再用配置文件」，于是每台设备各存一份
+// provider/model/密钥。现在统一成运维配一次、所有账号共用；App 里只读不写。
+// 自动选模的分工（L1-L4）是缓存，仍按用户存，省得每轮都重新分析。
 func AgentRuntimeConfig(userId string) AgentRuntime {
 	cfg := config.GetConfig()
 	rt := AgentRuntime{
@@ -113,6 +102,7 @@ func AgentRuntimeConfig(userId string) AgentRuntime {
 		Model:          strings.TrimSpace(cfg.Agent.Model),
 		ASRModel:       strings.TrimSpace(cfg.Agent.ASRModel),
 		Vision:         cfg.Agent.Vision == nil || *cfg.Agent.Vision,
+		AutoModel:      cfg.Agent.AutoModel != nil && *cfg.Agent.AutoModel,
 		MaxRounds:      cfg.Agent.MaxRounds,
 		TimeoutSeconds: cfg.Agent.TimeoutSeconds,
 		Source:         "file",
@@ -121,57 +111,30 @@ func AgentRuntimeConfig(userId string) AgentRuntime {
 		rt.Provider = "openai"
 	}
 	applyAgentPreset(&rt)
-
-	stored, err := db.AgentSettingGet(userId)
-	if err != nil || stored == nil {
-		// 读库失败不该让对话全挂：退回文件配置，界面会显示来源
-		rt.Enabled = agentUsable(rt)
-		if !rt.Enabled {
-			rt.Source = "none"
-		}
-		return rt
-	}
-
-	rt.Source = "user"
-	rt.Provider = strings.TrimSpace(stored.Provider)
-	if rt.Provider == "" {
-		rt.Provider = "openai"
-	}
-	rt.Model = strings.TrimSpace(stored.Model)
-	rt.ASRModel = strings.TrimSpace(stored.ASRModel)
-	if stored.Vision != nil {
-		rt.Vision = *stored.Vision
-	}
-	if stored.MaxRounds > 0 {
-		rt.MaxRounds = stored.MaxRounds
-	}
-	if stored.TimeoutSeconds > 0 {
-		rt.TimeoutSeconds = stored.TimeoutSeconds
-	}
-	rt.AutoModel = stored.AutoModel
-	if stored.ModelPlanJSON != "" {
-		var plan AgentModelPlan
-		if err := json.Unmarshal([]byte(stored.ModelPlanJSON), &plan); err == nil {
-			rt.Plan = &plan
-		}
-	}
-	base := strings.TrimSpace(stored.BaseURL)
-	if base == "" {
-		base = rt.BaseURL
-	}
-	rt.BaseURL = base
-	if key, err := db.DecryptSecret(cfg.Auth.JWTSecret, stored.APIKeyEnc); err == nil {
-		rt.APIKey = key
-	} else {
-		// 解密失败（改过 jwt_secret）＝ 没配 key，让用户重填
-		rt.APIKey = ""
-	}
-	applyAgentPreset(&rt)
-	rt.Enabled = stored.Enabled && agentUsable(rt)
+	rt.Enabled = agentUsable(rt)
 	if !rt.Enabled {
 		rt.Source = "none"
 	}
+	if plan := agentModelPlanGet(userId); plan != nil {
+		rt.Plan = plan
+	}
 	return rt
+}
+
+// agentModelPlanKey 自动选模分工的缓存位置（按用户，换账号不串）
+func agentModelPlanKey(userId string) string { return "agent_model_plan:" + userId }
+
+// agentModelPlanGet 读分工缓存；没有/坏了都当没有
+func agentModelPlanGet(userId string) *AgentModelPlan {
+	row, err := db.AppSettingGet(agentModelPlanKey(userId))
+	if err != nil || row == nil || strings.TrimSpace(row.Value) == "" {
+		return nil
+	}
+	var plan AgentModelPlan
+	if err := json.Unmarshal([]byte(row.Value), &plan); err != nil {
+		return nil
+	}
+	return &plan
 }
 
 // applyAgentPreset 补齐提供商默认值（协议 / 默认地址 / 视觉能力）
@@ -277,114 +240,13 @@ func AgentProviders() []*native.AgentProvider {
 	return out
 }
 
-// AgentSave 保存当前用户的模型配置（加密后落库，立即生效）
-func AgentSave(userId string, in AgentSaveInput) *models.Err {
-	provider := strings.TrimSpace(in.Provider)
-	if provider == "" {
-		provider = "openai"
-	}
-	preset, _ := providers.PresetOf(provider)
-
-	baseURL := strings.TrimRight(strings.TrimSpace(in.BaseURL), "/")
-	if baseURL == "" {
-		baseURL = preset.BaseURL
-	}
-	model := strings.TrimSpace(in.Model)
-	asrModel := strings.TrimSpace(in.ASRModel)
-
-	if baseURL != "" && !strings.HasPrefix(baseURL, "http://") && !strings.HasPrefix(baseURL, "https://") {
-		return &models.Err{C: native.RespCode_PARAMS_ERROR, E: errText("base_url 必须以 http:// 或 https:// 开头")}
-	}
-	if model == "" && baseURL != "" {
-		return &models.Err{C: native.RespCode_PARAMS_ERROR, E: errText("请填写模型名")}
-	}
-
-	var keyEnc string
-	if in.ClearAPIKey {
-		keyEnc = ""
-	} else if in.APIKey != "" {
-		enc, err := db.EncryptSecret(config.GetConfig().Auth.JWTSecret, in.APIKey)
-		if err != nil {
-			return &models.Err{C: native.RespCode_INTERNAL_ERROR, E: err}
-		}
-		keyEnc = enc
-	} else {
-		// 没传 key：沿用已存的
-		old, err := db.AgentSettingGet(userId)
-		if err == nil && old != nil {
-			keyEnc = old.APIKeyEnc
-		}
-	}
-
-	vision := true
-	if in.Vision != nil {
-		vision = *in.Vision
-	}
-
-	rt := AgentRuntime{
-		Provider: provider,
-		BaseURL:  baseURL,
-		Model:    model,
-		APIKey:   "",
-	}
-	if keyEnc != "" {
-		// 只用来判可用性，明文不再解出来
-		rt.APIKey = "set"
-	}
-	enabled := baseURL != "" && model != "" && (rt.APIKey != "" || preset.AllowNoKey)
-
-	setting := db.AgentSetting{
-		Enabled:        enabled,
-		Provider:       provider,
-		BaseURL:        baseURL,
-		Model:          model,
-		ASRModel:       asrModel,
-		Vision:         &vision,
-		AutoModel:      in.AutoModel,
-		MaxRounds:      in.MaxRounds,
-		TimeoutSeconds: in.TimeoutSeconds,
-		APIKeyEnc:      keyEnc,
-	}
-	if setting.MaxRounds <= 0 {
-		setting.MaxRounds = 6
-	}
-	if setting.MaxRounds > 12 {
-		setting.MaxRounds = 12
-	}
-	if setting.TimeoutSeconds <= 0 {
-		setting.TimeoutSeconds = 60
-	}
-	if setting.TimeoutSeconds > 300 {
-		setting.TimeoutSeconds = 300
-	}
-	// 自动选模开启且主模型/地址没变时保留已有分工；换了模型就等界面重新分析
-	if old, err := db.AgentSettingGet(userId); err == nil && old != nil && in.AutoModel {
-		if old.Provider == provider && old.BaseURL == baseURL && old.Model == model {
-			setting.ModelPlanJSON = old.ModelPlanJSON
-		}
-	}
-	if err := db.AgentSettingPut(userId, setting); err != nil {
-		return &models.Err{C: native.RespCode_DB_ERROR, E: err}
-	}
-	return nil
-}
-
-// AgentModelPlanSave 保存自动选模结果（只改 Plan，不动密钥与其它配置）
+// AgentModelPlanSave 保存自动选模结果（只写分工缓存，不碰配置）
 func AgentModelPlanSave(userId string, plan *AgentModelPlan) *models.Err {
-	setting, err := db.AgentSettingGet(userId)
-	if err != nil {
-		return &models.Err{C: native.RespCode_DB_ERROR, E: err}
-	}
-	if setting == nil {
-		return &models.Err{C: native.RespCode_NOT_FOUND, E: errText("请先保存模型配置")}
-	}
 	raw, err := json.Marshal(plan)
 	if err != nil {
 		return &models.Err{C: native.RespCode_INTERNAL_ERROR, E: err}
 	}
-	setting.ModelPlanJSON = string(raw)
-	setting.AutoModel = true
-	if err := db.AgentSettingPut(userId, *setting); err != nil {
+	if err := db.AppSettingPut(agentModelPlanKey(userId), string(raw)); err != nil {
 		return &models.Err{C: native.RespCode_DB_ERROR, E: err}
 	}
 	return nil

@@ -55,18 +55,31 @@
 
 应用内置 AI 对话页（`/agent`，各页面右下角的悬浮按钮即 AI 入口，也可从「设置 → AI 助手」进入），用一句话完成记账、转账、建账户、查流水、管分类/标签/定期任务、查库存、处理往来。文字、语音、图片都可以作为输入。
 
-### 在应用里配置模型
+### 服务端配置模型
 
-AI 配置按**账号**保存，存在数据库的 `app_settings` 表里，密钥用 AES-GCM 加密。入口：AI 对话页右上角 **⚙**。
+模型配置只在**服务端 `config.yaml` 的 `agent:` 段**里配，配一次、所有账号共用；App 与网页里只读不写。改完重启服务生效。
+
+```yaml
+agent:
+  provider: "deepseek"                    # openai / deepseek / dashscope / moonshot / ... / anthropic / gemini / custom
+  base_url: ""                            # 留空按 provider 的默认地址；自定义时填到 /v1
+  api_key: "sk-..."
+  model: "deepseek-chat"                  # 需支持 function calling
+  asr_model: ""                           # 可选：语音转写模型
+  vision: true                            # 是否允许图片输入
+  auto_model: false                       # 自动选模，见下节
+  max_rounds: 6
+  timeout_seconds: 60
+```
 
 | 项 | 说明 |
 |---|---|
 | 提供商 | 内置 OpenAI、DeepSeek、通义千问、Moonshot、智谱、硅基流动、火山方舟、百度千帆、腾讯混元、OpenRouter、Groq、OpenCode Go、Ollama、Anthropic、Gemini，以及自定义 |
-| 接口地址 | 选择预设后自动填充；自定义时可覆盖。OpenAI 兼容填到 `/v1`，Anthropic 填到 `/v1`，Gemini 填到 `/v1beta` |
+| 接口地址 | `provider` 自带默认地址，`base_url` 可覆盖。OpenAI 兼容填到 `/v1`，Anthropic 填到 `/v1`，Gemini 填到 `/v1beta` |
 | 主模型 | 支持 function calling / tool use 的模型 |
-| API Key | 只写不读，接口只返回「是否已设置」；Ollama 等本地服务可免密钥 |
+| API Key | 只存在配置文件里；接口只返回「是否已设置」。Ollama 等本地服务可免密钥 |
 | 语音识别模型 | OpenAI 兼容服务用 `whisper-1` / `gpt-4o-*-transcribe`；Gemini 用原生音频；Anthropic 暂不支持语音 |
-| 图片理解 | 勾选后允许发小票/支付截图，需要模型支持视觉 |
+| 图片理解 | 开启后允许发小票/支付截图，需要模型支持视觉 |
 | 自动选择模型 | 见下节 |
 
 协议由提供商决定：OpenAI 兼容走 `/chat/completions`，Anthropic 走 `/v1/messages`，Gemini 走 `generateContent`。服务端会把工具 schema 转成各家格式，模型只负责选工具和填参数，金额换算、账户/分类匹配、库存扣减仍由服务端完成。
@@ -75,7 +88,7 @@ OpenCode Go 套餐用 OpenAI 兼容接口（`https://opencode.ai/inference/go/op
 
 ### 自动选择模型
 
-勾选「自动选择模型」后，保存时（或点「重新分析模型」）会用主模型读取该提供商的模型列表，按任务分层：
+`agent.auto_model: true` 时，服务端会用主模型读取该提供商的模型列表，按任务分层（界面上点「重新分析模型」可重算）：
 
 | 层 | 任务 | 偏好 |
 |---|---|---|
@@ -84,7 +97,7 @@ OpenCode Go 套餐用 OpenAI 兼容接口（`https://opencode.ai/inference/go/op
 | L3 | 槽位抽取 / 常规执行 | 支持 tool calling 的通用模型 |
 | L4 | 长句、图片、复杂对话兜底与回执 | 能力更强的主模型 |
 
-分析结果按账号持久化，界面上会显示「哪一层用了哪个模型」。主模型返回的分工不可用时，会按模型名规则回退。**不勾选时只用用户指定的主模型**，不做额外分层调用。
+分析结果按账号缓存在服务端（换设备不用重算），界面上会显示「哪一层用了哪个模型」。主模型返回的分工不可用时，会按模型名规则回退。**不勾选时只用用户指定的主模型**，不做额外分层调用。
 
 语音：客户端录 16kHz 单声道 WAV，上传后由服务端转写；Web 端麦克风需要 HTTPS（`localhost` 除外）。图片最多 4 张，客户端压缩到长边 1600px 再上传。
 
@@ -109,6 +122,8 @@ bash dev.sh flutter splash   # 启动页
 
 对话历史与图片都保存在**服务端**（`agent_conversations` / `agent_messages` / `attachments`）：换手机、换浏览器都能接着聊，图片不会再随「聊天归档」散落到别处。
 
+**一轮对话是一个服务端任务**：消息一发出，哪怕 App 退到后台、切页面、断网、甚至进程被杀，服务端那一轮仍会跑完并把回复落库；重新进对话页拉历史就能看到结果。同一段对话同时只允许一轮在跑，重复发送会提示「上一轮还在处理中」。服务重启时没跑完的那一轮，会在启动时补一条错误消息，不会让界面一直转圈。
+
 图片只有拿到附件 id 才能跟着流水和物品走，所以 AI 一轮对话里上传的图会：
 
 - 存成附件（按内容 sha256 去重，落在数据目录的 `attachments/<用户>/` 下）；
@@ -121,7 +136,7 @@ bash dev.sh flutter splash   # 启动页
 
 ### 网页版 `/web`
 
-服务内置一页轻量 Web 界面：`http://<host>:<port>/web`。用应用账号登录（HttpOnly Cookie），可以看库存、和 AI 对话、改本账号的模型配置。**不再需要 MCP 令牌。**
+服务内置一页轻量 Web 界面：`http://<host>:<port>/web`。用应用账号登录（HttpOnly Cookie），可以看库存、和 AI 对话、查看当前的模型配置（只读，配置在服务端）。**不再需要 MCP 令牌。**
 
 ### MCP 端点（给第三方客户端）
 
@@ -198,7 +213,7 @@ mcp:
 ### 安全默认值
 
 - 外部 MCP 只读令牌看不到写工具，也调用不了。
-- 应用内 AI 使用登录 JWT，按账号隔离；模型密钥只写不读。
+- 应用内 AI 使用登录 JWT，对话按账号隔离；模型密钥只存在服务端配置文件里，接口只返回「是否已设置」。
 - 审计日志只记工具名、时间、分类/账户名等定位信息，**不记金额与备注**。
 - 建议只在内网或 tailnet 内暴露端点，不要直接开到公网。
 

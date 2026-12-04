@@ -52,6 +52,7 @@ agent:
   model: ""                 # 需支持 function calling
   asr_model: ""             # 可选：语音转写模型
   vision: true              # 是否允许图片输入
+  auto_model: false         # 自动选模（L1 意图 / L2 实体 / 执行模型分工）；多花两次模型调用
   max_rounds: 6
   timeout_seconds: 60
 

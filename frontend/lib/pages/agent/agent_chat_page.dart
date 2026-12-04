@@ -574,7 +574,7 @@ class _SetupBanner extends StatelessWidget {
               child: FilledButton.icon(
                 onPressed: onTap,
                 icon: const Icon(Icons.settings),
-                label: Text(al.aiConfigure),
+                label: Text(al.aiViewConfig),
               ),
             ),
           ],
@@ -906,113 +906,27 @@ class _AgentSettingsDialog extends StatefulWidget {
   State<_AgentSettingsDialog> createState() => _AgentSettingsDialogState();
 }
 
+/// 只读的模型配置弹窗。
+///
+/// 配置只在服务端 config.yaml 的 agent 段（运维配一次、所有账号共用），
+/// App 里不再填密钥/改模型——这里只把「当前用的是哪个模型」摊开给人看。
 class _AgentSettingsDialogState extends State<_AgentSettingsDialog> {
-  late String _provider;
-  late TextEditingController _baseUrl;
-  late TextEditingController _model;
-  late TextEditingController _apiKey;
-  late TextEditingController _rounds;
-  late TextEditingController _timeout;
-  String? _asrModel;
-  bool _vision = true;
-  bool _autoModel = false;
-  bool _clearKey = false;
-
   AgentConfigView? get _config =>
       widget.cubit.state.config ?? widget.initialConfig;
 
-  @override
-  void initState() {
-    super.initState();
-    final config = widget.initialConfig;
-    _provider = config?.provider.isNotEmpty == true
-        ? config!.provider
-        : 'openai';
-    _baseUrl = TextEditingController(text: config?.baseUrl ?? '');
-    _model = TextEditingController(text: config?.model ?? '');
-    _apiKey = TextEditingController();
-    _rounds = TextEditingController(text: '${config?.maxRounds ?? 6}');
-    _timeout = TextEditingController(text: '${config?.timeoutSeconds ?? 60}');
-    _asrModel = config?.asrModel.isNotEmpty == true ? config!.asrModel : null;
-    _vision = config?.vision ?? true;
-    _autoModel = config?.autoModel ?? false;
-  }
-
-  @override
-  void dispose() {
-    _baseUrl.dispose();
-    _model.dispose();
-    _apiKey.dispose();
-    _rounds.dispose();
-    _timeout.dispose();
-    super.dispose();
-  }
-
-  AgentProvider? get _preset {
+  String _providerName(String id) {
     for (final item in widget.providers) {
-      if (item.id == _provider) return item;
+      if (item.id == id) return item.name;
     }
-    return widget.providers.isEmpty ? null : widget.providers.first;
-  }
-
-  void _selectProvider(String? id) {
-    if (id == null) return;
-    setState(() {
-      _provider = id;
-      _baseUrl.text = _preset?.baseUrl ?? '';
-      _model.clear();
-      _asrModel = null;
-    });
-  }
-
-  Future<void> _save(AppLocalizations al) async {
-    final navigator = Navigator.of(context);
-    final messenger = ScaffoldMessenger.of(context);
-    if (_model.text.trim().isEmpty) {
-      _snack(al.aiModelHint);
-      return;
-    }
-    await widget.cubit.saveConfig(
-      provider: _provider,
-      model: _model.text.trim(),
-      baseUrl: _baseUrl.text.trim(),
-      apiKey: _apiKey.text.trim(),
-      asrModel: _asrModel,
-      vision: _vision,
-      removeApiKey: _clearKey,
-      autoModel: _autoModel,
-      maxRounds: int.tryParse(_rounds.text),
-      timeoutSeconds: int.tryParse(_timeout.text),
-    );
-    _apiKey.clear();
-    _clearKey = false;
-    if (!mounted) return;
-    final state = widget.cubit.state;
-    if (state.error != null) {
-      _snack(state.error!);
-      return;
-    }
-
-    // 保存成功立即关闭设置弹窗；自动选模的分析在后台继续，不阻塞界面。
-    navigator.pop();
-    messenger.showSnackBar(SnackBar(content: Text(al.aiSaved)));
-    if (state.config?.enabled == true &&
-        state.config?.autoModel == true &&
-        (state.config?.modelPlan.isEmpty ?? true)) {
-      await widget.cubit.refreshPlan();
-      if (!messenger.mounted) return;
-      messenger.showSnackBar(
-        SnackBar(content: Text(widget.cubit.state.error ?? al.aiSaved)),
-      );
-    }
+    return id;
   }
 
   Future<void> _refreshPlan(AppLocalizations al) async {
     _snack(al.aiAnalyzing);
     await widget.cubit.refreshPlan();
     if (!mounted) return;
-    _snack(widget.cubit.state.error ?? al.aiSaved);
     setState(() {});
+    _snack(widget.cubit.state.error ?? al.aiSaved);
   }
 
   void _snack(String text) {
@@ -1020,219 +934,134 @@ class _AgentSettingsDialogState extends State<_AgentSettingsDialog> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
+  Widget _row(BuildContext context, String label, String value) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 104,
+            child: Text(
+              label,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          Expanded(
+            child: SelectableText(
+              value.trim().isEmpty ? '—' : value,
+              style: theme.textTheme.bodyMedium,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final al = AppLocalizations.of(context)!;
-    if (widget.providers.isEmpty) {
-      return AlertDialog(
-        title: Text(al.aiSettingsTitle),
-        content: Text(al.aiProvidersFailed),
-        actions: [
-          TextButton(
-            onPressed: () async {
-              await widget.cubit.load();
-              if (context.mounted) Navigator.of(context).pop();
-            },
-            child: Text(al.aiRetry),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(al.close),
-          ),
-        ],
-      );
-    }
+    final theme = Theme.of(context);
     final config = _config;
-    final preset = _preset;
-    final models = preset?.models ?? const <String>[];
-    final asrModels = preset?.asrModels ?? const <String>[];
     final plan = config?.modelPlan ?? const <AgentTaskModel>[];
 
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 560, maxHeight: 720),
+        constraints: const BoxConstraints(maxWidth: 520, maxHeight: 640),
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Text(al.aiSettingsTitle, style: theme.textTheme.titleLarge),
+              const SizedBox(height: 6),
               Text(
-                al.aiSettingsTitle,
-                style: Theme.of(context).textTheme.titleLarge,
+                al.aiConfigServerManaged,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
-              const SizedBox(height: 4),
-              Text(
-                config?.enabled == true
-                    ? (config?.source == 'user' ? al.aiSaved : al.aiConfigure)
-                    : al.aiNotConfiguredHint,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              const SizedBox(height: 16),
-              DropdownButtonFormField<String>(
-                initialValue: _provider,
-                decoration: InputDecoration(labelText: al.aiProvider),
-                items: widget.providers
-                    .map(
-                      (item) => DropdownMenuItem(
-                        value: item.id,
-                        child: Text(item.name),
+              if (config == null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 16),
+                  child: Text(al.aiNotConfiguredHint),
+                )
+              else ...[
+                if (!config.enabled)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: Text(
+                      al.aiNotConfiguredHint,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.error,
                       ),
-                    )
-                    .toList(),
-                onChanged: _selectProvider,
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _baseUrl,
-                decoration: InputDecoration(
-                  labelText: al.aiBaseUrl,
-                  hintText: al.aiBaseUrlHint,
+                    ),
+                  ),
+                _row(context, al.aiProvider, _providerName(config.provider)),
+                _row(context, al.aiBaseUrl, config.baseUrl),
+                _row(context, al.aiModel, config.model),
+                _row(context, al.aiApiKey, config.apiKeySet ? '✓' : '—'),
+                _row(
+                  context,
+                  al.aiAsrModel,
+                  config.asrModel.isEmpty ? al.aiAsrOff : config.asrModel,
                 ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _model,
-                decoration: InputDecoration(
-                  labelText: al.aiModel,
-                  hintText: al.aiModelHint,
-                ),
-              ),
-              if (models.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 4,
-                  children: models
-                      .take(8)
-                      .map(
-                        (model) => ActionChip(
-                          label: Text(model),
-                          onPressed: () => setState(() => _model.text = model),
-                        ),
-                      )
-                      .toList(),
-                ),
-              ],
-              const SizedBox(height: 12),
-              TextField(
-                controller: _apiKey,
-                obscureText: true,
-                decoration: InputDecoration(
-                  labelText: al.aiApiKey,
-                  hintText: al.aiApiKeyHint,
-                ),
-              ),
-              if (config?.apiKeySet == true)
+                _row(context, al.aiMaxRounds, '${config.maxRounds}'),
+                _row(context, al.aiTimeout, '${config.timeoutSeconds}'),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: Text(al.aiClearKey),
-                  value: _clearKey,
-                  onChanged: (value) => setState(() => _clearKey = value),
+                  title: Text(al.aiVision),
+                  value: config.vision,
+                  onChanged: null,
                 ),
-              const SizedBox(height: 4),
-              DropdownButtonFormField<String>(
-                initialValue: _asrModel ?? '',
-                decoration: InputDecoration(labelText: al.aiAsrModel),
-                items: [
-                  DropdownMenuItem<String>(value: '', child: Text(al.aiAsrOff)),
-                  ...asrModels.map(
-                    (model) => DropdownMenuItem<String>(
-                      value: model,
-                      child: Text(model),
-                    ),
-                  ),
-                  if (_asrModel != null && !asrModels.contains(_asrModel))
-                    DropdownMenuItem<String>(
-                      value: _asrModel!,
-                      child: Text(_asrModel!),
-                    ),
-                ],
-                onChanged: (value) => setState(
-                  () => _asrModel = (value == null || value.isEmpty)
-                      ? null
-                      : value,
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(al.aiAutoModel),
+                  subtitle: Text(al.aiAutoModelHint),
+                  value: config.autoModel,
+                  onChanged: null,
                 ),
-              ),
-              const SizedBox(height: 4),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(al.aiVision),
-                value: _vision,
-                onChanged: (value) => setState(() => _vision = value),
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(al.aiAutoModel),
-                subtitle: Text(al.aiAutoModelHint),
-                value: _autoModel,
-                onChanged: (value) => setState(() => _autoModel = value),
-              ),
-              if (_autoModel) ...[
-                if (plan.isNotEmpty) ...[
-                  Text(
-                    al.aiPlanTitle,
-                    style: Theme.of(context).textTheme.titleSmall,
-                  ),
-                  const SizedBox(height: 6),
-                  ...plan.map(
-                    (item) => Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: Text(
-                        '${item.title}  →  ${item.model}',
-                        style: Theme.of(context).textTheme.bodySmall,
+                if (config.autoModel) ...[
+                  if (plan.isNotEmpty) ...[
+                    Text(al.aiPlanTitle, style: theme.textTheme.titleSmall),
+                    const SizedBox(height: 6),
+                    ...plan.map(
+                      (item) => Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Text(
+                          '${item.title}  →  ${item.model}',
+                          style: theme.textTheme.bodySmall,
+                        ),
                       ),
                     ),
-                  ),
-                  if (config?.modelPlanReason.isNotEmpty == true)
-                    Text(
-                      config!.modelPlanReason,
-                      style: Theme.of(context).textTheme.bodySmall,
+                    if (config.modelPlanReason.isNotEmpty)
+                      Text(
+                        config.modelPlanReason,
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    const SizedBox(height: 6),
+                  ],
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: OutlinedButton.icon(
+                      onPressed: () => _refreshPlan(al),
+                      icon: const Icon(Icons.auto_awesome, size: 18),
+                      label: Text(al.aiAnalyzeModels),
                     ),
-                  const SizedBox(height: 6),
-                ],
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: OutlinedButton.icon(
-                    onPressed: () => _refreshPlan(al),
-                    icon: const Icon(Icons.auto_awesome, size: 18),
-                    label: Text(al.aiAnalyzeModels),
                   ),
-                ),
+                ],
               ],
-              const SizedBox(height: 10),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _rounds,
-                      keyboardType: TextInputType.number,
-                      decoration: InputDecoration(labelText: al.aiMaxRounds),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: TextField(
-                      controller: _timeout,
-                      keyboardType: TextInputType.number,
-                      decoration: InputDecoration(labelText: al.aiTimeout),
-                    ),
-                  ),
-                ],
-              ),
               const SizedBox(height: 20),
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   TextButton(
                     onPressed: () => Navigator.pop(context),
-                    child: Text(al.aiCancel),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton(
-                    onPressed: () => _save(al),
-                    child: Text(al.aiSave),
+                    child: Text(al.close),
                   ),
                 ],
               ),

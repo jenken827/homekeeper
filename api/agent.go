@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 
 	"connectrpc.com/connect"
 	"jenken827.com/jenken827/homekeeper/internal/agent"
@@ -37,35 +38,6 @@ func (s *AgentServer) AgentConfigGet(ctx context.Context, req *connect.Request[n
 	userId := getUserId(ctx)
 	if userId == "" {
 		return response.ErrResp(noUserErr())
-	}
-	rt := services.AgentRuntimeConfig(userId)
-	return response.SuccessResp(agentViewToPB(services.AgentViewOf(rt)))
-}
-
-// AgentConfigSave 保存当前用户的模型配置
-func (s *AgentServer) AgentConfigSave(ctx context.Context, req *connect.Request[native.AgentConfigSaveReq]) (*connect.Response[native.BaseResp], error) {
-	userId := getUserId(ctx)
-	if userId == "" {
-		return response.ErrResp(noUserErr())
-	}
-	msg := req.Msg
-	input := services.AgentSaveInput{
-		Provider:       msg.GetProvider(),
-		BaseURL:        msg.GetBaseUrl(),
-		Model:          strings.TrimSpace(msg.GetModel()),
-		APIKey:         strings.TrimSpace(msg.GetApiKey()),
-		ClearAPIKey:    msg.GetRemoveApiKey(),
-		ASRModel:       strings.TrimSpace(msg.GetAsrModel()),
-		AutoModel:      msg.GetAutoModel(),
-		MaxRounds:      int(msg.GetMaxRounds()),
-		TimeoutSeconds: int(msg.GetTimeoutSeconds()),
-	}
-	if msg.Vision != nil {
-		vision := msg.GetVision()
-		input.Vision = &vision
-	}
-	if e := services.AgentSave(userId, input); e != nil {
-		return response.ErrResp(e)
 	}
 	rt := services.AgentRuntimeConfig(userId)
 	return response.SuccessResp(agentViewToPB(services.AgentViewOf(rt)))
@@ -115,6 +87,13 @@ func (s *AgentServer) AgentChat(ctx context.Context, req *connect.Request[native
 		return response.ErrResp(e)
 	}
 	conversationId := derefConversationId(conversation)
+	if chatRunning(conversationId) {
+		// 先挡住，别把这条用户消息落库——那一轮还在跑，落进去就变成「有去无回」
+		return response.ErrResp(&models.Err{
+			E: errors.New("上一轮还在处理中，等它回完再发"),
+			C: native.RespCode_PARAMS_ERROR,
+		})
+	}
 
 	// 先存图：附件 id 要跟着这一轮走，工具写库时才能认出来
 	attachmentIds := make([]uint32, 0, len(images))
@@ -171,18 +150,82 @@ func (s *AgentServer) AgentChat(ctx context.Context, req *connect.Request[native
 	}
 
 	rt := services.AgentRuntimeConfig(userId)
-	// 让工具能拿到本轮图片：写库后自动关联
-	chatCtx := services.WithConversationID(services.WithAttachmentIDs(ctx, attachmentIds), conversationId)
-	result, err := ai.Chat(chatCtx, userId, rt, ai.Input{
+	input := ai.Input{
 		Text:      promptText,
 		Images:    images,
 		History:   history,
 		SessionID: req.Msg.GetSessionId(),
-	})
+	}
+	// 让工具能拿到本轮图片：写库后自动关联
+	chatCtx := services.WithConversationID(services.WithAttachmentIDs(ctx, attachmentIds), conversationId)
+
+	// 一轮对话是**服务端任务**：用脱离请求的 ctx 跑，客户端断开 / 切后台都不会中断，
+	// 结果（助手消息或错误消息）照样落库；重连后拉历史就能看到。
+	// 同一段对话同时只允许一轮，避免两条消息交叉落库。
+	if !beginChatRun(conversationId) {
+		return response.ErrResp(&models.Err{
+			E: errors.New("上一轮还在处理中，等它回完再发"),
+			C: native.RespCode_PARAMS_ERROR,
+		})
+	}
+	outcome := make(chan chatOutcome, 1)
+	go func() {
+		defer endChatRun(conversationId)
+		outcome <- runChatTask(context.WithoutCancel(chatCtx), userId, rt, input,
+			conversationId, userMessageId, req.Msg.GetSessionId())
+	}()
+
+	select {
+	case res := <-outcome:
+		if res.err != nil {
+			return response.ErrResp(&models.Err{E: res.err, C: native.RespCode_INTERNAL_ERROR})
+		}
+		return response.SuccessResp(res.data)
+	case <-ctx.Done():
+		// 客户端走了：这一轮仍在后台跑，结果会落库，下次拉历史就有
+		return nil, ctx.Err()
+	}
+}
+
+// chatOutcome 一轮对话的结果（消息已落库，这里只负责回给还在的请求方）
+type chatOutcome struct {
+	data *native.AgentChatRespData
+	err  error
+}
+
+// chatRuns 正在跑的对话（key = conversationID）
+var chatRuns sync.Map
+
+func beginChatRun(conversationId uint32) bool {
+	_, loaded := chatRuns.LoadOrStore(conversationId, struct{}{})
+	return !loaded
+}
+
+func endChatRun(conversationId uint32) { chatRuns.Delete(conversationId) }
+
+func chatRunning(conversationId uint32) bool {
+	_, running := chatRuns.Load(conversationId)
+	return running
+}
+
+// runChatTask 跑一轮模型 + 工具并落库。
+//
+// panic 也要写一条错误消息：否则界面那边只能靠轮询超时，用户永远不知道发生了什么。
+func runChatTask(ctx context.Context, userId string, rt services.AgentRuntime, in ai.Input,
+	conversationId, userMessageId uint32, sessionId string) (out chatOutcome) {
+	defer func() {
+		if r := recover(); r != nil {
+			msg := fmt.Sprintf("AI 处理异常：%v", r)
+			_, _ = services.AgentMessageAppendReply(conversationId, userId, msg, nil, nil, true, sessionId)
+			out = chatOutcome{err: errors.New(msg)}
+		}
+	}()
+
+	result, err := ai.Chat(ctx, userId, rt, in)
 	if err != nil {
 		// 失败也留一条消息，用户翻历史能看到当时为什么没成
-		_, _ = services.AgentMessageAppendReply(conversationId, userId, err.Error(), nil, nil, true, req.Msg.GetSessionId())
-		return response.ErrResp(&models.Err{E: err, C: native.RespCode_INTERNAL_ERROR})
+		_, _ = services.AgentMessageAppendReply(conversationId, userId, err.Error(), nil, nil, true, sessionId)
+		return chatOutcome{err: err}
 	}
 
 	steps := make([]*native.AgentStep, 0, len(result.Steps))
@@ -205,20 +248,19 @@ func (s *AgentServer) AgentChat(ctx context.Context, req *connect.Request[native
 		EntityModel: result.Route.EntityModel, ExecutorModel: result.Route.ExecutorModel,
 		FallbackModel: result.Route.FallbackModel, AutoModel: result.Route.AutoModel,
 	}
-	replyMessageId, e := services.AgentMessageAppendReply(conversationId, userId, result.Reply, storedSteps, storedRoute, false, req.Msg.GetSessionId())
+	replyMessageId, e := services.AgentMessageAppendReply(conversationId, userId, result.Reply, storedSteps, storedRoute, false, sessionId)
 	if e != nil {
-		return response.ErrResp(e)
+		return chatOutcome{err: e.E}
 	}
 	services.AgentConversationTouch(conversationId, userId, "")
 
 	reply := result.Reply
-	resp := &native.AgentChatRespData{
+	return chatOutcome{data: &native.AgentChatRespData{
 		Reply: &reply, Steps: steps, Route: route,
 		ConversationId: &conversationId,
 		UserMessageId:  &userMessageId,
 		ReplyMessageId: &replyMessageId,
-	}
-	return response.SuccessResp(resp)
+	}}
 }
 
 // AgentConversationList 我的对话列表

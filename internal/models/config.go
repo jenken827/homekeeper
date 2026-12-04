@@ -127,6 +127,8 @@ type Agent struct {
 	ASRModel string `json:"asr_model" yaml:"asr_model"`
 	// Vision 是否允许把图片交给模型；不填默认 true
 	Vision *bool `json:"vision" yaml:"vision"`
+	// AutoModel 是否启用自动选模（L1 意图 / L2 实体 / 执行模型分工）；不填默认关闭
+	AutoModel *bool `json:"auto_model" yaml:"auto_model"`
 	// MaxRounds 最多几轮工具调用，默认 6
 	MaxRounds int `json:"max_rounds" yaml:"max_rounds"`
 	// TimeoutSeconds 单轮超时，默认 60

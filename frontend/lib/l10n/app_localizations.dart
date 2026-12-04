@@ -1577,8 +1577,20 @@ abstract class AppLocalizations {
   /// No description provided for @aiNotConfiguredHint.
   ///
   /// In zh, this message translates to:
-  /// **'支持 OpenAI、DeepSeek、通义千问、Kimi、智谱、Claude、Gemini、Ollama 等；填好后即可对话。'**
+  /// **'服务端还没配好模型（config.yaml 的 agent 段），配好后回来即可对话。'**
   String get aiNotConfiguredHint;
+
+  /// No description provided for @aiConfigServerManaged.
+  ///
+  /// In zh, this message translates to:
+  /// **'模型配置由服务端 config.yaml 的 agent 段统一维护（所有账号共用），这里只能看。'**
+  String get aiConfigServerManaged;
+
+  /// No description provided for @aiViewConfig.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看配置'**
+  String get aiViewConfig;
 
   /// No description provided for @aiConfigure.
   ///

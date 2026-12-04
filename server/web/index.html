@@ -89,8 +89,8 @@
 
 <div id="modal" class="modal off">
   <div class="sheet">
-    <h2>AI 模型配置</h2>
-    <p class="hint">配置只对当前账号生效，保存后立即生效。密钥加密存在服务端，不回显。</p>
+    <h2>AI 模型配置（只读）</h2>
+    <p class="hint">由服务端 config.yaml 的 agent 段统一维护，所有账号共用；要改请改服务器上的配置并重启服务。</p>
     <label>提供商<select id="cfg-provider"></select></label>
     <label>接口地址<input id="cfg-base" placeholder="选择提供商后自动填充，可覆盖"></label>
     <label>主模型<input id="cfg-model" list="cfg-models" placeholder="如 deepseek-chat">
@@ -318,9 +318,13 @@ $('cfg').onclick = async () => {
   $('cfg-asr').value = agent.asr_model || '';
   renderPlan();
   $('cfg-status').textContent = agent.enabled
-    ? '当前：已启用（' + (agent.source === 'user' ? '本账号配置' : '配置文件') + '）'
-    : '当前：未启用' + (agent.api_key_set ? '（密钥已存，缺地址或模型名）' : '');
+    ? '当前：已启用（服务端 config.yaml）'
+    : '当前：未启用' + (agent.api_key_set ? '（缺地址或模型名）' : '（config.yaml 的 agent 段没配全）');
   $('cfg-plan-refresh').classList.toggle('hidden', !agent.auto_model);
+  // 只读：配置在服务器上，页面不再提交
+  document.querySelectorAll('#modal input, #modal select').forEach(el => el.disabled = true);
+  $('cfg-save').classList.add('hidden');
+  $('cfg-clear').classList.add('hidden');
   $('modal').classList.remove('off');
 };
 

@@ -8,6 +8,7 @@ import (
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 	"jenken827.com/jenken827/homekeeper/internal/db"
+	"jenken827.com/jenken827/homekeeper/internal/llog"
 	"jenken827.com/jenken827/homekeeper/internal/models"
 	"jenken827.com/jenken827/homekeeper/proto/gen/entity"
 	"jenken827.com/jenken827/homekeeper/proto/gen/native"
@@ -282,4 +283,27 @@ func derefBool(v *bool) bool {
 		return false
 	}
 	return *v
+}
+
+// AgentRecoverInterruptedRuns 启动时收尾：上一轮在服务重启时被打断的对话，
+// 补一条错误消息。它可能是客户端断开后才开始跑的那一轮（服务端任务），
+// 不补的话客户端只能靠轮询超时，用户看到的是「发出去没反应」。
+func AgentRecoverInterruptedRuns() {
+	rows, err := db.AgentConversationsAwaitingReply()
+	if err != nil {
+		llog.L().Warnf("扫描未完成的对话失败: %v", err)
+		return
+	}
+	recovered := 0
+	for _, row := range rows {
+		_, e := AgentMessageAppendReply(row.ConversationId, row.UserId,
+			"上一轮处理被服务重启打断了（服务端任务没跑完），请重发一次。",
+			nil, nil, true, "")
+		if e == nil {
+			recovered++
+		}
+	}
+	if recovered > 0 {
+		llog.L().Infof("已为 %d 段对话补上中断提示", recovered)
+	}
 }

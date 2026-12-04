@@ -783,7 +783,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiNotConfiguredHint =>
-      'Works with OpenAI, DeepSeek, Qwen, Kimi, Zhipu, Claude, Gemini, Ollama and more.';
+      'No model is configured on the server yet (agent section of config.yaml).';
+
+  @override
+  String get aiConfigServerManaged =>
+      'Model settings live in the server\'s config.yaml (agent section) and are shared by all accounts; this page is read-only.';
+
+  @override
+  String get aiViewConfig => 'View settings';
 
   @override
   String get aiConfigure => 'Configure';
