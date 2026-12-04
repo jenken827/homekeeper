@@ -55,3 +55,19 @@ agent:
   max_rounds: 6
   timeout_seconds: 60
 
+
+# 附件文件后端（可选）：把图片字节存到 PFM，本服务只留元数据
+#
+# 开启后「记账小票」与「相册自动备份」里的同一张图在物理上只有一份（PFM 按内容去重）。
+# 一人一凭据：每个用户配自己的 PFM 应用凭据，属主 / 配额 / 回收站都落在该用户自己名下。
+# 凭据在 PFM 侧用 `pfm app-credential create` 签发，只能操作它绑定的那棵子树。
+pfm:
+  enabled: false
+  base_url: ""              # PFM 地址，不带尾斜杠（例：http://pfm.example）
+  mode: "auto"              # auto（失败回退本地）/ require（失败即报错）/ off
+  path_prefix: "homekeeper" # PFM 命名空间根下的目录前缀（再按年月分一级）
+  timeout_seconds: 60
+  users: {}                 # 用户名 → 应用凭据，例如：
+  # users:
+  #   alice: "pfm_app_xxx"
+  #   bob: "pfm_app_yyy"

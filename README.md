@@ -301,6 +301,32 @@ bash dev.sh build            # 编译（自动注入 git 版本号，产物 ./ho
 > 非交互场景（脚本/CI）可用管道输入密码：
 > `printf 'pass123\npass123\n' | ./homekeeper user add alice -d ./data`
 
+### 附件存到 PFM（可选）
+
+默认附件落本地数据目录。配了 `config.yaml` 的 `pfm` 段之后，图片字节改存到 PFM
+（按内容去重），本服务只留 `pfm_file_id` 与状态：
+
+```yaml
+pfm:
+  enabled: true
+  base_url: "http://pfm.example"   # 不带尾斜杠
+  mode: "auto"                     # auto / require / off
+  path_prefix: "homekeeper"
+  users:                           # 一人一凭据：每个用户自己的 PFM 应用凭据
+    alice: "pfm_app_xxx"
+```
+
+- 凭据在 PFM 侧用 `pfm app-credential create` 签发，只能操作它绑定的那棵子树；
+  没配凭据的用户继续落本地。
+- `auto`：上传失败回退本地并标记待同步，下次读取时自动补传；`require`：失败即报错。
+- 存量附件迁移（可分批、可重跑）：
+
+```bash
+./homekeeper pfm migrate --user alice --dry-run      # 先看要搬多少
+./homekeeper pfm migrate --user alice                # 搬 + 回填指针（保留本地副本）
+./homekeeper pfm migrate --user alice --purge-local  # 搬完删本地副本
+```
+
 ### 前端
 
 > 前端构建统一走 `frontend/dev.sh`（内部使用 puro 管理 Flutter 版本），**不要**直接执行 `flutter build`。

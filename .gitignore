@@ -15,3 +15,7 @@ frontend/pubspec.lock
 
 # 交付安装包（不进版本控制）
 /release/
+
+# 本地联调（契约仓库工作树），不入库
+go.work
+go.work.sum

@@ -29,7 +29,7 @@ func (s *AttachmentServer) AttachmentGet(ctx context.Context, req *connect.Reque
 		return response.ErrResp(&models.Err{E: errors.New("缺少图片 id"), C: native.RespCode_PARAMS_ERROR})
 	}
 	start := time.Now()
-	data, mime, e := services.AttachmentLoad(userId, req.Msg.GetId(), req.Msg.GetThumb())
+	data, mime, e := services.AttachmentLoad(ctx, userId, req.Msg.GetId(), req.Msg.GetThumb())
 	if e != nil {
 		return response.ErrResp(e)
 	}

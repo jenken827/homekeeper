@@ -55,7 +55,7 @@ func TestAttachmentSaveDedupes(t *testing.T) {
 		t.Fatalf("同内容应当去重：%d != %d", first, second)
 	}
 
-	loaded, mime, e := AttachmentLoad(testUser, first, false)
+	loaded, mime, e := AttachmentLoad(ctx, testUser, first, false)
 	if e != nil {
 		t.Fatalf("load: %v", e)
 	}
@@ -64,7 +64,7 @@ func TestAttachmentSaveDedupes(t *testing.T) {
 	}
 
 	// 别人不能读
-	if _, _, e := AttachmentLoad("2", first, false); e == nil {
+	if _, _, e := AttachmentLoad(ctx, "2", first, false); e == nil {
 		t.Fatal("其他用户不应读到别人的图片")
 	}
 }
@@ -249,7 +249,7 @@ func TestBackfillAttachmentThumbs(t *testing.T) {
 	}
 
 	// 读缩略图：应当是 jpeg 且比原图小
-	thumb, mime, e := AttachmentLoad(testUser, imageId, true)
+	thumb, mime, e := AttachmentLoad(ctx, testUser, imageId, true)
 	if e != nil {
 		t.Fatalf("load thumb: %v", e)
 	}

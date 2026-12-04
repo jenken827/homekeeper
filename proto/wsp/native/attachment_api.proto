@@ -34,6 +34,13 @@ message Attachment {
   optional int32 height = 8;
   optional string storage_path = 9;    // 相对数据目录，如 attachments/u1/ab/<sha256>
   optional string source = 10;         // chat | upload
+
+  // ---- PFM 文件后端（可选）----
+  // 配置了 pfm 时字节存到 PFM，本表只留指针；storage_path 为空表示本地没有副本。
+  optional string pfm_file_id = 11 [(sgorm.field).tag = {index: "idx_attachments_pfm", size: 36}];
+  optional string pfm_blake3 = 12 [(sgorm.field).tag = {size: 64}];  // PFM 秒传键
+  optional string pfm_state = 13 [(sgorm.field).tag = {not_null: true default: "'local'" size: 16}];
+  optional google.protobuf.Timestamp pfm_synced_at = 14;
 }
 
 // AttachmentView 附件元信息（下载走 AttachmentGet）

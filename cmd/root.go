@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"os"
 
-	"jenken827.com/jenken827/homekeeper/globals"
 	"github.com/spf13/cobra"
+	"jenken827.com/jenken827/homekeeper/globals"
 )
 
 // rootCmd 根命令
@@ -22,6 +22,7 @@ var rootCmd = &cobra.Command{
   user add <用户名>         创建用户
   user reset-password <用户名>  重置密码
   user delete <用户名>      删除用户
+  pfm migrate --user <用户名>  把存量附件迁到 PFM
   version                  显示版本信息`,
 	Version:      globals.Version,
 	SilenceUsage: true,

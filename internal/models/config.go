@@ -10,6 +10,35 @@ type Config struct {
 	Auth  Auth  `json:"auth" yaml:"auth"`
 	Mcp   Mcp   `json:"mcp" yaml:"mcp"`
 	Agent Agent `json:"agent" yaml:"agent"`
+	Pfm   Pfm   `json:"pfm" yaml:"pfm"`
+}
+
+// Pfm PFM 文件后端（可选）
+//
+// 开启后附件字节存到 PFM，本服务只留元数据（file_id + BLAKE3），于是「记账小票」与
+// 「相册自动备份」里的同一张图在物理上只占一份（PFM 按内容去重）。
+//
+// 一人一凭据：每个用户配自己的 PFM 应用凭据，属主 / 配额 / 回收站都落在该用户名下；
+// 没配凭据的用户继续用本地目录（这台服务上的附件仍可正常用）。
+type Pfm struct {
+	// Enabled 总开关；关掉时行为与旧版完全一致（只落本地）
+	Enabled bool `json:"enabled" yaml:"enabled"`
+	// BaseURL PFM 地址（如 http://127.0.0.1:10999），不带尾斜杠
+	BaseURL string `json:"base_url" yaml:"base_url"`
+	// Mode off | auto | require
+	//   auto    = 优先存 PFM，失败回退本地并标记 pending（默认）
+	//   require = 必须存 PFM，失败即上传失败（不静默降级）
+	//   off     = 只用本地
+	Mode string `json:"mode" yaml:"mode"`
+	// PathPrefix PFM 命名空间根下的相对目录前缀（再按年月分一级）
+	PathPrefix string `json:"path_prefix" yaml:"path_prefix"`
+	// Users 用户名 → PFM 应用凭据（pfm_app_…）
+	//
+	// 凭据由 PFM 的 `pfm app-credential create` 签发，只能操作它绑定的那棵子树。
+	// 轮换 = 改这里 + 重启；没列出的用户走本地存储。
+	Users map[string]string `json:"users" yaml:"users"`
+	// TimeoutSeconds 单次 PFM 请求超时（秒），默认 60
+	TimeoutSeconds int `json:"timeout_seconds" yaml:"timeout_seconds"`
 }
 
 // Schema http server config

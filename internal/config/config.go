@@ -96,6 +96,14 @@ func defaultConfig() *models.Config {
 			MaxRounds:      4,
 			TimeoutSeconds: 60,
 		},
+
+		// PFM 默认关闭：没配凭据时附件继续落本地，升级行为不变
+		Pfm: models.Pfm{
+			Enabled:        false,
+			Mode:           "auto",
+			PathPrefix:     "homekeeper",
+			TimeoutSeconds: 60,
+		},
 	}
 
 }

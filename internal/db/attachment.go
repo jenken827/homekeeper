@@ -60,6 +60,20 @@ func AttachmentGetBySha(userId, sha string) (*entity.AttachmentORM, error) {
 	return &row, nil
 }
 
+// AttachmentUpdatePfmRef 回填/刷新 PFM 指针（补传成功后调用）
+//
+// 用 map 更新：结构体 Updates 会跳过空串，而这里恰恰需要把空串写回去以外的场景，
+// map 语义更明确。
+func AttachmentUpdatePfmRef(id uint32, fileID, blake3, state string, syncedAt time.Time) error {
+	updates := map[string]any{
+		"pfm_file_id":   fileID,
+		"pfm_blake3":    blake3,
+		"pfm_state":     state,
+		"pfm_synced_at": syncedAt,
+	}
+	return db.Model(&entity.AttachmentORM{}).Where("id = ?", id).Updates(updates).Error
+}
+
 // AttachmentGetById 按 ID 取附件（校验归属）
 func AttachmentGetById(id uint32, userId string) (*entity.AttachmentORM, error) {
 	var row entity.AttachmentORM
@@ -225,4 +239,29 @@ func attachAll(table, column string, id uint32, attachmentIds []uint32) error {
 		}
 		return nil
 	})
+}
+
+// AttachmentListLocalForMigration 列出该用户还没进 PFM 的附件（按 id 升序，便于断点重跑）
+//
+// 「没进 PFM」= pfm_state 为空 / local / pending 且本地还有副本。stored 的行跳过。
+func AttachmentListLocalForMigration(userId string, afterID uint32, limit int) ([]*entity.AttachmentORM, error) {
+	var rows []*entity.AttachmentORM
+	q := db.Where("user_id = ? AND id > ?", userId, afterID).
+		Where("(pfm_state IS NULL OR pfm_state = '' OR pfm_state IN ?)", []string{"local", "pending"}).
+		Where("storage_path IS NOT NULL AND storage_path <> ''").
+		Order("id ASC")
+	if limit > 0 {
+		q = q.Limit(limit)
+	}
+	err := q.Find(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	return rows, nil
+}
+
+// AttachmentClearLocalPath 清掉本地副本指针（迁移并删除本地文件后调用）
+func AttachmentClearLocalPath(id uint32) error {
+	return db.Model(&entity.AttachmentORM{}).Where("id = ?", id).
+		Update("storage_path", nil).Error
 }
