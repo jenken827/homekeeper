@@ -111,15 +111,17 @@ func clientFor(userID string) (*client.Client, error) {
 	})
 }
 
-// NamespaceDir PFM 命名空间根下的目录（prefix/YYYY/MM）。
+// NamespaceDir PFM 命名空间根下的目录（prefix/YYYY/MM；prefix 为空时就是 YYYY/MM）。
 //
 // 每个用户有独立的 PFM 凭据与命名空间根，所以这里不用再按用户分目录。
 func NamespaceDir(now time.Time) string {
 	prefix := strings.Trim(config.GetConfig().Pfm.PathPrefix, "/")
+	month := now.Format("2006/01")
+	// 前缀留空表示"直接用命名空间根"（凭据已经绑了一棵子树时不用再套一层同名目录）
 	if prefix == "" {
-		prefix = "homekeeper"
+		return month
 	}
-	return prefix + "/" + now.Format("2006/01")
+	return prefix + "/" + month
 }
 
 // Upload 上传一份字节，返回 PFM 的 file_id。
