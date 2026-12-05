@@ -4,6 +4,7 @@ import 'package:flutter_iconpicker/flutter_iconpicker.dart';
 import 'package:flutter_iconpicker/Models/configuration.dart';
 import 'package:homekeeper/api/server_repository.dart';
 import 'package:homekeeper/blocs/asset_account_cubit.dart';
+import 'package:homekeeper/blocs/family_cubit.dart';
 import 'package:homekeeper/l10n/l10n.dart';
 import 'package:homekeeper/proto/native/asset_account_api.pb.dart';
 import 'package:go_router/go_router.dart';
@@ -12,14 +13,23 @@ import 'package:homekeeper/router/router.dart';
 import 'package:homekeeper/utils/utils.dart';
 import 'package:homekeeper/widgets/ai_fab.dart';
 import 'package:homekeeper/widgets/main_bottom_nav.dart';
+import 'package:homekeeper/widgets/scope_selector.dart';
 
 class AssetsPage extends StatelessWidget {
   const AssetsPage({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (_) => AssetAccountCubit(context.read<ServerRepository>())..load(),
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider(
+          create: (_) =>
+              AssetAccountCubit(context.read<ServerRepository>())..load(),
+        ),
+        BlocProvider(
+          create: (_) => FamilyCubit(context.read<ServerRepository>())..load(),
+        ),
+      ],
       child: const _AssetsView(),
     );
   }
@@ -31,6 +41,10 @@ class _AssetsView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final al = AppLocalizations.of(context)!;
+    final family = context.watch<FamilyCubit>().state;
+    final assetState = context.watch<AssetAccountCubit>().state;
+    final inFamilyScope = assetState.scope == DataScope.DATA_SCOPE_FAMILY;
+    final canCreate = !inFamilyScope || family.canWrite;
 
     return Scaffold(
       appBar: AppBar(
@@ -49,7 +63,7 @@ class _AssetsView extends StatelessWidget {
           IconButton(
             icon: const Icon(Icons.add),
             tooltip: al.assetAdd,
-            onPressed: () => _showAccountDialog(context),
+            onPressed: canCreate ? () => _showAccountDialog(context) : null,
           ),
         ],
       ),
@@ -85,6 +99,16 @@ class _AssetsView extends StatelessWidget {
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 80),
             children: [
+              if (family.hasFamily) ...[
+                Center(
+                  child: ScopeSelector(
+                    scope: state.scope,
+                    onChanged: (v) =>
+                        context.read<AssetAccountCubit>().setScope(v),
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
               _SummaryCard(state: state),
               const SizedBox(height: 24),
               Text(al.assetTitle, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
@@ -95,6 +119,7 @@ class _AssetsView extends StatelessWidget {
                     .firstOrNull;
                 return _AccountCard(
                   stat: stat,
+                  account: acc,
                   accountType: _normalizeAccountType(acc),
                 );
               }),
@@ -128,7 +153,8 @@ class _AssetsView extends StatelessWidget {
       ),
     );
 
-    final result = await repo.assetAccountRecalculateBalance();
+    final scope = context.read<AssetAccountCubit>().state.scope;
+    final result = await repo.assetAccountRecalculateBalance(scope: scope);
     if (context.mounted) {
       Navigator.pop(context); // Close loading dialog
       if (result.success) {
@@ -149,10 +175,15 @@ class _AssetsView extends StatelessWidget {
     }
   }
 
-  void _showAccountDialog(BuildContext context, {AssetAccountStatItem? editStat}) async {
+  void _showAccountDialog(
+    BuildContext context, {
+    AssetAccountStatItem? editStat,
+    DataScope? initialScope,
+  }) async {
     final al = AppLocalizations.of(context)!;
     final isEdit = editStat != null;
     final cubit = context.read<AssetAccountCubit>();
+    final family = context.read<FamilyCubit>().state;
     final nameCtrl = TextEditingController(text: isEdit ? editStat.name : '');
     final balanceCtrl = TextEditingController(
       text: isEdit ? (editStat.currentBalance.toInt() / 100).toStringAsFixed(2) : '',
@@ -160,12 +191,17 @@ class _AssetsView extends StatelessWidget {
     IconPickerIcon? selectedIcon;
     // 账户类型不在汇总项里，从账户列表回查
     var accountType = AccountType.NORMAL;
+    AssetAccountView? account;
     if (isEdit) {
-      final acc = cubit.state.accounts
+      account = cubit.state.accounts
           .where((a) => a.id.toInt() == editStat.id.toInt())
           .firstOrNull;
-      accountType = _normalizeAccountType(acc);
+      accountType = _normalizeAccountType(account);
     }
+    var scope = initialScope ??
+        (isEdit && (account?.familyId.toInt() ?? 0) != 0
+            ? DataScope.DATA_SCOPE_FAMILY
+            : (isEdit ? DataScope.DATA_SCOPE_PRIVATE : cubit.state.scope));
 
     await showDialog(
       context: context,
@@ -201,11 +237,27 @@ class _AssetsView extends StatelessWidget {
                       ),
                       DropdownMenuItem(
                         value: AccountType.DEAL,
+                        enabled: scope == DataScope.DATA_SCOPE_PRIVATE,
                         child: Text(al.accountTypeDeal),
                       ),
                     ],
                     onChanged: (v) => setDialogState(() => accountType = v!),
                   ),
+                  if (family.hasFamily) ...[
+                    const SizedBox(height: 8),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: scope == DataScope.DATA_SCOPE_FAMILY,
+                      title: Text(al.shareWithFamily),
+                      subtitle: Text(al.shareWithFamilyHint),
+                      onChanged: (v) => setDialogState(() {
+                        scope = v
+                            ? DataScope.DATA_SCOPE_FAMILY
+                            : DataScope.DATA_SCOPE_PRIVATE;
+                        if (v) accountType = AccountType.NORMAL;
+                      }),
+                    ),
+                  ],
                   const SizedBox(height: 16),
                   ListTile(
                     leading: selectedIcon?.data != null
@@ -248,6 +300,7 @@ class _AssetsView extends StatelessWidget {
                         icon: iconStr,
                         currentBalance: balance.round(),
                         accountType: accountType,
+                        scope: scope,
                       );
                     } else {
                       cubit.createAccount(
@@ -255,6 +308,7 @@ class _AssetsView extends StatelessWidget {
                         icon: iconStr,
                         currentBalance: balance.round(),
                         accountType: accountType,
+                        scope: scope,
                       );
                     }
                     Navigator.pop(ctx);
@@ -374,9 +428,14 @@ class _SummaryItem extends StatelessWidget {
 
 class _AccountCard extends StatelessWidget {
   final AssetAccountStatItem stat;
+  final AssetAccountView? account;
   final AccountType accountType;
 
-  const _AccountCard({required this.stat, this.accountType = AccountType.NORMAL});
+  const _AccountCard({
+    required this.stat,
+    this.account,
+    this.accountType = AccountType.NORMAL,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -385,6 +444,7 @@ class _AccountCard extends StatelessWidget {
     final income = stat.income.toInt() / 100;
     final expense = stat.expense.toInt() / 100;
     final colorScheme = Theme.of(context).colorScheme;
+    final isShared = (account?.familyId.toInt() ?? 0) != 0;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
@@ -424,7 +484,52 @@ class _AccountCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Text(stat.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                stat.name,
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                            if (isShared) ...[
+                              const SizedBox(width: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: colorScheme.secondaryContainer,
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                child: Text(
+                                  al.sharedBadge,
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    color: colorScheme.onSecondaryContainer,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                        if (isShared && account!.ownerName.isNotEmpty)
+                          Text(
+                            '${al.familyOwner}：${account!.ownerName}',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                   Text(
                     '¥${balance.toStringAsFixed(2)}',
@@ -458,6 +563,7 @@ class _AccountCard extends StatelessWidget {
 
   void _showAccountActions(BuildContext context) {
     final al = AppLocalizations.of(context)!;
+    final canManage = account?.canManage ?? true;
 
     showModalBottomSheet(
       context: context,
@@ -465,22 +571,29 @@ class _AccountCard extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ListTile(
-              leading: const Icon(Icons.edit),
-              title: Text(al.edit),
-              onTap: () {
-                Navigator.pop(ctx);
-                _AssetsView()._showAccountDialog(context, editStat: stat);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.delete, color: Colors.red),
-              title: Text(al.delete, style: TextStyle(color: Colors.red)),
-              onTap: () {
-                Navigator.pop(ctx);
-                _confirmDelete(context, stat);
-              },
-            ),
+            if (!canManage)
+              ListTile(
+                leading: const Icon(Icons.lock_outline),
+                title: Text(al.onlyCreatorCanEdit),
+              )
+            else ...[
+              ListTile(
+                leading: const Icon(Icons.edit),
+                title: Text(al.edit),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _AssetsView()._showAccountDialog(context, editStat: stat);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.delete, color: Colors.red),
+                title: Text(al.delete, style: TextStyle(color: Colors.red)),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _confirmDelete(context, stat);
+                },
+              ),
+            ],
           ],
         ),
       ),
@@ -517,7 +630,7 @@ class _AccountCard extends StatelessWidget {
 /// 读出来是 `ACCOUNT_TYPE_UNSPECIFIED(0)`。下拉框只列了 NORMAL/DEAL，
 /// 若把 0 直接塞进 `DropdownButtonFormField.initialValue` 会触发
 /// 「There should be exactly one item with [DropdownButton]'s value」断言崩溃。
-AccountType _normalizeAccountType(AssetAccount? acc) {
+AccountType _normalizeAccountType(AssetAccountView? acc) {
   if (acc == null ||
       !acc.hasAccountType() ||
       acc.accountType == AccountType.ACCOUNT_TYPE_UNSPECIFIED) {

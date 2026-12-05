@@ -9,6 +9,7 @@ part 'settings_route.g.dart';
   routes: [
     TypedGoRoute<ThemeRoute>(path: 'theme'),
     TypedGoRoute<LanguageRoute>(path: 'language'),
+    TypedGoRoute<FamilyRoute>(path: 'family'),
   ],
 )
 @immutable
@@ -28,6 +29,16 @@ class ThemeRoute extends GoRouteData with $ThemeRoute {
   @override
   Widget build(BuildContext context, GoRouterState state) {
     return const ThemePage();
+  }
+}
+
+@immutable
+class FamilyRoute extends GoRouteData with $FamilyRoute {
+  const FamilyRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) {
+    return const FamilyPage();
   }
 }
 

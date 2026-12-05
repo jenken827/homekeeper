@@ -3,6 +3,8 @@ package services
 import (
 	"context"
 	"errors"
+	"fmt"
+	"strconv"
 	"time"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -33,10 +35,8 @@ func TransactionCreate(ctx context.Context, userId string, req *native.Transacti
 		if req.GetAssetAccountId() == req.GetTransferAccountId() {
 			return 0, &models.Err{E: errors.New("转出和转入不能是同一个账户"), C: native.RespCode_PARAMS_ERROR}
 		}
-		// 验证转入账户存在
-		_, err := db.AssetAccountGetById(req.GetTransferAccountId(), userId)
-		if err != nil {
-			return 0, &models.Err{E: errors.New("对方账户不存在"), C: native.RespCode_NOT_FOUND}
+		if e := requireAccountWrite(userId, req.GetTransferAccountId(), "对方账户"); e != nil {
+			return 0, e
 		}
 	} else {
 		// 收支类型需要分类
@@ -50,10 +50,9 @@ func TransactionCreate(ctx context.Context, userId string, req *native.Transacti
 		}
 	}
 
-	// 验证账户存在
-	_, err := db.AssetAccountGetById(req.GetAssetAccountId(), userId)
-	if err != nil {
-		return 0, &models.Err{E: errors.New("账户不存在"), C: native.RespCode_NOT_FOUND}
+	// 验证账户存在且有写权限（家庭共享账户只读成员不能记账）
+	if e := requireAccountWrite(userId, req.GetAssetAccountId(), "账户"); e != nil {
+		return 0, e
 	}
 
 	recordDate := time.Now()
@@ -80,7 +79,7 @@ func TransactionCreate(ctx context.Context, userId string, req *native.Transacti
 		tagIds = req.TagIds
 	}
 
-	err = db.GetDB().Transaction(func(tx *gorm.DB) error {
+	err := db.GetDB().Transaction(func(tx *gorm.DB) error {
 		if err := db.TransactionCreateTx(tx, orm, tagIds); err != nil {
 			return err
 		}
@@ -100,12 +99,16 @@ func TransactionUpdate(ctx context.Context, userId string, req *native.Transacti
 		return &models.Err{E: errors.New("缺少 id"), C: native.RespCode_PARAMS_ERROR}
 	}
 
-	existing, err := db.TransactionGetById(req.GetId(), userId)
+	existing, err := db.TransactionGetByIdAny(req.GetId())
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return &models.Err{E: errors.New("流水不存在"), C: native.RespCode_NOT_FOUND}
 		}
 		return &models.Err{E: err, C: native.RespCode_DB_ERROR}
+	}
+	// 只能改自己记的账：家庭成员能看，但不替别人改
+	if existing.UserId == nil || *existing.UserId != userId {
+		return &models.Err{E: errors.New("只能修改自己记的流水"), C: native.RespCode_PERMISSION_DENIED}
 	}
 
 	if req.CategoryId != nil && *req.CategoryId > 0 {
@@ -115,15 +118,19 @@ func TransactionUpdate(ctx context.Context, userId string, req *native.Transacti
 		}
 	}
 	if req.AssetAccountId != nil && *req.AssetAccountId > 0 {
-		_, err := db.AssetAccountGetById(req.GetAssetAccountId(), userId)
-		if err != nil {
-			return &models.Err{E: errors.New("账户不存在"), C: native.RespCode_NOT_FOUND}
+		if e := requireAccountWrite(userId, req.GetAssetAccountId(), "账户"); e != nil {
+			return e
 		}
 	}
 	if req.TransferAccountId != nil && *req.TransferAccountId > 0 {
-		_, err := db.AssetAccountGetById(req.GetTransferAccountId(), userId)
-		if err != nil {
-			return &models.Err{E: errors.New("对方账户不存在"), C: native.RespCode_NOT_FOUND}
+		if e := requireAccountWrite(userId, req.GetTransferAccountId(), "对方账户"); e != nil {
+			return e
+		}
+	}
+	// 没改账户时也要确认原账户还能写（成员被降成只读后就别改这笔了）
+	if req.AssetAccountId == nil && existing.AssetAccountId != nil {
+		if e := requireAccountWrite(userId, *existing.AssetAccountId, "账户"); e != nil {
+			return e
 		}
 	}
 
@@ -216,12 +223,15 @@ func TransactionDelete(ctx context.Context, userId string, req *native.Transacti
 		return &models.Err{E: errors.New("缺少 id"), C: native.RespCode_PARAMS_ERROR}
 	}
 
-	existing, err := db.TransactionGetById(req.GetId(), userId)
+	existing, err := db.TransactionGetByIdAny(req.GetId())
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return &models.Err{E: errors.New("流水不存在"), C: native.RespCode_NOT_FOUND}
 		}
 		return &models.Err{E: err, C: native.RespCode_DB_ERROR}
+	}
+	if existing.UserId == nil || *existing.UserId != userId {
+		return &models.Err{E: errors.New("只能删除自己记的流水"), C: native.RespCode_PERMISSION_DENIED}
 	}
 
 	err = db.GetDB().Transaction(func(tx *gorm.DB) error {
@@ -242,19 +252,63 @@ func TransactionGet(ctx context.Context, userId string, req *native.TransactionG
 		return nil, &models.Err{E: errors.New("缺少 id"), C: native.RespCode_PARAMS_ERROR}
 	}
 
-	orm, err := db.TransactionGetById(req.GetId(), userId)
+	orm, err := db.TransactionGetByIdAny(req.GetId())
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, &models.Err{E: errors.New("流水不存在"), C: native.RespCode_NOT_FOUND}
 		}
 		return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
+	if e := requireTransactionRead(userId, orm); e != nil {
+		return nil, e
+	}
 
-	item, err := buildTransactionItem(ctx, orm)
+	lookups := loadTxLookups([]*entity.TransactionORM{orm})
+	item, err := buildTransactionItem(ctx, orm, lookups)
 	if err != nil {
 		return nil, &models.Err{E: err, C: native.RespCode_INTERNAL_ERROR}
 	}
 	return item, nil
+}
+
+// requireAccountWrite 校验账户可写（私有本人或家庭写权限）
+func requireAccountWrite(userId string, accountId uint32, label string) *models.Err {
+	_, _, canWrite, _, e := assetAccountAccess(userId, accountId)
+	if e != nil {
+		if e.C == native.RespCode_NOT_FOUND {
+			return &models.Err{E: fmt.Errorf("%s不存在", label), C: native.RespCode_NOT_FOUND}
+		}
+		return e
+	}
+	if !canWrite {
+		return &models.Err{E: fmt.Errorf("%s对你是只读共享，不能记账", label), C: native.RespCode_PERMISSION_DENIED}
+	}
+	return nil
+}
+
+// requireTransactionRead 记账人本人或能读其账户的家庭成员可以看流水详情
+func requireTransactionRead(userId string, t *entity.TransactionORM) *models.Err {
+	if t.UserId != nil && *t.UserId == userId {
+		return nil
+	}
+	for _, id := range transactionAccountIdsOf(t) {
+		if _, _, _, _, e := assetAccountAccess(userId, id); e == nil {
+			return nil
+		}
+	}
+	return &models.Err{E: errors.New("没有权限查看这笔流水"), C: native.RespCode_PERMISSION_DENIED}
+}
+
+// transactionAccountIdsOf 流水涉及的资金账户
+func transactionAccountIdsOf(t *entity.TransactionORM) []uint32 {
+	ids := make([]uint32, 0, 2)
+	if t.AssetAccountId != nil && *t.AssetAccountId > 0 {
+		ids = append(ids, *t.AssetAccountId)
+	}
+	if t.TransferAccountId != nil && *t.TransferAccountId > 0 && *t.TransferAccountId != *t.AssetAccountId {
+		ids = append(ids, *t.TransferAccountId)
+	}
+	return ids
 }
 
 func TransactionList(ctx context.Context, userId string, req *native.TransactionListReq) ([]*native.TransactionItem, int64, *models.Err) {
@@ -283,14 +337,19 @@ func TransactionList(ctx context.Context, userId string, req *native.Transaction
 		}
 	}
 
-	list, total, err := db.TransactionList(userId, startDate, endDate, req.Type, req.CategoryId, req.AssetAccountId, req.TagIds, page, pageSize)
+	scope, e := resolveDataScope(userId, req.GetScope(), true)
+	if e != nil {
+		return nil, 0, e
+	}
+	list, total, err := db.TransactionListScoped(scope, startDate, endDate, req.Type, req.CategoryId, req.AssetAccountId, req.TagIds, page, pageSize)
 	if err != nil {
 		return nil, 0, &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
 
+	lookups := loadTxLookups(list)
 	result := make([]*native.TransactionItem, len(list))
 	for i, item := range list {
-		itemPb, err := buildTransactionItem(ctx, item)
+		itemPb, err := buildTransactionItem(ctx, item, lookups)
 		if err != nil {
 			return nil, 0, &models.Err{E: err, C: native.RespCode_INTERNAL_ERROR}
 		}
@@ -304,7 +363,11 @@ func TransactionSummary(ctx context.Context, userId string, req *native.Transact
 		return nil, &models.Err{E: errors.New("缺少年份"), C: native.RespCode_PARAMS_ERROR}
 	}
 
-	income, expense, err := db.TransactionSummary(userId, int(req.GetYear()), int(req.GetMonth()), nil, nil)
+	scope, e := resolveDataScope(userId, req.GetScope(), false)
+	if e != nil {
+		return nil, e
+	}
+	income, expense, err := db.TransactionSummaryScoped(scope, int(req.GetYear()), int(req.GetMonth()), nil, nil)
 	if err != nil {
 		return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
@@ -324,7 +387,11 @@ func TransactionCategoryStats(ctx context.Context, userId string, req *native.Tr
 		return nil, &models.Err{E: errors.New("缺少类型"), C: native.RespCode_PARAMS_ERROR}
 	}
 
-	stats, err := db.TransactionCategoryStats(userId, int(req.GetYear()), int(req.GetMonth()), req.GetType(), nil, nil)
+	scope, e := resolveDataScope(userId, req.GetScope(), false)
+	if e != nil {
+		return nil, e
+	}
+	stats, err := db.TransactionCategoryStatsScoped(scope, int(req.GetYear()), int(req.GetMonth()), req.GetType(), nil, nil)
 	if err != nil {
 		return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
@@ -336,7 +403,11 @@ func TransactionAssetAccountStats(ctx context.Context, userId string, req *nativ
 		return nil, &models.Err{E: errors.New("缺少年份"), C: native.RespCode_PARAMS_ERROR}
 	}
 
-	stats, err := db.TransactionAssetAccountStats(userId, int(req.GetYear()), int(req.GetMonth()), nil, nil, nil)
+	scope, e := resolveDataScope(userId, req.GetScope(), false)
+	if e != nil {
+		return nil, e
+	}
+	stats, err := db.TransactionAssetAccountStatsScoped(scope, int(req.GetYear()), int(req.GetMonth()), nil, nil, nil)
 	if err != nil {
 		return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
@@ -348,7 +419,11 @@ func TransactionTagStats(ctx context.Context, userId string, req *native.Transac
 		return nil, &models.Err{E: errors.New("缺少年份或月份"), C: native.RespCode_PARAMS_ERROR}
 	}
 
-	stats, err := db.TransactionTagStats(userId, int(req.GetYear()), int(req.GetMonth()), req.Type, nil, nil)
+	scope, e := resolveDataScope(userId, req.GetScope(), false)
+	if e != nil {
+		return nil, e
+	}
+	stats, err := db.TransactionTagStatsScoped(scope, int(req.GetYear()), int(req.GetMonth()), req.Type, nil, nil)
 	if err != nil {
 		return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
@@ -382,15 +457,80 @@ func TransactionStatsBatch(ctx context.Context, userId string, req *native.Trans
 		catStatsType = native.TransactionType_EXPENSE
 	}
 
-	data, err := db.TransactionStatsBatch(userId, year, month, catStatsType, customStart, customEnd)
+	scope, e := resolveDataScope(userId, req.GetScope(), false)
+	if e != nil {
+		return nil, e
+	}
+	data, err := db.TransactionStatsBatch(scope, year, month, catStatsType, customStart, customEnd)
 	if err != nil {
 		return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
 	return data, nil
 }
 
+// txLookups 流水列表回填账户名/记账人昵称的批量查询结果（避免 N+1）
+type txLookups struct {
+	accounts map[uint32]*entity.AssetAccountORM
+	names    map[string]string
+}
+
+// loadTxLookups 一次性取列表里涉及的账户与用户
+func loadTxLookups(list []*entity.TransactionORM) *txLookups {
+	lookups := &txLookups{
+		accounts: make(map[uint32]*entity.AssetAccountORM, len(list)),
+		names:    make(map[string]string, len(list)),
+	}
+	accountIds := make([]uint32, 0, len(list)*2)
+	userIds := make([]string, 0, len(list))
+	seenAccount := make(map[uint32]bool, len(list)*2)
+	seenUser := make(map[string]bool, len(list))
+	for _, t := range list {
+		for _, id := range []*uint32{t.AssetAccountId, t.TransferAccountId} {
+			if id != nil && *id > 0 && !seenAccount[*id] {
+				seenAccount[*id] = true
+				accountIds = append(accountIds, *id)
+			}
+		}
+		if t.UserId != nil && *t.UserId != "" && !seenUser[*t.UserId] {
+			seenUser[*t.UserId] = true
+			userIds = append(userIds, *t.UserId)
+		}
+	}
+
+	if accounts, err := db.AssetAccountsByIds(accountIds); err == nil {
+		for _, a := range accounts {
+			if a.Id != nil {
+				lookups.accounts[*a.Id] = a
+			}
+		}
+	}
+	ids := make([]uint32, 0, len(userIds))
+	for _, raw := range userIds {
+		if id, err := strconv.ParseUint(raw, 10, 32); err == nil {
+			ids = append(ids, uint32(id))
+		}
+	}
+	if users, err := db.UsersByIds(ids); err == nil {
+		for _, u := range users {
+			name := derefStr(u.Nickname)
+			if name == "" {
+				name = derefStr(u.Username)
+			}
+			lookups.names[strconv.FormatUint(uint64(derefUint32(u.Id)), 10)] = name
+		}
+	}
+	return lookups
+}
+
+func accountFromLookup(lookups *txLookups, id *uint32) *entity.AssetAccountORM {
+	if lookups == nil || id == nil {
+		return nil
+	}
+	return lookups.accounts[*id]
+}
+
 // buildTransactionItem 构建交易列表项（含关联信息）
-func buildTransactionItem(ctx context.Context, t *entity.TransactionORM) (*native.TransactionItem, error) {
+func buildTransactionItem(ctx context.Context, t *entity.TransactionORM, lookups *txLookups) (*native.TransactionItem, error) {
 	item := &native.TransactionItem{
 		Id:                t.Id,
 		Amount:            t.Amount,
@@ -414,6 +554,12 @@ func buildTransactionItem(ctx context.Context, t *entity.TransactionORM) (*nativ
 	if t.UserId != nil {
 		userId = *t.UserId
 	}
+	item.OperatorUserId = t.UserId
+	if lookups != nil {
+		if name, ok := lookups.names[userId]; ok {
+			item.OperatorName = &name
+		}
+	}
 
 	// 获取分类名称和图标
 	if t.CategoryId != nil && *t.CategoryId > 0 {
@@ -424,20 +570,25 @@ func buildTransactionItem(ctx context.Context, t *entity.TransactionORM) (*nativ
 		}
 	}
 
-	// 获取账户名称
-	if t.AssetAccountId != nil && *t.AssetAccountId > 0 {
-		acc, err := db.AssetAccountGetById(*t.AssetAccountId, userId)
-		if err == nil && acc.Name != nil {
-			item.AssetAccountName = acc.Name
-		}
+	// 账户名称：共享账户可能不是当前用户创建的，按 id 取而不是按归属取
+	asset := accountFromLookup(lookups, t.AssetAccountId)
+	if asset == nil && t.AssetAccountId != nil && *t.AssetAccountId > 0 {
+		asset, _ = db.AssetAccountGetByIdAny(*t.AssetAccountId)
 	}
-
-	// 获取转账对方账户名称
-	if t.TransferAccountId != nil && *t.TransferAccountId > 0 {
-		acc, err := db.AssetAccountGetById(*t.TransferAccountId, userId)
-		if err == nil && acc.Name != nil {
-			item.TransferAccountName = acc.Name
-		}
+	if asset != nil && asset.Name != nil {
+		item.AssetAccountName = asset.Name
+	}
+	transfer := accountFromLookup(lookups, t.TransferAccountId)
+	if transfer == nil && t.TransferAccountId != nil && *t.TransferAccountId > 0 {
+		transfer, _ = db.AssetAccountGetByIdAny(*t.TransferAccountId)
+	}
+	if transfer != nil && transfer.Name != nil {
+		item.TransferAccountName = transfer.Name
+	}
+	if f := familyIdOfAccount(asset); f > 0 {
+		item.FamilyId = &f
+	} else if f := familyIdOfAccount(transfer); f > 0 {
+		item.FamilyId = &f
 	}
 
 	// 获取标签
@@ -480,7 +631,11 @@ func TransactionTrend(ctx context.Context, userId string, req *native.Transactio
 	byMonth := granularity == native.TrendGranularity_TREND_MONTH
 
 	// end 是含的日期，查询用左闭右开
-	rows, dbErr := db.TransactionTrend(userId, start, end.AddDate(0, 0, 1), byMonth)
+	scope, e := resolveDataScope(userId, req.GetScope(), false)
+	if e != nil {
+		return nil, e
+	}
+	rows, dbErr := db.TransactionTrendScoped(scope, start, end.AddDate(0, 0, 1), byMonth)
 	if dbErr != nil {
 		return nil, &models.Err{E: dbErr, C: native.RespCode_DB_ERROR}
 	}

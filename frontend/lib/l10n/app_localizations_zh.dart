@@ -1386,4 +1386,113 @@ class AppLocalizationsZh extends AppLocalizations {
   String invLocLayer(int n) {
     return '第 $n 层';
   }
+
+  @override
+  String get familyTitle => '家庭共享';
+
+  @override
+  String get familyCreateHint => '创建家庭后，可以把资金账户和库存物品标记为「家庭共享」，与家人一起查看和记账。';
+
+  @override
+  String get familyCreate => '创建家庭';
+
+  @override
+  String get familyName => '家庭名称';
+
+  @override
+  String get familyNamePlaceholder => '例如：我们家';
+
+  @override
+  String get familyEmptyTitle => '还没有家庭';
+
+  @override
+  String get familyOwner => '创建者';
+
+  @override
+  String get familyMemberLabel => '成员';
+
+  @override
+  String get familyReadOnly => '只读';
+
+  @override
+  String get familyReadWrite => '可记账';
+
+  @override
+  String get familyAddMember => '添加成员';
+
+  @override
+  String get familyAddMemberHint => '输入家人的登录用户名，对方需要已经有账号。';
+
+  @override
+  String get familyUsername => '用户名';
+
+  @override
+  String get familyRemove => '移出家庭';
+
+  @override
+  String get familyRemoveConfirm => '确定把 TA 移出家庭吗？移除后将看不到共享数据。';
+
+  @override
+  String get familyLeave => '退出家庭';
+
+  @override
+  String get familyLeaveConfirm => '退出后你将看不到家庭共享数据，确定吗？';
+
+  @override
+  String get familyDissolve => '解散家庭';
+
+  @override
+  String get familyDissolveConfirm =>
+      '解散后，共享账户和物品会回到各自创建者名下，共享流水也会归属到账户创建者。确定解散？';
+
+  @override
+  String get familyNoMembers => '还没有其他成员，添加家人开始共享';
+
+  @override
+  String get familyPermission => '权限';
+
+  @override
+  String get familyManage => '管理家庭';
+
+  @override
+  String get familySaved => '已保存';
+
+  @override
+  String get familyMemberAdded => '已添加成员';
+
+  @override
+  String get scopeMine => '我的';
+
+  @override
+  String get scopeFamily => '家庭';
+
+  @override
+  String get scopePrivate => '私有';
+
+  @override
+  String get scopeFamilyShared => '家庭共享';
+
+  @override
+  String get sharedBadge => '家庭';
+
+  @override
+  String get sharedAccount => '家庭共享账户';
+
+  @override
+  String get sharedItem => '家庭共享物品';
+
+  @override
+  String get shareWithFamily => '共享给家庭';
+
+  @override
+  String get shareWithFamilyHint => '开启后家庭成员可查看；有可记账权限的成员还能记账或操作库存。';
+
+  @override
+  String get onlyCreatorCanEdit => '只有创建者可以修改、删除或改变共享范围';
+
+  @override
+  String get recordedBy => '记账人';
+
+  @override
+  String get familyStatsHint => '统计范围：家庭共享账户上的全部流水';
 }

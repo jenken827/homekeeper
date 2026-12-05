@@ -27,7 +27,7 @@ func (s *AssetAccountServer) AssetAccountCreate(ctx context.Context, req *connec
 		return response.ErrResp(err)
 	}
 	return response.SuccessResp(&native.AssetAccountListRespData{
-		List: []*native.AssetAccount{{Id: &id}},
+		List: []*native.AssetAccountView{{Id: &id}},
 	})
 }
 
@@ -74,7 +74,7 @@ func (s *AssetAccountServer) AssetAccountSummary(ctx context.Context, req *conne
 	if userId == "" {
 		return response.ErrResp(&models.Err{E: errors.New("用户未登录"), C: native.RespCode_TOKEN_INVALID})
 	}
-	data, err := services.AssetAccountSummary(ctx, userId)
+	data, err := services.AssetAccountSummary(ctx, userId, req.Msg)
 	if err != nil {
 		return response.ErrResp(err)
 	}
@@ -86,7 +86,7 @@ func (s *AssetAccountServer) AssetAccountRecalculateBalance(ctx context.Context,
 	if userId == "" {
 		return response.ErrResp(&models.Err{E: errors.New("用户未登录"), C: native.RespCode_TOKEN_INVALID})
 	}
-	if err := services.AssetAccountRecalculateBalance(ctx, userId); err != nil {
+	if err := services.AssetAccountRecalculateBalance(ctx, userId, req.Msg); err != nil {
 		return response.ErrResp(err)
 	}
 	return response.SuccessResp(nil)

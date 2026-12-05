@@ -191,7 +191,11 @@ class _AccountSelector extends StatelessWidget {
                   avatar: acc.icon.isNotEmpty
                       ? Icon(parseCategoryIcon(acc.icon), size: 18)
                       : null,
-                  label: Text(acc.name),
+                  label: Text(
+                    acc.familyId.toInt() != 0
+                        ? '${acc.name} · ${al.sharedBadge}'
+                        : acc.name,
+                  ),
                   selected: isSelected,
                   onSelected: (_) => context
                       .read<TransactionFormCubit>()
@@ -317,7 +321,11 @@ class _TransferAccountSelector extends StatelessWidget {
                 avatar: acc.icon.isNotEmpty
                     ? Icon(parseCategoryIcon(acc.icon), size: 18)
                     : null,
-                label: Text(acc.name),
+                label: Text(
+                    acc.familyId.toInt() != 0
+                        ? '${acc.name} · ${al.sharedBadge}'
+                        : acc.name,
+                  ),
                 selected: isSelected,
                 onSelected: (_) => context
                     .read<TransactionFormCubit>()

@@ -228,7 +228,7 @@ func configFor(rt services.AgentRuntime, model string) agent.Config {
 // loadVocabulary 账户/分类/标签/库存名称（只给 L2 对齐用，失败时忽略）
 func loadVocabulary(ctx context.Context, userId string) agent.Vocabulary {
 	var vocab agent.Vocabulary
-	if list, _, e := services.AssetAccountList(ctx, userId, &native.AssetAccountListReq{Page: ptrInt32(1), PageSize: ptrInt32(200)}); e == nil {
+	if list, _, e := services.AssetAccountList(ctx, userId, &native.AssetAccountListReq{Page: ptrInt32(1), PageSize: ptrInt32(200), Scope: native.DataScope_DATA_SCOPE_ALL.Enum()}); e == nil {
 		for _, item := range list {
 			vocab.Accounts = append(vocab.Accounts, item.GetName())
 		}

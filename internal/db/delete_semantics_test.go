@@ -51,7 +51,7 @@ func TestVerifyTagDelete(t *testing.T) {
 	db.Create(&RecurringTaskTag{RecurringTaskId: *task.Id, TagId: *tag.Id})
 
 	// 塞一个统计缓存，验证删除后会失效
-	setCache(cacheKey(uid, "summary", 2026, 10), "stale")
+	setCache(cacheKey(PrivateScope(uid).StatsKey(), "summary", 2026, 10), "stale")
 
 	if err := TagDelete(*tag.Id, uid); err != nil {
 		t.Fatal(err)
@@ -71,7 +71,7 @@ func TestVerifyTagDelete(t *testing.T) {
 	if n := countRows(t, &entity.TransactionORM{}); n != 1 {
 		t.Errorf("流水被误删, 剩 %d 行", n)
 	}
-	if _, ok := getCache(cacheKey(uid, "summary", 2026, 10)); ok {
+	if _, ok := getCache(cacheKey(PrivateScope(uid).StatsKey(), "summary", 2026, 10)); ok {
 		t.Error("统计缓存未失效")
 	}
 	// 硬删除后可以重新创建同名标签
@@ -138,7 +138,7 @@ func TestVerifyCategoryDelete(t *testing.T) {
 	other := &entity.TransactionORM{Amount: ptr(int64(7)), Type: ptr(int32(1)), UserId: ptr("u2"), CategoryId: cat.Id, RecordDate: ptr(mustDate())}
 	db.Create(other)
 
-	setCache(cacheKey(uid, "batch", 2026, 10), "stale")
+	setCache(cacheKey(PrivateScope(uid).StatsKey(), "batch", 2026, 10), "stale")
 
 	if err := CategoryDelete(*cat.Id, uid); err != nil {
 		t.Fatal(err)
@@ -164,7 +164,7 @@ func TestVerifyCategoryDelete(t *testing.T) {
 	if err := db.First(&gotCat, *cat.Id).Error; err == nil {
 		t.Error("分类未被硬删除")
 	}
-	if _, ok := getCache(cacheKey(uid, "batch", 2026, 10)); ok {
+	if _, ok := getCache(cacheKey(PrivateScope(uid).StatsKey(), "batch", 2026, 10)); ok {
 		t.Error("统计缓存未失效")
 	}
 }

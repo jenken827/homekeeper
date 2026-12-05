@@ -231,8 +231,14 @@ func UserDelete(username string, force bool) (*entity.UserORM, map[string]int64,
 		}
 	}
 
-	// 先清理业务数据再删账号：中途失败只会留下"有账号无数据"，不会留下"无账号有数据"
 	userId := strconv.FormatUint(uint64(derefUint32(u.Id)), 10)
+
+	// 家庭关系先处理：创建者转给别人或解散，避免留下没有主人的家庭
+	if ferr := db.FamilyHandleUserDelete(userId); ferr != nil {
+		return nil, nil, &models.Err{E: ferr, C: native.RespCode_DB_ERROR}
+	}
+
+	// 先清理业务数据再删账号：中途失败只会留下"有账号无数据"，不会留下"无账号有数据"
 	counts, perr := db.UserPurgeData(userId)
 	if perr != nil {
 		return nil, nil, &models.Err{E: perr, C: native.RespCode_DB_ERROR}
@@ -241,6 +247,7 @@ func UserDelete(username string, force bool) (*entity.UserORM, map[string]int64,
 	if err := db.UserDelete(derefUint32(u.Id)); err != nil {
 		return nil, nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
+	db.ClearAllStatsCache()
 	return u, counts, nil
 }
 

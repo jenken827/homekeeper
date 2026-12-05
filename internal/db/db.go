@@ -262,6 +262,8 @@ func GetDB() *gorm.DB {
 func autoMigrate() error {
 	return db.AutoMigrate(
 		&entity.UserORM{},
+		&entity.FamilyORM{},
+		&entity.FamilyMemberORM{},
 		&entity.AssetAccountORM{},
 		&entity.CategoryORM{},
 		&entity.TagORM{},
@@ -548,11 +550,20 @@ func migrateAssetAccountBalance() {
 // RecalculateAssetAccountBalance 重新计算所有账户的 income/expense
 // 用于修复数据不一致的情况
 func RecalculateAssetAccountBalance(userId string) error {
-	llog.L().Info("recalculating asset account balance for user: ", userId)
+	return recalcAssetAccountBalance("user_id = ? AND COALESCE(family_id, 0) = 0", userId)
+}
 
-	// 先将所有账户的 income 和 expense 清零
+// RecalculateAssetAccountBalanceFamily 重算某个家庭共享账户的 income/expense
+func RecalculateAssetAccountBalanceFamily(familyId uint32) error {
+	return recalcAssetAccountBalance("family_id = ?", familyId)
+}
+
+func recalcAssetAccountBalance(where string, arg any) error {
+	llog.L().Info("recalculating asset account balance, scope: ", where)
+
+	// 先将范围内账户的 income 和 expense 清零
 	err := db.Model(&entity.AssetAccountORM{}).
-		Where("user_id = ?", userId).
+		Where(where, arg).
 		Updates(map[string]interface{}{
 			"income":  0,
 			"expense": 0,
@@ -561,56 +572,28 @@ func RecalculateAssetAccountBalance(userId string) error {
 		return err
 	}
 
-	// 计算收入交易(type=2)的 income
-	err = db.Exec(`
-		UPDATE asset_accounts SET
-			income = COALESCE((
-				SELECT SUM(t.amount) FROM transactions t
-				WHERE t.asset_account_id = asset_accounts.id AND t.type = 2
-			), 0)
-		WHERE user_id = ?
-	`, userId).Error
-	if err != nil {
-		return err
+	statements := []string{
+		`UPDATE asset_accounts SET income = COALESCE((
+			SELECT SUM(t.amount) FROM transactions t
+			WHERE t.asset_account_id = asset_accounts.id AND t.type = 2
+		), 0) WHERE ` + where,
+		`UPDATE asset_accounts SET expense = COALESCE((
+			SELECT SUM(t.amount) FROM transactions t
+			WHERE t.asset_account_id = asset_accounts.id AND t.type = 1
+		), 0) WHERE ` + where,
+		`UPDATE asset_accounts SET expense = expense + COALESCE((
+			SELECT SUM(t.amount) FROM transactions t
+			WHERE t.asset_account_id = asset_accounts.id AND t.type = 3
+		), 0) WHERE ` + where,
+		`UPDATE asset_accounts SET income = income + COALESCE((
+			SELECT SUM(t.amount) FROM transactions t
+			WHERE t.transfer_account_id = asset_accounts.id AND t.type = 3
+		), 0) WHERE ` + where,
 	}
-
-	// 计算支出交易(type=1)的 expense
-	err = db.Exec(`
-		UPDATE asset_accounts SET
-			expense = COALESCE((
-				SELECT SUM(t.amount) FROM transactions t
-				WHERE t.asset_account_id = asset_accounts.id AND t.type = 1
-			), 0)
-		WHERE user_id = ?
-	`, userId).Error
-	if err != nil {
-		return err
-	}
-
-	// 计算转账转出(type=3)的 expense
-	err = db.Exec(`
-		UPDATE asset_accounts SET
-			expense = expense + COALESCE((
-				SELECT SUM(t.amount) FROM transactions t
-				WHERE t.asset_account_id = asset_accounts.id AND t.type = 3
-			), 0)
-		WHERE user_id = ?
-	`, userId).Error
-	if err != nil {
-		return err
-	}
-
-	// 计算转账转入(type=3)的 income
-	err = db.Exec(`
-		UPDATE asset_accounts SET
-			income = income + COALESCE((
-				SELECT SUM(t.amount) FROM transactions t
-				WHERE t.transfer_account_id = asset_accounts.id AND t.type = 3
-			), 0)
-		WHERE user_id = ?
-	`, userId).Error
-	if err != nil {
-		return err
+	for _, sql := range statements {
+		if err := db.Exec(sql, arg).Error; err != nil {
+			return err
+		}
 	}
 
 	llog.L().Info("asset account balance recalculation completed")
@@ -636,6 +619,13 @@ func createIndexes() error {
 		// 按资产账户统计关联
 		{"idx_transactions_asset_account_id", "transactions",
 			"CREATE INDEX IF NOT EXISTS idx_transactions_asset_account_id ON transactions(asset_account_id, user_id)"},
+		// 家庭共享：按账户归属筛流水（转入方也要能查）
+		{"idx_transactions_transfer_account", "transactions",
+			"CREATE INDEX IF NOT EXISTS idx_transactions_transfer_account ON transactions(transfer_account_id)"},
+		{"idx_asset_accounts_family", "asset_accounts",
+			"CREATE INDEX IF NOT EXISTS idx_asset_accounts_family ON asset_accounts(family_id)"},
+		{"idx_inventory_items_family", "inventory_items",
+			"CREATE INDEX IF NOT EXISTS idx_inventory_items_family ON inventory_items(family_id)"},
 		// categories 表：列表按用户查询并按 sort_order 排序
 		{"idx_categories_user_sort", "categories",
 			"CREATE INDEX IF NOT EXISTS idx_categories_user_sort ON categories(user_id, sort_order)"},

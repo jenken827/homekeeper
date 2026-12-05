@@ -21,7 +21,7 @@ class TransactionFormState {
   final DateTime recordDate;
   final String note;
   final String location;
-  final List<AssetAccount> accounts;
+  final List<AssetAccountView> accounts;
   final List<Category> categories;
   final List<Tag> allTags;
   final List<AttachmentView> attachments;
@@ -61,7 +61,7 @@ class TransactionFormState {
     DateTime? recordDate,
     String? note,
     String? location,
-    List<AssetAccount>? accounts,
+    List<AssetAccountView>? accounts,
     List<Category>? categories,
     List<Tag>? allTags,
     List<AttachmentView>? attachments,
@@ -168,7 +168,7 @@ class TransactionFormCubit extends Cubit<TransactionFormState> {
       emit(
         state.copyWith(
           isLoading: false,
-          accounts: List<AssetAccount>.from(accounts),
+          accounts: List<AssetAccountView>.from(accounts),
           categories: List<Category>.from(categories),
           allTags: List<Tag>.from(allTags),
           selectedAccountId:
@@ -301,7 +301,7 @@ class TransactionFormCubit extends Cubit<TransactionFormState> {
         final accountsRes = await _repo.assetAccountList();
         final accounts = accountsRes.data?.list ?? [];
         emit(state.copyWith(
-          accounts: List<AssetAccount>.from(accounts),
+          accounts: List<AssetAccountView>.from(accounts),
           selectedAccountId: newId,
         ));
       }

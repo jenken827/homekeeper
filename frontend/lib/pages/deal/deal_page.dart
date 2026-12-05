@@ -596,7 +596,7 @@ void _showEntryForm(BuildContext context, {DealEntryItem? entry}) {
   showDialog(
     context: context,
     builder: (ctx) => FutureBuilder(
-      future: Future.wait([repo.assetAccountList(), repo.categoryList()]),
+      future: Future.wait([repo.assetAccountList(scope: DataScope.DATA_SCOPE_PRIVATE), repo.categoryList()]),
       builder: (ctx, snapshot) {
         if (!snapshot.hasData) {
           return const AlertDialog(
@@ -1204,7 +1204,7 @@ void _showSettlementDialog(
 }
 
 class _SettleDialogData {
-  final List<AssetAccount> accounts;
+  final List<AssetAccountView> accounts;
   final List<Category> categories;
   final List<DealEntryItem> open;
 
@@ -1220,8 +1220,8 @@ Future<_SettleDialogData> _loadSettleData(
   String? dateFrom,
   String? dateTo,
 }) async {
-  final accRes = await repo.assetAccountList();
-  final accounts = accRes.data?.list ?? const <AssetAccount>[];
+  final accRes = await repo.assetAccountList(scope: DataScope.DATA_SCOPE_PRIVATE);
+  final accounts = accRes.data?.list ?? const <AssetAccountView>[];
   final catRes = await repo.categoryList();
   final categories = catRes.data?.list ?? const <Category>[];
   if (single) {

@@ -104,10 +104,12 @@ func categories(ctx context.Context, userId string) ([]*native.Category, error) 
 	return list, nil
 }
 
-// accounts 取该用户的资产账户
-func accounts(ctx context.Context, userId string) ([]*native.AssetAccount, error) {
+// accounts 取该用户可见的资产账户（私有 + 家庭共享）
+func accounts(ctx context.Context, userId string) ([]*native.AssetAccountView, error) {
 	list, _, e := services.AssetAccountList(ctx, userId, &native.AssetAccountListReq{
-		Page: ptrInt32(1), PageSize: ptrInt32(200),
+		Page:  ptrInt32(1),
+		PageSize: ptrInt32(200),
+		Scope:   native.DataScope_DATA_SCOPE_ALL.Enum(),
 	})
 	if e != nil {
 		return nil, e.E
@@ -197,7 +199,7 @@ func resolveAccount(ctx context.Context, userId, spec string) (uint32, string, [
 			return item.GetId(), item.GetName(), nil, nil
 		}
 	}
-	var matched []*native.AssetAccount
+	var matched []*native.AssetAccountView
 	for _, item := range list {
 		if strings.Contains(item.GetName(), want) || strings.Contains(want, item.GetName()) {
 			matched = append(matched, item)
@@ -314,7 +316,7 @@ func toolQuerySpending() *Tool {
 				end = t
 			}
 
-			req := &native.TransactionListReq{}
+			req := &native.TransactionListReq{Scope: native.DataScope_DATA_SCOPE_ALL.Enum()}
 			req.StartDate = strPtr(start.Format("2006-01-02"))
 			// db 层的时间窗是 [start, end)，这里把 end 推到下一天，才能包含"当天"的记录
 			req.EndDate = strPtr(end.AddDate(0, 0, 1).Format("2006-01-02"))
@@ -933,7 +935,7 @@ func toolInventorySearch() *Tool {
 				"human_summary": summary,
 			}
 			// 把已知位置/分类带回去：模型照着填就不会把同一个柜子写成两种叫法
-			if locs, cats, vocabErr := services.InventoryVocabulary(ctx, userId); vocabErr == nil {
+			if locs, cats, vocabErr := services.InventoryVocabulary(ctx, userId, &native.InventoryVocabularyReq{Scope: native.DataScope_DATA_SCOPE_ALL.Enum()}); vocabErr == nil {
 				payload["known_locations"] = locs
 				payload["known_categories"] = cats
 			}

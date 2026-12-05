@@ -29,9 +29,12 @@ class TransactionListState {
   // 搜索
   final String keyword;
 
+  /// 我的 / 家庭共享流水
+  final DataScope scope;
+
   // 筛选用的数据源
   final Map<int, Category> categoryMap;
-  final List<AssetAccount> accounts;
+  final List<AssetAccountView> accounts;
   final List<Tag> tags;
 
   TransactionListState({
@@ -50,6 +53,7 @@ class TransactionListState {
     this.selectedAccountId,
     this.selectedTagIds = const [],
     this.keyword = '',
+    this.scope = DataScope.DATA_SCOPE_PRIVATE,
     this.categoryMap = const {},
     this.accounts = const [],
     this.tags = const [],
@@ -74,8 +78,9 @@ class TransactionListState {
     bool clearAccountId = false,
     List<int>? selectedTagIds,
     String? keyword,
+    DataScope? scope,
     Map<int, Category>? categoryMap,
-    List<AssetAccount>? accounts,
+    List<AssetAccountView>? accounts,
     List<Tag>? tags,
   }) {
     return TransactionListState(
@@ -96,6 +101,7 @@ class TransactionListState {
           clearAccountId ? null : (selectedAccountId ?? this.selectedAccountId),
       selectedTagIds: selectedTagIds ?? this.selectedTagIds,
       keyword: keyword ?? this.keyword,
+      scope: scope ?? this.scope,
       categoryMap: categoryMap ?? this.categoryMap,
       accounts: accounts ?? this.accounts,
       tags: tags ?? this.tags,
@@ -155,6 +161,7 @@ class TransactionListCubit extends Cubit<TransactionListState> {
         categoryId: state.selectedCategoryId,
         assetAccountId: state.selectedAccountId,
         tagIds: state.selectedTagIds,
+        scope: state.scope,
       );
 
       if (!txRes.success) {
@@ -208,12 +215,25 @@ class TransactionListCubit extends Cubit<TransactionListState> {
           for (var c in (catRes.data?.list ?? <Category>[]))
             c.id.toInt(): c,
         },
-        accounts: accRes.data?.list ?? <AssetAccount>[],
+        accounts: accRes.data?.list ?? <AssetAccountView>[],
         tags: tagRes.data?.list ?? <Tag>[],
       ));
     } catch (_) {
       // 筛选数据加载失败不影响主列表
     }
+  }
+
+  /// 切换「我的 / 家庭」流水
+  void setScope(DataScope scope) {
+    if (scope == state.scope) return;
+    emit(state.copyWith(
+      scope: scope,
+      page: 1,
+      transactions: [],
+      hasMore: true,
+      refreshToken: state.refreshToken + 1,
+    ));
+    load();
   }
 
   void setTypeFilter(TransactionType type) {

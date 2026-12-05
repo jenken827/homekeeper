@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -87,24 +88,56 @@ func dayDiff(raw string) int32 {
 	return int32(day.Sub(today).Hours() / 24)
 }
 
-// InventoryResolveItem 按 id 或名字定位物品；前端两个都可能传
+// inventoryItemAccessOf 取物品并计算当前用户权限
+//
+// 创建者可读写可管理；家庭成员按权限读写，不能改资料/删除/切换归属。
+func inventoryItemAccessOf(userId string, itemId uint32) (*entity.InventoryItemORM, bool, bool, *models.Err) {
+	item, err := db.InventoryItemGetByIdAny(itemId)
+	if err != nil {
+		return nil, false, false, inventoryErr(err)
+	}
+	if item.UserId != nil && *item.UserId == userId {
+		return item, true, true, nil
+	}
+	access, aerr := FamilyAccessOf(userId)
+	if aerr != nil {
+		return nil, false, false, &models.Err{E: aerr, C: native.RespCode_DB_ERROR}
+	}
+	if item.FamilyId != nil && *item.FamilyId > 0 && access != nil && access.FamilyId == *item.FamilyId {
+		return item, access.CanWrite(), false, nil
+	}
+	return nil, false, false, &models.Err{E: errors.New("没有权限操作这个物品"), C: native.RespCode_PERMISSION_DENIED}
+}
+
+// requireItemWrite 共享物品只有写权限成员能操作
+func requireItemWrite(userId string, itemId uint32) (*entity.InventoryItemORM, *models.Err) {
+	item, canWrite, _, e := inventoryItemAccessOf(userId, itemId)
+	if e != nil {
+		return nil, e
+	}
+	if !canWrite {
+		return nil, &models.Err{E: errors.New("这个物品对你是只读共享，不能操作"), C: native.RespCode_PERMISSION_DENIED}
+	}
+	return item, nil
+}
+
+// InventoryResolveItem 按 id 或名字定位物品（本人私有 + 家庭共享）
 func InventoryResolveItem(ctx context.Context, userId string, itemId uint32, name string) (*entity.InventoryItemORM, *models.Err) {
 	if itemId > 0 {
-		item, err := db.InventoryItemGetById(itemId, userId)
-		if err != nil {
-			return nil, inventoryErr(err)
-		}
-		return item, nil
+		item, _, _, e := inventoryItemAccessOf(userId, itemId)
+		return item, e
 	}
 	return InventoryFindItem(ctx, userId, name)
 }
 
-// itemView 由聚合行构造展示结构
-func itemView(row db.InventoryStockRow) *native.InventoryItemView {
+// itemView 由聚合行构造展示结构（含当前用户权限）
+func itemView(row db.InventoryStockRow, userId string, access *FamilyAccess, names map[string]string) *native.InventoryItemView {
 	expiresIn := dayDiff(row.SoonestExpiry)
 	qty := row.Qty
 	lotCount := int32(row.LotCount)
-	return &native.InventoryItemView{
+	canManage := row.UserId == userId
+	canWrite := canManage || (row.FamilyId > 0 && access != nil && access.FamilyId == row.FamilyId && access.CanWrite())
+	view := &native.InventoryItemView{
 		Id:              &row.ItemId,
 		Name:            strPtrValue(row.Name),
 		CategoryPath:    strPtrValue(row.CategoryPath),
@@ -117,17 +150,62 @@ func itemView(row db.InventoryStockRow) *native.InventoryItemView {
 		LotCount:        &lotCount,
 		Zero:            boolPtr(qty <= 0.0001),
 		CoverAttachmentId: &row.CoverId,
+		FamilyId:         &row.FamilyId,
+		OwnerUserId:      &row.UserId,
+		CanWrite:         &canWrite,
+		CanManage:        &canManage,
 	}
+	if name, ok := names[row.UserId]; ok && name != "" {
+		view.OwnerName = &name
+	}
+	return view
+}
+
+// inventoryOwnerNames 批量取物品创建者昵称（共享物品展示「谁的」）
+func inventoryOwnerNames(rows []db.InventoryStockRow) map[string]string {
+	seen := map[string]bool{}
+	ids := make([]uint32, 0, len(rows))
+	for _, row := range rows {
+		if row.UserId == "" || seen[row.UserId] {
+			continue
+		}
+		seen[row.UserId] = true
+		if id, err := strconv.ParseUint(row.UserId, 10, 32); err == nil {
+			ids = append(ids, uint32(id))
+		}
+	}
+	users, err := db.UsersByIds(ids)
+	if err != nil {
+		return nil
+	}
+	names := make(map[string]string, len(users))
+	for _, u := range users {
+		name := derefStr(u.Nickname)
+		if name == "" {
+			name = derefStr(u.Username)
+		}
+		names[strconv.FormatUint(uint64(derefUint32(u.Id)), 10)] = name
+	}
+	return names
 }
 
 func boolPtr(v bool) *bool { return &v }
 
 // InventoryListView 库存列表（关键字/分类/位置/临期过滤 + 分页）
 func InventoryListView(ctx context.Context, userId string, req *native.InventoryListReq) ([]*native.InventoryItemView, int32, *models.Err) {
-	rows, err := db.InventoryStock(userId)
+	scope, e := resolveDataScope(userId, req.GetScope(), true)
+	if e != nil {
+		return nil, 0, e
+	}
+	rows, err := db.InventoryStockScoped(scope)
 	if err != nil {
 		return nil, 0, inventoryErr(err)
 	}
+	access, aerr := FamilyAccessOf(userId)
+	if aerr != nil {
+		return nil, 0, &models.Err{E: aerr, C: native.RespCode_DB_ERROR}
+	}
+	ownerNames := inventoryOwnerNames(rows)
 
 	keyword := strings.TrimSpace(req.GetKeyword())
 	category := strings.TrimSpace(req.GetCategoryPath())
@@ -138,7 +216,7 @@ func InventoryListView(ctx context.Context, userId string, req *native.Inventory
 	// 别名搜索：关键字命中别名也算
 	aliases := map[uint32][]string{}
 	if keyword != "" {
-		items, err := db.InventoryItemList(userId)
+		items, err := db.InventoryItemListScoped(scope)
 		if err != nil {
 			return nil, 0, inventoryErr(err)
 		}
@@ -163,7 +241,7 @@ func InventoryListView(ctx context.Context, userId string, req *native.Inventory
 		if location != "" && !strings.HasPrefix(row.Location, location) {
 			continue
 		}
-		view := itemView(row)
+		view := itemView(row, userId, access, ownerNames)
 		// 已过期的东西也要出现在临期列表里（而且排最前）：用户最需要处理的就是它
 		if expiringDays > 0 {
 			days := view.GetExpiresInDays()
@@ -249,10 +327,27 @@ func InventoryGetView(ctx context.Context, userId string, req *native.InventoryG
 		name = *item.Name
 	}
 	zero := qty <= 0.0001
+	_, canWrite, canManage, perr := inventoryItemAccessOf(userId, *item.Id)
+	if perr != nil {
+		return nil, perr
+	}
 	view := &native.InventoryItemView{
 		Id: item.Id, Name: &name, Aliases: aliasList(item.Aliases),
 		CategoryPath: &category, BaseUnit: &baseUnit, Sensitivity: &sensitivity,
 		DefaultLocation: &loc, Qty: &qty, Zero: &zero,
+		FamilyId: item.FamilyId, OwnerUserId: item.UserId,
+		CanWrite: &canWrite, CanManage: &canManage,
+	}
+	if item.UserId != nil {
+		if id, err := strconv.ParseUint(*item.UserId, 10, 32); err == nil {
+			if owner, err := db.UserGetById(uint32(id)); err == nil {
+				ownerName := derefStr(owner.Nickname)
+				if ownerName == "" {
+					ownerName = derefStr(owner.Username)
+				}
+				view.OwnerName = &ownerName
+			}
+		}
 	}
 
 	lots, err := db.InventoryLotListByItem(*item.Id)
@@ -357,7 +452,20 @@ func InventoryCreateItem(ctx context.Context, userId string, req *native.Invento
 	if name == "" {
 		return nil, &models.Err{E: errors.New("物品名不能为空"), C: native.RespCode_PARAMS_ERROR}
 	}
-	if _, err := db.InventoryItemGetByName(userId, name); err == nil {
+	scope, e := resolveDataScope(userId, req.GetScope(), false)
+	if e != nil {
+		return nil, e
+	}
+	if scope.IsFamily() {
+		access, aerr := mustFamily(userId)
+		if aerr != nil {
+			return nil, aerr
+		}
+		if !access.CanWrite() {
+			return nil, &models.Err{E: errors.New("你在家庭里是只读权限，不能新建共享物品"), C: native.RespCode_PERMISSION_DENIED}
+		}
+	}
+	if _, err := db.InventoryItemGetByNameScoped(scope, name); err == nil {
 		return nil, &models.Err{E: fmt.Errorf("「%s」已经在库存里了", name), C: native.RespCode_PARAMS_ERROR}
 	}
 
@@ -375,6 +483,10 @@ func InventoryCreateItem(ctx context.Context, userId string, req *native.Invento
 	row := &entity.InventoryItemORM{
 		UserId: &userId, Name: &name, Aliases: &aliases, CategoryPath: &category,
 		BaseUnit: &baseUnit, Sensitivity: &sensitivity,
+	}
+	if scope.IsFamily() {
+		familyId := scope.FamilyId
+		row.FamilyId = &familyId
 	}
 	if location != "" {
 		row.DefaultLocation = &location
@@ -451,9 +563,20 @@ func InventoryUpdateItem(ctx context.Context, userId string, req *native.Invento
 	if id == 0 {
 		return &models.Err{E: errors.New("缺少 id"), C: native.RespCode_PARAMS_ERROR}
 	}
+	item, _, canManage, e := inventoryItemAccessOf(userId, id)
+	if e != nil {
+		return e
+	}
+	if !canManage {
+		return &models.Err{E: errors.New("只有物品创建者可以改资料"), C: native.RespCode_PERMISSION_DENIED}
+	}
 	fields := map[string]any{}
 	if name := strings.TrimSpace(req.GetName()); name != "" {
-		if other, err := db.InventoryItemGetByName(userId, name); err == nil && other.Id != nil && *other.Id != id {
+		sameScope := db.PrivateScope(userId)
+		if familyIdOfInventoryItem(item) > 0 {
+			sameScope = db.FamilyScope(familyIdOfInventoryItem(item))
+		}
+		if other, err := db.InventoryItemGetByNameScoped(sameScope, name); err == nil && other.Id != nil && *other.Id != id {
 			return &models.Err{E: fmt.Errorf("「%s」已经在库存里了", name), C: native.RespCode_PARAMS_ERROR}
 		}
 		fields["name"] = name
@@ -476,6 +599,51 @@ func InventoryUpdateItem(ctx context.Context, userId string, req *native.Invento
 	if err := db.InventoryItemUpdate(id, userId, fields); err != nil {
 		return inventoryErr(err)
 	}
+	if e := inventoryItemUpdateScope(userId, item, req); e != nil {
+		return e
+	}
+	return nil
+}
+
+// familyIdOfInventoryItem 物品的家庭 ID（0 = 私有）
+func familyIdOfInventoryItem(item *entity.InventoryItemORM) uint32 {
+	if item == nil || item.FamilyId == nil {
+		return 0
+	}
+	return *item.FamilyId
+}
+
+// inventoryItemUpdateScope 切换物品归属（仅创建者；共享需要家庭写权限）
+func inventoryItemUpdateScope(userId string, item *entity.InventoryItemORM, req *native.InventoryUpdateReq) *models.Err {
+	if req.Scope == nil || req.GetScope() == native.DataScope_DATA_SCOPE_UNSPECIFIED {
+		return nil
+	}
+	current := familyIdOfInventoryItem(item)
+	switch req.GetScope() {
+	case native.DataScope_DATA_SCOPE_PRIVATE:
+		if current == 0 {
+			return nil
+		}
+		if err := db.InventoryItemSetFamily(*item.Id, 0); err != nil {
+			return inventoryErr(err)
+		}
+	case native.DataScope_DATA_SCOPE_FAMILY:
+		access, e := mustFamily(userId)
+		if e != nil {
+			return e
+		}
+		if !access.CanWrite() {
+			return &models.Err{E: errors.New("你在家庭里是只读权限"), C: native.RespCode_PERMISSION_DENIED}
+		}
+		if current == access.FamilyId {
+			return nil
+		}
+		if err := db.InventoryItemSetFamily(*item.Id, access.FamilyId); err != nil {
+			return inventoryErr(err)
+		}
+	default:
+		return &models.Err{E: errors.New("归属只能选私有或家庭共享"), C: native.RespCode_PARAMS_ERROR}
+	}
 	return nil
 }
 
@@ -484,8 +652,12 @@ func InventoryDeleteItem(ctx context.Context, userId string, req *native.Invento
 	if req.GetId() == 0 {
 		return &models.Err{E: errors.New("缺少 id"), C: native.RespCode_PARAMS_ERROR}
 	}
-	if _, err := db.InventoryItemGetById(req.GetId(), userId); err != nil {
-		return inventoryErr(err)
+	_, _, canManage, e := inventoryItemAccessOf(userId, req.GetId())
+	if e != nil {
+		return e
+	}
+	if !canManage {
+		return &models.Err{E: errors.New("只有物品创建者可以删除"), C: native.RespCode_PERMISSION_DENIED}
 	}
 	if err := db.InventoryLotDeleteByItem(req.GetId()); err != nil {
 		return inventoryErr(err)
@@ -500,12 +672,14 @@ func InventoryDeleteItem(ctx context.Context, userId string, req *native.Invento
 }
 
 // InventoryExpiringView 临期列表（给 App / Web 页的展示结构）
-func InventoryExpiringView(ctx context.Context, userId string, days int32) ([]*native.InventoryItemView, *models.Err) {
+func InventoryExpiringView(ctx context.Context, userId string, req *native.InventoryExpiringReq) ([]*native.InventoryItemView, *models.Err) {
+	days := req.GetDays()
 	if days <= 0 {
 		days = 7
 	}
 	rows, _, e := InventoryListView(ctx, userId, &native.InventoryListReq{
 		Page: int32Ptr(1), PageSize: int32Ptr(200), ExpiringDays: &days, OnlyAvailable: boolPtr(true),
+		Scope: req.Scope,
 	})
 	return rows, e
 }
@@ -514,6 +688,9 @@ func InventoryExpiringView(ctx context.Context, userId string, days int32) ([]*n
 func InventoryAdjust(ctx context.Context, userId string, req *native.InventoryAdjustReq) (*native.InventoryAdjustRespData, *models.Err) {
 	item, e := InventoryResolveItem(ctx, userId, req.GetItemId(), req.GetName())
 	if e != nil {
+		return nil, e
+	}
+	if item, e = requireItemWrite(userId, *item.Id); e != nil {
 		return nil, e
 	}
 	if req.GetActualQty() < 0 {
@@ -539,9 +716,9 @@ func InventoryAdjust(ctx context.Context, userId string, req *native.InventoryAd
 	}
 	var applyErr *models.Err
 	if delta < 0 {
-		applyErr = shrinkLots(userId, *item.Id, -delta, unit, req.GetReason())
+		applyErr = shrinkLots(derefStr(item.UserId), *item.Id, -delta, unit, req.GetReason())
 	} else {
-		applyErr = growLot(userId, item, delta, unit, req.GetReason())
+		applyErr = growLot(derefStr(item.UserId), item, delta, unit, req.GetReason())
 	}
 	if applyErr != nil {
 		return nil, applyErr
@@ -633,7 +810,10 @@ func InventoryChangeLotState(ctx context.Context, userId string, req *native.Inv
 	if e != nil {
 		return nil, e
 	}
-	lot, e := pickLot(userId, *item.Id, req.GetLotId())
+	if item, e = requireItemWrite(userId, *item.Id); e != nil {
+		return nil, e
+	}
+	lot, e := pickLot(derefStr(item.UserId), *item.Id, req.GetLotId())
 	if e != nil {
 		return nil, e
 	}
@@ -651,7 +831,7 @@ func InventoryChangeLotState(ctx context.Context, userId string, req *native.Inv
 			unit = *lot.Unit
 		}
 		if qty > 0 {
-			if e := appendLedger(userId, *item.Id, *lot.Id, -qty, unit, state, "user",
+			if e := appendLedger(derefStr(item.UserId), *item.Id, *lot.Id, -qty, unit, state, "user",
 				time.Now().Format("2006-01-02"), req.GetNote()); e != nil {
 				return nil, e
 			}

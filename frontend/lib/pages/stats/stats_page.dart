@@ -4,12 +4,14 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:homekeeper/api/server_repository.dart';
+import 'package:homekeeper/blocs/family_cubit.dart';
 import 'package:homekeeper/blocs/stats_cubit.dart';
 import 'package:homekeeper/l10n/l10n.dart';
 import 'package:homekeeper/proto/native/enum.pbenum.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:homekeeper/widgets/ai_fab.dart';
 import 'package:homekeeper/widgets/main_bottom_nav.dart';
+import 'package:homekeeper/widgets/scope_selector.dart';
 import 'package:intl/intl.dart';
 
 class StatsPage extends StatelessWidget {
@@ -17,8 +19,15 @@ class StatsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (_) => StatsCubit(context.read<ServerRepository>())..load(),
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider(
+          create: (_) => StatsCubit(context.read<ServerRepository>())..load(),
+        ),
+        BlocProvider(
+          create: (_) => FamilyCubit(context.read<ServerRepository>())..load(),
+        ),
+      ],
       child: const _StatsView(),
     );
   }
@@ -30,6 +39,7 @@ class _StatsView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final al = AppLocalizations.of(context)!;
+    final family = context.watch<FamilyCubit>().state;
 
     return Scaffold(
       appBar: AppBar(title: Text(al.statsTitle)),
@@ -65,6 +75,17 @@ class _StatsView extends StatelessWidget {
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
             children: [
+              if (family.hasFamily) ...[
+                Center(
+                  child: ScopeSelector(
+                    scope: context.select(
+                      (StatsCubit c) => c.state.scope,
+                    ),
+                    onChanged: (v) => context.read<StatsCubit>().setScope(v),
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
               _PeriodToggle(),
               const SizedBox(height: 8),
               if (state.periodMode == StatsPeriodMode.monthly)

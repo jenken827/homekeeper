@@ -170,7 +170,12 @@ func InventorySearch(ctx context.Context, userId, keyword, category string, only
 
 // InventorySearchAt 同 InventorySearch，额外支持按位置前缀过滤（「冰箱里有什么」）
 func InventorySearchAt(ctx context.Context, userId, keyword, category, location string, onlyAvailable bool) ([]StockRow, *models.Err) {
-	rows, err := db.InventoryStock(userId)
+	return InventorySearchScoped(ctx, db.AllScope(userId, familyIdFor(userId)), keyword, category, location, onlyAvailable)
+}
+
+// InventorySearchScoped 按作用域搜索库存（AI 默认含家庭共享）
+func InventorySearchScoped(ctx context.Context, scope db.DataScope, keyword, category, location string, onlyAvailable bool) ([]StockRow, *models.Err) {
+	rows, err := db.InventoryStockScoped(scope)
 	if err != nil {
 		return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
@@ -222,11 +227,12 @@ func InventoryFindItem(ctx context.Context, userId, name string) (*entity.Invent
 	if name == "" {
 		return nil, &models.Err{E: errors.New("物品名不能为空"), C: native.RespCode_PARAMS_ERROR}
 	}
-	if row, err := db.InventoryItemGetByName(userId, name); err == nil {
+	scope := db.AllScope(userId, familyIdFor(userId))
+	if row, err := db.InventoryItemGetByNameScoped(scope, name); err == nil {
 		return row, nil
 	}
 
-	all, err := db.InventoryItemList(userId)
+	all, err := db.InventoryItemListScoped(scope)
 	if err != nil {
 		return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
@@ -289,6 +295,9 @@ func InventoryConsume(ctx context.Context, userId, name string, qty float64, all
 	if findErr != nil {
 		return nil, findErr
 	}
+	if _, e := requireItemWrite(userId, *item.Id); e != nil {
+		return nil, e
+	}
 	return consumeItem(userId, item, qty, all, "ai", "")
 }
 
@@ -296,6 +305,9 @@ func InventoryConsume(ctx context.Context, userId, name string, qty float64, all
 func InventoryConsumeById(ctx context.Context, userId string, req *native.InventoryConsumeReq) (*native.InventoryConsumeRespData, *models.Err) {
 	item, e := InventoryResolveItem(ctx, userId, req.GetItemId(), req.GetName())
 	if e != nil {
+		return nil, e
+	}
+	if _, e := requireItemWrite(userId, *item.Id); e != nil {
 		return nil, e
 	}
 	if !req.GetAll() && req.GetQty() <= 0 {
@@ -355,7 +367,7 @@ func consumeItem(userId string, item *entity.InventoryItemORM, qty float64, all 
 		if err := db.InventoryLotSetQty(*lot.Id, remaining, status); err != nil {
 			return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
 		}
-		if e := appendLedger(userId, *item.Id, *lot.Id, -take, unit, "consume", actor, today, note); e != nil {
+		if e := appendLedger(derefStr(item.UserId), *item.Id, *lot.Id, -take, unit, "consume", actor, today, note); e != nil {
 			return nil, e
 		}
 
@@ -367,25 +379,25 @@ func consumeItem(userId string, item *entity.InventoryItemORM, qty float64, all 
 		result.Consumed += take
 	}
 
-	// 剩余量按库存聚合重新算：all=true 时也要给出「现在是 0」
-	if rows, err := db.InventoryStock(userId); err == nil {
-		for _, row := range rows {
-			if row.ItemId == result.ItemId {
-				result.Remaining = row.Qty
-				break
-			}
-		}
+	// 剩余量按物品聚合重新算：all=true 时也要给出「现在是 0」
+	if sum, err := db.InventoryActiveLotSum(*item.Id); err == nil {
+		result.Remaining = sum
 	}
 	return result, nil
 }
 
-// InventoryExpiring 在 days 天内到期的批次
+// InventoryExpiring 在 days 天内到期的批次（本人私有 + 家庭共享）
 func InventoryExpiring(ctx context.Context, userId string, days int) ([]StockRow, *models.Err) {
+	return InventoryExpiringScoped(ctx, db.AllScope(userId, familyIdFor(userId)), days)
+}
+
+// InventoryExpiringScoped 按作用域取临期批次
+func InventoryExpiringScoped(ctx context.Context, scope db.DataScope, days int) ([]StockRow, *models.Err) {
 	if days <= 0 {
 		days = 7
 	}
 	before := time.Now().AddDate(0, 0, days).Format("2006-01-02")
-	lots, err := db.InventoryLotsExpiring(userId, before)
+	lots, err := db.InventoryLotsExpiringScoped(scope, before)
 	if err != nil {
 		return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
@@ -396,7 +408,7 @@ func InventoryExpiring(ctx context.Context, userId string, days int) ([]StockRow
 		if lot.ItemId == nil || seen[*lot.ItemId] {
 			continue
 		}
-		item, err := db.InventoryItemGetById(*lot.ItemId, userId)
+		item, err := db.InventoryItemGetByIdAny(*lot.ItemId)
 		if err != nil || item.Name == nil {
 			continue
 		}
@@ -463,7 +475,7 @@ func InventorySetExpiry(ctx context.Context, userId, name, expiresAt string, lot
 		itemName = *item.Name
 	}
 
-	lot, err := pickLot(userId, *item.Id, lotId)
+	lot, err := pickLot(derefStr(item.UserId), *item.Id, lotId)
 	if err != nil {
 		return nil, err
 	}
@@ -498,7 +510,7 @@ func InventoryMove(ctx context.Context, userId, name, location string, lotId uin
 		itemName = *item.Name
 	}
 
-	lot, err := pickLot(userId, *item.Id, lotId)
+	lot, err := pickLot(derefStr(item.UserId), *item.Id, lotId)
 	if err != nil {
 		return nil, err
 	}
@@ -550,12 +562,16 @@ func pickLot(userId string, itemId, lotId uint32) (*entity.InventoryLotORM, *mod
 }
 
 // InventoryVocabulary 已有位置与分类：给模型当"可用取值表"，避免同一个柜子写出两种叫法
-func InventoryVocabulary(ctx context.Context, userId string) (locations []string, categories []string, e *models.Err) {
-	locs, err := db.InventoryKnownLocations(userId)
+func InventoryVocabulary(ctx context.Context, userId string, req *native.InventoryVocabularyReq) (locations []string, categories []string, e *models.Err) {
+	scope, e := resolveDataScope(userId, req.GetScope(), true)
+	if e != nil {
+		return nil, nil, e
+	}
+	locs, err := db.InventoryKnownLocationsScoped(scope)
 	if err != nil {
 		return nil, nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
-	cats, err := db.InventoryKnownCategories(userId)
+	cats, err := db.InventoryKnownCategoriesScoped(scope)
 	if err != nil {
 		return nil, nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}

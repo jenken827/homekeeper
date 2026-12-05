@@ -27,6 +27,29 @@ message AssetAccount {
   optional int64 income = 11;
   optional int64 expense = 12;
   optional AccountType account_type = 13; // 账户类型：普通 / 往来（先用后付类，余额可为负）
+  optional uint32 family_id = 14;         // 0 = 私有账户；>0 = 归属的家庭（共享账户）
+}
+
+// AssetAccountView 资产账户展示行
+//
+// 与实体分开：can_write / can_manage / owner_name 是按当前登录人算出来的，
+// 不能落库（共享账户对成员只读时 can_write=false，但账户本身仍然可被创建者记账）。
+message AssetAccountView {
+  optional uint32 id = 1;
+  optional string name = 2;
+  optional string icon = 3;
+  optional string color = 4;
+  optional int64 current_balance = 5;
+  optional int64 income = 6;
+  optional int64 expense = 7;
+  optional int32 sort_order = 8;
+  optional string note = 9;
+  optional AccountType account_type = 10;
+  optional uint32 family_id = 11;       // 0 = 私有
+  optional string owner_user_id = 12;   // 创建者
+  optional string owner_name = 13;      // 创建者昵称（共享账户展示「谁建的」）
+  optional bool can_write = 14;         // 当前用户能否在该账户记账
+  optional bool can_manage = 15;        // 当前用户能否改资料/删除/切换私有共享
 }
 
 // AssetAccountCreateReq 创建资产账户请求
@@ -37,6 +60,8 @@ message AssetAccountCreateReq {
   optional int64 current_balance = 4;
   optional string note = 5;
   optional AccountType account_type = 6;
+  // PRIVATE（缺省）= 个人账户，FAMILY = 家庭共享账户（需要家庭成员写权限）
+  optional DataScope scope = 7;
 }
 
 // AssetAccountUpdateReq 更新资产账户请求
@@ -48,6 +73,8 @@ message AssetAccountUpdateReq {
   optional int64 current_balance = 5;
   optional string note = 6;
   optional AccountType account_type = 7;
+  // 仅创建者可切换归属：PRIVATE ↔ FAMILY（历史流水跟着账户走）
+  optional DataScope scope = 8;
 }
 
 // AssetAccountDeleteReq 删除资产账户请求
@@ -59,11 +86,13 @@ message AssetAccountDeleteReq {
 message AssetAccountListReq {
   optional int32 page = 1;
   optional int32 page_size = 2;
+  // 缺省 PRIVATE；ALL = 私有 + 共享（记账表单的账户下拉用）
+  optional DataScope scope = 3;
 }
 
 // AssetAccountListRespData 资产账户列表响应数据
 message AssetAccountListRespData {
-  repeated AssetAccount list = 1;
+  repeated AssetAccountView list = 1;
   optional int32 total = 2;
 }
 

@@ -1,6 +1,9 @@
 package db
 
 import (
+	"strings"
+
+	"gorm.io/gorm"
 	"jenken827.com/jenken827/homekeeper/proto/gen/entity"
 )
 
@@ -19,6 +22,25 @@ func InventoryItemCreate(item *entity.InventoryItemORM) error {
 	return db.Create(item).Error
 }
 
+// InventoryItemGetByNameScoped 按名字取物品：先找私有，再找家庭共享
+//
+// 同名时优先命中自己的私有物品，避免家庭共享把个人物品「遮住」。
+func InventoryItemGetByNameScoped(scope DataScope, name string) (*entity.InventoryItemORM, error) {
+	if scope.IncludePrivate {
+		if row, err := InventoryItemGetByName(scope.UserId, name); err == nil {
+			return row, nil
+		}
+	}
+	if scope.IncludeFamily && scope.FamilyId > 0 {
+		var row entity.InventoryItemORM
+		if err := db.Where("family_id = ? AND name = ?", scope.FamilyId, name).First(&row).Error; err != nil {
+			return nil, err
+		}
+		return &row, nil
+	}
+	return nil, gorm.ErrRecordNotFound
+}
+
 // InventoryItemGetById 按 ID 取物品
 func InventoryItemGetById(id uint32, userId string) (*entity.InventoryItemORM, error) {
 	var row entity.InventoryItemORM
@@ -27,6 +49,50 @@ func InventoryItemGetById(id uint32, userId string) (*entity.InventoryItemORM, e
 		return nil, err
 	}
 	return &row, nil
+}
+
+// InventoryItemGetByIdAny 按 ID 取物品（不校验归属）
+//
+// 只给「已经做过家庭权限校验」的服务层用。
+func InventoryItemGetByIdAny(id uint32) (*entity.InventoryItemORM, error) {
+	var row entity.InventoryItemORM
+	if err := db.Where("id = ?", id).First(&row).Error; err != nil {
+		return nil, err
+	}
+	return &row, nil
+}
+
+// InventoryItemSetFamily 切换物品归属（0 = 私有；>0 = 家庭共享）
+func InventoryItemSetFamily(id uint32, familyId uint32) error {
+	return db.Model(&entity.InventoryItemORM{}).Where("id = ?", id).
+		Update("family_id", familyId).Error
+}
+
+// inventoryItemScopeWhere 物品的私有/共享过滤条件（不给别名）
+func inventoryItemScopeWhere(scope DataScope) (string, []any) {
+	return inventoryItemScopeWhereAs(scope, "")
+}
+
+// inventoryItemScopeWhereAs 同上，按需带表别名（raw SQL / JOIN 里用 "i"）
+func inventoryItemScopeWhereAs(scope DataScope, alias string) (string, []any) {
+	prefix := ""
+	if alias != "" {
+		prefix = alias + "."
+	}
+	var parts []string
+	var args []any
+	if scope.IncludePrivate {
+		parts = append(parts, "("+prefix+"user_id = ? AND COALESCE("+prefix+"family_id, 0) = 0)")
+		args = append(args, scope.UserId)
+	}
+	if scope.IncludeFamily && scope.FamilyId > 0 {
+		parts = append(parts, prefix+"family_id = ?")
+		args = append(args, scope.FamilyId)
+	}
+	if len(parts) == 0 {
+		return "1 = 0", nil
+	}
+	return "(" + strings.Join(parts, " OR ") + ")", args
 }
 
 // InventoryItemListAll 列出所有用户的物品（启动时的分类补全用）
@@ -50,10 +116,19 @@ func InventoryItemCoverId(itemId uint32) uint32 {
 	return row.CoverId
 }
 
-// InventoryItemList 列出该用户的物品
+// InventoryItemList 列出该用户的私有物品
 func InventoryItemList(userId string) ([]*entity.InventoryItemORM, error) {
+	return InventoryItemListScoped(PrivateScope(userId))
+}
+
+// InventoryItemListScoped 按私有/共享作用域列出物品
+func InventoryItemListScoped(scope DataScope) ([]*entity.InventoryItemORM, error) {
 	var rows []*entity.InventoryItemORM
-	err := db.Where("user_id = ? AND archived_at IS NULL", userId).Order("name ASC").Find(&rows).Error
+	where, args := inventoryItemScopeWhere(scope)
+	err := db.Model(&entity.InventoryItemORM{}).
+		Where(where, args...).
+		Where("archived_at IS NULL").
+		Order("name ASC").Find(&rows).Error
 	if err != nil {
 		return nil, err
 	}
@@ -92,6 +167,8 @@ func InventoryLedgerAppend(entry *entity.InventoryLedgerORM) error {
 type InventoryStockRow struct {
 	ItemId        uint32
 	Name          string
+	UserId        string
+	FamilyId      uint32
 	BaseUnit      string
 	CategoryPath  string
 	Sensitivity   int32
@@ -102,15 +179,23 @@ type InventoryStockRow struct {
 	CoverId       uint32
 }
 
-// InventoryStock 按物品聚合并发量（只算 active 批次）
+// InventoryStock 按物品聚合并发量（只算 active 批次，仅本人私有物品）
+func InventoryStock(userId string) ([]InventoryStockRow, error) {
+	return InventoryStockScoped(PrivateScope(userId))
+}
+
+// InventoryStockScoped 按私有/共享作用域聚合库存
 //
 // 到期判定不落状态：`expires_at < 今天` 由查询侧决定是否算过期，
 // 这样定时任务停了数据也不会错。
-func InventoryStock(userId string) ([]InventoryStockRow, error) {
+func InventoryStockScoped(scope DataScope) ([]InventoryStockRow, error) {
 	var rows []InventoryStockRow
+	where, args := inventoryItemScopeWhereAs(scope, "i")
 	err := db.Raw(`
 		SELECT i.id AS item_id,
 		       i.name,
+		       COALESCE(i.user_id, '') AS user_id,
+		       COALESCE(i.family_id, 0) AS family_id,
 		       COALESCE(i.base_unit,'') AS base_unit,
 		       COALESCE(i.category_path,'') AS category_path,
 		       COALESCE(i.sensitivity,0) AS sensitivity,
@@ -121,10 +206,10 @@ func InventoryStock(userId string) ([]InventoryStockRow, error) {
 		       COALESCE(i.cover_attachment_id, 0) AS cover_id
 		FROM inventory_items i
 		LEFT JOIN inventory_lots l ON l.item_id = i.id
-		WHERE i.user_id = ? AND i.archived_at IS NULL
+		WHERE `+where+` AND i.archived_at IS NULL
 		GROUP BY i.id
 		ORDER BY i.name ASC
-	`, userId).Scan(&rows).Error
+	`, args...).Scan(&rows).Error
 	if err != nil {
 		return nil, err
 	}
@@ -133,10 +218,18 @@ func InventoryStock(userId string) ([]InventoryStockRow, error) {
 
 // InventoryLotsExpiring 在给定日期前到期的可用批次
 func InventoryLotsExpiring(userId, before string) ([]*entity.InventoryLotORM, error) {
+	return InventoryLotsExpiringScoped(PrivateScope(userId), before)
+}
+
+// InventoryLotsExpiringScoped 按私有/共享作用域取临期批次
+func InventoryLotsExpiringScoped(scope DataScope, before string) ([]*entity.InventoryLotORM, error) {
 	var rows []*entity.InventoryLotORM
-	err := db.Where("user_id = ? AND status IN ('active','in_use','laundry') AND expires_at != '' AND expires_at <= ?",
-		userId, before).
-		Order("expires_at ASC").Find(&rows).Error
+	where, args := inventoryItemScopeWhereAs(scope, "i")
+	err := db.Model(&entity.InventoryLotORM{}).
+		Joins("JOIN inventory_items i ON i.id = inventory_lots.item_id").
+		Where(where, args...).
+		Where("inventory_lots.status IN ('active','in_use','laundry') AND inventory_lots.expires_at != '' AND inventory_lots.expires_at <= ?", before).
+		Order("inventory_lots.expires_at ASC").Find(&rows).Error
 	if err != nil {
 		return nil, err
 	}
@@ -164,6 +257,15 @@ func InventoryLotGetById(id uint32, userId string) (*entity.InventoryLotORM, err
 	return &row, nil
 }
 
+// InventoryLotGetByIdAny 按 ID 取批次（不校验归属）
+func InventoryLotGetByIdAny(id uint32) (*entity.InventoryLotORM, error) {
+	var row entity.InventoryLotORM
+	if err := db.Where("id = ?", id).First(&row).Error; err != nil {
+		return nil, err
+	}
+	return &row, nil
+}
+
 // InventoryLotSetExpiry 设置批次到期日
 func InventoryLotSetExpiry(id uint32, expiresAt string) error {
 	return db.Model(&entity.InventoryLotORM{}).Where("id = ?", id).
@@ -182,23 +284,38 @@ func InventoryItemSetDefaultLocation(itemId uint32, location string) error {
 		Update("default_location", location).Error
 }
 
-// InventoryKnownLocations 已经用过的位置（避免同一处写两种叫法）
+// InventoryKnownLocations 已经用过的位置（避免同一处写两种叫法，仅私有物品）
 func InventoryKnownLocations(userId string) ([]string, error) {
+	return InventoryKnownLocationsScoped(PrivateScope(userId))
+}
+
+// InventoryKnownLocationsScoped 按私有/共享作用域取已用位置
+func InventoryKnownLocationsScoped(scope DataScope) ([]string, error) {
 	var rows []string
+	where, args := inventoryItemScopeWhereAs(scope, "i")
 	err := db.Model(&entity.InventoryLotORM{}).
-		Where("user_id = ? AND location_path != '' AND location_path IS NOT NULL", userId).
-		Distinct().Pluck("location_path", &rows).Error
+		Joins("JOIN inventory_items i ON i.id = inventory_lots.item_id").
+		Where(where, args...).
+		Where("inventory_lots.location_path != '' AND inventory_lots.location_path IS NOT NULL").
+		Distinct().Pluck("inventory_lots.location_path", &rows).Error
 	if err != nil {
 		return nil, err
 	}
 	return rows, nil
 }
 
-// InventoryKnownCategories 已经用过的分类前缀
+// InventoryKnownCategories 已经用过的分类前缀（仅私有物品）
 func InventoryKnownCategories(userId string) ([]string, error) {
+	return InventoryKnownCategoriesScoped(PrivateScope(userId))
+}
+
+// InventoryKnownCategoriesScoped 按私有/共享作用域取已用分类
+func InventoryKnownCategoriesScoped(scope DataScope) ([]string, error) {
 	var rows []string
+	where, args := inventoryItemScopeWhere(scope)
 	err := db.Model(&entity.InventoryItemORM{}).
-		Where("user_id = ? AND category_path != '' AND category_path IS NOT NULL", userId).
+		Where(where, args...).
+		Where("category_path != '' AND category_path IS NOT NULL").
 		Distinct().Pluck("category_path", &rows).Error
 	if err != nil {
 		return nil, err

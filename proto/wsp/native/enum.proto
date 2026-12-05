@@ -62,6 +62,30 @@ enum DealStatus {
 
 
 
+// FamilyRole 家庭成员角色
+enum FamilyRole {
+  FAMILY_ROLE_UNSPECIFIED = 0;
+  FAMILY_ROLE_OWNER = 1;  // 创建者：管理成员与共享数据
+  FAMILY_ROLE_MEMBER = 2;
+}
+
+// FamilyPermission 家庭成员对共享数据的权限（由创建者设置）
+enum FamilyPermission {
+  FAMILY_PERMISSION_UNSPECIFIED = 0;
+  FAMILY_PERMISSION_READ = 1;   // 只读：能看余额/流水/库存
+  FAMILY_PERMISSION_WRITE = 2;  // 可写：还能在共享账户记账、操作共享库存
+}
+
+// DataScope 数据作用域：私有数据只有本人能操作，共享数据属于家庭
+//
+// 列表/查询接口缺省按 PRIVATE；统计接口只支持 PRIVATE / FAMILY。
+enum DataScope {
+  DATA_SCOPE_UNSPECIFIED = 0; // 等价于 PRIVATE
+  DATA_SCOPE_PRIVATE = 1;
+  DATA_SCOPE_FAMILY = 2;
+  DATA_SCOPE_ALL = 3;         // 私有 + 共享（仅列表类查询）
+}
+
 // TrendGranularity 收支趋势的聚合粒度
 enum TrendGranularity {
   TREND_GRANULARITY_UNSPECIFIED = 0;

@@ -18,6 +18,7 @@ import '../proto/native/asset_account_api.pb.dart';
 import '../proto/native/category_api.pb.dart';
 import '../proto/native/deal_api.pb.dart';
 import '../proto/native/enum.pbenum.dart';
+import '../proto/native/family_api.pb.dart';
 import '../proto/native/inventory_api.pb.dart';
 import '../proto/native/tag_api.pb.dart';
 import '../proto/native/transaction_api.pb.dart';
@@ -110,15 +111,16 @@ class ServerRepository {
     _baseUrl = baseUrl;
   }
 
-  // ========== AssetAccount API ==========
+  // ========== AssetAccountView API ==========
 
   Future<ApiResult<AssetAccountListRespData>> assetAccountList({
     int page = 1,
     int pageSize = 100,
+    DataScope scope = DataScope.DATA_SCOPE_ALL,
   }) async {
     return _post(
       'native.AssetAccountService/AssetAccountList',
-      AssetAccountListReq(page: page, pageSize: pageSize),
+      AssetAccountListReq(page: page, pageSize: pageSize, scope: scope),
       AssetAccountListRespData(),
     );
   }
@@ -130,6 +132,7 @@ class ServerRepository {
     int? currentBalance,
     String? note,
     AccountType? accountType,
+    DataScope scope = DataScope.DATA_SCOPE_PRIVATE,
   }) async {
     return _post(
       'native.AssetAccountService/AssetAccountCreate',
@@ -140,6 +143,7 @@ class ServerRepository {
         currentBalance: currentBalance != null ? Int64(currentBalance) : null,
         note: note,
         accountType: accountType,
+        scope: scope,
       ),
       AssetAccountListRespData(),
     );
@@ -153,6 +157,7 @@ class ServerRepository {
     int? currentBalance,
     String? note,
     AccountType? accountType,
+    DataScope? scope,
   }) async {
     return _postVoid(
       'native.AssetAccountService/AssetAccountUpdate',
@@ -164,6 +169,7 @@ class ServerRepository {
         currentBalance: currentBalance != null ? Int64(currentBalance) : null,
         note: note,
         accountType: accountType,
+        scope: scope,
       ),
     );
   }
@@ -175,19 +181,87 @@ class ServerRepository {
     );
   }
 
-  Future<ApiResult<AssetAccountSummaryRespData>> assetAccountSummary() async {
+  Future<ApiResult<AssetAccountSummaryRespData>> assetAccountSummary({
+    DataScope scope = DataScope.DATA_SCOPE_PRIVATE,
+  }) async {
     return _post(
       'native.AssetAccountService/AssetAccountSummary',
-      AssetAccountListReq(),
+      AssetAccountListReq(scope: scope),
       AssetAccountSummaryRespData(),
     );
   }
 
-  Future<ApiResult<void>> assetAccountRecalculateBalance() async {
+  Future<ApiResult<void>> assetAccountRecalculateBalance({
+    DataScope scope = DataScope.DATA_SCOPE_PRIVATE,
+  }) async {
     return _postVoid(
       'native.AssetAccountService/AssetAccountRecalculateBalance',
-      AssetAccountListReq(),
+      AssetAccountListReq(scope: scope),
     );
+  }
+
+
+  // ========== Family（家庭共享）API ==========
+
+  Future<ApiResult<FamilyGetRespData>> familyGet() async {
+    return _post(
+      'native.FamilyService/FamilyGet',
+      FamilyGetReq(),
+      FamilyGetRespData(),
+    );
+  }
+
+  Future<ApiResult<FamilyGetRespData>> familyCreate(String name) async {
+    return _post(
+      'native.FamilyService/FamilyCreate',
+      FamilyCreateReq(name: name),
+      FamilyGetRespData(),
+    );
+  }
+
+  Future<ApiResult<void>> familyUpdate(String name) async {
+    return _postVoid(
+      'native.FamilyService/FamilyUpdate',
+      FamilyUpdateReq(name: name),
+    );
+  }
+
+  Future<ApiResult<FamilyGetRespData>> familyAddMember({
+    required String username,
+    FamilyPermission permission = FamilyPermission.FAMILY_PERMISSION_READ,
+  }) async {
+    return _post(
+      'native.FamilyService/FamilyAddMember',
+      FamilyAddMemberReq(username: username, permission: permission),
+      FamilyGetRespData(),
+    );
+  }
+
+  Future<ApiResult<FamilyGetRespData>> familyUpdateMember({
+    required String userId,
+    required FamilyPermission permission,
+  }) async {
+    return _post(
+      'native.FamilyService/FamilyUpdateMember',
+      FamilyUpdateMemberReq(userId: userId, permission: permission),
+      FamilyGetRespData(),
+    );
+  }
+
+  Future<ApiResult<FamilyGetRespData>> familyRemoveMember(String userId) async {
+    return _post(
+      'native.FamilyService/FamilyRemoveMember',
+      FamilyRemoveMemberReq(userId: userId),
+      FamilyGetRespData(),
+    );
+  }
+
+  Future<ApiResult<void>> familyLeave() async {
+    return _postVoid('native.FamilyService/FamilyLeave', FamilyLeaveReq());
+  }
+
+  Future<ApiResult<void>> familyDissolve() async {
+    return _postVoid('native.FamilyService/FamilyDissolve', FamilyDissolveReq());
   }
 
   // ========== Category API ==========
@@ -244,6 +318,7 @@ class ServerRepository {
     int? expiringDays,
     int page = 1,
     int pageSize = 200,
+    DataScope scope = DataScope.DATA_SCOPE_PRIVATE,
   }) async {
     return _post(
       'native.InventoryService/InventoryList',
@@ -255,6 +330,7 @@ class ServerRepository {
         expiringDays: expiringDays,
         page: page,
         pageSize: pageSize,
+        scope: scope,
       ),
       InventoryListRespData(),
     );
@@ -282,6 +358,7 @@ class ServerRepository {
     String? acquiredAt,
     String? note,
     List<String> aliases = const [],
+    DataScope scope = DataScope.DATA_SCOPE_PRIVATE,
   }) async {
     return _post(
       'native.InventoryService/InventoryCreate',
@@ -296,6 +373,7 @@ class ServerRepository {
         acquiredAt: acquiredAt,
         note: note,
         aliases: aliases,
+        scope: scope,
       ),
       InventoryCreateRespData(),
     );
@@ -309,6 +387,7 @@ class ServerRepository {
     String? defaultLocation,
     int? sensitivity,
     List<String> aliases = const [],
+    DataScope? scope,
   }) async {
     return _postVoid(
       'native.InventoryService/InventoryUpdate',
@@ -320,6 +399,7 @@ class ServerRepository {
         defaultLocation: defaultLocation,
         sensitivity: sensitivity,
         aliases: aliases,
+        scope: scope,
       ),
     );
   }
@@ -412,18 +492,21 @@ class ServerRepository {
 
   Future<ApiResult<InventoryExpiringRespData>> inventoryExpiring({
     int days = 7,
+    DataScope scope = DataScope.DATA_SCOPE_ALL,
   }) async {
     return _post(
       'native.InventoryService/InventoryExpiring',
-      InventoryExpiringReq(days: days),
+      InventoryExpiringReq(days: days, scope: scope),
       InventoryExpiringRespData(),
     );
   }
 
-  Future<ApiResult<InventoryVocabularyRespData>> inventoryVocabulary() async {
+  Future<ApiResult<InventoryVocabularyRespData>> inventoryVocabulary({
+    DataScope scope = DataScope.DATA_SCOPE_ALL,
+  }) async {
     return _post(
       'native.InventoryService/InventoryVocabulary',
-      InventoryVocabularyReq(),
+      InventoryVocabularyReq(scope: scope),
       InventoryVocabularyRespData(),
     );
   }
@@ -540,6 +623,7 @@ class ServerRepository {
     int? categoryId,
     int? assetAccountId,
     List<int> tagIds = const [],
+    DataScope scope = DataScope.DATA_SCOPE_PRIVATE,
   }) async {
     return _post(
       'native.TransactionService/TransactionList',
@@ -552,6 +636,7 @@ class ServerRepository {
         categoryId: categoryId,
         assetAccountId: assetAccountId,
         tagIds: tagIds,
+        scope: scope,
       ),
       TransactionListRespData(),
     );
@@ -619,8 +704,12 @@ class ServerRepository {
     TransactionType categoryStatsType = TransactionType.EXPENSE,
     String? startDate,
     String? endDate,
+    DataScope scope = DataScope.DATA_SCOPE_PRIVATE,
   }) async {
-    final req = TransactionStatsBatchReq(categoryStatsType: categoryStatsType);
+    final req = TransactionStatsBatchReq(
+      categoryStatsType: categoryStatsType,
+      scope: scope,
+    );
     if (year != null) req.year = year;
     if (month != null && month > 0) req.month = month;
     if (startDate != null) req.startDate = startDate;
@@ -639,6 +728,7 @@ class ServerRepository {
     required String startDate,
     required String endDate,
     TrendGranularity granularity = TrendGranularity.TREND_DAY,
+    DataScope scope = DataScope.DATA_SCOPE_PRIVATE,
   }) async {
     return _post(
       'native.TransactionService/TransactionTrend',
@@ -646,6 +736,7 @@ class ServerRepository {
         startDate: startDate,
         endDate: endDate,
         granularity: granularity,
+        scope: scope,
       ),
       TransactionTrendRespData(),
     );

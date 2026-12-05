@@ -47,15 +47,40 @@ func TransactionCreateTx(tx *gorm.DB, t *entity.TransactionORM, tagIds []uint32)
 	}
 	// 失效统计缓存
 	if t.RecordDate != nil {
-		InvalidateStatsCache(*t.UserId, *t.RecordDate)
+		InvalidateTransactionStats(tx, *t.UserId, transactionAccountIds(t), *t.RecordDate)
 	}
 	return nil
+}
+
+// transactionAccountIds 一笔流水涉及的资金账户（转出 + 转入）
+func transactionAccountIds(t *entity.TransactionORM) []uint32 {
+	ids := make([]uint32, 0, 2)
+	var primary uint32
+	if t.AssetAccountId != nil && *t.AssetAccountId > 0 {
+		primary = *t.AssetAccountId
+		ids = append(ids, primary)
+	}
+	if t.TransferAccountId != nil && *t.TransferAccountId > 0 && *t.TransferAccountId != primary {
+		ids = append(ids, *t.TransferAccountId)
+	}
+	return ids
 }
 
 // TransactionGetById 根据ID获取交易记录
 func TransactionGetById(id uint32, userId string) (*entity.TransactionORM, error) {
 	var t entity.TransactionORM
 	if err := db.Where("id = ? AND user_id = ?", id, userId).First(&t).Error; err != nil {
+		return nil, err
+	}
+	return &t, nil
+}
+
+// TransactionGetByIdAny 按 ID 取流水（不校验归属）
+//
+// 只给「已经用账户做过家庭权限校验」的服务层用。
+func TransactionGetByIdAny(id uint32) (*entity.TransactionORM, error) {
+	var t entity.TransactionORM
+	if err := db.Where("id = ?", id).First(&t).Error; err != nil {
 		return nil, err
 	}
 	return &t, nil
@@ -70,12 +95,18 @@ func TransactionGetByIdTx(tx *gorm.DB, id uint32, userId string) (*entity.Transa
 	return &t, nil
 }
 
-// TransactionList 获取交易列表
+// TransactionList 获取交易列表（仅本人私有账户）
 func TransactionList(userId string, startDate, endDate *time.Time, transactionType *native.TransactionType, categoryId, assetAccountId *uint32, tagIds []uint32, page, pageSize int) ([]*entity.TransactionORM, int64, error) {
+	return TransactionListScoped(PrivateScope(userId), startDate, endDate, transactionType, categoryId, assetAccountId, tagIds, page, pageSize)
+}
+
+// TransactionListScoped 按私有/共享作用域获取交易列表
+func TransactionListScoped(scope DataScope, startDate, endDate *time.Time, transactionType *native.TransactionType, categoryId, assetAccountId *uint32, tagIds []uint32, page, pageSize int) ([]*entity.TransactionORM, int64, error) {
 	var list []*entity.TransactionORM
 	var total int64
 
-	query := db.Model(&entity.TransactionORM{}).Where("user_id = ?", userId)
+	where, args := scope.TxWhere("transactions")
+	query := db.Model(&entity.TransactionORM{}).Where(where, args...)
 
 	if startDate != nil {
 		query = query.Where("record_date >= ?", *startDate)
@@ -207,9 +238,24 @@ func TransactionUpdateTx(tx *gorm.DB, t *entity.TransactionORM, newTagIds []uint
 		}
 	}
 
-	// 失效统计缓存
-	if t.RecordDate != nil && t.UserId != nil {
-		InvalidateStatsCache(*t.UserId, *t.RecordDate)
+	// 失效统计缓存：旧账户与新账户两侧的作用域都要失效（改账户时统计会迁移）
+	recorder := ""
+	if oldTx.UserId != nil {
+		recorder = *oldTx.UserId
+	}
+	if t.UserId != nil {
+		recorder = *t.UserId
+	}
+	txDate := time.Now()
+	if oldTx.RecordDate != nil {
+		txDate = *oldTx.RecordDate
+	}
+	if t.RecordDate != nil {
+		txDate = *t.RecordDate
+	}
+	accountIds := append(transactionAccountIds(t), transactionAccountIds(&oldTx)...)
+	if recorder != "" {
+		InvalidateTransactionStats(tx, recorder, accountIds, txDate)
 	}
 
 	return nil
@@ -274,7 +320,7 @@ func TransactionDeleteTx(tx *gorm.DB, id uint32, userId string) error {
 
 	// 失效统计缓存
 	if txOrm.RecordDate != nil {
-		InvalidateStatsCache(userId, *txOrm.RecordDate)
+		InvalidateTransactionStats(tx, userId, transactionAccountIds(&txOrm), *txOrm.RecordDate)
 	}
 
 	return nil
@@ -298,65 +344,93 @@ func statsDateRange(year, month int, customStart, customEnd *time.Time) (start, 
 }
 
 func TransactionSummary(userId string, year, month int, customStart, customEnd *time.Time) (income, expense int64, err error) {
+	return TransactionSummaryScoped(PrivateScope(userId), year, month, customStart, customEnd)
+}
+
+// TransactionSummaryScoped 按私有/共享作用域汇总收支
+func TransactionSummaryScoped(scope DataScope, year, month int, customStart, customEnd *time.Time) (income, expense int64, err error) {
 	start, end := statsDateRange(year, month, customStart, customEnd)
+	where, args := scope.TxAssetWhere("transactions")
 
 	var result struct {
 		Income  int64
 		Expense int64
 	}
 
-	err = db.Model(&entity.TransactionORM{}).
+	query := db.Model(&entity.TransactionORM{}).
 		Select("SUM(CASE WHEN type = ? THEN amount ELSE 0 END) as income, SUM(CASE WHEN type = ? THEN amount ELSE 0 END) as expense", native.TransactionType_INCOME, native.TransactionType_EXPENSE).
-		Where("user_id = ? AND record_date >= ? AND record_date < ?", userId, start, end).
-		Where("COALESCE(exclude_from_stats, false) = false").
-		Scan(&result).Error
+		Where("record_date >= ? AND record_date < ?", start, end).
+		Where("COALESCE(exclude_from_stats, false) = false")
+	err = query.Where(where, args...).Scan(&result).Error
 
 	return result.Income, result.Expense, err
 }
 
-// TransactionCategoryStats 分类统计
+// TransactionCategoryStats 分类统计（仅本人私有账户）
 func TransactionCategoryStats(userId string, year, month int, transactionType native.TransactionType, customStart, customEnd *time.Time) ([]*native.CategoryStat, error) {
-	start, end := statsDateRange(year, month, customStart, customEnd)
+	return TransactionCategoryStatsScoped(PrivateScope(userId), year, month, transactionType, customStart, customEnd)
+}
 
-	var stats []*native.CategoryStat
-	err := db.Raw(`
-		SELECT 
-			c.id as category_id,
-			c.name as category_name,
+// TransactionCategoryStatsScoped 分类统计
+//
+// 共享账里的流水可能用各成员自己的分类，所以按 category_id 关联分类名，
+// 不再限定分类必须属于当前用户。
+func TransactionCategoryStatsScoped(scope DataScope, year, month int, transactionType native.TransactionType, customStart, customEnd *time.Time) ([]*native.CategoryStat, error) {
+	start, end := statsDateRange(year, month, customStart, customEnd)
+	where, args := scope.TxAssetWhere("t")
+	args = append(args, start, end, transactionType)
+
+	raw := `
+		SELECT
+			COALESCE(c.id, 0) as category_id,
+			COALESCE(c.name, '') as category_name,
 			COALESCE(SUM(t.amount), 0) as total_amount
-		FROM categories c
-		LEFT JOIN transactions t ON t.category_id = c.id AND t.user_id = ? AND t.record_date >= ? AND t.record_date < ? AND t.type = ? AND COALESCE(t.exclude_from_stats, false) = false
-		WHERE c.user_id = ?
+		FROM transactions t
+		LEFT JOIN categories c ON c.id = t.category_id
+		WHERE ` + where + `
+			AND t.record_date >= ? AND t.record_date < ? AND t.type = ?
+			AND COALESCE(t.exclude_from_stats, false) = false
 		GROUP BY c.id, c.name
 		HAVING COALESCE(SUM(t.amount), 0) > 0
 		ORDER BY total_amount DESC
-	`, userId, start, end, transactionType, userId).Scan(&stats).Error
+	`
 
-	if err != nil {
+	var stats []*native.CategoryStat
+	if err := db.Raw(raw, args...).Scan(&stats).Error; err != nil {
 		return nil, err
 	}
+	fillCategoryPercent(stats)
+	return stats, nil
+}
 
-	// 计算百分比
+// fillCategoryPercent 计算分类占比
+func fillCategoryPercent(stats []*native.CategoryStat) {
 	var total int64
 	for _, s := range stats {
 		if s.TotalAmount != nil {
 			total += *s.TotalAmount
 		}
 	}
-	if total > 0 {
-		for _, s := range stats {
-			if s.TotalAmount != nil {
-				p := float32(*s.TotalAmount) / float32(total) * 100
-				s.Percentage = &p
-			}
+	if total <= 0 {
+		return
+	}
+	for _, s := range stats {
+		if s.TotalAmount != nil {
+			p := float32(*s.TotalAmount) / float32(total) * 100
+			s.Percentage = &p
 		}
 	}
-
-	return stats, nil
 }
 
-// TransactionAssetAccountStats 资产账户统计
+// TransactionAssetAccountStats 资产账户统计（仅本人私有账户）
 func TransactionAssetAccountStats(userId string, year, month int, transactionType *native.TransactionType, customStart, customEnd *time.Time) ([]*native.AssetAccountStat, error) {
+	return TransactionAssetAccountStatsScoped(PrivateScope(userId), year, month, transactionType, customStart, customEnd)
+}
+
+// TransactionAssetAccountStatsScoped 资产账户统计
+//
+// 共享账户的流水对家庭成员统一口径：账户属于家庭，谁记的账都算这个账户。
+func TransactionAssetAccountStatsScoped(scope DataScope, year, month int, transactionType *native.TransactionType, customStart, customEnd *time.Time) ([]*native.AssetAccountStat, error) {
 	start, end := statsDateRange(year, month, customStart, customEnd)
 
 	txType := native.TransactionType_EXPENSE
@@ -364,88 +438,128 @@ func TransactionAssetAccountStats(userId string, year, month int, transactionTyp
 		txType = *transactionType
 	}
 
-	var stats []*native.AssetAccountStat
-	err := db.Raw(`
-		SELECT 
+	accountWhere := "a.user_id = ? AND COALESCE(a.family_id, 0) = 0"
+	accountArgs := []any{scope.UserId}
+	if scope.IsFamily() {
+		accountWhere = "a.family_id = ?"
+		accountArgs = []any{scope.FamilyId}
+	}
+	args := append(accountArgs, start, end, txType)
+
+	raw := `
+		SELECT
 			a.id as asset_account_id,
 			a.name as asset_account_name,
 			COALESCE(SUM(t.amount), 0) as total_amount
 		FROM asset_accounts a
-		LEFT JOIN transactions t ON t.asset_account_id = a.id AND t.user_id = ? AND t.record_date >= ? AND t.record_date < ? AND t.type = ? AND COALESCE(t.exclude_from_stats, false) = false
-		WHERE a.user_id = ?
+		LEFT JOIN transactions t ON t.asset_account_id = a.id AND t.record_date >= ? AND t.record_date < ? AND t.type = ? AND COALESCE(t.exclude_from_stats, false) = false
+		WHERE ` + accountWhere + `
 		GROUP BY a.id, a.name
 		HAVING COALESCE(SUM(t.amount), 0) > 0
 		ORDER BY total_amount DESC
-	`, userId, start, end, txType, userId).Scan(&stats).Error
+	`
 
-	if err != nil {
+	var stats []*native.AssetAccountStat
+	if err := db.Raw(raw, args...).Scan(&stats).Error; err != nil {
 		return nil, err
 	}
+	fillAssetPercent(stats)
+	return stats, nil
+}
 
+// fillAssetPercent 计算账户占比
+func fillAssetPercent(stats []*native.AssetAccountStat) {
 	var total int64
 	for _, s := range stats {
 		if s.TotalAmount != nil {
 			total += *s.TotalAmount
 		}
 	}
-	if total > 0 {
-		for _, s := range stats {
-			if s.TotalAmount != nil {
-				p := float32(*s.TotalAmount) / float32(total) * 100
-				s.Percentage = &p
-			}
+	if total <= 0 {
+		return
+	}
+	for _, s := range stats {
+		if s.TotalAmount != nil {
+			p := float32(*s.TotalAmount) / float32(total) * 100
+			s.Percentage = &p
 		}
 	}
-
-	return stats, nil
 }
 
-// TransactionTagStats 标签统计
+// TransactionTagStats 标签统计（仅本人私有账户）
 func TransactionTagStats(userId string, year, month int, transactionType *native.TransactionType, customStart, customEnd *time.Time) ([]*native.TagStat, error) {
+	return TransactionTagStatsScoped(PrivateScope(userId), year, month, transactionType, customStart, customEnd)
+}
+
+// TransactionTagStatsScoped 标签统计
+//
+// 共享账里各成员用的是自己的标签，所以家庭口径按标签 ID 关联名称，
+// 不再限定标签必须属于当前用户。
+func TransactionTagStatsScoped(scope DataScope, year, month int, transactionType *native.TransactionType, customStart, customEnd *time.Time) ([]*native.TagStat, error) {
 	start, end := statsDateRange(year, month, customStart, customEnd)
 
 	var stats []*native.TagStat
-	query := db.Raw(`
-		SELECT 
-			t.id as tag_id,
-			t.name as tag_name,
-			COALESCE(SUM(tr.amount), 0) as total_amount,
-			t.usage_count
-		FROM tags t
-		LEFT JOIN transaction_tags tt ON tt.tag_id = t.id
-		LEFT JOIN transactions tr ON tr.id = tt.transaction_id AND tr.user_id = ? AND tr.record_date >= ? AND tr.record_date < ? AND COALESCE(tr.exclude_from_stats, false) = false
-		WHERE t.user_id = ?
-		GROUP BY t.id, t.name, t.usage_count
-	`, userId, start, end, userId)
+	var raw string
+	var args []any
 
+	typeClause := ""
 	if transactionType != nil && *transactionType != native.TransactionType_TRANSACTION_TYPE_UNSPECIFIED {
-		query = db.Raw(`
-			SELECT 
-				t.id as tag_id,
-				t.name as tag_name,
-				COALESCE(SUM(tr.amount), 0) as total_amount,
-				t.usage_count
-			FROM tags t
-			LEFT JOIN transaction_tags tt ON tt.tag_id = t.id
-			LEFT JOIN transactions tr ON tr.id = tt.transaction_id AND tr.user_id = ? AND tr.record_date >= ? AND tr.record_date < ? AND tr.type = ? AND COALESCE(tr.exclude_from_stats, false) = false
-			WHERE t.user_id = ?
-			GROUP BY t.id, t.name, t.usage_count
-		`, userId, start, end, *transactionType, userId)
+		typeClause = " AND tr.type = ?"
+		args = append(args, *transactionType)
 	}
 
-	err := query.Scan(&stats).Error
-	if err != nil {
+	if scope.IsFamily() {
+		args = append([]any{start, end}, args...)
+		args = append(args, scope.FamilyId)
+		raw = `
+			SELECT
+				tg.id as tag_id,
+				tg.name as tag_name,
+				COALESCE(SUM(tr.amount), 0) as total_amount,
+				tg.usage_count
+			FROM tags tg
+			JOIN transaction_tags tt ON tt.tag_id = tg.id
+			JOIN transactions tr ON tr.id = tt.transaction_id
+				AND tr.record_date >= ? AND tr.record_date < ?` + typeClause + `
+				AND COALESCE(tr.exclude_from_stats, false) = false
+			WHERE EXISTS (
+				SELECT 1 FROM asset_accounts a
+				WHERE a.family_id = ? AND a.id = tr.asset_account_id)
+			GROUP BY tg.id, tg.name, tg.usage_count
+		`
+	} else {
+		args = append([]any{scope.UserId, start, end}, args...)
+		args = append(args, scope.UserId)
+		raw = `
+			SELECT
+				tg.id as tag_id,
+				tg.name as tag_name,
+				COALESCE(SUM(tr.amount), 0) as total_amount,
+				tg.usage_count
+			FROM tags tg
+			LEFT JOIN transaction_tags tt ON tt.tag_id = tg.id
+			LEFT JOIN transactions tr ON tr.id = tt.transaction_id
+				AND tr.user_id = ? AND tr.record_date >= ? AND tr.record_date < ?` + typeClause + `
+				AND COALESCE(tr.exclude_from_stats, false) = false
+				AND NOT EXISTS (
+					SELECT 1 FROM asset_accounts a
+					WHERE COALESCE(a.family_id, 0) > 0 AND a.id = tr.asset_account_id)
+			WHERE tg.user_id = ?
+			GROUP BY tg.id, tg.name, tg.usage_count
+		`
+	}
+
+	if err := db.Raw(raw, args...).Scan(&stats).Error; err != nil {
 		return nil, err
 	}
 
-	// 过滤掉无金额的标签并按金额排序
+	// 过滤掉无金额的标签
 	var filtered []*native.TagStat
 	for _, s := range stats {
 		if s.TotalAmount != nil && *s.TotalAmount > 0 {
 			filtered = append(filtered, s)
 		}
 	}
-
 	return filtered, nil
 }
 
@@ -478,14 +592,21 @@ type TransactionTrendRow struct {
 // SQL 的 to_char / strftime 会按「数据库会话时区」截断，本地 10-01 00:00(+08)
 // 会被算成 09-30，按天/按月都会错位（见 排错记录 §4.16）。
 func TransactionTrend(userId string, start, end time.Time, byMonth bool) ([]TransactionTrendRow, error) {
+	return TransactionTrendScoped(PrivateScope(userId), start, end, byMonth)
+}
+
+// TransactionTrendScoped 按私有/共享作用域聚合收支趋势
+func TransactionTrendScoped(scope DataScope, start, end time.Time, byMonth bool) ([]TransactionTrendRow, error) {
 	var rows []struct {
 		RecordDate time.Time
 		Type       int32
 		Amount     int64
 	}
+	where, args := scope.TxAssetWhere("transactions")
 	if err := db.Model(&entity.TransactionORM{}).
 		Select("record_date, type, amount").
-		Where("user_id = ? AND record_date >= ? AND record_date < ?", userId, start, end).
+		Where(where, args...).
+		Where("record_date >= ? AND record_date < ?", start, end).
 		Where("COALESCE(exclude_from_stats, false) = false").
 		Find(&rows).Error; err != nil {
 		return nil, err

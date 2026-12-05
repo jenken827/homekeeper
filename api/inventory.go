@@ -149,7 +149,7 @@ func (s *InventoryServer) InventoryExpiring(ctx context.Context, req *connect.Re
 	if userId == "" {
 		return response.ErrResp(noUserErr())
 	}
-	list, err := services.InventoryExpiringView(ctx, userId, req.Msg.GetDays())
+	list, err := services.InventoryExpiringView(ctx, userId, req.Msg)
 	if err != nil {
 		return response.ErrResp(err)
 	}
@@ -162,7 +162,7 @@ func (s *InventoryServer) InventoryVocabulary(ctx context.Context, req *connect.
 	if userId == "" {
 		return response.ErrResp(noUserErr())
 	}
-	locations, categories, err := services.InventoryVocabulary(ctx, userId)
+	locations, categories, err := services.InventoryVocabulary(ctx, userId, req.Msg)
 	if err != nil {
 		return response.ErrResp(err)
 	}

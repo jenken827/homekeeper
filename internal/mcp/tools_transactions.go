@@ -143,6 +143,7 @@ func toolListTransactions() *Tool {
 				PageSize:  &limit,
 				StartDate: strPtr(start.Format("2006-01-02")),
 				EndDate:   strPtr(end.AddDate(0, 0, 1).Format("2006-01-02")),
+				Scope:     native.DataScope_DATA_SCOPE_ALL.Enum(),
 			}
 			switch call.StrOr("type", "all") {
 			case "expense":

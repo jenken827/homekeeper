@@ -52,11 +52,16 @@ class _AssetAccountsView extends StatelessWidget {
                       ? Icon(parseCategoryIcon(acc.icon))
                       : const Icon(Icons.account_balance_wallet),
                   title: Text(acc.name),
-                  subtitle: Text('¥${(acc.currentBalance.toInt() / 100).toStringAsFixed(2)}'),
-                  trailing: IconButton(
-                    icon: const Icon(Icons.delete, color: Colors.red),
-                    onPressed: () => _confirmDelete(context, acc),
+                  subtitle: Text(
+                    '¥${(acc.currentBalance.toInt() / 100).toStringAsFixed(2)}'
+                    '${acc.familyId.toInt() != 0 ? ' · 家庭共享' : ''}',
                   ),
+                  trailing: acc.canManage
+                      ? IconButton(
+                          icon: const Icon(Icons.delete, color: Colors.red),
+                          onPressed: () => _confirmDelete(context, acc),
+                        )
+                      : null,
                 );
               },
             );
@@ -66,7 +71,7 @@ class _AssetAccountsView extends StatelessWidget {
     );
   }
 
-  void _confirmDelete(BuildContext context, AssetAccount acc) {
+  void _confirmDelete(BuildContext context, AssetAccountView acc) {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(

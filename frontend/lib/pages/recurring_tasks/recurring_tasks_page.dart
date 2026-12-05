@@ -152,7 +152,7 @@ class _RecurringTasksViewState extends State<_RecurringTasksView> {
       builder: (ctx) {
         return FutureBuilder(
           future: Future.wait([
-            repo.assetAccountList(),
+            repo.assetAccountList(scope: DataScope.DATA_SCOPE_PRIVATE),
             repo.categoryList(),
             repo.tagList(),
           ]),

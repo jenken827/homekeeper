@@ -33,6 +33,8 @@ class StatsState {
   /// 折线图数据（已按展示粒度补齐空档）
   final List<TransactionTrendPoint> trend;
   final TrendGranularity trendGranularity;
+  /// 我的 / 家庭共享账
+  final DataScope scope;
   final String? error;
 
   StatsState({
@@ -49,6 +51,7 @@ class StatsState {
     this.tagStats = const [],
     this.trend = const [],
     this.trendGranularity = TrendGranularity.TREND_DAY,
+    this.scope = DataScope.DATA_SCOPE_PRIVATE,
     this.error,
   }) : currentMonth = currentMonth ?? DateTime.now();
 
@@ -66,6 +69,7 @@ class StatsState {
     List<TagStat>? tagStats,
     List<TransactionTrendPoint>? trend,
     TrendGranularity? trendGranularity,
+    DataScope? scope,
     String? error,
   }) {
     return StatsState(
@@ -82,6 +86,7 @@ class StatsState {
       tagStats: tagStats ?? this.tagStats,
       trend: trend ?? this.trend,
       trendGranularity: trendGranularity ?? this.trendGranularity,
+      scope: scope ?? this.scope,
       error: error,
     );
   }
@@ -117,11 +122,13 @@ class StatsCubit extends Cubit<StatsState> {
           startDate: startDate,
           endDate: endDate,
           categoryStatsType: state.categoryStatsType,
+          scope: state.scope,
         );
         final trendFuture = _repo.transactionTrend(
           startDate: startDate,
           endDate: endDate,
           granularity: granularity,
+          scope: state.scope,
         );
         final batchRes = await batchFuture;
         final trendRes = await trendFuture;
@@ -164,11 +171,13 @@ class StatsCubit extends Cubit<StatsState> {
           year: year,
           month: month,
           categoryStatsType: state.categoryStatsType,
+          scope: state.scope,
         );
         final trendFuture = _repo.transactionTrend(
           startDate: DateFormat('yyyy-MM-dd').format(rangeStart),
           endDate: DateFormat('yyyy-MM-dd').format(rangeEnd),
           granularity: granularity,
+          scope: state.scope,
         );
         final batchRes = await batchFuture;
         final trendRes = await trendFuture;
@@ -200,6 +209,13 @@ class StatsCubit extends Cubit<StatsState> {
     } catch (e) {
       emit(state.copyWith(isLoading: false, error: e.toString()));
     }
+  }
+
+  /// 切换「我的 / 家庭」统计
+  void setScope(DataScope scope) {
+    if (scope == state.scope) return;
+    emit(state.copyWith(scope: scope));
+    load();
   }
 
   void setPeriodMode(StatsPeriodMode mode) {

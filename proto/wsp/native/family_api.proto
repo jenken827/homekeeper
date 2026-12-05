@@ -1,0 +1,120 @@
+syntax = "proto3";
+
+package native;
+
+import "native/common.proto";
+import "native/enum.proto";
+import "google/protobuf/timestamp.proto";
+import "sgorm/options.proto";
+
+option go_package = "jenken827.com/jenken827/homekeeper/proto/gen/native";
+
+// Family 家庭（共享空间）
+//
+// 私有数据看 user_id，共享数据看 family_id：资金账户 / 库存物品上的
+// family_id > 0 表示它属于这个家庭，家庭成员按 FamilyMember.permission 读写。
+// 一个用户同一时间只在一个家庭里（创建者也是成员，角色 OWNER）。
+message Family {
+  option (sgorm.opts).ormable = true;
+
+  optional uint32 id = 1 [(sgorm.field).tag = {primary_key: true, auto_increment: true}];
+  optional google.protobuf.Timestamp created_at = 2 [(sgorm.field).tag = {auto_create_time: true}];
+  optional google.protobuf.Timestamp updated_at = 3 [(sgorm.field).tag = {auto_update_time: true}];
+
+  optional string name = 4;
+  optional string owner_user_id = 5 [(sgorm.field).tag = {index: "idx_families_owner"}];
+}
+
+// FamilyMember 家庭成员
+//
+// permission 由创建者设置：READ 只能看，WRITE 可在共享账户记账、
+// 对共享物品做消耗/盘点/借还。改资料、删除、切换私有/共享只有创建者能做。
+message FamilyMember {
+  option (sgorm.opts).ormable = true;
+
+  optional uint32 id = 1 [(sgorm.field).tag = {primary_key: true, auto_increment: true}];
+  optional google.protobuf.Timestamp created_at = 2 [(sgorm.field).tag = {auto_create_time: true}];
+  optional google.protobuf.Timestamp updated_at = 3 [(sgorm.field).tag = {auto_update_time: true}];
+
+  optional uint32 family_id = 4 [(sgorm.field).tag = {index: "idx_family_members_family"}];
+  optional string user_id = 5 [(sgorm.field).tag = {index: "idx_family_members_user"}];
+  optional FamilyRole role = 6;
+  optional FamilyPermission permission = 7;
+}
+
+// FamilyMemberView 成员展示信息（含用户名/昵称）
+message FamilyMemberView {
+  optional string user_id = 1;
+  optional string username = 2;
+  optional string nickname = 3;
+  optional FamilyRole role = 4;
+  optional FamilyPermission permission = 5;
+  optional google.protobuf.Timestamp joined_at = 6;
+}
+
+// FamilyView 家庭 + 成员列表（当前用户视角）
+message FamilyView {
+  optional uint32 id = 1;
+  optional string name = 2;
+  optional string owner_user_id = 3;
+  optional FamilyRole my_role = 4;
+  optional FamilyPermission my_permission = 5;
+  repeated FamilyMemberView members = 6;
+}
+
+// FamilyCreateReq 创建家庭（创建者自动成为 OWNER）
+message FamilyCreateReq {
+  optional string name = 1;
+}
+
+// FamilyGetReq 查询当前用户所在家庭
+message FamilyGetReq {}
+
+// FamilyGetRespData family 为空表示还没加入任何家庭
+message FamilyGetRespData {
+  optional FamilyView family = 1;
+}
+
+// FamilyUpdateReq 修改家庭名称（仅创建者）
+message FamilyUpdateReq {
+  optional string name = 1;
+}
+
+// FamilyAddMemberReq 按用户名把已注册用户加入家庭（仅创建者）
+//
+// 默认给 READ；创建者可随时改成 WRITE。
+message FamilyAddMemberReq {
+  optional string username = 1;
+  optional FamilyPermission permission = 2;
+}
+
+// FamilyUpdateMemberReq 修改成员权限（仅创建者）
+message FamilyUpdateMemberReq {
+  optional string user_id = 1;
+  optional FamilyPermission permission = 2;
+}
+
+// FamilyRemoveMemberReq 移除成员（仅创建者；被移除者不再能访问共享数据）
+message FamilyRemoveMemberReq {
+  optional string user_id = 1;
+}
+
+// FamilyLeaveReq 退出家庭（创建者不能直接退出，需先解散或移除自己以外的成员后解散）
+message FamilyLeaveReq {}
+
+// FamilyDissolveReq 解散家庭（仅创建者）
+//
+// 解散后：共享账户/物品回到各自创建者的私有数据；共享账户上别人记的流水
+// 归并到账户创建者名下，避免出现谁都看不到的孤儿流水。
+message FamilyDissolveReq {}
+
+service FamilyService {
+  rpc FamilyCreate(FamilyCreateReq) returns (BaseResp);
+  rpc FamilyGet(FamilyGetReq) returns (BaseResp);
+  rpc FamilyUpdate(FamilyUpdateReq) returns (BaseResp);
+  rpc FamilyAddMember(FamilyAddMemberReq) returns (BaseResp);
+  rpc FamilyUpdateMember(FamilyUpdateMemberReq) returns (BaseResp);
+  rpc FamilyRemoveMember(FamilyRemoveMemberReq) returns (BaseResp);
+  rpc FamilyLeave(FamilyLeaveReq) returns (BaseResp);
+  rpc FamilyDissolve(FamilyDissolveReq) returns (BaseResp);
+}

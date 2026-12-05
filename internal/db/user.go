@@ -56,6 +56,18 @@ func UserGetById(id uint32) (*entity.UserORM, error) {
 	return &u, nil
 }
 
+// UsersByIds 批量查询用户（家庭成员展示用，避免 N+1）
+func UsersByIds(ids []uint32) ([]*entity.UserORM, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	var rows []*entity.UserORM
+	if err := db.Where("id IN ?", ids).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	return rows, nil
+}
+
 // UserCount 用户总数
 func UserCount() (int64, error) {
 	var total int64

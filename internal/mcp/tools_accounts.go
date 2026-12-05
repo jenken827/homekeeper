@@ -30,6 +30,7 @@ func recentAccountUsage(ctx context.Context, userId string) map[uint32]accountUs
 			PageSize:  ptrInt32(100),
 			StartDate: &start,
 			EndDate:   &end,
+			Scope:     native.DataScope_DATA_SCOPE_ALL.Enum(),
 		}
 		list, total, e := services.TransactionList(ctx, userId, req)
 		if e != nil {
@@ -90,7 +91,7 @@ func resolveAccountSmart(ctx context.Context, userId, spec, hint string) (uint32
 	}
 
 	usage := recentAccountUsage(ctx, userId)
-	var top *native.AssetAccount
+	var top *native.AssetAccountView
 	topCount, secondCount := 0, 0
 	for _, item := range list {
 		count := usage[item.GetId()].Count

@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:homekeeper/api/server_repository.dart';
+import 'package:homekeeper/blocs/family_cubit.dart';
 import 'package:homekeeper/blocs/inventory_cubit.dart';
 import 'package:homekeeper/l10n/l10n.dart';
+import 'package:homekeeper/proto/native/enum.pbenum.dart';
 import 'package:homekeeper/proto/native/inventory_api.pb.dart';
 import 'package:homekeeper/router/router.dart';
 import 'package:homekeeper/utils/inventory_display.dart';
@@ -13,6 +15,7 @@ import 'package:homekeeper/widgets/attachment_image.dart';
 import 'package:homekeeper/widgets/ai_fab.dart';
 import 'package:homekeeper/widgets/inventory_dialogs.dart';
 import 'package:homekeeper/widgets/main_bottom_nav.dart';
+import 'package:homekeeper/widgets/scope_selector.dart';
 
 /// 库存页：家里有什么、还剩多少、什么时候到期
 class InventoryPage extends StatelessWidget {
@@ -20,10 +23,17 @@ class InventoryPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (_) => InventoryCubit(context.read<ServerRepository>())
-        ..load()
-        ..loadVocabulary(),
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider(
+          create: (_) => InventoryCubit(context.read<ServerRepository>())
+            ..load()
+            ..loadVocabulary(),
+        ),
+        BlocProvider(
+          create: (_) => FamilyCubit(context.read<ServerRepository>())..load(),
+        ),
+      ],
       child: const _InventoryView(),
     );
   }
@@ -35,6 +45,10 @@ class _InventoryView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final al = AppLocalizations.of(context)!;
+    final family = context.watch<FamilyCubit>().state;
+    final inventory = context.watch<InventoryCubit>().state;
+    final inFamilyScope = inventory.scope == DataScope.DATA_SCOPE_FAMILY;
+    final canCreate = !inFamilyScope || family.canWrite;
 
     return BlocListener<InventoryCubit, InventoryState>(
       listenWhen: (prev, curr) =>
@@ -58,15 +72,24 @@ class _InventoryView extends StatelessWidget {
             IconButton(
               icon: const Icon(Icons.add),
               tooltip: al.inventoryAdd,
-              onPressed: () => _addItem(context),
+              onPressed: canCreate ? () => _addItem(context) : null,
             ),
           ],
         ),
         body: Column(
-          children: const [
-            _InventorySearchBar(),
-            _InventoryFilterBar(),
-            Expanded(child: _InventoryList()),
+          children: [
+            if (family.hasFamily)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: ScopeSelector(
+                  scope: inventory.scope,
+                  onChanged: (v) =>
+                      context.read<InventoryCubit>().setScope(v),
+                ),
+              ),
+            const _InventorySearchBar(),
+            const _InventoryFilterBar(),
+            const Expanded(child: _InventoryList()),
           ],
         ),
         floatingActionButton: AiFloatingActionButton(
@@ -311,8 +334,10 @@ class _InventoryTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final al = AppLocalizations.of(context)!;
     final hasExpiry = item.soonestExpiry.isNotEmpty;
     final days = item.expiresInDays;
+    final isShared = item.familyId.toInt() != 0;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
@@ -330,13 +355,41 @@ class _InventoryTile extends StatelessWidget {
         title: Row(
           children: [
             Expanded(
-              child: Text(
-                item.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: item.zero
-                    ? const TextStyle(color: Colors.grey)
-                    : null,
+              child: Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      item.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: item.zero
+                          ? const TextStyle(color: Colors.grey)
+                          : null,
+                    ),
+                  ),
+                  if (isShared) ...[
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.secondaryContainer,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        al.sharedBadge,
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: Theme.of(context)
+                              .colorScheme
+                              .onSecondaryContainer,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ),
             Text(
@@ -350,6 +403,13 @@ class _InventoryTile extends StatelessWidget {
         ),
         subtitle: Row(
           children: [
+            if (isShared && item.ownerName.isNotEmpty) ...[
+              Text(
+                '${al.familyOwner}：${item.ownerName}',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const Text(' · '),
+            ],
             if (item.defaultLocation.isNotEmpty)
               Flexible(
                 child: Text(

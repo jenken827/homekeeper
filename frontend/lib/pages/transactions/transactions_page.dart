@@ -1,14 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:get_it/get_it.dart';
 import 'package:homekeeper/api/server_repository.dart';
+import 'package:homekeeper/blocs/family_cubit.dart';
 import 'package:homekeeper/blocs/transaction_list_cubit.dart';
 import 'package:homekeeper/l10n/l10n.dart';
 import 'package:homekeeper/proto/native/enum.pbenum.dart';
 import 'package:homekeeper/proto/native/transaction_api.pb.dart';
 import 'package:homekeeper/router/router.dart';
+import 'package:homekeeper/services/services.dart';
 import 'package:homekeeper/utils/utils.dart';
 import 'package:homekeeper/widgets/ai_fab.dart';
 import 'package:homekeeper/widgets/main_bottom_nav.dart';
+import 'package:homekeeper/widgets/scope_selector.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
@@ -27,13 +31,21 @@ class TransactionsPage extends StatefulWidget {
 class _TransactionsPageState extends State<TransactionsPage> {
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (_) {
-        final cubit = TransactionListCubit(context.read<ServerRepository>());
-        cubit.setTypeFilter(widget.initialFilterType);
-        cubit.loadFilterData();
-        return cubit;
-      },
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider(
+          create: (_) {
+            final cubit =
+                TransactionListCubit(context.read<ServerRepository>());
+            cubit.setTypeFilter(widget.initialFilterType);
+            cubit.loadFilterData();
+            return cubit;
+          },
+        ),
+        BlocProvider(
+          create: (_) => FamilyCubit(context.read<ServerRepository>())..load(),
+        ),
+      ],
       child: const _TransactionsView(),
     );
   }
@@ -95,6 +107,17 @@ class _TransactionsViewState extends State<_TransactionsView> {
         appBar: _isSearchMode ? _buildSearchBar(al) : _buildNormalAppBar(al),
         body: Column(
           children: [
+            if (context.watch<FamilyCubit>().state.hasFamily)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: ScopeSelector(
+                  scope: context.select(
+                    (TransactionListCubit c) => c.state.scope,
+                  ),
+                  onChanged: (v) =>
+                      context.read<TransactionListCubit>().setScope(v),
+                ),
+              ),
             _MonthSelector(),
             _FilterBar(),
             _ActiveFilterChips(),
@@ -667,6 +690,9 @@ class _TransactionTile extends StatelessWidget {
 
   void _showActionMenu(BuildContext context, TransactionItem tx) {
     final al = AppLocalizations.of(context)!;
+    final userId = (GetIt.I<LocalStorage>().user?.id ?? 0).toString();
+    final isMine =
+        tx.operatorUserId.isEmpty || tx.operatorUserId == userId;
 
     showModalBottomSheet(
       context: context,
@@ -674,6 +700,13 @@ class _TransactionTile extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (!isMine)
+              ListTile(
+                leading: const Icon(Icons.lock_outline),
+                title: Text(al.recordedBy),
+                subtitle: Text(tx.operatorName),
+              )
+            else ...[
             ListTile(
               leading: const Icon(Icons.copy),
               title: Text(al.transactionCopyAndEdit),
@@ -705,6 +738,7 @@ class _TransactionTile extends StatelessWidget {
                 _confirmDelete(context, tx);
               },
             ),
+            ],
           ],
         ),
       ),
@@ -773,10 +807,15 @@ class _TransactionTile extends StatelessWidget {
     final isExpense = transaction.type.value == 1;
     final dateStr = DateFormat('yyyy-MM-dd')
         .format(DateTime.parse(transaction.recordDate));
+    final userId = (GetIt.I<LocalStorage>().user?.id ?? 0).toString();
+    final isMine = transaction.operatorUserId.isEmpty ||
+        transaction.operatorUserId == userId;
+    final isShared = transaction.familyId.toInt() != 0;
 
     return Dismissible(
       key: Key('tx_${transaction.id}'),
-      direction: DismissDirection.endToStart,
+      direction:
+          isMine ? DismissDirection.endToStart : DismissDirection.none,
       background: Container(
         color: Colors.red,
         alignment: Alignment.centerRight,
@@ -825,6 +864,18 @@ class _TransactionTile extends StatelessWidget {
                   ? '${transaction.assetAccountName} → ${transaction.transferAccountName}'
                   : '${transaction.assetAccountName} ${transaction.note}',
             ),
+            if (isShared)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(
+                  '${al.sharedBadge} · ${al.recordedBy}：'
+                  '${transaction.operatorName}',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
             if (transaction.location.isNotEmpty)
               Text(
                 '📍 ${transaction.location}',

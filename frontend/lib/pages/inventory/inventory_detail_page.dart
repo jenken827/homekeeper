@@ -59,13 +59,13 @@ class _InventoryDetailView extends StatelessWidget {
             appBar: AppBar(
               title: Text(item?.name ?? al.inventoryTitle),
               actions: [
-                if (item != null)
+                if (item != null && item.canManage)
                   IconButton(
                     icon: const Icon(Icons.edit),
                     tooltip: al.inventoryEdit,
                     onPressed: () => _editItem(context, item),
                   ),
-                if (item != null)
+                if (item != null && item.canManage)
                   IconButton(
                     icon: const Icon(Icons.delete_outline),
                     tooltip: al.delete,
@@ -81,6 +81,27 @@ class _InventoryDetailView extends StatelessWidget {
                       padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
                       children: [
                         if (item != null) _HeaderCard(item: item),
+                        if (item != null && !item.canWrite)
+                          Card(
+                            margin: const EdgeInsets.only(top: 12),
+                            child: ListTile(
+                              leading: const Icon(Icons.lock_outline),
+                              title: Text(al.familyReadOnly),
+                              subtitle: Text(al.onlyCreatorCanEdit),
+                            ),
+                          ),
+                        if (item != null && item.canManage)
+                          Card(
+                            margin: const EdgeInsets.only(top: 12),
+                            child: SwitchListTile(
+                              value: item.familyId.toInt() != 0,
+                              title: Text(al.shareWithFamily),
+                              subtitle: Text(al.shareWithFamilyHint),
+                              onChanged: (v) => context
+                                  .read<InventoryDetailCubit>()
+                                  .updateScope(v),
+                            ),
+                          ),
                         const SizedBox(height: 12),
                         _AttachmentStrip(
                           attachments: state.attachments,
@@ -206,6 +227,13 @@ class _HeaderCard extends StatelessWidget {
                   padding: const EdgeInsets.only(bottom: 6),
                   child: Text(item.baseUnit),
                 ),
+                if (item.familyId.toInt() != 0) ...[
+                  const SizedBox(width: 6),
+                  Chip(
+                    label: Text(AppLocalizations.of(context)!.sharedBadge),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ],
                 const Spacer(),
                 if (item.zero)
                   Chip(
@@ -236,6 +264,12 @@ class _HeaderCard extends StatelessWidget {
               icon: Icons.inventory_2_outlined,
               text: '${item.lotCount} ${AppLocalizations.of(context)!.inventoryLotCount}',
             ),
+            if (item.familyId.toInt() != 0 && item.ownerName.isNotEmpty)
+              _MetaRow(
+                icon: Icons.family_restroom,
+                text:
+                    '${AppLocalizations.of(context)!.familyOwner}：${item.ownerName}',
+              ),
           ],
         ),
       ),
@@ -277,10 +311,14 @@ class _ActionBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final al = AppLocalizations.of(context)!;
-    if (item == null) {
+    final current = item;
+    if (current == null) {
       return const SizedBox.shrink();
     }
     final cubit = context.read<InventoryDetailCubit>();
+    if (!current.canWrite) {
+      return const SizedBox.shrink();
+    }
 
     return Wrap(
       spacing: 8,

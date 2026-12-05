@@ -5,27 +5,31 @@ import 'package:homekeeper/proto/native/enum.pbenum.dart';
 
 class AssetAccountState {
   final bool isLoading;
-  final List<AssetAccount> accounts;
+  final List<AssetAccountView> accounts;
   final AssetAccountSummaryRespData? summary;
+  final DataScope scope;
   final String? error;
 
   AssetAccountState({
     this.isLoading = false,
     this.accounts = const [],
     this.summary,
+    this.scope = DataScope.DATA_SCOPE_PRIVATE,
     this.error,
   });
 
   AssetAccountState copyWith({
     bool? isLoading,
-    List<AssetAccount>? accounts,
+    List<AssetAccountView>? accounts,
     AssetAccountSummaryRespData? summary,
+    DataScope? scope,
     String? error,
   }) {
     return AssetAccountState(
       isLoading: isLoading ?? this.isLoading,
       accounts: accounts ?? this.accounts,
       summary: summary ?? this.summary,
+      scope: scope ?? this.scope,
       error: error,
     );
   }
@@ -39,7 +43,7 @@ class AssetAccountCubit extends Cubit<AssetAccountState> {
   Future<void> load() async {
     emit(state.copyWith(isLoading: true, error: null));
     try {
-      final accRes = await _repo.assetAccountList();
+      final accRes = await _repo.assetAccountList(scope: state.scope);
       if (!accRes.success) {
         emit(state.copyWith(
           isLoading: false,
@@ -47,8 +51,8 @@ class AssetAccountCubit extends Cubit<AssetAccountState> {
         ));
         return;
       }
-      
-      final sumRes = await _repo.assetAccountSummary();
+
+      final sumRes = await _repo.assetAccountSummary(scope: state.scope);
       if (!sumRes.success) {
         emit(state.copyWith(
           isLoading: false,
@@ -56,7 +60,7 @@ class AssetAccountCubit extends Cubit<AssetAccountState> {
         ));
         return;
       }
-      
+
       emit(state.copyWith(
         isLoading: false,
         accounts: accRes.data?.list ?? [],
@@ -67,11 +71,19 @@ class AssetAccountCubit extends Cubit<AssetAccountState> {
     }
   }
 
+  /// 切换「我的 / 家庭」视图
+  void setScope(DataScope scope) {
+    if (scope == state.scope) return;
+    emit(state.copyWith(scope: scope, accounts: const [], summary: null));
+    load();
+  }
+
   Future<void> createAccount({
     required String name,
     String? icon,
     int? currentBalance,
     AccountType? accountType,
+    DataScope? scope,
   }) async {
     try {
       final res = await _repo.assetAccountCreate(
@@ -79,6 +91,7 @@ class AssetAccountCubit extends Cubit<AssetAccountState> {
         icon: icon,
         currentBalance: currentBalance,
         accountType: accountType,
+        scope: scope ?? state.scope,
       );
       if (!res.success) {
         emit(state.copyWith(error: res.message ?? '创建账户失败'));
@@ -96,6 +109,7 @@ class AssetAccountCubit extends Cubit<AssetAccountState> {
     String? icon,
     int? currentBalance,
     AccountType? accountType,
+    DataScope? scope,
   }) async {
     try {
       final res = await _repo.assetAccountUpdate(
@@ -104,6 +118,7 @@ class AssetAccountCubit extends Cubit<AssetAccountState> {
         icon: icon,
         currentBalance: currentBalance,
         accountType: accountType,
+        scope: scope,
       );
       if (!res.success) {
         emit(state.copyWith(error: res.message ?? '更新账户失败'));

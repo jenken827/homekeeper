@@ -1,5 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:homekeeper/api/server_repository.dart';
+import 'package:homekeeper/proto/native/enum.pbenum.dart';
 import 'package:homekeeper/proto/native/inventory_api.pb.dart';
 
 /// 库存列表状态
@@ -16,6 +17,7 @@ class InventoryState {
   final List<String> categories;
   final String? error;
   final String? notice;
+  final DataScope scope;
 
   InventoryState({
     this.isLoading = false,
@@ -30,6 +32,7 @@ class InventoryState {
     this.categories = const [],
     this.error,
     this.notice,
+    this.scope = DataScope.DATA_SCOPE_PRIVATE,
   });
 
   InventoryState copyWith({
@@ -45,6 +48,7 @@ class InventoryState {
     List<String>? categories,
     String? error,
     String? notice,
+    DataScope? scope,
     bool clearFilters = false,
   }) {
     return InventoryState(
@@ -62,6 +66,7 @@ class InventoryState {
       categories: categories ?? this.categories,
       error: error,
       notice: notice,
+      scope: scope ?? this.scope,
     );
   }
 
@@ -88,6 +93,7 @@ class InventoryCubit extends Cubit<InventoryState> {
       locationPath: state.locationFilter,
       onlyAvailable: state.onlyAvailable,
       expiringDays: state.expiringDays > 0 ? state.expiringDays : null,
+      scope: state.scope,
     );
     if (!res.success) {
       emit(state.copyWith(isLoading: false, error: res.message));
@@ -109,7 +115,7 @@ class InventoryCubit extends Cubit<InventoryState> {
   }
 
   Future<void> loadVocabulary() async {
-    final res = await _repo.inventoryVocabulary();
+    final res = await _repo.inventoryVocabulary(scope: state.scope);
     if (!res.success || res.data == null) {
       return;
     }
@@ -117,6 +123,13 @@ class InventoryCubit extends Cubit<InventoryState> {
       locations: res.data!.locations,
       categories: res.data!.categories,
     ));
+  }
+
+  /// 切换「我的 / 家庭」视图
+  void setScope(DataScope scope) {
+    if (scope == state.scope) return;
+    emit(state.copyWith(scope: scope, items: const []));
+    load();
   }
 
   void setKeyword(String keyword) {
@@ -258,6 +271,7 @@ class InventoryCubit extends Cubit<InventoryState> {
       locationPath: locationPath,
       qty: qty,
       expiresAt: expiresAt,
+      scope: state.scope,
     );
     if (!res.success) {
       emit(state.copyWith(error: res.message));
@@ -275,6 +289,7 @@ class InventoryCubit extends Cubit<InventoryState> {
     String? categoryPath,
     String? defaultLocation,
     List<String> aliases = const [],
+    DataScope? scope,
   }) async {
     final res = await _repo.inventoryUpdate(
       id: id,
@@ -283,6 +298,7 @@ class InventoryCubit extends Cubit<InventoryState> {
       categoryPath: categoryPath,
       defaultLocation: defaultLocation,
       aliases: aliases,
+      scope: scope,
     );
     if (!res.success) {
       emit(state.copyWith(error: res.message));

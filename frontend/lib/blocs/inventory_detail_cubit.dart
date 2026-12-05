@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:homekeeper/api/server_repository.dart';
 import 'package:homekeeper/proto/native/attachment_api.pb.dart';
+import 'package:homekeeper/proto/native/enum.pbenum.dart';
 import 'package:homekeeper/proto/native/inventory_api.pb.dart';
 
 /// 库存详情状态
@@ -143,6 +144,17 @@ class InventoryDetailCubit extends Cubit<InventoryDetailState> {
       aliases: aliases,
     );
     await _after(res.success, res.message, '已保存');
+  }
+
+  /// 切换共享范围（仅创建者可操作，服务端会再校验）
+  Future<void> updateScope(bool shared) async {
+    final res = await _repo.inventoryUpdate(
+      id: itemId,
+      scope: shared
+          ? DataScope.DATA_SCOPE_FAMILY
+          : DataScope.DATA_SCOPE_PRIVATE,
+    );
+    await _after(res.success, res.message, '共享范围已更新');
   }
 
   Future<void> deleteItem() async {

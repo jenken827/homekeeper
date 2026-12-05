@@ -181,7 +181,7 @@ func serveInventoryAPI(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusInternalServerError, e.E.Error())
 		return
 	}
-	locations, categories, _ := services.InventoryVocabulary(ctx, userId)
+	locations, categories, _ := services.InventoryVocabulary(ctx, userId, &native.InventoryVocabularyReq{Scope: native.DataScope_DATA_SCOPE_ALL.Enum()})
 
 	resp := inventoryResponse{
 		Items:           make([]inventoryView, 0, len(rows)),

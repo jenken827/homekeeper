@@ -72,6 +72,14 @@ class SettingsPage extends StatelessWidget {
           ),
           const Divider(),
           ListTile(
+            leading: Icon(Icons.family_restroom, color: colorScheme.primary),
+            title: Text(al.familyTitle),
+            subtitle: Text(al.familyCreateHint),
+            trailing: Icon(Icons.chevron_right, color: colorScheme.onSurfaceVariant),
+            onTap: () => context.push(FamilyRoute().location),
+          ),
+          const Divider(),
+          ListTile(
             leading: Icon(Icons.lock_reset, color: colorScheme.primary),
             title: Text(al.settingsChangePassword),
             trailing: Icon(Icons.chevron_right, color: colorScheme.onSurfaceVariant),
