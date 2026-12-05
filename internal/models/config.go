@@ -48,7 +48,7 @@ type Schema struct {
 }
 
 // DB 数据库配置
-// 支持mysql,pgsql,sqlite
+// 当前支持 postgres / sqlite3（mysql 分支未启用）
 type DB struct {
 	Type        string `json:"type" yaml:"type"`
 	Addr        string `json:"addr" yaml:"addr"`
