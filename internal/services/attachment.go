@@ -30,7 +30,7 @@ import (
 
 // 图片上限与 api 层保持同一口径（这里再拦一次，防止内部调用绕过）
 const (
-	maxAttachmentBytes = 8 << 20
+	maxAttachmentBytes = 10 << 20
 	maxAttachmentsTurn = 4
 )
 

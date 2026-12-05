@@ -626,11 +626,8 @@ class _AddPhotoTile extends StatelessWidget {
     if (source == null) return;
 
     try {
-      final picked = await ImagePicker().pickImage(
-        source: source,
-        maxWidth: 1600,
-        imageQuality: 82,
-      );
+      // 上传原图：客户端不再压缩，PFM 侧按内容 hash 与相册备份去重。
+      final picked = await ImagePicker().pickImage(source: source);
       if (picked == null) return;
       final bytes = await picked.readAsBytes();
       final mime = picked.mimeType ?? _guessMime(picked.path);

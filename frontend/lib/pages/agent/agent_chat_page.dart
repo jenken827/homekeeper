@@ -93,19 +93,13 @@ class _AgentChatViewState extends State<_AgentChatView> {
 
   Future<void> _pickImage(ImageSource source) async {
     try {
+      // 不传 maxWidth/imageQuality：保留原始字节，PFM 才能和相册备份按
+      // BLAKE3 命中同一份内容；缩略图由服务端生成。
       final List<XFile> files;
       if (source == ImageSource.gallery) {
-        files = await _picker.pickMultiImage(
-          maxWidth: 1600,
-          imageQuality: 82,
-          limit: 4,
-        );
+        files = await _picker.pickMultiImage(limit: 4);
       } else {
-        final one = await _picker.pickImage(
-          source: source,
-          maxWidth: 1600,
-          imageQuality: 82,
-        );
+        final one = await _picker.pickImage(source: source);
         files = one == null ? const [] : [one];
       }
       if (files.isEmpty) return;
@@ -113,7 +107,7 @@ class _AgentChatViewState extends State<_AgentChatView> {
       var total = _images.fold<int>(0, (sum, item) => sum + item.bytes.length);
       for (final file in files) {
         final bytes = await file.readAsBytes();
-        if (bytes.length > 6 * 1024 * 1024) {
+        if (bytes.length > 10 * 1024 * 1024) {
           if (!mounted) return;
           _snack(AppLocalizations.of(context)!.aiImageTooLarge);
           continue;

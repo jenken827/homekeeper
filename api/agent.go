@@ -23,7 +23,7 @@ import (
 const (
 	maxChatTextRunes = 4000
 	maxHistoryTurns  = 20
-	maxImageBytes    = 6 << 20
+	maxImageBytes    = 10 << 20
 	maxImagesBytes   = 12 << 20
 	maxAudioBytes    = 10 << 20
 )
