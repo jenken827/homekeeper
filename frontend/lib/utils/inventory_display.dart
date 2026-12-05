@@ -228,7 +228,7 @@ String inventoryCategoryLabel(BuildContext context, String categoryPath) {
 
 /// 位置路径 → 本地化名称
 ///
-/// 位置是自由文本，AI 和输入提示习惯用英文路径（`kitchen/fridge`）；
+/// 位置是自由文本，历史数据/AI 可能写成英文路径（`kitchen/fridge`）；
 /// 界面展示时逐段翻译，任一段不认识就整条原样返回，避免中英混排。
 String inventoryLocationLabel(BuildContext context, String path) {
   return inventoryLocationLabelOf(AppLocalizations.of(context)!, path);

@@ -1002,7 +1002,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get inventoryLocation => '位置';
 
   @override
-  String get inventoryLocationHint => '如 kitchen/fridge、bedroom/wardrobe';
+  String get inventoryLocationHint => '如 厨房/冰箱、卧室/衣柜';
 
   @override
   String get inventoryExpiry => '到期日';

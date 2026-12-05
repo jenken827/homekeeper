@@ -2045,7 +2045,7 @@ abstract class AppLocalizations {
   /// No description provided for @inventoryLocationHint.
   ///
   /// In zh, this message translates to:
-  /// **'如 kitchen/fridge、bedroom/wardrobe'**
+  /// **'如 厨房/冰箱、卧室/衣柜'**
   String get inventoryLocationHint;
 
   /// No description provided for @inventoryExpiry.

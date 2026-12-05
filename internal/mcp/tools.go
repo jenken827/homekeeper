@@ -556,7 +556,7 @@ func toolLogPurchase() *Tool {
 						"unit_price":{"type":"number","description":"单价，单位元"},
 						"amount":{"type":"number","description":"行金额，单位元；省略时按 qty×unit_price"},
 						"expires_at":{"type":"string","description":"该行到期日 YYYY-MM-DD，仅在 stock=true 时生效"},
-						"location":{"type":"string","description":"该行存放位置，如 kitchen/cabinet-a，仅在 stock=true 时生效"}
+						"location":{"type":"string","description":"该行存放位置，如 厨房/橱柜；用用户当前语言，仅在 stock=true 时生效"}
 					},
 					"required":["phrase"]
 				}}
@@ -882,7 +882,7 @@ func toolInventorySearch() *Tool {
 			"properties":{
 				"keyword":{"type":"string","description":"物品名关键词，可省略"},
 				"category":{"type":"string","description":"分类前缀，如 food / clothing，可省略"},
-				"location":{"type":"string","description":"位置前缀，如 kitchen/fridge，可省略"},
+				"location":{"type":"string","description":"位置前缀，如 厨房/冰箱；用用户当前语言，可省略"},
 				"only_available":{"type":"boolean","description":"缺省 true：只看还有货的"},
 				"limit":{"type":"integer","description":"缺省 20，上限 100"}
 			},
@@ -1100,9 +1100,9 @@ func toolMoveItem() *Tool {
 		Title:    "换位置",
 		ReadOnly: false,
 		Description: "记录东西放在哪 / 挪到别处。用户说『牛奶放冰箱了』『挂面收到吊柜 B』时调用。\n" +
-			"location 用路径形式，如 kitchen/fridge、kitchen/cabinet-b、bedroom/wardrobe。\n" +
+			"location 用用户当前使用的语言，如「厨房/冰箱」「玄关/左鞋柜/第 2 层」。\n" +
 			"**优先用 inventory_search 返回的 known_locations 里已有的值**；只有确实是新地方才自己起名，\n" +
-			"并且沿用同样的风格（小写英文 + 斜杠分层）。\n" +
+			"并按用户的语言用 / 分层。\n" +
 			"设置后该物品的默认位置也会一起更新，下次买同样的东西会直接落这里。",
 		Schema: mustSchema(`{
 			"type":"object",

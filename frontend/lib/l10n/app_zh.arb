@@ -389,7 +389,7 @@
   "inventoryUnitPiece": "件",
   "inventoryCategory": "分类",
   "inventoryLocation": "位置",
-  "inventoryLocationHint": "如 kitchen/fridge、bedroom/wardrobe",
+  "inventoryLocationHint": "如 厨房/冰箱、卧室/衣柜",
   "inventoryExpiry": "到期日",
   "inventoryExpiryNone": "无到期日",
   "inventoryExpired": "已过期",
