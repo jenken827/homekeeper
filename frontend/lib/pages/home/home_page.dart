@@ -222,7 +222,7 @@ class _InventoryRow extends StatelessWidget {
         title: Text(item.name),
         subtitle: Text(
           '${inventoryQty(item.qty)} ${item.baseUnit}'
-          '${item.defaultLocation.isEmpty ? '' : ' · ${item.defaultLocation}'}',
+          '${item.defaultLocation.isEmpty ? '' : ' · ${inventoryLocationLabel(context, item.defaultLocation)}'}',
         ),
         trailing: Text(
           trailing,

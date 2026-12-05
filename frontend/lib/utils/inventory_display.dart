@@ -226,6 +226,127 @@ String inventoryCategoryLabel(BuildContext context, String categoryPath) {
   return categoryPath;
 }
 
+/// 位置路径 → 本地化名称
+///
+/// 位置是自由文本，AI 和输入提示习惯用英文路径（`kitchen/fridge`）；
+/// 界面展示时逐段翻译，任一段不认识就整条原样返回，避免中英混排。
+String inventoryLocationLabel(BuildContext context, String path) {
+  return inventoryLocationLabelOf(AppLocalizations.of(context)!, path);
+}
+
+/// 与 [inventoryLocationLabel] 相同，但不依赖 BuildContext，便于单测。
+String inventoryLocationLabelOf(AppLocalizations al, String path) {
+  final raw = path.trim();
+  if (raw.isEmpty) return '';
+  final parts = raw.split('/').where((p) => p.trim().isNotEmpty).toList();
+  if (parts.isEmpty) return raw;
+
+  final labels = <String>[];
+  for (final part in parts) {
+    final label = _inventoryLocationPart(al, part.trim().toLowerCase());
+    if (label == null) return raw;
+    labels.add(label);
+  }
+  return labels.join(' / ');
+}
+
+String? _inventoryLocationPart(AppLocalizations al, String part) {
+  final key = part.replaceAll('_', '-');
+  switch (key) {
+    case 'entryway':
+      return al.invLocEntryway;
+    case 'shoe-cabinet':
+      return al.invLocShoeCabinet;
+    case 'shoe-cabinet-left':
+      return al.invLocShoeCabinetLeft;
+    case 'shoe-cabinet-right':
+      return al.invLocShoeCabinetRight;
+    case 'layer-bottom':
+      return al.invLocLayerBottom;
+    case 'box':
+      return al.invLocBox;
+    case 'my-big-compartment':
+      return al.invLocMyBigCompartment;
+    case 'pegboard-basket':
+      return al.invLocPegboardBasket;
+    case 'pegboard':
+      return al.invLocPegboard;
+    case 'basket':
+      return al.invLocBasket;
+    case 'left':
+      return al.invLocLeft;
+    case 'right':
+      return al.invLocRight;
+    case 'pen-holder':
+      return al.invLocPenHolder;
+    case 'kitchen':
+      return al.invLocKitchen;
+    case 'fridge':
+      return al.invLocFridge;
+    case 'freezer':
+      return al.invLocFreezer;
+    case 'cabinet':
+      return al.invLocCabinet;
+    case 'pantry':
+      return al.invLocPantry;
+    case 'counter':
+      return al.invLocCounter;
+    case 'bedroom':
+      return al.invLocBedroom;
+    case 'wardrobe':
+      return al.invLocWardrobe;
+    case 'closet':
+      return al.invLocCloset;
+    case 'living-room':
+      return al.invLocLivingRoom;
+    case 'bathroom':
+      return al.invLocBathroom;
+    case 'balcony':
+      return al.invLocBalcony;
+    case 'storage':
+      return al.invLocStorage;
+    case 'garage':
+      return al.invLocGarage;
+    case 'study':
+      return al.invLocStudy;
+    case 'dining-room':
+      return al.invLocDiningRoom;
+    case 'hallway':
+      return al.invLocHallway;
+    case 'laundry':
+      return al.invLocLaundry;
+    case 'shed':
+      return al.invLocShed;
+    case 'desk':
+      return al.invLocDesk;
+    case 'drawer':
+      return al.invLocDrawer;
+    case 'shelf':
+      return al.invLocShelf;
+    case 'top':
+      return al.invLocTop;
+    case 'bottom':
+      return al.invLocBottom;
+    case 'middle':
+      return al.invLocMiddle;
+    case 'compartment':
+      return al.invLocCompartment;
+  }
+
+  final layer = RegExp(r'^layer-(\d+)$').firstMatch(key);
+  if (layer != null) {
+    final n = int.tryParse(layer.group(1)!);
+    if (n != null) return al.invLocLayer(n);
+  }
+  final pen = RegExp(r'^pen-holder-(\d+)$').firstMatch(key);
+  if (pen != null) return '${al.invLocPenHolder} ${pen.group(1)}';
+  final cabinet = RegExp(r'^cabinet-([a-z])$').firstMatch(key);
+  if (cabinet != null) {
+    return '${al.invLocCabinet} ${cabinet.group(1)!.toUpperCase()}';
+  }
+  return null;
+}
+
 /// 可选分类（顺序即下拉/筛选里的顺序），与后端推断规则保持一致
 const inventoryCategoryPaths = <String>[
   'food/noodle',

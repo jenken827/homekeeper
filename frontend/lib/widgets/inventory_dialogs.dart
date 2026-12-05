@@ -117,7 +117,7 @@ Future<String?> pickOrInput(
                 runSpacing: 4,
                 children: options.take(20).map((option) {
                   return ActionChip(
-                    label: Text(option),
+                    label: Text(inventoryLocationLabel(ctx, option)),
                     onPressed: () => Navigator.pop(ctx, option),
                   );
                 }).toList(),
@@ -258,7 +258,7 @@ Future<void> showAddItemDialog(
                   spacing: 8,
                   children: locations.take(8).map((location) {
                     return ActionChip(
-                      label: Text(location),
+                      label: Text(inventoryLocationLabel(ctx, location)),
                       onPressed: () => setState(() => locationCtrl.text = location),
                     );
                   }).toList(),

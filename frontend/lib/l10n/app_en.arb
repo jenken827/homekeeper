@@ -454,5 +454,52 @@
   "invCatElectronics": "Electronics",
   "invCatClothing": "Clothing",
   "invCatHealth": "Health",
-  "invCatKitchen": "Kitchen"
+  "invCatKitchen": "Kitchen",
+  "invLocEntryway": "Entryway",
+  "invLocShoeCabinet": "Shoe cabinet",
+  "invLocShoeCabinetLeft": "Left shoe cabinet",
+  "invLocShoeCabinetRight": "Right shoe cabinet",
+  "invLocLayerBottom": "Bottom layer",
+  "invLocBox": "Box",
+  "invLocMyBigCompartment": "My large compartment",
+  "invLocPegboardBasket": "Pegboard basket",
+  "invLocPegboard": "Pegboard",
+  "invLocBasket": "Basket",
+  "invLocLeft": "Left side",
+  "invLocRight": "Right side",
+  "invLocPenHolder": "Pen holder",
+  "invLocKitchen": "Kitchen",
+  "invLocFridge": "Fridge",
+  "invLocFreezer": "Freezer",
+  "invLocCabinet": "Cabinet",
+  "invLocPantry": "Pantry",
+  "invLocCounter": "Counter",
+  "invLocBedroom": "Bedroom",
+  "invLocWardrobe": "Wardrobe",
+  "invLocCloset": "Closet",
+  "invLocLivingRoom": "Living room",
+  "invLocBathroom": "Bathroom",
+  "invLocBalcony": "Balcony",
+  "invLocStorage": "Storage room",
+  "invLocGarage": "Garage",
+  "invLocStudy": "Study",
+  "invLocDiningRoom": "Dining room",
+  "invLocHallway": "Hallway",
+  "invLocLaundry": "Laundry",
+  "invLocShed": "Shed",
+  "invLocDesk": "Desk",
+  "invLocDrawer": "Drawer",
+  "invLocShelf": "Shelf",
+  "invLocTop": "Top",
+  "invLocBottom": "Bottom",
+  "invLocMiddle": "Middle",
+  "invLocCompartment": "Compartment",
+  "invLocLayer": "Layer {n}",
+  "@invLocLayer": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  }
 }

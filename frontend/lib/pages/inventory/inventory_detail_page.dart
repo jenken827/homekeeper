@@ -223,7 +223,7 @@ class _HeaderCard extends StatelessWidget {
             if (item.defaultLocation.isNotEmpty)
               _MetaRow(
                 icon: Icons.place_outlined,
-                text: item.defaultLocation,
+                text: inventoryLocationLabel(context, item.defaultLocation),
               ),
             if (hasExpiry)
               _MetaRow(
@@ -425,7 +425,8 @@ class _LotTile extends StatelessWidget {
         ),
         subtitle: Text(
           [
-            if (lot.locationPath.isNotEmpty) lot.locationPath,
+            if (lot.locationPath.isNotEmpty)
+              inventoryLocationLabel(context, lot.locationPath),
             if (hasExpiry)
               expiryLabel(context, lot.expiresInDays, hasExpiry: true),
             if (lot.acquiredAt.isNotEmpty) lot.acquiredAt,

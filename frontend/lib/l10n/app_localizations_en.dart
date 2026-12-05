@@ -1286,4 +1286,126 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get invCatKitchen => 'Kitchen';
+
+  @override
+  String get invLocEntryway => 'Entryway';
+
+  @override
+  String get invLocShoeCabinet => 'Shoe cabinet';
+
+  @override
+  String get invLocShoeCabinetLeft => 'Left shoe cabinet';
+
+  @override
+  String get invLocShoeCabinetRight => 'Right shoe cabinet';
+
+  @override
+  String get invLocLayerBottom => 'Bottom layer';
+
+  @override
+  String get invLocBox => 'Box';
+
+  @override
+  String get invLocMyBigCompartment => 'My large compartment';
+
+  @override
+  String get invLocPegboardBasket => 'Pegboard basket';
+
+  @override
+  String get invLocPegboard => 'Pegboard';
+
+  @override
+  String get invLocBasket => 'Basket';
+
+  @override
+  String get invLocLeft => 'Left side';
+
+  @override
+  String get invLocRight => 'Right side';
+
+  @override
+  String get invLocPenHolder => 'Pen holder';
+
+  @override
+  String get invLocKitchen => 'Kitchen';
+
+  @override
+  String get invLocFridge => 'Fridge';
+
+  @override
+  String get invLocFreezer => 'Freezer';
+
+  @override
+  String get invLocCabinet => 'Cabinet';
+
+  @override
+  String get invLocPantry => 'Pantry';
+
+  @override
+  String get invLocCounter => 'Counter';
+
+  @override
+  String get invLocBedroom => 'Bedroom';
+
+  @override
+  String get invLocWardrobe => 'Wardrobe';
+
+  @override
+  String get invLocCloset => 'Closet';
+
+  @override
+  String get invLocLivingRoom => 'Living room';
+
+  @override
+  String get invLocBathroom => 'Bathroom';
+
+  @override
+  String get invLocBalcony => 'Balcony';
+
+  @override
+  String get invLocStorage => 'Storage room';
+
+  @override
+  String get invLocGarage => 'Garage';
+
+  @override
+  String get invLocStudy => 'Study';
+
+  @override
+  String get invLocDiningRoom => 'Dining room';
+
+  @override
+  String get invLocHallway => 'Hallway';
+
+  @override
+  String get invLocLaundry => 'Laundry';
+
+  @override
+  String get invLocShed => 'Shed';
+
+  @override
+  String get invLocDesk => 'Desk';
+
+  @override
+  String get invLocDrawer => 'Drawer';
+
+  @override
+  String get invLocShelf => 'Shelf';
+
+  @override
+  String get invLocTop => 'Top';
+
+  @override
+  String get invLocBottom => 'Bottom';
+
+  @override
+  String get invLocMiddle => 'Middle';
+
+  @override
+  String get invLocCompartment => 'Compartment';
+
+  @override
+  String invLocLayer(int n) {
+    return 'Layer $n';
+  }
 }

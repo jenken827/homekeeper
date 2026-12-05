@@ -2557,6 +2557,246 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'厨房'**
   String get invCatKitchen;
+
+  /// No description provided for @invLocEntryway.
+  ///
+  /// In zh, this message translates to:
+  /// **'玄关'**
+  String get invLocEntryway;
+
+  /// No description provided for @invLocShoeCabinet.
+  ///
+  /// In zh, this message translates to:
+  /// **'鞋柜'**
+  String get invLocShoeCabinet;
+
+  /// No description provided for @invLocShoeCabinetLeft.
+  ///
+  /// In zh, this message translates to:
+  /// **'左鞋柜'**
+  String get invLocShoeCabinetLeft;
+
+  /// No description provided for @invLocShoeCabinetRight.
+  ///
+  /// In zh, this message translates to:
+  /// **'右鞋柜'**
+  String get invLocShoeCabinetRight;
+
+  /// No description provided for @invLocLayerBottom.
+  ///
+  /// In zh, this message translates to:
+  /// **'最下层'**
+  String get invLocLayerBottom;
+
+  /// No description provided for @invLocBox.
+  ///
+  /// In zh, this message translates to:
+  /// **'收纳盒'**
+  String get invLocBox;
+
+  /// No description provided for @invLocMyBigCompartment.
+  ///
+  /// In zh, this message translates to:
+  /// **'我的大格子'**
+  String get invLocMyBigCompartment;
+
+  /// No description provided for @invLocPegboardBasket.
+  ///
+  /// In zh, this message translates to:
+  /// **'洞洞板收纳篮'**
+  String get invLocPegboardBasket;
+
+  /// No description provided for @invLocPegboard.
+  ///
+  /// In zh, this message translates to:
+  /// **'洞洞板'**
+  String get invLocPegboard;
+
+  /// No description provided for @invLocBasket.
+  ///
+  /// In zh, this message translates to:
+  /// **'收纳篮'**
+  String get invLocBasket;
+
+  /// No description provided for @invLocLeft.
+  ///
+  /// In zh, this message translates to:
+  /// **'左侧'**
+  String get invLocLeft;
+
+  /// No description provided for @invLocRight.
+  ///
+  /// In zh, this message translates to:
+  /// **'右侧'**
+  String get invLocRight;
+
+  /// No description provided for @invLocPenHolder.
+  ///
+  /// In zh, this message translates to:
+  /// **'笔筒'**
+  String get invLocPenHolder;
+
+  /// No description provided for @invLocKitchen.
+  ///
+  /// In zh, this message translates to:
+  /// **'厨房'**
+  String get invLocKitchen;
+
+  /// No description provided for @invLocFridge.
+  ///
+  /// In zh, this message translates to:
+  /// **'冰箱'**
+  String get invLocFridge;
+
+  /// No description provided for @invLocFreezer.
+  ///
+  /// In zh, this message translates to:
+  /// **'冷冻室'**
+  String get invLocFreezer;
+
+  /// No description provided for @invLocCabinet.
+  ///
+  /// In zh, this message translates to:
+  /// **'橱柜'**
+  String get invLocCabinet;
+
+  /// No description provided for @invLocPantry.
+  ///
+  /// In zh, this message translates to:
+  /// **'食品柜'**
+  String get invLocPantry;
+
+  /// No description provided for @invLocCounter.
+  ///
+  /// In zh, this message translates to:
+  /// **'台面'**
+  String get invLocCounter;
+
+  /// No description provided for @invLocBedroom.
+  ///
+  /// In zh, this message translates to:
+  /// **'卧室'**
+  String get invLocBedroom;
+
+  /// No description provided for @invLocWardrobe.
+  ///
+  /// In zh, this message translates to:
+  /// **'衣柜'**
+  String get invLocWardrobe;
+
+  /// No description provided for @invLocCloset.
+  ///
+  /// In zh, this message translates to:
+  /// **'衣帽间'**
+  String get invLocCloset;
+
+  /// No description provided for @invLocLivingRoom.
+  ///
+  /// In zh, this message translates to:
+  /// **'客厅'**
+  String get invLocLivingRoom;
+
+  /// No description provided for @invLocBathroom.
+  ///
+  /// In zh, this message translates to:
+  /// **'卫生间'**
+  String get invLocBathroom;
+
+  /// No description provided for @invLocBalcony.
+  ///
+  /// In zh, this message translates to:
+  /// **'阳台'**
+  String get invLocBalcony;
+
+  /// No description provided for @invLocStorage.
+  ///
+  /// In zh, this message translates to:
+  /// **'储物间'**
+  String get invLocStorage;
+
+  /// No description provided for @invLocGarage.
+  ///
+  /// In zh, this message translates to:
+  /// **'车库'**
+  String get invLocGarage;
+
+  /// No description provided for @invLocStudy.
+  ///
+  /// In zh, this message translates to:
+  /// **'书房'**
+  String get invLocStudy;
+
+  /// No description provided for @invLocDiningRoom.
+  ///
+  /// In zh, this message translates to:
+  /// **'餐厅'**
+  String get invLocDiningRoom;
+
+  /// No description provided for @invLocHallway.
+  ///
+  /// In zh, this message translates to:
+  /// **'走廊'**
+  String get invLocHallway;
+
+  /// No description provided for @invLocLaundry.
+  ///
+  /// In zh, this message translates to:
+  /// **'洗衣房'**
+  String get invLocLaundry;
+
+  /// No description provided for @invLocShed.
+  ///
+  /// In zh, this message translates to:
+  /// **'工具房'**
+  String get invLocShed;
+
+  /// No description provided for @invLocDesk.
+  ///
+  /// In zh, this message translates to:
+  /// **'书桌'**
+  String get invLocDesk;
+
+  /// No description provided for @invLocDrawer.
+  ///
+  /// In zh, this message translates to:
+  /// **'抽屉'**
+  String get invLocDrawer;
+
+  /// No description provided for @invLocShelf.
+  ///
+  /// In zh, this message translates to:
+  /// **'架子'**
+  String get invLocShelf;
+
+  /// No description provided for @invLocTop.
+  ///
+  /// In zh, this message translates to:
+  /// **'顶层'**
+  String get invLocTop;
+
+  /// No description provided for @invLocBottom.
+  ///
+  /// In zh, this message translates to:
+  /// **'底层'**
+  String get invLocBottom;
+
+  /// No description provided for @invLocMiddle.
+  ///
+  /// In zh, this message translates to:
+  /// **'中间'**
+  String get invLocMiddle;
+
+  /// No description provided for @invLocCompartment.
+  ///
+  /// In zh, this message translates to:
+  /// **'格子'**
+  String get invLocCompartment;
+
+  /// No description provided for @invLocLayer.
+  ///
+  /// In zh, this message translates to:
+  /// **'第 {n} 层'**
+  String invLocLayer(int n);
 }
 
 class _AppLocalizationsDelegate

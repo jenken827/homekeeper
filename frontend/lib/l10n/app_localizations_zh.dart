@@ -1264,4 +1264,126 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get invCatKitchen => '厨房';
+
+  @override
+  String get invLocEntryway => '玄关';
+
+  @override
+  String get invLocShoeCabinet => '鞋柜';
+
+  @override
+  String get invLocShoeCabinetLeft => '左鞋柜';
+
+  @override
+  String get invLocShoeCabinetRight => '右鞋柜';
+
+  @override
+  String get invLocLayerBottom => '最下层';
+
+  @override
+  String get invLocBox => '收纳盒';
+
+  @override
+  String get invLocMyBigCompartment => '我的大格子';
+
+  @override
+  String get invLocPegboardBasket => '洞洞板收纳篮';
+
+  @override
+  String get invLocPegboard => '洞洞板';
+
+  @override
+  String get invLocBasket => '收纳篮';
+
+  @override
+  String get invLocLeft => '左侧';
+
+  @override
+  String get invLocRight => '右侧';
+
+  @override
+  String get invLocPenHolder => '笔筒';
+
+  @override
+  String get invLocKitchen => '厨房';
+
+  @override
+  String get invLocFridge => '冰箱';
+
+  @override
+  String get invLocFreezer => '冷冻室';
+
+  @override
+  String get invLocCabinet => '橱柜';
+
+  @override
+  String get invLocPantry => '食品柜';
+
+  @override
+  String get invLocCounter => '台面';
+
+  @override
+  String get invLocBedroom => '卧室';
+
+  @override
+  String get invLocWardrobe => '衣柜';
+
+  @override
+  String get invLocCloset => '衣帽间';
+
+  @override
+  String get invLocLivingRoom => '客厅';
+
+  @override
+  String get invLocBathroom => '卫生间';
+
+  @override
+  String get invLocBalcony => '阳台';
+
+  @override
+  String get invLocStorage => '储物间';
+
+  @override
+  String get invLocGarage => '车库';
+
+  @override
+  String get invLocStudy => '书房';
+
+  @override
+  String get invLocDiningRoom => '餐厅';
+
+  @override
+  String get invLocHallway => '走廊';
+
+  @override
+  String get invLocLaundry => '洗衣房';
+
+  @override
+  String get invLocShed => '工具房';
+
+  @override
+  String get invLocDesk => '书桌';
+
+  @override
+  String get invLocDrawer => '抽屉';
+
+  @override
+  String get invLocShelf => '架子';
+
+  @override
+  String get invLocTop => '顶层';
+
+  @override
+  String get invLocBottom => '底层';
+
+  @override
+  String get invLocMiddle => '中间';
+
+  @override
+  String get invLocCompartment => '格子';
+
+  @override
+  String invLocLayer(int n) {
+    return '第 $n 层';
+  }
 }

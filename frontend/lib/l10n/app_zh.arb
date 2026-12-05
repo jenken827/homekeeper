@@ -495,5 +495,52 @@
   "invCatElectronics": "数码",
   "invCatClothing": "衣物",
   "invCatHealth": "健康",
-  "invCatKitchen": "厨房"
+  "invCatKitchen": "厨房",
+  "invLocEntryway": "玄关",
+  "invLocShoeCabinet": "鞋柜",
+  "invLocShoeCabinetLeft": "左鞋柜",
+  "invLocShoeCabinetRight": "右鞋柜",
+  "invLocLayerBottom": "最下层",
+  "invLocBox": "收纳盒",
+  "invLocMyBigCompartment": "我的大格子",
+  "invLocPegboardBasket": "洞洞板收纳篮",
+  "invLocPegboard": "洞洞板",
+  "invLocBasket": "收纳篮",
+  "invLocLeft": "左侧",
+  "invLocRight": "右侧",
+  "invLocPenHolder": "笔筒",
+  "invLocKitchen": "厨房",
+  "invLocFridge": "冰箱",
+  "invLocFreezer": "冷冻室",
+  "invLocCabinet": "橱柜",
+  "invLocPantry": "食品柜",
+  "invLocCounter": "台面",
+  "invLocBedroom": "卧室",
+  "invLocWardrobe": "衣柜",
+  "invLocCloset": "衣帽间",
+  "invLocLivingRoom": "客厅",
+  "invLocBathroom": "卫生间",
+  "invLocBalcony": "阳台",
+  "invLocStorage": "储物间",
+  "invLocGarage": "车库",
+  "invLocStudy": "书房",
+  "invLocDiningRoom": "餐厅",
+  "invLocHallway": "走廊",
+  "invLocLaundry": "洗衣房",
+  "invLocShed": "工具房",
+  "invLocDesk": "书桌",
+  "invLocDrawer": "抽屉",
+  "invLocShelf": "架子",
+  "invLocTop": "顶层",
+  "invLocBottom": "底层",
+  "invLocMiddle": "中间",
+  "invLocCompartment": "格子",
+  "invLocLayer": "第 {n} 层",
+  "@invLocLayer": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  }
 }

@@ -201,6 +201,7 @@ class _InventoryFilterBar extends StatelessWidget {
                 current: state.locationFilter,
                 options: state.locations,
                 onSelected: cubit.setLocation,
+                labelOf: inventoryLocationLabel,
               ),
               const SizedBox(width: 8),
               _filterMenu(
@@ -352,7 +353,7 @@ class _InventoryTile extends StatelessWidget {
             if (item.defaultLocation.isNotEmpty)
               Flexible(
                 child: Text(
-                  item.defaultLocation,
+                  inventoryLocationLabel(context, item.defaultLocation),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.bodySmall,
