@@ -1,0 +1,120 @@
+syntax = "proto3";
+
+package native;
+
+import "native/common.proto";
+import "native/enum.proto";
+import "google/protobuf/timestamp.proto";
+import "sgorm/options.proto";
+
+option go_package = "jenken827.com/jenken827/homekeeper/proto/gen/native";
+
+// Group 群组（共享空间）
+//
+// 私有数据看 user_id，共享数据看 group_id：资金账户 / 库存物品上的
+// group_id > 0 表示它属于这个群组，群组成员按 GroupMember.permission 读写。
+// 一个用户同一时间只在一个群组里（创建者也是成员，角色 OWNER）。
+message Group {
+  option (sgorm.opts).ormable = true;
+
+  optional uint32 id = 1 [(sgorm.field).tag = {primary_key: true, auto_increment: true}];
+  optional google.protobuf.Timestamp created_at = 2 [(sgorm.field).tag = {auto_create_time: true}];
+  optional google.protobuf.Timestamp updated_at = 3 [(sgorm.field).tag = {auto_update_time: true}];
+
+  optional string name = 4;
+  optional string owner_user_id = 5 [(sgorm.field).tag = {index: "idx_groups_owner"}];
+}
+
+// GroupMember 群组成员
+//
+// permission 由创建者设置：READ 只能看，WRITE 可在共享账户记账、
+// 对共享物品做消耗/盘点/借还。改资料、删除、切换私有/共享只有创建者能做。
+message GroupMember {
+  option (sgorm.opts).ormable = true;
+
+  optional uint32 id = 1 [(sgorm.field).tag = {primary_key: true, auto_increment: true}];
+  optional google.protobuf.Timestamp created_at = 2 [(sgorm.field).tag = {auto_create_time: true}];
+  optional google.protobuf.Timestamp updated_at = 3 [(sgorm.field).tag = {auto_update_time: true}];
+
+  optional uint32 group_id = 4 [(sgorm.field).tag = {index: "idx_group_members_group"}];
+  optional string user_id = 5 [(sgorm.field).tag = {index: "idx_group_members_user"}];
+  optional GroupRole role = 6;
+  optional GroupPermission permission = 7;
+}
+
+// GroupMemberView 成员展示信息（含用户名/昵称）
+message GroupMemberView {
+  optional string user_id = 1;
+  optional string username = 2;
+  optional string nickname = 3;
+  optional GroupRole role = 4;
+  optional GroupPermission permission = 5;
+  optional google.protobuf.Timestamp joined_at = 6;
+}
+
+// GroupView 群组 + 成员列表（当前用户视角）
+message GroupView {
+  optional uint32 id = 1;
+  optional string name = 2;
+  optional string owner_user_id = 3;
+  optional GroupRole my_role = 4;
+  optional GroupPermission my_permission = 5;
+  repeated GroupMemberView members = 6;
+}
+
+// GroupCreateReq 创建群组（创建者自动成为 OWNER）
+message GroupCreateReq {
+  optional string name = 1;
+}
+
+// GroupGetReq 查询当前用户所在群组
+message GroupGetReq {}
+
+// GroupGetRespData group 为空表示还没加入任何群组
+message GroupGetRespData {
+  optional GroupView group = 1;
+}
+
+// GroupUpdateReq 修改群组名称（仅创建者）
+message GroupUpdateReq {
+  optional string name = 1;
+}
+
+// GroupAddMemberReq 按用户名把已注册用户加入群组（仅创建者）
+//
+// 默认给 READ；创建者可随时改成 WRITE。
+message GroupAddMemberReq {
+  optional string username = 1;
+  optional GroupPermission permission = 2;
+}
+
+// GroupUpdateMemberReq 修改成员权限（仅创建者）
+message GroupUpdateMemberReq {
+  optional string user_id = 1;
+  optional GroupPermission permission = 2;
+}
+
+// GroupRemoveMemberReq 移除成员（仅创建者；被移除者不再能访问共享数据）
+message GroupRemoveMemberReq {
+  optional string user_id = 1;
+}
+
+// GroupLeaveReq 退出群组（创建者不能直接退出，需先解散或移除自己以外的成员后解散）
+message GroupLeaveReq {}
+
+// GroupDissolveReq 解散群组（仅创建者）
+//
+// 解散后：共享账户/物品回到各自创建者的私有数据；共享账户上别人记的流水
+// 归并到账户创建者名下，避免出现谁都看不到的孤儿流水。
+message GroupDissolveReq {}
+
+service GroupService {
+  rpc GroupCreate(GroupCreateReq) returns (BaseResp);
+  rpc GroupGet(GroupGetReq) returns (BaseResp);
+  rpc GroupUpdate(GroupUpdateReq) returns (BaseResp);
+  rpc GroupAddMember(GroupAddMemberReq) returns (BaseResp);
+  rpc GroupUpdateMember(GroupUpdateMemberReq) returns (BaseResp);
+  rpc GroupRemoveMember(GroupRemoveMemberReq) returns (BaseResp);
+  rpc GroupLeave(GroupLeaveReq) returns (BaseResp);
+  rpc GroupDissolve(GroupDissolveReq) returns (BaseResp);
+}

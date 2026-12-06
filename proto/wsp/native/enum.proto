@@ -62,27 +62,27 @@ enum DealStatus {
 
 
 
-// FamilyRole 家庭成员角色
-enum FamilyRole {
-  FAMILY_ROLE_UNSPECIFIED = 0;
-  FAMILY_ROLE_OWNER = 1;  // 创建者：管理成员与共享数据
-  FAMILY_ROLE_MEMBER = 2;
+// GroupRole 群组成员角色
+enum GroupRole {
+  GROUP_ROLE_UNSPECIFIED = 0;
+  GROUP_ROLE_OWNER = 1;  // 创建者：管理成员与共享数据
+  GROUP_ROLE_MEMBER = 2;
 }
 
-// FamilyPermission 家庭成员对共享数据的权限（由创建者设置）
-enum FamilyPermission {
-  FAMILY_PERMISSION_UNSPECIFIED = 0;
-  FAMILY_PERMISSION_READ = 1;   // 只读：能看余额/流水/库存
-  FAMILY_PERMISSION_WRITE = 2;  // 可写：还能在共享账户记账、操作共享库存
+// GroupPermission 群组成员对共享数据的权限（由创建者设置）
+enum GroupPermission {
+  GROUP_PERMISSION_UNSPECIFIED = 0;
+  GROUP_PERMISSION_READ = 1;   // 只读：能看余额/流水/库存
+  GROUP_PERMISSION_WRITE = 2;  // 可写：还能在共享账户记账、操作共享库存
 }
 
-// DataScope 数据作用域：私有数据只有本人能操作，共享数据属于家庭
+// DataScope 数据作用域：私有数据只有本人能操作，共享数据属于群组
 //
-// 列表/查询接口缺省按 PRIVATE；统计接口只支持 PRIVATE / FAMILY。
+// 列表/查询接口缺省按 PRIVATE；统计接口只支持 PRIVATE / GROUP。
 enum DataScope {
   DATA_SCOPE_UNSPECIFIED = 0; // 等价于 PRIVATE
   DATA_SCOPE_PRIVATE = 1;
-  DATA_SCOPE_FAMILY = 2;
+  DATA_SCOPE_GROUP = 2;
   DATA_SCOPE_ALL = 3;         // 私有 + 共享（仅列表类查询）
 }
 

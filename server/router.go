@@ -16,7 +16,7 @@ var vanguardServices []*vanguard.Service = make([]*vanguard.Service, 0)
 func route(mux *http.ServeMux) {
 	healthRoute(mux)
 	userRoute(mux)
-	familyRoute(mux)
+	groupRoute(mux)
 	assetAccountRoute(mux)
 	categoryRoute(mux)
 	tagRoute(mux)
@@ -65,10 +65,10 @@ func userRoute(mux *http.ServeMux) {
 	vanguardServices = append(vanguardServices, service)
 }
 
-// FamilyRoute 家庭（共享空间）服务路由
-func familyRoute(mux *http.ServeMux) {
-	s := &api.FamilyServer{}
-	path, handler := nativeconnect.NewFamilyServiceHandler(s, newInterceptors())
+// GroupRoute 群组（共享空间）服务路由
+func groupRoute(mux *http.ServeMux) {
+	s := &api.GroupServer{}
+	path, handler := nativeconnect.NewGroupServiceHandler(s, newInterceptors())
 	mux.Handle(path, handler)
 	service := vanguard.NewService(path, handler)
 	vanguardServices = append(vanguardServices, service)

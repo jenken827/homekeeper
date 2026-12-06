@@ -4,7 +4,7 @@ import 'package:flutter_iconpicker/flutter_iconpicker.dart';
 import 'package:flutter_iconpicker/Models/configuration.dart';
 import 'package:homekeeper/api/server_repository.dart';
 import 'package:homekeeper/blocs/asset_account_cubit.dart';
-import 'package:homekeeper/blocs/family_cubit.dart';
+import 'package:homekeeper/blocs/group_cubit.dart';
 import 'package:homekeeper/l10n/l10n.dart';
 import 'package:homekeeper/proto/native/asset_account_api.pb.dart';
 import 'package:go_router/go_router.dart';
@@ -27,7 +27,7 @@ class AssetsPage extends StatelessWidget {
               AssetAccountCubit(context.read<ServerRepository>())..load(),
         ),
         BlocProvider(
-          create: (_) => FamilyCubit(context.read<ServerRepository>())..load(),
+          create: (_) => GroupCubit(context.read<ServerRepository>())..load(),
         ),
       ],
       child: const _AssetsView(),
@@ -41,10 +41,10 @@ class _AssetsView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final al = AppLocalizations.of(context)!;
-    final family = context.watch<FamilyCubit>().state;
+    final group = context.watch<GroupCubit>().state;
     final assetState = context.watch<AssetAccountCubit>().state;
-    final inFamilyScope = assetState.scope == DataScope.DATA_SCOPE_FAMILY;
-    final canCreate = !inFamilyScope || family.canWrite;
+    final inGroupScope = assetState.scope == DataScope.DATA_SCOPE_GROUP;
+    final canCreate = !inGroupScope || group.canWrite;
 
     return Scaffold(
       appBar: AppBar(
@@ -99,7 +99,7 @@ class _AssetsView extends StatelessWidget {
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 80),
             children: [
-              if (family.hasFamily) ...[
+              if (group.hasGroup) ...[
                 Center(
                   child: ScopeSelector(
                     scope: state.scope,
@@ -183,7 +183,7 @@ class _AssetsView extends StatelessWidget {
     final al = AppLocalizations.of(context)!;
     final isEdit = editStat != null;
     final cubit = context.read<AssetAccountCubit>();
-    final family = context.read<FamilyCubit>().state;
+    final group = context.read<GroupCubit>().state;
     final nameCtrl = TextEditingController(text: isEdit ? editStat.name : '');
     final balanceCtrl = TextEditingController(
       text: isEdit ? (editStat.currentBalance.toInt() / 100).toStringAsFixed(2) : '',
@@ -199,8 +199,8 @@ class _AssetsView extends StatelessWidget {
       accountType = _normalizeAccountType(account);
     }
     var scope = initialScope ??
-        (isEdit && (account?.familyId.toInt() ?? 0) != 0
-            ? DataScope.DATA_SCOPE_FAMILY
+        (isEdit && (account?.groupId.toInt() ?? 0) != 0
+            ? DataScope.DATA_SCOPE_GROUP
             : (isEdit ? DataScope.DATA_SCOPE_PRIVATE : cubit.state.scope));
 
     await showDialog(
@@ -243,16 +243,16 @@ class _AssetsView extends StatelessWidget {
                     ],
                     onChanged: (v) => setDialogState(() => accountType = v!),
                   ),
-                  if (family.hasFamily) ...[
+                  if (group.hasGroup) ...[
                     const SizedBox(height: 8),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
-                      value: scope == DataScope.DATA_SCOPE_FAMILY,
-                      title: Text(al.shareWithFamily),
-                      subtitle: Text(al.shareWithFamilyHint),
+                      value: scope == DataScope.DATA_SCOPE_GROUP,
+                      title: Text(al.shareWithGroup),
+                      subtitle: Text(al.shareWithGroupHint),
                       onChanged: (v) => setDialogState(() {
                         scope = v
-                            ? DataScope.DATA_SCOPE_FAMILY
+                            ? DataScope.DATA_SCOPE_GROUP
                             : DataScope.DATA_SCOPE_PRIVATE;
                         if (v) accountType = AccountType.NORMAL;
                       }),
@@ -444,7 +444,7 @@ class _AccountCard extends StatelessWidget {
     final income = stat.income.toInt() / 100;
     final expense = stat.expense.toInt() / 100;
     final colorScheme = Theme.of(context).colorScheme;
-    final isShared = (account?.familyId.toInt() ?? 0) != 0;
+    final isShared = (account?.groupId.toInt() ?? 0) != 0;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
@@ -522,7 +522,7 @@ class _AccountCard extends StatelessWidget {
                         ),
                         if (isShared && account!.ownerName.isNotEmpty)
                           Text(
-                            '${al.familyOwner}：${account!.ownerName}',
+                            '${al.groupOwner}：${account!.ownerName}',
                             style: TextStyle(
                               fontSize: 11,
                               color: colorScheme.onSurfaceVariant,

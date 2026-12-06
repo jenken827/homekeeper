@@ -234,6 +234,7 @@ func Init() {
 		panic(fmt.Sprintf("failed to connect database:%s", err.Error()))
 	}
 
+	migrateFamilyToGroup()
 	if err := autoMigrate(); err != nil {
 		panic(fmt.Sprintf("failed to migrate database:%s", err.Error()))
 
@@ -258,12 +259,51 @@ func GetDB() *gorm.DB {
 	return db
 }
 
+// migrateFamilyToGroup 把早期版本的 family_* 命名迁移为 group_*
+//
+// 保留旧库数据：表名、列名、索引名一次性改过来；新库上这些判断全部不命中。
+func migrateFamilyToGroup() {
+	m := db.Migrator()
+	for _, r := range []struct{ old, new string }{
+		{"families", "groups"},
+		{"family_members", "group_members"},
+	} {
+		if m.HasTable(r.old) && !m.HasTable(r.new) {
+			if err := m.RenameTable(r.old, r.new); err != nil {
+				llog.L().Error("rename table failed", "from", r.old, "to", r.new, "err", err)
+			}
+		}
+	}
+	for _, c := range []struct{ table, old, new string }{
+		{"asset_accounts", "family_id", "group_id"},
+		{"inventory_items", "family_id", "group_id"},
+	} {
+		if m.HasTable(c.table) && m.HasColumn(c.table, c.old) && !m.HasColumn(c.table, c.new) {
+			if err := m.RenameColumn(c.table, c.old, c.new); err != nil {
+				llog.L().Error("rename column failed", "table", c.table, "from", c.old, "to", c.new, "err", err)
+			}
+		}
+	}
+	// 旧索引名跟着表走，先删掉；AutoMigrate / createIndexes 会按新名字重建
+	for _, idx := range []string{
+		"idx_families_owner",
+		"idx_family_members_family",
+		"idx_family_members_user",
+		"idx_asset_accounts_family",
+		"idx_inventory_items_family",
+	} {
+		if err := db.Exec("DROP INDEX IF EXISTS " + idx).Error; err != nil {
+			llog.L().Error("drop legacy index failed", "index", idx, "err", err)
+		}
+	}
+}
+
 // 迁移数据库
 func autoMigrate() error {
 	return db.AutoMigrate(
 		&entity.UserORM{},
-		&entity.FamilyORM{},
-		&entity.FamilyMemberORM{},
+		&entity.GroupORM{},
+		&entity.GroupMemberORM{},
 		&entity.AssetAccountORM{},
 		&entity.CategoryORM{},
 		&entity.TagORM{},
@@ -550,12 +590,12 @@ func migrateAssetAccountBalance() {
 // RecalculateAssetAccountBalance 重新计算所有账户的 income/expense
 // 用于修复数据不一致的情况
 func RecalculateAssetAccountBalance(userId string) error {
-	return recalcAssetAccountBalance("user_id = ? AND COALESCE(family_id, 0) = 0", userId)
+	return recalcAssetAccountBalance("user_id = ? AND COALESCE(group_id, 0) = 0", userId)
 }
 
-// RecalculateAssetAccountBalanceFamily 重算某个家庭共享账户的 income/expense
-func RecalculateAssetAccountBalanceFamily(familyId uint32) error {
-	return recalcAssetAccountBalance("family_id = ?", familyId)
+// RecalculateAssetAccountBalanceGroup 重算某个群组共享账户的 income/expense
+func RecalculateAssetAccountBalanceGroup(groupId uint32) error {
+	return recalcAssetAccountBalance("group_id = ?", groupId)
 }
 
 func recalcAssetAccountBalance(where string, arg any) error {
@@ -619,13 +659,13 @@ func createIndexes() error {
 		// 按资产账户统计关联
 		{"idx_transactions_asset_account_id", "transactions",
 			"CREATE INDEX IF NOT EXISTS idx_transactions_asset_account_id ON transactions(asset_account_id, user_id)"},
-		// 家庭共享：按账户归属筛流水（转入方也要能查）
+		// 群组共享：按账户归属筛流水（转入方也要能查）
 		{"idx_transactions_transfer_account", "transactions",
 			"CREATE INDEX IF NOT EXISTS idx_transactions_transfer_account ON transactions(transfer_account_id)"},
-		{"idx_asset_accounts_family", "asset_accounts",
-			"CREATE INDEX IF NOT EXISTS idx_asset_accounts_family ON asset_accounts(family_id)"},
-		{"idx_inventory_items_family", "inventory_items",
-			"CREATE INDEX IF NOT EXISTS idx_inventory_items_family ON inventory_items(family_id)"},
+		{"idx_asset_accounts_group", "asset_accounts",
+			"CREATE INDEX IF NOT EXISTS idx_asset_accounts_group ON asset_accounts(group_id)"},
+		{"idx_inventory_items_group", "inventory_items",
+			"CREATE INDEX IF NOT EXISTS idx_inventory_items_group ON inventory_items(group_id)"},
 		// categories 表：列表按用户查询并按 sort_order 排序
 		{"idx_categories_user_sort", "categories",
 			"CREATE INDEX IF NOT EXISTS idx_categories_user_sort ON categories(user_id, sort_order)"},

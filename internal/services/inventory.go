@@ -170,10 +170,10 @@ func InventorySearch(ctx context.Context, userId, keyword, category string, only
 
 // InventorySearchAt 同 InventorySearch，额外支持按位置前缀过滤（「冰箱里有什么」）
 func InventorySearchAt(ctx context.Context, userId, keyword, category, location string, onlyAvailable bool) ([]StockRow, *models.Err) {
-	return InventorySearchScoped(ctx, db.AllScope(userId, familyIdFor(userId)), keyword, category, location, onlyAvailable)
+	return InventorySearchScoped(ctx, db.AllScope(userId, groupIdFor(userId)), keyword, category, location, onlyAvailable)
 }
 
-// InventorySearchScoped 按作用域搜索库存（AI 默认含家庭共享）
+// InventorySearchScoped 按作用域搜索库存（AI 默认含群组共享）
 func InventorySearchScoped(ctx context.Context, scope db.DataScope, keyword, category, location string, onlyAvailable bool) ([]StockRow, *models.Err) {
 	rows, err := db.InventoryStockScoped(scope)
 	if err != nil {
@@ -227,7 +227,7 @@ func InventoryFindItem(ctx context.Context, userId, name string) (*entity.Invent
 	if name == "" {
 		return nil, &models.Err{E: errors.New("物品名不能为空"), C: native.RespCode_PARAMS_ERROR}
 	}
-	scope := db.AllScope(userId, familyIdFor(userId))
+	scope := db.AllScope(userId, groupIdFor(userId))
 	if row, err := db.InventoryItemGetByNameScoped(scope, name); err == nil {
 		return row, nil
 	}
@@ -386,9 +386,9 @@ func consumeItem(userId string, item *entity.InventoryItemORM, qty float64, all 
 	return result, nil
 }
 
-// InventoryExpiring 在 days 天内到期的批次（本人私有 + 家庭共享）
+// InventoryExpiring 在 days 天内到期的批次（本人私有 + 群组共享）
 func InventoryExpiring(ctx context.Context, userId string, days int) ([]StockRow, *models.Err) {
-	return InventoryExpiringScoped(ctx, db.AllScope(userId, familyIdFor(userId)), days)
+	return InventoryExpiringScoped(ctx, db.AllScope(userId, groupIdFor(userId)), days)
 }
 
 // InventoryExpiringScoped 按作用域取临期批次

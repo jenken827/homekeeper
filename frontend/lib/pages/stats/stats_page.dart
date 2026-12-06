@@ -4,7 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:homekeeper/api/server_repository.dart';
-import 'package:homekeeper/blocs/family_cubit.dart';
+import 'package:homekeeper/blocs/group_cubit.dart';
 import 'package:homekeeper/blocs/stats_cubit.dart';
 import 'package:homekeeper/l10n/l10n.dart';
 import 'package:homekeeper/proto/native/enum.pbenum.dart';
@@ -25,7 +25,7 @@ class StatsPage extends StatelessWidget {
           create: (_) => StatsCubit(context.read<ServerRepository>())..load(),
         ),
         BlocProvider(
-          create: (_) => FamilyCubit(context.read<ServerRepository>())..load(),
+          create: (_) => GroupCubit(context.read<ServerRepository>())..load(),
         ),
       ],
       child: const _StatsView(),
@@ -39,7 +39,7 @@ class _StatsView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final al = AppLocalizations.of(context)!;
-    final family = context.watch<FamilyCubit>().state;
+    final group = context.watch<GroupCubit>().state;
 
     return Scaffold(
       appBar: AppBar(title: Text(al.statsTitle)),
@@ -75,7 +75,7 @@ class _StatsView extends StatelessWidget {
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
             children: [
-              if (family.hasFamily) ...[
+              if (group.hasGroup) ...[
                 Center(
                   child: ScopeSelector(
                     scope: context.select(

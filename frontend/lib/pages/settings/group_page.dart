@@ -1,32 +1,32 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:homekeeper/api/server_repository.dart';
-import 'package:homekeeper/blocs/family_cubit.dart';
+import 'package:homekeeper/blocs/group_cubit.dart';
 import 'package:homekeeper/l10n/l10n.dart';
 import 'package:homekeeper/proto/native/enum.pbenum.dart';
-import 'package:homekeeper/proto/native/family_api.pb.dart';
+import 'package:homekeeper/proto/native/group_api.pb.dart';
 
-/// 家庭共享：创建家庭、管理成员与读写权限
-class FamilyPage extends StatelessWidget {
-  const FamilyPage({super.key});
+/// 群组共享：创建群组、管理成员与读写权限
+class GroupPage extends StatelessWidget {
+  const GroupPage({super.key});
 
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (_) => FamilyCubit(context.read<ServerRepository>())..load(),
-      child: const _FamilyView(),
+      create: (_) => GroupCubit(context.read<ServerRepository>())..load(),
+      child: const _GroupView(),
     );
   }
 }
 
-class _FamilyView extends StatelessWidget {
-  const _FamilyView();
+class _GroupView extends StatelessWidget {
+  const _GroupView();
 
   @override
   Widget build(BuildContext context) {
     final al = AppLocalizations.of(context)!;
 
-    return BlocConsumer<FamilyCubit, FamilyState>(
+    return BlocConsumer<GroupCubit, GroupState>(
       listenWhen: (prev, curr) =>
           curr.error != null || curr.notice != null,
       listener: (context, state) {
@@ -40,35 +40,35 @@ class _FamilyView extends StatelessWidget {
         );
       },
       builder: (context, state) {
-        final family = state.family;
+        final group = state.group;
         return Scaffold(
           appBar: AppBar(
-            title: Text(al.familyTitle),
+            title: Text(al.groupTitle),
             actions: [
-              if (state.isOwner && family != null)
+              if (state.isOwner && group != null)
                 IconButton(
                   icon: const Icon(Icons.edit_outlined),
                   tooltip: al.edit,
                   onPressed: () => _promptName(
                     context,
-                    title: al.familyName,
-                    initial: family.name,
+                    title: al.groupName,
+                    initial: group.name,
                     onDone: (name) =>
-                        context.read<FamilyCubit>().rename(name),
+                        context.read<GroupCubit>().rename(name),
                   ),
                 ),
             ],
           ),
-          body: state.isLoading && family == null
+          body: state.isLoading && group == null
               ? const Center(child: CircularProgressIndicator())
-              : family == null
+              : group == null
                   ? _EmptyState(al: al)
-                  : _FamilyBody(family: family, state: state, al: al),
-          floatingActionButton: state.isOwner && family != null
+                  : _GroupBody(group: group, state: state, al: al),
+          floatingActionButton: state.isOwner && group != null
               ? FloatingActionButton.extended(
                   onPressed: () => _addMember(context, al),
                   icon: const Icon(Icons.person_add_alt),
-                  label: Text(al.familyAddMember),
+                  label: Text(al.groupAddMember),
                 )
               : null,
         );
@@ -81,12 +81,12 @@ class _FamilyView extends StatelessWidget {
     AppLocalizations al,
   ) async {
     final usernameCtrl = TextEditingController();
-    var permission = FamilyPermission.FAMILY_PERMISSION_WRITE;
+    var permission = GroupPermission.GROUP_PERMISSION_WRITE;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setState) => AlertDialog(
-          title: Text(al.familyAddMember),
+          title: Text(al.groupAddMember),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -95,20 +95,20 @@ class _FamilyView extends StatelessWidget {
                 controller: usernameCtrl,
                 autofocus: true,
                 decoration: InputDecoration(
-                  labelText: al.familyUsername,
-                  helperText: al.familyAddMemberHint,
+                  labelText: al.groupUsername,
+                  helperText: al.groupAddMemberHint,
                 ),
               ),
               const SizedBox(height: 16),
-              SegmentedButton<FamilyPermission>(
+              SegmentedButton<GroupPermission>(
                 segments: [
                   ButtonSegment(
-                    value: FamilyPermission.FAMILY_PERMISSION_READ,
-                    label: Text(al.familyReadOnly),
+                    value: GroupPermission.GROUP_PERMISSION_READ,
+                    label: Text(al.groupReadOnly),
                   ),
                   ButtonSegment(
-                    value: FamilyPermission.FAMILY_PERMISSION_WRITE,
-                    label: Text(al.familyReadWrite),
+                    value: GroupPermission.GROUP_PERMISSION_WRITE,
+                    label: Text(al.groupReadWrite),
                   ),
                 ],
                 selected: {permission},
@@ -134,7 +134,7 @@ class _FamilyView extends StatelessWidget {
     if (ok == true && context.mounted) {
       final name = usernameCtrl.text.trim();
       if (name.isEmpty) return;
-      await context.read<FamilyCubit>().addMember(name, permission);
+      await context.read<GroupCubit>().addMember(name, permission);
     }
   }
 }
@@ -152,15 +152,15 @@ class _EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.family_restroom, size: 64, color: Colors.grey),
+            const Icon(Icons.groups, size: 64, color: Colors.grey),
             const SizedBox(height: 16),
             Text(
-              al.familyEmptyTitle,
+              al.groupEmptyTitle,
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 8),
             Text(
-              al.familyCreateHint,
+              al.groupCreateHint,
               textAlign: TextAlign.center,
               style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
@@ -168,12 +168,12 @@ class _EmptyState extends StatelessWidget {
             FilledButton.icon(
               onPressed: () => _promptName(
                 context,
-                title: al.familyName,
+                title: al.groupName,
                 onDone: (name) =>
-                    context.read<FamilyCubit>().create(name),
+                    context.read<GroupCubit>().create(name),
               ),
               icon: const Icon(Icons.add),
-              label: Text(al.familyCreate),
+              label: Text(al.groupCreate),
             ),
           ],
         ),
@@ -182,13 +182,13 @@ class _EmptyState extends StatelessWidget {
   }
 }
 
-class _FamilyBody extends StatelessWidget {
-  final FamilyView family;
-  final FamilyState state;
+class _GroupBody extends StatelessWidget {
+  final GroupView group;
+  final GroupState state;
   final AppLocalizations al;
 
-  const _FamilyBody({
-    required this.family,
+  const _GroupBody({
+    required this.group,
     required this.state,
     required this.al,
   });
@@ -205,7 +205,7 @@ class _FamilyBody extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  family.name,
+                  group.name,
                   style: Theme.of(context)
                       .textTheme
                       .titleLarge
@@ -213,7 +213,7 @@ class _FamilyBody extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '${al.familyOwner}：${_ownerName(family)}',
+                  '${al.groupOwner}：${_ownerName(group)}',
                   style: TextStyle(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
@@ -223,18 +223,18 @@ class _FamilyBody extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 16),
-        Text(al.familyMemberLabel, style: Theme.of(context).textTheme.titleMedium),
+        Text(al.groupMemberLabel, style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 8),
-        ...family.members.map((m) => _MemberTile(
+        ...group.members.map((m) => _MemberTile(
               member: m,
               isOwner: state.isOwner,
               al: al,
             )),
-        if (family.members.length <= 1)
+        if (group.members.length <= 1)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 16),
             child: Text(
-              al.familyNoMembers,
+              al.groupNoMembers,
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -246,44 +246,44 @@ class _FamilyBody extends StatelessWidget {
           OutlinedButton.icon(
             onPressed: () => _confirm(
               context,
-              title: al.familyDissolve,
-              message: al.familyDissolveConfirm,
-              onConfirm: () => context.read<FamilyCubit>().dissolve(),
+              title: al.groupDissolve,
+              message: al.groupDissolveConfirm,
+              onConfirm: () => context.read<GroupCubit>().dissolve(),
               danger: true,
             ),
             icon: const Icon(Icons.link_off),
-            label: Text(al.familyDissolve),
+            label: Text(al.groupDissolve),
             style: OutlinedButton.styleFrom(foregroundColor: Colors.red),
           )
         else
           OutlinedButton.icon(
             onPressed: () => _confirm(
               context,
-              title: al.familyLeave,
-              message: al.familyLeaveConfirm,
-              onConfirm: () => context.read<FamilyCubit>().leave(),
+              title: al.groupLeave,
+              message: al.groupLeaveConfirm,
+              onConfirm: () => context.read<GroupCubit>().leave(),
               danger: true,
             ),
             icon: const Icon(Icons.logout),
-            label: Text(al.familyLeave),
+            label: Text(al.groupLeave),
             style: OutlinedButton.styleFrom(foregroundColor: Colors.red),
           ),
       ],
     );
   }
 
-  String _ownerName(FamilyView family) {
-    for (final m in family.members) {
-      if (m.role == FamilyRole.FAMILY_ROLE_OWNER) {
+  String _ownerName(GroupView group) {
+    for (final m in group.members) {
+      if (m.role == GroupRole.GROUP_ROLE_OWNER) {
         return m.nickname.isNotEmpty ? m.nickname : m.username;
       }
     }
-    return family.ownerUserId;
+    return group.ownerUserId;
   }
 }
 
 class _MemberTile extends StatelessWidget {
-  final FamilyMemberView member;
+  final GroupMemberView member;
   final bool isOwner;
   final AppLocalizations al;
 
@@ -295,32 +295,32 @@ class _MemberTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isFamilyOwner = member.role == FamilyRole.FAMILY_ROLE_OWNER;
+    final isGroupOwner = member.role == GroupRole.GROUP_ROLE_OWNER;
     final name = member.nickname.isNotEmpty ? member.nickname : member.username;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
         leading: CircleAvatar(
-          child: Icon(isFamilyOwner ? Icons.shield_outlined : Icons.person),
+          child: Icon(isGroupOwner ? Icons.shield_outlined : Icons.person),
         ),
         title: Text(name),
         subtitle: Text(
-          isFamilyOwner
-              ? al.familyOwner
-              : member.permission == FamilyPermission.FAMILY_PERMISSION_WRITE
-                  ? al.familyReadWrite
-                  : al.familyReadOnly,
+          isGroupOwner
+              ? al.groupOwner
+              : member.permission == GroupPermission.GROUP_PERMISSION_WRITE
+                  ? al.groupReadWrite
+                  : al.groupReadOnly,
         ),
-        trailing: isOwner && !isFamilyOwner
+        trailing: isOwner && !isGroupOwner
             ? PopupMenuButton<String>(
                 onSelected: (value) {
-                  final cubit = context.read<FamilyCubit>();
+                  final cubit = context.read<GroupCubit>();
                   if (value == 'remove') {
                     _confirm(
                       context,
-                      title: al.familyRemove,
-                      message: al.familyRemoveConfirm,
+                      title: al.groupRemove,
+                      message: al.groupRemoveConfirm,
                       onConfirm: () => cubit.removeMember(member.userId),
                       danger: true,
                     );
@@ -328,23 +328,23 @@ class _MemberTile extends StatelessWidget {
                     cubit.updateMember(
                       member.userId,
                       value == 'write'
-                          ? FamilyPermission.FAMILY_PERMISSION_WRITE
-                          : FamilyPermission.FAMILY_PERMISSION_READ,
+                          ? GroupPermission.GROUP_PERMISSION_WRITE
+                          : GroupPermission.GROUP_PERMISSION_READ,
                     );
                   }
                 },
                 itemBuilder: (_) => [
                   PopupMenuItem(
                     value: 'read',
-                    child: Text(al.familyReadOnly),
+                    child: Text(al.groupReadOnly),
                   ),
                   PopupMenuItem(
                     value: 'write',
-                    child: Text(al.familyReadWrite),
+                    child: Text(al.groupReadWrite),
                   ),
                   PopupMenuItem(
                     value: 'remove',
-                    child: Text(al.familyRemove,
+                    child: Text(al.groupRemove,
                         style: const TextStyle(color: Colors.red)),
                   ),
                 ],
@@ -371,8 +371,8 @@ Future<void> _promptName(
         controller: ctrl,
         autofocus: true,
         decoration: InputDecoration(
-          labelText: al.familyName,
-          hintText: al.familyNamePlaceholder,
+          labelText: al.groupName,
+          hintText: al.groupNamePlaceholder,
         ),
       ),
       actions: [

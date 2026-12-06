@@ -151,7 +151,7 @@ class InventoryDetailCubit extends Cubit<InventoryDetailState> {
     final res = await _repo.inventoryUpdate(
       id: itemId,
       scope: shared
-          ? DataScope.DATA_SCOPE_FAMILY
+          ? DataScope.DATA_SCOPE_GROUP
           : DataScope.DATA_SCOPE_PRIVATE,
     );
     await _after(res.success, res.message, '共享范围已更新');

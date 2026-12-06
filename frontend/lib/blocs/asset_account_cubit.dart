@@ -71,7 +71,7 @@ class AssetAccountCubit extends Cubit<AssetAccountState> {
     }
   }
 
-  /// 切换「我的 / 家庭」视图
+  /// 切换「我的 / 群组」视图
   void setScope(DataScope scope) {
     if (scope == state.scope) return;
     emit(state.copyWith(scope: scope, accounts: const [], summary: null));

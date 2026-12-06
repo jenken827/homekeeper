@@ -2798,149 +2798,149 @@ abstract class AppLocalizations {
   /// **'第 {n} 层'**
   String invLocLayer(int n);
 
-  /// No description provided for @familyTitle.
+  /// No description provided for @groupTitle.
   ///
   /// In zh, this message translates to:
-  /// **'家庭共享'**
-  String get familyTitle;
+  /// **'群组共享'**
+  String get groupTitle;
 
-  /// No description provided for @familyCreateHint.
+  /// No description provided for @groupCreateHint.
   ///
   /// In zh, this message translates to:
-  /// **'创建家庭后，可以把资金账户和库存物品标记为「家庭共享」，与家人一起查看和记账。'**
-  String get familyCreateHint;
+  /// **'创建群组后，可以把资金账户和库存物品标记为「群组共享」，与群组成员一起查看和记账。'**
+  String get groupCreateHint;
 
-  /// No description provided for @familyCreate.
+  /// No description provided for @groupCreate.
   ///
   /// In zh, this message translates to:
-  /// **'创建家庭'**
-  String get familyCreate;
+  /// **'创建群组'**
+  String get groupCreate;
 
-  /// No description provided for @familyName.
+  /// No description provided for @groupName.
   ///
   /// In zh, this message translates to:
-  /// **'家庭名称'**
-  String get familyName;
+  /// **'群组名称'**
+  String get groupName;
 
-  /// No description provided for @familyNamePlaceholder.
+  /// No description provided for @groupNamePlaceholder.
   ///
   /// In zh, this message translates to:
-  /// **'例如：我们家'**
-  String get familyNamePlaceholder;
+  /// **'例如：家庭账本、旅行小组'**
+  String get groupNamePlaceholder;
 
-  /// No description provided for @familyEmptyTitle.
+  /// No description provided for @groupEmptyTitle.
   ///
   /// In zh, this message translates to:
-  /// **'还没有家庭'**
-  String get familyEmptyTitle;
+  /// **'还没有群组'**
+  String get groupEmptyTitle;
 
-  /// No description provided for @familyOwner.
+  /// No description provided for @groupOwner.
   ///
   /// In zh, this message translates to:
   /// **'创建者'**
-  String get familyOwner;
+  String get groupOwner;
 
-  /// No description provided for @familyMemberLabel.
+  /// No description provided for @groupMemberLabel.
   ///
   /// In zh, this message translates to:
   /// **'成员'**
-  String get familyMemberLabel;
+  String get groupMemberLabel;
 
-  /// No description provided for @familyReadOnly.
+  /// No description provided for @groupReadOnly.
   ///
   /// In zh, this message translates to:
   /// **'只读'**
-  String get familyReadOnly;
+  String get groupReadOnly;
 
-  /// No description provided for @familyReadWrite.
+  /// No description provided for @groupReadWrite.
   ///
   /// In zh, this message translates to:
   /// **'可记账'**
-  String get familyReadWrite;
+  String get groupReadWrite;
 
-  /// No description provided for @familyAddMember.
+  /// No description provided for @groupAddMember.
   ///
   /// In zh, this message translates to:
   /// **'添加成员'**
-  String get familyAddMember;
+  String get groupAddMember;
 
-  /// No description provided for @familyAddMemberHint.
+  /// No description provided for @groupAddMemberHint.
   ///
   /// In zh, this message translates to:
-  /// **'输入家人的登录用户名，对方需要已经有账号。'**
-  String get familyAddMemberHint;
+  /// **'输入群组成员的登录用户名，对方需要已经有账号。'**
+  String get groupAddMemberHint;
 
-  /// No description provided for @familyUsername.
+  /// No description provided for @groupUsername.
   ///
   /// In zh, this message translates to:
   /// **'用户名'**
-  String get familyUsername;
+  String get groupUsername;
 
-  /// No description provided for @familyRemove.
+  /// No description provided for @groupRemove.
   ///
   /// In zh, this message translates to:
-  /// **'移出家庭'**
-  String get familyRemove;
+  /// **'移出群组'**
+  String get groupRemove;
 
-  /// No description provided for @familyRemoveConfirm.
+  /// No description provided for @groupRemoveConfirm.
   ///
   /// In zh, this message translates to:
-  /// **'确定把 TA 移出家庭吗？移除后将看不到共享数据。'**
-  String get familyRemoveConfirm;
+  /// **'确定把 TA 移出群组吗？移除后将看不到共享数据。'**
+  String get groupRemoveConfirm;
 
-  /// No description provided for @familyLeave.
+  /// No description provided for @groupLeave.
   ///
   /// In zh, this message translates to:
-  /// **'退出家庭'**
-  String get familyLeave;
+  /// **'退出群组'**
+  String get groupLeave;
 
-  /// No description provided for @familyLeaveConfirm.
+  /// No description provided for @groupLeaveConfirm.
   ///
   /// In zh, this message translates to:
-  /// **'退出后你将看不到家庭共享数据，确定吗？'**
-  String get familyLeaveConfirm;
+  /// **'退出后你将看不到群组共享数据，确定吗？'**
+  String get groupLeaveConfirm;
 
-  /// No description provided for @familyDissolve.
+  /// No description provided for @groupDissolve.
   ///
   /// In zh, this message translates to:
-  /// **'解散家庭'**
-  String get familyDissolve;
+  /// **'解散群组'**
+  String get groupDissolve;
 
-  /// No description provided for @familyDissolveConfirm.
+  /// No description provided for @groupDissolveConfirm.
   ///
   /// In zh, this message translates to:
   /// **'解散后，共享账户和物品会回到各自创建者名下，共享流水也会归属到账户创建者。确定解散？'**
-  String get familyDissolveConfirm;
+  String get groupDissolveConfirm;
 
-  /// No description provided for @familyNoMembers.
+  /// No description provided for @groupNoMembers.
   ///
   /// In zh, this message translates to:
-  /// **'还没有其他成员，添加家人开始共享'**
-  String get familyNoMembers;
+  /// **'还没有其他成员，添加群组成员开始共享'**
+  String get groupNoMembers;
 
-  /// No description provided for @familyPermission.
+  /// No description provided for @groupPermission.
   ///
   /// In zh, this message translates to:
   /// **'权限'**
-  String get familyPermission;
+  String get groupPermission;
 
-  /// No description provided for @familyManage.
+  /// No description provided for @groupManage.
   ///
   /// In zh, this message translates to:
-  /// **'管理家庭'**
-  String get familyManage;
+  /// **'管理群组'**
+  String get groupManage;
 
-  /// No description provided for @familySaved.
+  /// No description provided for @groupSaved.
   ///
   /// In zh, this message translates to:
   /// **'已保存'**
-  String get familySaved;
+  String get groupSaved;
 
-  /// No description provided for @familyMemberAdded.
+  /// No description provided for @groupMemberAdded.
   ///
   /// In zh, this message translates to:
   /// **'已添加成员'**
-  String get familyMemberAdded;
+  String get groupMemberAdded;
 
   /// No description provided for @scopeMine.
   ///
@@ -2948,11 +2948,11 @@ abstract class AppLocalizations {
   /// **'我的'**
   String get scopeMine;
 
-  /// No description provided for @scopeFamily.
+  /// No description provided for @scopeGroup.
   ///
   /// In zh, this message translates to:
-  /// **'家庭'**
-  String get scopeFamily;
+  /// **'群组'**
+  String get scopeGroup;
 
   /// No description provided for @scopePrivate.
   ///
@@ -2960,41 +2960,41 @@ abstract class AppLocalizations {
   /// **'私有'**
   String get scopePrivate;
 
-  /// No description provided for @scopeFamilyShared.
+  /// No description provided for @scopeGroupShared.
   ///
   /// In zh, this message translates to:
-  /// **'家庭共享'**
-  String get scopeFamilyShared;
+  /// **'群组共享'**
+  String get scopeGroupShared;
 
   /// No description provided for @sharedBadge.
   ///
   /// In zh, this message translates to:
-  /// **'家庭'**
+  /// **'群组'**
   String get sharedBadge;
 
   /// No description provided for @sharedAccount.
   ///
   /// In zh, this message translates to:
-  /// **'家庭共享账户'**
+  /// **'群组共享账户'**
   String get sharedAccount;
 
   /// No description provided for @sharedItem.
   ///
   /// In zh, this message translates to:
-  /// **'家庭共享物品'**
+  /// **'群组共享物品'**
   String get sharedItem;
 
-  /// No description provided for @shareWithFamily.
+  /// No description provided for @shareWithGroup.
   ///
   /// In zh, this message translates to:
-  /// **'共享给家庭'**
-  String get shareWithFamily;
+  /// **'共享给群组'**
+  String get shareWithGroup;
 
-  /// No description provided for @shareWithFamilyHint.
+  /// No description provided for @shareWithGroupHint.
   ///
   /// In zh, this message translates to:
-  /// **'开启后家庭成员可查看；有可记账权限的成员还能记账或操作库存。'**
-  String get shareWithFamilyHint;
+  /// **'开启后群组成员可查看；有可记账权限的成员还能记账或操作库存。'**
+  String get shareWithGroupHint;
 
   /// No description provided for @onlyCreatorCanEdit.
   ///
@@ -3008,11 +3008,11 @@ abstract class AppLocalizations {
   /// **'记账人'**
   String get recordedBy;
 
-  /// No description provided for @familyStatsHint.
+  /// No description provided for @groupStatsHint.
   ///
   /// In zh, this message translates to:
-  /// **'统计范围：家庭共享账户上的全部流水'**
-  String get familyStatsHint;
+  /// **'统计范围：群组共享账户上的全部流水'**
+  String get groupStatsHint;
 }
 
 class _AppLocalizationsDelegate

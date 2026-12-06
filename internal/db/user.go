@@ -56,7 +56,7 @@ func UserGetById(id uint32) (*entity.UserORM, error) {
 	return &u, nil
 }
 
-// UsersByIds 批量查询用户（家庭成员展示用，避免 N+1）
+// UsersByIds 批量查询用户（群组成员展示用，避免 N+1）
 func UsersByIds(ids []uint32) ([]*entity.UserORM, error) {
 	if len(ids) == 0 {
 		return nil, nil

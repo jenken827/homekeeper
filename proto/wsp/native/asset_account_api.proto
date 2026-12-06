@@ -27,7 +27,7 @@ message AssetAccount {
   optional int64 income = 11;
   optional int64 expense = 12;
   optional AccountType account_type = 13; // 账户类型：普通 / 往来（先用后付类，余额可为负）
-  optional uint32 family_id = 14;         // 0 = 私有账户；>0 = 归属的家庭（共享账户）
+  optional uint32 group_id = 14;         // 0 = 私有账户；>0 = 归属的群组（共享账户）
 }
 
 // AssetAccountView 资产账户展示行
@@ -45,7 +45,7 @@ message AssetAccountView {
   optional int32 sort_order = 8;
   optional string note = 9;
   optional AccountType account_type = 10;
-  optional uint32 family_id = 11;       // 0 = 私有
+  optional uint32 group_id = 11;       // 0 = 私有
   optional string owner_user_id = 12;   // 创建者
   optional string owner_name = 13;      // 创建者昵称（共享账户展示「谁建的」）
   optional bool can_write = 14;         // 当前用户能否在该账户记账
@@ -60,7 +60,7 @@ message AssetAccountCreateReq {
   optional int64 current_balance = 4;
   optional string note = 5;
   optional AccountType account_type = 6;
-  // PRIVATE（缺省）= 个人账户，FAMILY = 家庭共享账户（需要家庭成员写权限）
+  // PRIVATE（缺省）= 个人账户，GROUP = 群组共享账户（需要群组成员写权限）
   optional DataScope scope = 7;
 }
 
@@ -73,7 +73,7 @@ message AssetAccountUpdateReq {
   optional int64 current_balance = 5;
   optional string note = 6;
   optional AccountType account_type = 7;
-  // 仅创建者可切换归属：PRIVATE ↔ FAMILY（历史流水跟着账户走）
+  // 仅创建者可切换归属：PRIVATE ↔ GROUP（历史流水跟着账户走）
   optional DataScope scope = 8;
 }
 

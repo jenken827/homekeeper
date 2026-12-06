@@ -24,8 +24,8 @@ const cacheTTL = 5 * time.Minute
 
 // cacheKey 生成缓存键: prefix:scopeKey:year:month[:extra]
 //
-// scopeKey 个人是 `u<userId>`、家庭是 `f<familyId>`：家庭账只算一份，
-// 成员之间共享缓存，也只需要在家庭数据变更时失效一次。
+// scopeKey 个人是 `u<userId>`、群组是 `g<groupId>`：群组账只算一份，
+// 成员之间共享缓存，也只需要在群组数据变更时失效一次。
 func cacheKey(scopeKey string, prefix string, year, month int, extra ...interface{}) string {
 	key := fmt.Sprintf("%s:%s:%d:%d", prefix, scopeKey, year, month)
 	for _, e := range extra {
@@ -63,12 +63,12 @@ func ClearUserStatsCache(userId string) {
 	clearStatsCacheByMarker(":u" + userId + ":")
 }
 
-// ClearFamilyStatsCache 清除某个家庭的统计缓存（解散家庭/成员数据变化时调用）
-func ClearFamilyStatsCache(familyId uint32) {
-	clearStatsCacheByMarker(":f" + fmt.Sprintf("%d", familyId) + ":")
+// ClearGroupStatsCache 清除某个群组的统计缓存（解散群组/成员数据变化时调用）
+func ClearGroupStatsCache(groupId uint32) {
+	clearStatsCacheByMarker(":g" + fmt.Sprintf("%d", groupId) + ":")
 }
 
-// ClearAllStatsCache 清空全部缓存（家庭解散等大范围数据变更时调用）
+// ClearAllStatsCache 清空全部缓存（群组解散等大范围数据变更时调用）
 func ClearAllStatsCache() {
 	statsCache.Range(func(key, _ interface{}) bool {
 		statsCache.Delete(key)
@@ -119,21 +119,21 @@ func InvalidateStatsCache(scope DataScope, txDate time.Time) {
 
 // InvalidateTransactionStats 失效一笔流水影响到的统计缓存
 //
-// 记账人本人的私有统计要失效；流水涉及的共享账户，所在家庭的统计也要失效。
+// 记账人本人的私有统计要失效；流水涉及的共享账户，所在群组的统计也要失效。
 // 账户查询走调用方的事务，避免事务开着时再用全局连接自锁（见 排错记录 §4.7）。
 func InvalidateTransactionStats(tx *gorm.DB, userId string, accountIds []uint32, txDate time.Time) {
 	scopes := []DataScope{PrivateScope(userId)}
 	if len(accountIds) > 0 {
-		var rows []struct{ FamilyId *uint32 }
-		if err := tx.Model(&entity.AssetAccountORM{}).Select("family_id").
+		var rows []struct{ GroupId *uint32 }
+		if err := tx.Model(&entity.AssetAccountORM{}).Select("group_id").
 			Where("id IN ?", accountIds).Find(&rows).Error; err == nil {
 			seen := make(map[uint32]bool, len(rows))
 			for _, row := range rows {
-				if row.FamilyId == nil || *row.FamilyId == 0 || seen[*row.FamilyId] {
+				if row.GroupId == nil || *row.GroupId == 0 || seen[*row.GroupId] {
 					continue
 				}
-				seen[*row.FamilyId] = true
-				scopes = append(scopes, FamilyScope(*row.FamilyId))
+				seen[*row.GroupId] = true
+				scopes = append(scopes, GroupScope(*row.GroupId))
 			}
 		}
 	}

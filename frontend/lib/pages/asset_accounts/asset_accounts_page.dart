@@ -54,7 +54,7 @@ class _AssetAccountsView extends StatelessWidget {
                   title: Text(acc.name),
                   subtitle: Text(
                     '¥${(acc.currentBalance.toInt() / 100).toStringAsFixed(2)}'
-                    '${acc.familyId.toInt() != 0 ? ' · 家庭共享' : ''}',
+                    '${acc.groupId.toInt() != 0 ? ' · 群组共享' : ''}',
                   ),
                   trailing: acc.canManage
                       ? IconButton(

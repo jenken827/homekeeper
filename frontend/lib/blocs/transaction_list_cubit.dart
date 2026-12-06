@@ -29,7 +29,7 @@ class TransactionListState {
   // 搜索
   final String keyword;
 
-  /// 我的 / 家庭共享流水
+  /// 我的 / 群组共享流水
   final DataScope scope;
 
   // 筛选用的数据源
@@ -223,7 +223,7 @@ class TransactionListCubit extends Cubit<TransactionListState> {
     }
   }
 
-  /// 切换「我的 / 家庭」流水
+  /// 切换「我的 / 群组」流水
   void setScope(DataScope scope) {
     if (scope == state.scope) return;
     emit(state.copyWith(

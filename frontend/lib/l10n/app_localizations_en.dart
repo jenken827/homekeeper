@@ -1410,110 +1410,110 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get familyTitle => 'Family sharing';
+  String get groupTitle => 'Group sharing';
 
   @override
-  String get familyCreateHint =>
-      'Create a family to mark accounts and inventory items as shared, so family members can view and record together.';
+  String get groupCreateHint =>
+      'Create a group to mark accounts and inventory items as shared, so group members can view and record together.';
 
   @override
-  String get familyCreate => 'Create family';
+  String get groupCreate => 'Create group';
 
   @override
-  String get familyName => 'Family name';
+  String get groupName => 'Group name';
 
   @override
-  String get familyNamePlaceholder => 'e.g. Our home';
+  String get groupNamePlaceholder => 'e.g. Household, Trip group';
 
   @override
-  String get familyEmptyTitle => 'No family yet';
+  String get groupEmptyTitle => 'No group yet';
 
   @override
-  String get familyOwner => 'Owner';
+  String get groupOwner => 'Owner';
 
   @override
-  String get familyMemberLabel => 'Member';
+  String get groupMemberLabel => 'Member';
 
   @override
-  String get familyReadOnly => 'Read only';
+  String get groupReadOnly => 'Read only';
 
   @override
-  String get familyReadWrite => 'Can edit';
+  String get groupReadWrite => 'Can edit';
 
   @override
-  String get familyAddMember => 'Add member';
+  String get groupAddMember => 'Add member';
 
   @override
-  String get familyAddMemberHint =>
-      'Enter the family member\'s login username. They must already have an account.';
+  String get groupAddMemberHint =>
+      'Enter the group member\'s login username. They must already have an account.';
 
   @override
-  String get familyUsername => 'Username';
+  String get groupUsername => 'Username';
 
   @override
-  String get familyRemove => 'Remove from family';
+  String get groupRemove => 'Remove from group';
 
   @override
-  String get familyRemoveConfirm =>
+  String get groupRemoveConfirm =>
       'Remove this member? They will lose access to shared data.';
 
   @override
-  String get familyLeave => 'Leave family';
+  String get groupLeave => 'Leave group';
 
   @override
-  String get familyLeaveConfirm =>
-      'Leave this family? You will no longer see shared data.';
+  String get groupLeaveConfirm =>
+      'Leave this group? You will no longer see shared data.';
 
   @override
-  String get familyDissolve => 'Dissolve family';
+  String get groupDissolve => 'Dissolve group';
 
   @override
-  String get familyDissolveConfirm =>
+  String get groupDissolveConfirm =>
       'Shared accounts and items will return to their creators, and shared transactions will be assigned to the account creator. Dissolve?';
 
   @override
-  String get familyNoMembers =>
-      'No other members yet. Add family to start sharing.';
+  String get groupNoMembers =>
+      'No other members yet. Add members to start sharing.';
 
   @override
-  String get familyPermission => 'Permission';
+  String get groupPermission => 'Permission';
 
   @override
-  String get familyManage => 'Manage family';
+  String get groupManage => 'Manage group';
 
   @override
-  String get familySaved => 'Saved';
+  String get groupSaved => 'Saved';
 
   @override
-  String get familyMemberAdded => 'Member added';
+  String get groupMemberAdded => 'Member added';
 
   @override
   String get scopeMine => 'Mine';
 
   @override
-  String get scopeFamily => 'Family';
+  String get scopeGroup => 'Group';
 
   @override
   String get scopePrivate => 'Private';
 
   @override
-  String get scopeFamilyShared => 'Family shared';
+  String get scopeGroupShared => 'Group shared';
 
   @override
-  String get sharedBadge => 'Family';
+  String get sharedBadge => 'Group';
 
   @override
-  String get sharedAccount => 'Family account';
+  String get sharedAccount => 'Group account';
 
   @override
-  String get sharedItem => 'Family item';
+  String get sharedItem => 'Group item';
 
   @override
-  String get shareWithFamily => 'Share with family';
+  String get shareWithGroup => 'Share with group';
 
   @override
-  String get shareWithFamilyHint =>
-      'Family members can view it; members with edit permission can also record transactions or manage inventory.';
+  String get shareWithGroupHint =>
+      'Group members can view it; members with edit permission can also record transactions or manage inventory.';
 
   @override
   String get onlyCreatorCanEdit =>
@@ -1523,6 +1523,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get recordedBy => 'Recorded by';
 
   @override
-  String get familyStatsHint =>
-      'Scope: all transactions on family-shared accounts';
+  String get groupStatsHint =>
+      'Scope: all transactions on group-shared accounts';
 }

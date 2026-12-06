@@ -50,7 +50,7 @@ func TransactionCreate(ctx context.Context, userId string, req *native.Transacti
 		}
 	}
 
-	// 验证账户存在且有写权限（家庭共享账户只读成员不能记账）
+	// 验证账户存在且有写权限（群组共享账户只读成员不能记账）
 	if e := requireAccountWrite(userId, req.GetAssetAccountId(), "账户"); e != nil {
 		return 0, e
 	}
@@ -106,7 +106,7 @@ func TransactionUpdate(ctx context.Context, userId string, req *native.Transacti
 		}
 		return &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
-	// 只能改自己记的账：家庭成员能看，但不替别人改
+	// 只能改自己记的账：群组成员能看，但不替别人改
 	if existing.UserId == nil || *existing.UserId != userId {
 		return &models.Err{E: errors.New("只能修改自己记的流水"), C: native.RespCode_PERMISSION_DENIED}
 	}
@@ -271,7 +271,7 @@ func TransactionGet(ctx context.Context, userId string, req *native.TransactionG
 	return item, nil
 }
 
-// requireAccountWrite 校验账户可写（私有本人或家庭写权限）
+// requireAccountWrite 校验账户可写（私有本人或群组写权限）
 func requireAccountWrite(userId string, accountId uint32, label string) *models.Err {
 	_, _, canWrite, _, e := assetAccountAccess(userId, accountId)
 	if e != nil {
@@ -286,7 +286,7 @@ func requireAccountWrite(userId string, accountId uint32, label string) *models.
 	return nil
 }
 
-// requireTransactionRead 记账人本人或能读其账户的家庭成员可以看流水详情
+// requireTransactionRead 记账人本人或能读其账户的群组成员可以看流水详情
 func requireTransactionRead(userId string, t *entity.TransactionORM) *models.Err {
 	if t.UserId != nil && *t.UserId == userId {
 		return nil
@@ -585,10 +585,10 @@ func buildTransactionItem(ctx context.Context, t *entity.TransactionORM, lookups
 	if transfer != nil && transfer.Name != nil {
 		item.TransferAccountName = transfer.Name
 	}
-	if f := familyIdOfAccount(asset); f > 0 {
-		item.FamilyId = &f
-	} else if f := familyIdOfAccount(transfer); f > 0 {
-		item.FamilyId = &f
+	if f := groupIdOfAccount(asset); f > 0 {
+		item.GroupId = &f
+	} else if f := groupIdOfAccount(transfer); f > 0 {
+		item.GroupId = &f
 	}
 
 	// 获取标签

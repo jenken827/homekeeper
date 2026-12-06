@@ -33,7 +33,7 @@ class StatsState {
   /// 折线图数据（已按展示粒度补齐空档）
   final List<TransactionTrendPoint> trend;
   final TrendGranularity trendGranularity;
-  /// 我的 / 家庭共享账
+  /// 我的 / 群组共享账
   final DataScope scope;
   final String? error;
 
@@ -211,7 +211,7 @@ class StatsCubit extends Cubit<StatsState> {
     }
   }
 
-  /// 切换「我的 / 家庭」统计
+  /// 切换「我的 / 群组」统计
   void setScope(DataScope scope) {
     if (scope == state.scope) return;
     emit(state.copyWith(scope: scope));

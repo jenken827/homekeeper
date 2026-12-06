@@ -30,7 +30,7 @@ message InventoryItem {
   optional string default_location = 10; // 如 kitchen/cabinet-a
   optional google.protobuf.Timestamp archived_at = 11;
   optional uint32 cover_attachment_id = 12; // 列表缩略图用的封面
-  optional uint32 family_id = 13;           // 0 = 私有物品；>0 = 家庭共享物品
+  optional uint32 group_id = 13;           // 0 = 私有物品；>0 = 群组共享物品
 }
 
 // InventoryLot 批次（一次采购的一行 = 一个批次）
@@ -94,7 +94,7 @@ message InventoryItemView {
   optional bool zero = 12;             // 是否已经用完（用于「该补货」提示）
   optional google.protobuf.Timestamp updated_at = 13;
   optional uint32 cover_attachment_id = 14; // 列表缩略图（0 = 没有图）
-  optional uint32 family_id = 15;           // 0 = 私有
+  optional uint32 group_id = 15;           // 0 = 私有
   optional string owner_user_id = 16;       // 创建者
   optional string owner_name = 17;          // 创建者昵称（共享物品展示）
   optional bool can_write = 18;             // 当前用户能否消耗/盘点/借还
@@ -171,7 +171,7 @@ message InventoryCreateReq {
   optional string expires_at = 9;      // YYYY-MM-DD
   optional string acquired_at = 10;    // YYYY-MM-DD，缺省今天
   optional string note = 11;
-  optional DataScope scope = 12;       // PRIVATE（缺省）/ FAMILY（家庭共享，需写权限）
+  optional DataScope scope = 12;       // PRIVATE（缺省）/ GROUP（群组共享，需写权限）
 }
 
 message InventoryCreateRespData {
@@ -188,7 +188,7 @@ message InventoryUpdateReq {
   optional string base_unit = 5;
   optional int32 sensitivity = 6;
   optional string default_location = 7;
-  // 仅创建者可切换归属：PRIVATE ↔ FAMILY（批次与流水跟着物品走）
+  // 仅创建者可切换归属：PRIVATE ↔ GROUP（批次与流水跟着物品走）
   optional DataScope scope = 8;
 }
 
@@ -290,7 +290,7 @@ message InventoryExpiringRespData {
 
 // InventoryVocabularyReq 已用过的分类/位置候选
 message InventoryVocabularyReq {
-  optional DataScope scope = 1;        // 缺省 PRIVATE；ALL = 含家庭共享
+  optional DataScope scope = 1;        // 缺省 PRIVATE；ALL = 含群组共享
 }
 
 message InventoryVocabularyRespData {

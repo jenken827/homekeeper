@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:homekeeper/api/server_repository.dart';
-import 'package:homekeeper/blocs/family_cubit.dart';
+import 'package:homekeeper/blocs/group_cubit.dart';
 import 'package:homekeeper/blocs/inventory_cubit.dart';
 import 'package:homekeeper/l10n/l10n.dart';
 import 'package:homekeeper/proto/native/enum.pbenum.dart';
@@ -31,7 +31,7 @@ class InventoryPage extends StatelessWidget {
             ..loadVocabulary(),
         ),
         BlocProvider(
-          create: (_) => FamilyCubit(context.read<ServerRepository>())..load(),
+          create: (_) => GroupCubit(context.read<ServerRepository>())..load(),
         ),
       ],
       child: const _InventoryView(),
@@ -45,10 +45,10 @@ class _InventoryView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final al = AppLocalizations.of(context)!;
-    final family = context.watch<FamilyCubit>().state;
+    final group = context.watch<GroupCubit>().state;
     final inventory = context.watch<InventoryCubit>().state;
-    final inFamilyScope = inventory.scope == DataScope.DATA_SCOPE_FAMILY;
-    final canCreate = !inFamilyScope || family.canWrite;
+    final inGroupScope = inventory.scope == DataScope.DATA_SCOPE_GROUP;
+    final canCreate = !inGroupScope || group.canWrite;
 
     return BlocListener<InventoryCubit, InventoryState>(
       listenWhen: (prev, curr) =>
@@ -78,7 +78,7 @@ class _InventoryView extends StatelessWidget {
         ),
         body: Column(
           children: [
-            if (family.hasFamily)
+            if (group.hasGroup)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                 child: ScopeSelector(
@@ -337,7 +337,7 @@ class _InventoryTile extends StatelessWidget {
     final al = AppLocalizations.of(context)!;
     final hasExpiry = item.soonestExpiry.isNotEmpty;
     final days = item.expiresInDays;
-    final isShared = item.familyId.toInt() != 0;
+    final isShared = item.groupId.toInt() != 0;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
@@ -405,7 +405,7 @@ class _InventoryTile extends StatelessWidget {
           children: [
             if (isShared && item.ownerName.isNotEmpty) ...[
               Text(
-                '${al.familyOwner}：${item.ownerName}',
+                '${al.groupOwner}：${item.ownerName}',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               const Text(' · '),

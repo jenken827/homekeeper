@@ -77,7 +77,7 @@ func TransactionGetById(id uint32, userId string) (*entity.TransactionORM, error
 
 // TransactionGetByIdAny 按 ID 取流水（不校验归属）
 //
-// 只给「已经用账户做过家庭权限校验」的服务层用。
+// 只给「已经用账户做过群组权限校验」的服务层用。
 func TransactionGetByIdAny(id uint32) (*entity.TransactionORM, error) {
 	var t entity.TransactionORM
 	if err := db.Where("id = ?", id).First(&t).Error; err != nil {
@@ -429,7 +429,7 @@ func TransactionAssetAccountStats(userId string, year, month int, transactionTyp
 
 // TransactionAssetAccountStatsScoped 资产账户统计
 //
-// 共享账户的流水对家庭成员统一口径：账户属于家庭，谁记的账都算这个账户。
+// 共享账户的流水对群组成员统一口径：账户属于群组，谁记的账都算这个账户。
 func TransactionAssetAccountStatsScoped(scope DataScope, year, month int, transactionType *native.TransactionType, customStart, customEnd *time.Time) ([]*native.AssetAccountStat, error) {
 	start, end := statsDateRange(year, month, customStart, customEnd)
 
@@ -438,11 +438,11 @@ func TransactionAssetAccountStatsScoped(scope DataScope, year, month int, transa
 		txType = *transactionType
 	}
 
-	accountWhere := "a.user_id = ? AND COALESCE(a.family_id, 0) = 0"
+	accountWhere := "a.user_id = ? AND COALESCE(a.group_id, 0) = 0"
 	accountArgs := []any{scope.UserId}
-	if scope.IsFamily() {
-		accountWhere = "a.family_id = ?"
-		accountArgs = []any{scope.FamilyId}
+	if scope.IsGroup() {
+		accountWhere = "a.group_id = ?"
+		accountArgs = []any{scope.GroupId}
 	}
 	args := append(accountArgs, start, end, txType)
 
@@ -493,7 +493,7 @@ func TransactionTagStats(userId string, year, month int, transactionType *native
 
 // TransactionTagStatsScoped 标签统计
 //
-// 共享账里各成员用的是自己的标签，所以家庭口径按标签 ID 关联名称，
+// 共享账里各成员用的是自己的标签，所以群组口径按标签 ID 关联名称，
 // 不再限定标签必须属于当前用户。
 func TransactionTagStatsScoped(scope DataScope, year, month int, transactionType *native.TransactionType, customStart, customEnd *time.Time) ([]*native.TagStat, error) {
 	start, end := statsDateRange(year, month, customStart, customEnd)
@@ -508,9 +508,9 @@ func TransactionTagStatsScoped(scope DataScope, year, month int, transactionType
 		args = append(args, *transactionType)
 	}
 
-	if scope.IsFamily() {
+	if scope.IsGroup() {
 		args = append([]any{start, end}, args...)
-		args = append(args, scope.FamilyId)
+		args = append(args, scope.GroupId)
 		raw = `
 			SELECT
 				tg.id as tag_id,
@@ -524,7 +524,7 @@ func TransactionTagStatsScoped(scope DataScope, year, month int, transactionType
 				AND COALESCE(tr.exclude_from_stats, false) = false
 			WHERE EXISTS (
 				SELECT 1 FROM asset_accounts a
-				WHERE a.family_id = ? AND a.id = tr.asset_account_id)
+				WHERE a.group_id = ? AND a.id = tr.asset_account_id)
 			GROUP BY tg.id, tg.name, tg.usage_count
 		`
 	} else {
@@ -543,7 +543,7 @@ func TransactionTagStatsScoped(scope DataScope, year, month int, transactionType
 				AND COALESCE(tr.exclude_from_stats, false) = false
 				AND NOT EXISTS (
 					SELECT 1 FROM asset_accounts a
-					WHERE COALESCE(a.family_id, 0) > 0 AND a.id = tr.asset_account_id)
+					WHERE COALESCE(a.group_id, 0) > 0 AND a.id = tr.asset_account_id)
 			WHERE tg.user_id = ?
 			GROUP BY tg.id, tg.name, tg.usage_count
 		`

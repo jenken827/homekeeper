@@ -233,8 +233,8 @@ func UserDelete(username string, force bool) (*entity.UserORM, map[string]int64,
 
 	userId := strconv.FormatUint(uint64(derefUint32(u.Id)), 10)
 
-	// 家庭关系先处理：创建者转给别人或解散，避免留下没有主人的家庭
-	if ferr := db.FamilyHandleUserDelete(userId); ferr != nil {
+	// 群组关系先处理：创建者转给别人或解散，避免留下没有主人的群组
+	if ferr := db.GroupHandleUserDelete(userId); ferr != nil {
 		return nil, nil, &models.Err{E: ferr, C: native.RespCode_DB_ERROR}
 	}
 

@@ -14,8 +14,8 @@ import (
 
 // assetAccountAccess 读取账户并算出当前用户的权限
 //
-// 账户创建者：可读写可管理；家庭成员：按成员权限读写，不能改资料/删除/切换归属。
-func assetAccountAccess(userId string, accountId uint32) (*entity.AssetAccountORM, *FamilyAccess, bool, bool, *models.Err) {
+// 账户创建者：可读写可管理；群组成员：按成员权限读写，不能改资料/删除/切换归属。
+func assetAccountAccess(userId string, accountId uint32) (*entity.AssetAccountORM, *GroupAccess, bool, bool, *models.Err) {
 	account, err := db.AssetAccountGetByIdAny(accountId)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -26,17 +26,17 @@ func assetAccountAccess(userId string, accountId uint32) (*entity.AssetAccountOR
 	if account.UserId != nil && *account.UserId == userId {
 		return account, nil, true, true, nil
 	}
-	access, aerr := FamilyAccessOf(userId)
+	access, aerr := GroupAccessOf(userId)
 	if aerr != nil {
 		return nil, nil, false, false, &models.Err{E: aerr, C: native.RespCode_DB_ERROR}
 	}
-	if account.FamilyId != nil && *account.FamilyId > 0 && access != nil && access.FamilyId == *account.FamilyId {
+	if account.GroupId != nil && *account.GroupId > 0 && access != nil && access.GroupId == *account.GroupId {
 		return account, access, access.CanWrite(), false, nil
 	}
 	return nil, nil, false, false, &models.Err{E: errors.New("没有权限操作这个账户"), C: native.RespCode_PERMISSION_DENIED}
 }
 
-// AssetAccountCreate 新建账户（私有或家庭共享）
+// AssetAccountCreate 新建账户（私有或群组共享）
 func AssetAccountCreate(ctx context.Context, userId string, req *native.AssetAccountCreateReq) (uint32, *models.Err) {
 	if req.Name == nil || req.GetName() == "" {
 		return 0, &models.Err{E: errors.New("名字不能为空"), C: native.RespCode_PARAMS_ERROR}
@@ -47,7 +47,7 @@ func AssetAccountCreate(ctx context.Context, userId string, req *native.AssetAcc
 		accountType = req.GetAccountType()
 	}
 
-	familyId, e := accountFamilyForCreate(userId, req.GetScope(), accountType)
+	groupId, e := accountGroupForCreate(userId, req.GetScope(), accountType)
 	if e != nil {
 		return 0, e
 	}
@@ -61,8 +61,8 @@ func AssetAccountCreate(ctx context.Context, userId string, req *native.AssetAcc
 		Note:           req.Note,
 		AccountType:    servicesInt32Ptr(int32(accountType)),
 	}
-	if familyId > 0 {
-		orm.FamilyId = &familyId
+	if groupId > 0 {
+		orm.GroupId = &groupId
 	}
 	if err := db.AssetAccountCreate(orm); err != nil {
 		return 0, &models.Err{E: err, C: native.RespCode_DB_ERROR}
@@ -70,29 +70,29 @@ func AssetAccountCreate(ctx context.Context, userId string, req *native.AssetAcc
 	return *orm.Id, nil
 }
 
-// accountFamilyForCreate 解析新账户归属；共享账户要求家庭成员且有写权限
-func accountFamilyForCreate(userId string, raw native.DataScope, accountType native.AccountType) (uint32, *models.Err) {
+// accountGroupForCreate 解析新账户归属；共享账户要求群组成员且有写权限
+func accountGroupForCreate(userId string, raw native.DataScope, accountType native.AccountType) (uint32, *models.Err) {
 	switch raw {
-	case native.DataScope_DATA_SCOPE_FAMILY:
-		access, e := mustFamily(userId)
+	case native.DataScope_DATA_SCOPE_GROUP:
+		access, e := mustGroup(userId)
 		if e != nil {
 			return 0, e
 		}
 		if !access.CanWrite() {
-			return 0, &models.Err{E: errors.New("你在家庭里是只读权限，不能新建共享账户"), C: native.RespCode_PERMISSION_DENIED}
+			return 0, &models.Err{E: errors.New("你在群组里是只读权限，不能新建共享账户"), C: native.RespCode_PERMISSION_DENIED}
 		}
 		if accountType == native.AccountType_DEAL {
 			return 0, &models.Err{E: errors.New("往来型账户暂不支持共享，请先建成普通账户"), C: native.RespCode_PARAMS_ERROR}
 		}
-		return access.FamilyId, nil
+		return access.GroupId, nil
 	case native.DataScope_DATA_SCOPE_ALL:
-		return 0, &models.Err{E: errors.New("新建账户只能选私有或家庭共享"), C: native.RespCode_PARAMS_ERROR}
+		return 0, &models.Err{E: errors.New("新建账户只能选私有或群组共享"), C: native.RespCode_PARAMS_ERROR}
 	default:
 		return 0, nil
 	}
 }
 
-// AssetAccountList 列表；scope 支持 PRIVATE / FAMILY / ALL
+// AssetAccountList 列表；scope 支持 PRIVATE / GROUP / ALL
 func AssetAccountList(ctx context.Context, userId string, req *native.AssetAccountListReq) ([]*native.AssetAccountView, int64, *models.Err) {
 	page := 1
 	pageSize := 100
@@ -105,12 +105,12 @@ func AssetAccountList(ctx context.Context, userId string, req *native.AssetAccou
 	if e != nil {
 		return nil, 0, e
 	}
-	list, total, err := db.AssetAccountListScoped(scope.UserId, scope.FamilyId, scope.IncludePrivate, scope.IncludeFamily, page, pageSize)
+	list, total, err := db.AssetAccountListScoped(scope.UserId, scope.GroupId, scope.IncludePrivate, scope.IncludeGroup, page, pageSize)
 	if err != nil {
 		return nil, 0, &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
 
-	access, aerr := FamilyAccessOf(userId)
+	access, aerr := GroupAccessOf(userId)
 	if aerr != nil {
 		return nil, 0, &models.Err{E: aerr, C: native.RespCode_DB_ERROR}
 	}
@@ -156,10 +156,10 @@ func accountOwnerNames(list []*entity.AssetAccountORM) (map[string]string, error
 }
 
 // toAssetAccountView 组装展示行（含当前用户权限）
-func toAssetAccountView(a *entity.AssetAccountORM, userId string, access *FamilyAccess, ownerNames map[string]string) *native.AssetAccountView {
+func toAssetAccountView(a *entity.AssetAccountORM, userId string, access *GroupAccess, ownerNames map[string]string) *native.AssetAccountView {
 	canManage := derefStr(a.UserId) == userId
 	canWrite := canManage
-	if !canWrite && a.FamilyId != nil && *a.FamilyId > 0 && access != nil && access.FamilyId == *a.FamilyId {
+	if !canWrite && a.GroupId != nil && *a.GroupId > 0 && access != nil && access.GroupId == *a.GroupId {
 		canWrite = access.CanWrite()
 	}
 	view := &native.AssetAccountView{
@@ -173,7 +173,7 @@ func toAssetAccountView(a *entity.AssetAccountORM, userId string, access *Family
 		SortOrder:      a.SortOrder,
 		Note:           a.Note,
 		AccountType:    (*native.AccountType)(a.AccountType),
-		FamilyId:       a.FamilyId,
+		GroupId:       a.GroupId,
 		OwnerUserId:    a.UserId,
 		CanWrite:       &canWrite,
 		CanManage:      &canManage,
@@ -198,7 +198,7 @@ func AssetAccountUpdate(ctx context.Context, userId string, req *native.AssetAcc
 		return &models.Err{E: errors.New("只有账户创建者可以修改资料"), C: native.RespCode_PERMISSION_DENIED}
 	}
 
-	newFamilyId, changed, e := accountFamilyForUpdate(userId, existing, req)
+	newGroupId, changed, e := accountGroupForUpdate(userId, existing, req)
 	if e != nil {
 		return e
 	}
@@ -213,7 +213,7 @@ func AssetAccountUpdate(ctx context.Context, userId string, req *native.AssetAcc
 	}
 	if req.AccountType != nil && *req.AccountType != native.AccountType_ACCOUNT_TYPE_UNSPECIFIED {
 		orm.AccountType = servicesInt32Ptr(int32(req.GetAccountType()))
-		if familyIdOfAccount(existing) > 0 && req.GetAccountType() == native.AccountType_DEAL {
+		if groupIdOfAccount(existing) > 0 && req.GetAccountType() == native.AccountType_DEAL {
 			return &models.Err{E: errors.New("往来型账户暂不支持共享，请先切回私有"), C: native.RespCode_PARAMS_ERROR}
 		}
 	}
@@ -221,30 +221,30 @@ func AssetAccountUpdate(ctx context.Context, userId string, req *native.AssetAcc
 		return &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
 	if changed {
-		if err := db.AssetAccountSetFamily(req.GetId(), newFamilyId); err != nil {
+		if err := db.AssetAccountSetGroup(req.GetId(), newGroupId); err != nil {
 			return &models.Err{E: err, C: native.RespCode_DB_ERROR}
 		}
-		// 账户归属变了，个人/家庭统计口径都跟着变
+		// 账户归属变了，个人/群组统计口径都跟着变
 		db.ClearAllStatsCache()
 	}
 	return nil
 }
 
-// accountFamilyForUpdate 解析归属切换；返回新 family_id 与是否变化
-func accountFamilyForUpdate(userId string, account *entity.AssetAccountORM, req *native.AssetAccountUpdateReq) (uint32, bool, *models.Err) {
+// accountGroupForUpdate 解析归属切换；返回新 group_id 与是否变化
+func accountGroupForUpdate(userId string, account *entity.AssetAccountORM, req *native.AssetAccountUpdateReq) (uint32, bool, *models.Err) {
 	if req.Scope == nil || req.GetScope() == native.DataScope_DATA_SCOPE_UNSPECIFIED {
-		return familyIdOfAccount(account), false, nil
+		return groupIdOfAccount(account), false, nil
 	}
 	switch req.GetScope() {
 	case native.DataScope_DATA_SCOPE_PRIVATE:
-		return 0, familyIdOfAccount(account) > 0, nil
-	case native.DataScope_DATA_SCOPE_FAMILY:
-		access, e := mustFamily(userId)
+		return 0, groupIdOfAccount(account) > 0, nil
+	case native.DataScope_DATA_SCOPE_GROUP:
+		access, e := mustGroup(userId)
 		if e != nil {
 			return 0, false, e
 		}
 		if !access.CanWrite() {
-			return 0, false, &models.Err{E: errors.New("你在家庭里是只读权限"), C: native.RespCode_PERMISSION_DENIED}
+			return 0, false, &models.Err{E: errors.New("你在群组里是只读权限"), C: native.RespCode_PERMISSION_DENIED}
 		}
 		accountType := native.AccountType_NORMAL
 		if account.AccountType != nil {
@@ -256,18 +256,18 @@ func accountFamilyForUpdate(userId string, account *entity.AssetAccountORM, req 
 		if accountType == native.AccountType_DEAL {
 			return 0, false, &models.Err{E: errors.New("往来型账户暂不支持共享"), C: native.RespCode_PARAMS_ERROR}
 		}
-		return access.FamilyId, familyIdOfAccount(account) != access.FamilyId, nil
+		return access.GroupId, groupIdOfAccount(account) != access.GroupId, nil
 	default:
-		return 0, false, &models.Err{E: errors.New("归属只能选私有或家庭共享"), C: native.RespCode_PARAMS_ERROR}
+		return 0, false, &models.Err{E: errors.New("归属只能选私有或群组共享"), C: native.RespCode_PARAMS_ERROR}
 	}
 }
 
-// familyIdOfAccount 账户的家庭 ID（0 = 私有）
-func familyIdOfAccount(a *entity.AssetAccountORM) uint32 {
-	if a == nil || a.FamilyId == nil {
+// groupIdOfAccount 账户的群组 ID（0 = 私有）
+func groupIdOfAccount(a *entity.AssetAccountORM) uint32 {
+	if a == nil || a.GroupId == nil {
 		return 0
 	}
-	return *a.FamilyId
+	return *a.GroupId
 }
 
 // AssetAccountDelete 删除账户；只有创建者能删
@@ -290,14 +290,14 @@ func AssetAccountDelete(ctx context.Context, userId string, req *native.AssetAcc
 	return nil
 }
 
-// AssetAccountSummary 资产汇总；scope 支持 PRIVATE / FAMILY
+// AssetAccountSummary 资产汇总；scope 支持 PRIVATE / GROUP
 func AssetAccountSummary(ctx context.Context, userId string, req *native.AssetAccountListReq) (*native.AssetAccountSummaryRespData, *models.Err) {
 	scope, e := resolveDataScope(userId, req.GetScope(), false)
 	if e != nil {
 		return nil, e
 	}
 	totalAssets, totalIncome, totalExpense, accounts, err := db.AssetAccountSummaryScoped(
-		scope.UserId, scope.FamilyId, scope.IncludePrivate, scope.IncludeFamily)
+		scope.UserId, scope.GroupId, scope.IncludePrivate, scope.IncludeGroup)
 	if err != nil {
 		return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
@@ -315,8 +315,8 @@ func AssetAccountRecalculateBalance(ctx context.Context, userId string, req *nat
 	if e != nil {
 		return e
 	}
-	if scope.IsFamily() {
-		if err := db.RecalculateAssetAccountBalanceFamily(scope.FamilyId); err != nil {
+	if scope.IsGroup() {
+		if err := db.RecalculateAssetAccountBalanceGroup(scope.GroupId); err != nil {
 			return &models.Err{E: err, C: native.RespCode_DB_ERROR}
 		}
 		return nil

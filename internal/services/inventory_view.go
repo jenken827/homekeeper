@@ -90,7 +90,7 @@ func dayDiff(raw string) int32 {
 
 // inventoryItemAccessOf 取物品并计算当前用户权限
 //
-// 创建者可读写可管理；家庭成员按权限读写，不能改资料/删除/切换归属。
+// 创建者可读写可管理；群组成员按权限读写，不能改资料/删除/切换归属。
 func inventoryItemAccessOf(userId string, itemId uint32) (*entity.InventoryItemORM, bool, bool, *models.Err) {
 	item, err := db.InventoryItemGetByIdAny(itemId)
 	if err != nil {
@@ -99,11 +99,11 @@ func inventoryItemAccessOf(userId string, itemId uint32) (*entity.InventoryItemO
 	if item.UserId != nil && *item.UserId == userId {
 		return item, true, true, nil
 	}
-	access, aerr := FamilyAccessOf(userId)
+	access, aerr := GroupAccessOf(userId)
 	if aerr != nil {
 		return nil, false, false, &models.Err{E: aerr, C: native.RespCode_DB_ERROR}
 	}
-	if item.FamilyId != nil && *item.FamilyId > 0 && access != nil && access.FamilyId == *item.FamilyId {
+	if item.GroupId != nil && *item.GroupId > 0 && access != nil && access.GroupId == *item.GroupId {
 		return item, access.CanWrite(), false, nil
 	}
 	return nil, false, false, &models.Err{E: errors.New("没有权限操作这个物品"), C: native.RespCode_PERMISSION_DENIED}
@@ -121,7 +121,7 @@ func requireItemWrite(userId string, itemId uint32) (*entity.InventoryItemORM, *
 	return item, nil
 }
 
-// InventoryResolveItem 按 id 或名字定位物品（本人私有 + 家庭共享）
+// InventoryResolveItem 按 id 或名字定位物品（本人私有 + 群组共享）
 func InventoryResolveItem(ctx context.Context, userId string, itemId uint32, name string) (*entity.InventoryItemORM, *models.Err) {
 	if itemId > 0 {
 		item, _, _, e := inventoryItemAccessOf(userId, itemId)
@@ -131,12 +131,12 @@ func InventoryResolveItem(ctx context.Context, userId string, itemId uint32, nam
 }
 
 // itemView 由聚合行构造展示结构（含当前用户权限）
-func itemView(row db.InventoryStockRow, userId string, access *FamilyAccess, names map[string]string) *native.InventoryItemView {
+func itemView(row db.InventoryStockRow, userId string, access *GroupAccess, names map[string]string) *native.InventoryItemView {
 	expiresIn := dayDiff(row.SoonestExpiry)
 	qty := row.Qty
 	lotCount := int32(row.LotCount)
 	canManage := row.UserId == userId
-	canWrite := canManage || (row.FamilyId > 0 && access != nil && access.FamilyId == row.FamilyId && access.CanWrite())
+	canWrite := canManage || (row.GroupId > 0 && access != nil && access.GroupId == row.GroupId && access.CanWrite())
 	view := &native.InventoryItemView{
 		Id:              &row.ItemId,
 		Name:            strPtrValue(row.Name),
@@ -150,7 +150,7 @@ func itemView(row db.InventoryStockRow, userId string, access *FamilyAccess, nam
 		LotCount:        &lotCount,
 		Zero:            boolPtr(qty <= 0.0001),
 		CoverAttachmentId: &row.CoverId,
-		FamilyId:         &row.FamilyId,
+		GroupId:         &row.GroupId,
 		OwnerUserId:      &row.UserId,
 		CanWrite:         &canWrite,
 		CanManage:        &canManage,
@@ -201,7 +201,7 @@ func InventoryListView(ctx context.Context, userId string, req *native.Inventory
 	if err != nil {
 		return nil, 0, inventoryErr(err)
 	}
-	access, aerr := FamilyAccessOf(userId)
+	access, aerr := GroupAccessOf(userId)
 	if aerr != nil {
 		return nil, 0, &models.Err{E: aerr, C: native.RespCode_DB_ERROR}
 	}
@@ -335,7 +335,7 @@ func InventoryGetView(ctx context.Context, userId string, req *native.InventoryG
 		Id: item.Id, Name: &name, Aliases: aliasList(item.Aliases),
 		CategoryPath: &category, BaseUnit: &baseUnit, Sensitivity: &sensitivity,
 		DefaultLocation: &loc, Qty: &qty, Zero: &zero,
-		FamilyId: item.FamilyId, OwnerUserId: item.UserId,
+		GroupId: item.GroupId, OwnerUserId: item.UserId,
 		CanWrite: &canWrite, CanManage: &canManage,
 	}
 	if item.UserId != nil {
@@ -456,13 +456,13 @@ func InventoryCreateItem(ctx context.Context, userId string, req *native.Invento
 	if e != nil {
 		return nil, e
 	}
-	if scope.IsFamily() {
-		access, aerr := mustFamily(userId)
+	if scope.IsGroup() {
+		access, aerr := mustGroup(userId)
 		if aerr != nil {
 			return nil, aerr
 		}
 		if !access.CanWrite() {
-			return nil, &models.Err{E: errors.New("你在家庭里是只读权限，不能新建共享物品"), C: native.RespCode_PERMISSION_DENIED}
+			return nil, &models.Err{E: errors.New("你在群组里是只读权限，不能新建共享物品"), C: native.RespCode_PERMISSION_DENIED}
 		}
 	}
 	if _, err := db.InventoryItemGetByNameScoped(scope, name); err == nil {
@@ -484,9 +484,9 @@ func InventoryCreateItem(ctx context.Context, userId string, req *native.Invento
 		UserId: &userId, Name: &name, Aliases: &aliases, CategoryPath: &category,
 		BaseUnit: &baseUnit, Sensitivity: &sensitivity,
 	}
-	if scope.IsFamily() {
-		familyId := scope.FamilyId
-		row.FamilyId = &familyId
+	if scope.IsGroup() {
+		groupId := scope.GroupId
+		row.GroupId = &groupId
 	}
 	if location != "" {
 		row.DefaultLocation = &location
@@ -573,8 +573,8 @@ func InventoryUpdateItem(ctx context.Context, userId string, req *native.Invento
 	fields := map[string]any{}
 	if name := strings.TrimSpace(req.GetName()); name != "" {
 		sameScope := db.PrivateScope(userId)
-		if familyIdOfInventoryItem(item) > 0 {
-			sameScope = db.FamilyScope(familyIdOfInventoryItem(item))
+		if groupIdOfInventoryItem(item) > 0 {
+			sameScope = db.GroupScope(groupIdOfInventoryItem(item))
 		}
 		if other, err := db.InventoryItemGetByNameScoped(sameScope, name); err == nil && other.Id != nil && *other.Id != id {
 			return &models.Err{E: fmt.Errorf("「%s」已经在库存里了", name), C: native.RespCode_PARAMS_ERROR}
@@ -605,44 +605,44 @@ func InventoryUpdateItem(ctx context.Context, userId string, req *native.Invento
 	return nil
 }
 
-// familyIdOfInventoryItem 物品的家庭 ID（0 = 私有）
-func familyIdOfInventoryItem(item *entity.InventoryItemORM) uint32 {
-	if item == nil || item.FamilyId == nil {
+// groupIdOfInventoryItem 物品的群组 ID（0 = 私有）
+func groupIdOfInventoryItem(item *entity.InventoryItemORM) uint32 {
+	if item == nil || item.GroupId == nil {
 		return 0
 	}
-	return *item.FamilyId
+	return *item.GroupId
 }
 
-// inventoryItemUpdateScope 切换物品归属（仅创建者；共享需要家庭写权限）
+// inventoryItemUpdateScope 切换物品归属（仅创建者；共享需要群组写权限）
 func inventoryItemUpdateScope(userId string, item *entity.InventoryItemORM, req *native.InventoryUpdateReq) *models.Err {
 	if req.Scope == nil || req.GetScope() == native.DataScope_DATA_SCOPE_UNSPECIFIED {
 		return nil
 	}
-	current := familyIdOfInventoryItem(item)
+	current := groupIdOfInventoryItem(item)
 	switch req.GetScope() {
 	case native.DataScope_DATA_SCOPE_PRIVATE:
 		if current == 0 {
 			return nil
 		}
-		if err := db.InventoryItemSetFamily(*item.Id, 0); err != nil {
+		if err := db.InventoryItemSetGroup(*item.Id, 0); err != nil {
 			return inventoryErr(err)
 		}
-	case native.DataScope_DATA_SCOPE_FAMILY:
-		access, e := mustFamily(userId)
+	case native.DataScope_DATA_SCOPE_GROUP:
+		access, e := mustGroup(userId)
 		if e != nil {
 			return e
 		}
 		if !access.CanWrite() {
-			return &models.Err{E: errors.New("你在家庭里是只读权限"), C: native.RespCode_PERMISSION_DENIED}
+			return &models.Err{E: errors.New("你在群组里是只读权限"), C: native.RespCode_PERMISSION_DENIED}
 		}
-		if current == access.FamilyId {
+		if current == access.GroupId {
 			return nil
 		}
-		if err := db.InventoryItemSetFamily(*item.Id, access.FamilyId); err != nil {
+		if err := db.InventoryItemSetGroup(*item.Id, access.GroupId); err != nil {
 			return inventoryErr(err)
 		}
 	default:
-		return &models.Err{E: errors.New("归属只能选私有或家庭共享"), C: native.RespCode_PARAMS_ERROR}
+		return &models.Err{E: errors.New("归属只能选私有或群组共享"), C: native.RespCode_PARAMS_ERROR}
 	}
 	return nil
 }

@@ -14,7 +14,7 @@ func sptr(v string) *string { return &v }
 func u32ptr(v uint32) *uint32 { return &v }
 func i64ptr(v int64) *int64 { return &v }
 
-func TestFamilySharing(t *testing.T) {
+func TestGroupSharing(t *testing.T) {
 	if _, err := db.NewTestDB(t.Name()); err != nil {
 		t.Fatal(err)
 	}
@@ -37,33 +37,33 @@ func TestFamilySharing(t *testing.T) {
 	_ = aliceName
 	_ = carolName
 
-	// 创建家庭，邀请 Bob（可写）、Carol（只读）
-	view, e := FamilyCreate(ctx, alice, &native.FamilyCreateReq{Name: sptr("我们家")})
+	// 创建群组，邀请 Bob（可写）、Carol（只读）
+	view, e := GroupCreate(ctx, alice, &native.GroupCreateReq{Name: sptr("我们家")})
 	if e != nil {
-		t.Fatalf("create family: %v", e)
+		t.Fatalf("create group: %v", e)
 	}
-	familyID := view.Family.GetId()
-	if e := FamilyAddMember(ctx, alice, &native.FamilyAddMemberReq{
+	groupID := view.Group.GetId()
+	if e := GroupAddMember(ctx, alice, &native.GroupAddMemberReq{
 		Username:   sptr(bobName),
-		Permission: permPtr(native.FamilyPermission_FAMILY_PERMISSION_WRITE),
+		Permission: permPtr(native.GroupPermission_GROUP_PERMISSION_WRITE),
 	}); e != nil {
 		t.Fatalf("add bob: %v", e)
 	}
-	if e := FamilyAddMember(ctx, alice, &native.FamilyAddMemberReq{
+	if e := GroupAddMember(ctx, alice, &native.GroupAddMemberReq{
 		Username:   sptr(carolName),
-		Permission: permPtr(native.FamilyPermission_FAMILY_PERMISSION_READ),
+		Permission: permPtr(native.GroupPermission_GROUP_PERMISSION_READ),
 	}); e != nil {
 		t.Fatalf("add carol: %v", e)
 	}
 
-	if bobView, e := FamilyGet(ctx, bob); e != nil || bobView.Family == nil {
-		t.Fatalf("bob family get: %v %v", bobView, e)
+	if bobView, e := GroupGet(ctx, bob); e != nil || bobView.Group == nil {
+		t.Fatalf("bob group get: %v %v", bobView, e)
 	}
 
 	// Alice 建共享账户，Bob 建私有账户
 	sharedID, e := AssetAccountCreate(ctx, alice, &native.AssetAccountCreateReq{
-		Name:  sptr("家庭钱包"),
-		Scope: scopePtr(native.DataScope_DATA_SCOPE_FAMILY),
+		Name:  sptr("群组钱包"),
+		Scope: scopePtr(native.DataScope_DATA_SCOPE_GROUP),
 	})
 	if e != nil {
 		t.Fatalf("create shared account: %v", e)
@@ -83,10 +83,10 @@ func TestFamilySharing(t *testing.T) {
 		t.Fatalf("bob private list: %v %v", priv, e)
 	}
 	fam, _, e := AssetAccountList(ctx, bob, &native.AssetAccountListReq{
-		Scope: scopePtr(native.DataScope_DATA_SCOPE_FAMILY),
+		Scope: scopePtr(native.DataScope_DATA_SCOPE_GROUP),
 	})
 	if e != nil || len(fam) != 1 || fam[0].GetId() != sharedID {
-		t.Fatalf("bob family list: %v %v", fam, e)
+		t.Fatalf("bob group list: %v %v", fam, e)
 	}
 	if fam[0].GetCanWrite() != true || fam[0].GetCanManage() != false {
 		t.Fatalf("bob view perms: write=%v manage=%v", fam[0].GetCanWrite(), fam[0].GetCanManage())
@@ -98,7 +98,7 @@ func TestFamilySharing(t *testing.T) {
 		t.Fatalf("bob all list: %v %v", all, e)
 	}
 
-	// 家庭成员不能改别人建的共享账户
+	// 群组成员不能改别人建的共享账户
 	if e := AssetAccountUpdate(ctx, bob, &native.AssetAccountUpdateReq{
 		Id:   u32ptr(sharedID),
 		Name: sptr("改名"),
@@ -138,14 +138,14 @@ func TestFamilySharing(t *testing.T) {
 		t.Fatalf("alice tx on shared: %v", e)
 	}
 
-	// 家庭统计包含所有成员在共享账户上的流水；个人统计不包含
+	// 群组统计包含所有成员在共享账户上的流水；个人统计不包含
 	sum, e := TransactionSummary(ctx, bob, &native.TransactionSummaryReq{
 		Year:  i32ptr(2026),
 		Month: i32ptr(3),
-		Scope: scopePtr(native.DataScope_DATA_SCOPE_FAMILY),
+		Scope: scopePtr(native.DataScope_DATA_SCOPE_GROUP),
 	})
 	if e != nil || sum.GetTotalExpense() != 300 {
-		t.Fatalf("family summary = %v, %v", sum, e)
+		t.Fatalf("group summary = %v, %v", sum, e)
 	}
 	psum, e := TransactionSummary(ctx, bob, &native.TransactionSummaryReq{
 		Year:  i32ptr(2026),
@@ -155,19 +155,19 @@ func TestFamilySharing(t *testing.T) {
 		t.Fatalf("private summary = %v, %v", psum, e)
 	}
 
-	// 解散家庭：账户回到创建者私有，流水归属账户创建者，成员关系清空
-	if e := FamilyDissolve(ctx, alice); e != nil {
+	// 解散群组：账户回到创建者私有，流水归属账户创建者，成员关系清空
+	if e := GroupDissolve(ctx, alice); e != nil {
 		t.Fatalf("dissolve: %v", e)
 	}
-	if v, _ := FamilyGet(ctx, bob); v.GetFamily() != nil {
-		t.Fatalf("bob still in family after dissolve")
+	if v, _ := GroupGet(ctx, bob); v.GetGroup() != nil {
+		t.Fatalf("bob still in group after dissolve")
 	}
 	acc, err := db.AssetAccountGetByIdAny(sharedID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if acc.FamilyId != nil && *acc.FamilyId != 0 {
-		t.Fatalf("account family_id = %d after dissolve", *acc.FamilyId)
+	if acc.GroupId != nil && *acc.GroupId != 0 {
+		t.Fatalf("account group_id = %d after dissolve", *acc.GroupId)
 	}
 	list, _, err := db.TransactionListScoped(db.PrivateScope(alice), nil, nil, nil, nil, nil, nil, 1, 100)
 	if err != nil {
@@ -181,10 +181,10 @@ func TestFamilySharing(t *testing.T) {
 			t.Fatalf("tx owner = %v, want alice", tx.UserId)
 		}
 	}
-	_ = familyID
+	_ = groupID
 }
 
-func permPtr(v native.FamilyPermission) *native.FamilyPermission { return &v }
+func permPtr(v native.GroupPermission) *native.GroupPermission { return &v }
 func scopePtr(v native.DataScope) *native.DataScope              { return &v }
 func ttPtr(v native.TransactionType) *native.TransactionType    { return &v }
 func i32ptr(v int32) *int32                                     { return &v }

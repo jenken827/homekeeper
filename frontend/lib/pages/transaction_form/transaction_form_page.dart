@@ -192,7 +192,7 @@ class _AccountSelector extends StatelessWidget {
                       ? Icon(parseCategoryIcon(acc.icon), size: 18)
                       : null,
                   label: Text(
-                    acc.familyId.toInt() != 0
+                    acc.groupId.toInt() != 0
                         ? '${acc.name} · ${al.sharedBadge}'
                         : acc.name,
                   ),
@@ -322,7 +322,7 @@ class _TransferAccountSelector extends StatelessWidget {
                     ? Icon(parseCategoryIcon(acc.icon), size: 18)
                     : null,
                 label: Text(
-                    acc.familyId.toInt() != 0
+                    acc.groupId.toInt() != 0
                         ? '${acc.name} · ${al.sharedBadge}'
                         : acc.name,
                   ),

@@ -86,7 +86,7 @@ class _InventoryDetailView extends StatelessWidget {
                             margin: const EdgeInsets.only(top: 12),
                             child: ListTile(
                               leading: const Icon(Icons.lock_outline),
-                              title: Text(al.familyReadOnly),
+                              title: Text(al.groupReadOnly),
                               subtitle: Text(al.onlyCreatorCanEdit),
                             ),
                           ),
@@ -94,9 +94,9 @@ class _InventoryDetailView extends StatelessWidget {
                           Card(
                             margin: const EdgeInsets.only(top: 12),
                             child: SwitchListTile(
-                              value: item.familyId.toInt() != 0,
-                              title: Text(al.shareWithFamily),
-                              subtitle: Text(al.shareWithFamilyHint),
+                              value: item.groupId.toInt() != 0,
+                              title: Text(al.shareWithGroup),
+                              subtitle: Text(al.shareWithGroupHint),
                               onChanged: (v) => context
                                   .read<InventoryDetailCubit>()
                                   .updateScope(v),
@@ -227,7 +227,7 @@ class _HeaderCard extends StatelessWidget {
                   padding: const EdgeInsets.only(bottom: 6),
                   child: Text(item.baseUnit),
                 ),
-                if (item.familyId.toInt() != 0) ...[
+                if (item.groupId.toInt() != 0) ...[
                   const SizedBox(width: 6),
                   Chip(
                     label: Text(AppLocalizations.of(context)!.sharedBadge),
@@ -264,11 +264,11 @@ class _HeaderCard extends StatelessWidget {
               icon: Icons.inventory_2_outlined,
               text: '${item.lotCount} ${AppLocalizations.of(context)!.inventoryLotCount}',
             ),
-            if (item.familyId.toInt() != 0 && item.ownerName.isNotEmpty)
+            if (item.groupId.toInt() != 0 && item.ownerName.isNotEmpty)
               _MetaRow(
-                icon: Icons.family_restroom,
+                icon: Icons.groups,
                 text:
-                    '${AppLocalizations.of(context)!.familyOwner}：${item.ownerName}',
+                    '${AppLocalizations.of(context)!.groupOwner}：${item.ownerName}',
               ),
           ],
         ),

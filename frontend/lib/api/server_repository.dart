@@ -18,7 +18,7 @@ import '../proto/native/asset_account_api.pb.dart';
 import '../proto/native/category_api.pb.dart';
 import '../proto/native/deal_api.pb.dart';
 import '../proto/native/enum.pbenum.dart';
-import '../proto/native/family_api.pb.dart';
+import '../proto/native/group_api.pb.dart';
 import '../proto/native/inventory_api.pb.dart';
 import '../proto/native/tag_api.pb.dart';
 import '../proto/native/transaction_api.pb.dart';
@@ -201,67 +201,67 @@ class ServerRepository {
   }
 
 
-  // ========== Family（家庭共享）API ==========
+  // ========== Group（群组共享）API ==========
 
-  Future<ApiResult<FamilyGetRespData>> familyGet() async {
+  Future<ApiResult<GroupGetRespData>> groupGet() async {
     return _post(
-      'native.FamilyService/FamilyGet',
-      FamilyGetReq(),
-      FamilyGetRespData(),
+      'native.GroupService/GroupGet',
+      GroupGetReq(),
+      GroupGetRespData(),
     );
   }
 
-  Future<ApiResult<FamilyGetRespData>> familyCreate(String name) async {
+  Future<ApiResult<GroupGetRespData>> groupCreate(String name) async {
     return _post(
-      'native.FamilyService/FamilyCreate',
-      FamilyCreateReq(name: name),
-      FamilyGetRespData(),
+      'native.GroupService/GroupCreate',
+      GroupCreateReq(name: name),
+      GroupGetRespData(),
     );
   }
 
-  Future<ApiResult<void>> familyUpdate(String name) async {
+  Future<ApiResult<void>> groupUpdate(String name) async {
     return _postVoid(
-      'native.FamilyService/FamilyUpdate',
-      FamilyUpdateReq(name: name),
+      'native.GroupService/GroupUpdate',
+      GroupUpdateReq(name: name),
     );
   }
 
-  Future<ApiResult<FamilyGetRespData>> familyAddMember({
+  Future<ApiResult<GroupGetRespData>> groupAddMember({
     required String username,
-    FamilyPermission permission = FamilyPermission.FAMILY_PERMISSION_READ,
+    GroupPermission permission = GroupPermission.GROUP_PERMISSION_READ,
   }) async {
     return _post(
-      'native.FamilyService/FamilyAddMember',
-      FamilyAddMemberReq(username: username, permission: permission),
-      FamilyGetRespData(),
+      'native.GroupService/GroupAddMember',
+      GroupAddMemberReq(username: username, permission: permission),
+      GroupGetRespData(),
     );
   }
 
-  Future<ApiResult<FamilyGetRespData>> familyUpdateMember({
+  Future<ApiResult<GroupGetRespData>> groupUpdateMember({
     required String userId,
-    required FamilyPermission permission,
+    required GroupPermission permission,
   }) async {
     return _post(
-      'native.FamilyService/FamilyUpdateMember',
-      FamilyUpdateMemberReq(userId: userId, permission: permission),
-      FamilyGetRespData(),
+      'native.GroupService/GroupUpdateMember',
+      GroupUpdateMemberReq(userId: userId, permission: permission),
+      GroupGetRespData(),
     );
   }
 
-  Future<ApiResult<FamilyGetRespData>> familyRemoveMember(String userId) async {
+  Future<ApiResult<GroupGetRespData>> groupRemoveMember(String userId) async {
     return _post(
-      'native.FamilyService/FamilyRemoveMember',
-      FamilyRemoveMemberReq(userId: userId),
-      FamilyGetRespData(),
+      'native.GroupService/GroupRemoveMember',
+      GroupRemoveMemberReq(userId: userId),
+      GroupGetRespData(),
     );
   }
 
-  Future<ApiResult<void>> familyLeave() async {
-    return _postVoid('native.FamilyService/FamilyLeave', FamilyLeaveReq());
+  Future<ApiResult<void>> groupLeave() async {
+    return _postVoid('native.GroupService/GroupLeave', GroupLeaveReq());
   }
 
-  Future<ApiResult<void>> familyDissolve() async {
-    return _postVoid('native.FamilyService/FamilyDissolve', FamilyDissolveReq());
+  Future<ApiResult<void>> groupDissolve() async {
+    return _postVoid('native.GroupService/GroupDissolve', GroupDissolveReq());
   }
 
   // ========== Category API ==========

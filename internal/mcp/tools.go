@@ -104,7 +104,7 @@ func categories(ctx context.Context, userId string) ([]*native.Category, error) 
 	return list, nil
 }
 
-// accounts 取该用户可见的资产账户（私有 + 家庭共享）
+// accounts 取该用户可见的资产账户（私有 + 群组共享）
 func accounts(ctx context.Context, userId string) ([]*native.AssetAccountView, error) {
 	list, _, e := services.AssetAccountList(ctx, userId, &native.AssetAccountListReq{
 		Page:  ptrInt32(1),

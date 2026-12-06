@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:get_it/get_it.dart';
 import 'package:homekeeper/api/server_repository.dart';
-import 'package:homekeeper/blocs/family_cubit.dart';
+import 'package:homekeeper/blocs/group_cubit.dart';
 import 'package:homekeeper/blocs/transaction_list_cubit.dart';
 import 'package:homekeeper/l10n/l10n.dart';
 import 'package:homekeeper/proto/native/enum.pbenum.dart';
@@ -43,7 +43,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
           },
         ),
         BlocProvider(
-          create: (_) => FamilyCubit(context.read<ServerRepository>())..load(),
+          create: (_) => GroupCubit(context.read<ServerRepository>())..load(),
         ),
       ],
       child: const _TransactionsView(),
@@ -107,7 +107,7 @@ class _TransactionsViewState extends State<_TransactionsView> {
         appBar: _isSearchMode ? _buildSearchBar(al) : _buildNormalAppBar(al),
         body: Column(
           children: [
-            if (context.watch<FamilyCubit>().state.hasFamily)
+            if (context.watch<GroupCubit>().state.hasGroup)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                 child: ScopeSelector(
@@ -810,7 +810,7 @@ class _TransactionTile extends StatelessWidget {
     final userId = (GetIt.I<LocalStorage>().user?.id ?? 0).toString();
     final isMine = transaction.operatorUserId.isEmpty ||
         transaction.operatorUserId == userId;
-    final isShared = transaction.familyId.toInt() != 0;
+    final isShared = transaction.groupId.toInt() != 0;
 
     return Dismissible(
       key: Key('tx_${transaction.id}'),

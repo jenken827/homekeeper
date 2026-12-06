@@ -44,7 +44,7 @@ func AssetAccountGetById(id uint32, userId string) (*entity.AssetAccountORM, err
 
 // AssetAccountGetByIdAny 按 ID 取账户（不校验归属）
 //
-// 只给「已经做过家庭权限校验」的服务层用；不要拿它直接对外提供接口。
+// 只给「已经做过群组权限校验」的服务层用；不要拿它直接对外提供接口。
 func AssetAccountGetByIdAny(id uint32) (*entity.AssetAccountORM, error) {
 	var a entity.AssetAccountORM
 	if err := db.Where("id = ?", id).First(&a).Error; err != nil {
@@ -65,34 +65,34 @@ func AssetAccountsByIds(ids []uint32) ([]*entity.AssetAccountORM, error) {
 	return rows, nil
 }
 
-// AssetAccountSetFamily 切换账户归属（0 = 私有；>0 = 家庭共享）
-func AssetAccountSetFamily(id uint32, familyId uint32) error {
+// AssetAccountSetGroup 切换账户归属（0 = 私有；>0 = 群组共享）
+func AssetAccountSetGroup(id uint32, groupId uint32) error {
 	return db.Model(&entity.AssetAccountORM{}).Where("id = ?", id).
-		Update("family_id", familyId).Error
+		Update("group_id", groupId).Error
 }
 
 // assetAccountScopeWhere 私有/共享列表的过滤条件
 //
-// 私有 = 本人创建的、且没有挂在家庭上的账户；共享 = family_id 等于当前家庭。
-func assetAccountScopeWhere(userId string, familyId uint32, includePrivate, includeFamily bool) (string, []any) {
+// 私有 = 本人创建的、且没有挂在群组上的账户；共享 = group_id 等于当前群组。
+func assetAccountScopeWhere(userId string, groupId uint32, includePrivate, includeGroup bool) (string, []any) {
 	switch {
-	case includePrivate && includeFamily && familyId > 0:
-		return "((user_id = ? AND COALESCE(family_id, 0) = 0) OR family_id = ?)", []any{userId, familyId}
-	case includeFamily && familyId > 0:
-		return "family_id = ?", []any{familyId}
+	case includePrivate && includeGroup && groupId > 0:
+		return "((user_id = ? AND COALESCE(group_id, 0) = 0) OR group_id = ?)", []any{userId, groupId}
+	case includeGroup && groupId > 0:
+		return "group_id = ?", []any{groupId}
 	case includePrivate:
-		return "user_id = ? AND COALESCE(family_id, 0) = 0", []any{userId}
+		return "user_id = ? AND COALESCE(group_id, 0) = 0", []any{userId}
 	default:
 		return "1 = 0", nil
 	}
 }
 
 // AssetAccountListScoped 按私有/共享作用域列出账户
-func AssetAccountListScoped(userId string, familyId uint32, includePrivate, includeFamily bool, page, pageSize int) ([]*entity.AssetAccountORM, int64, error) {
+func AssetAccountListScoped(userId string, groupId uint32, includePrivate, includeGroup bool, page, pageSize int) ([]*entity.AssetAccountORM, int64, error) {
 	var list []*entity.AssetAccountORM
 	var total int64
 
-	where, args := assetAccountScopeWhere(userId, familyId, includePrivate, includeFamily)
+	where, args := assetAccountScopeWhere(userId, groupId, includePrivate, includeGroup)
 	query := db.Model(&entity.AssetAccountORM{}).Where(where, args...)
 
 	if err := query.Count(&total).Error; err != nil {
@@ -195,8 +195,8 @@ func AssetAccountSummary(userId string) (totalAssets, totalIncome, totalExpense 
 }
 
 // AssetAccountSummaryScoped 按私有/共享作用域汇总
-func AssetAccountSummaryScoped(userId string, familyId uint32, includePrivate, includeFamily bool) (totalAssets, totalIncome, totalExpense int64, accounts []*native.AssetAccountStatItem, err error) {
-	where, args := assetAccountScopeWhere(userId, familyId, includePrivate, includeFamily)
+func AssetAccountSummaryScoped(userId string, groupId uint32, includePrivate, includeGroup bool) (totalAssets, totalIncome, totalExpense int64, accounts []*native.AssetAccountStatItem, err error) {
+	where, args := assetAccountScopeWhere(userId, groupId, includePrivate, includeGroup)
 
 	// 汇总：直接 SUM 资产表字段
 	var result struct {

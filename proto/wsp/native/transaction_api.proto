@@ -80,7 +80,7 @@ message TransactionListReq {
   optional uint32 category_id = 6;
   optional uint32 asset_account_id = 7;
   repeated uint32 tag_ids = 8;
-  // 缺省 PRIVATE；FAMILY = 家庭共享账户上的全部流水；ALL = 两者合并
+  // 缺省 PRIVATE；GROUP = 群组共享账户上的全部流水；ALL = 两者合并
   optional DataScope scope = 9;
 }
 
@@ -103,8 +103,8 @@ message TransactionItem {
   optional string location = 15;  // 位置描述（用户输入文本）
   optional bool exclude_from_stats = 16;       // true = 不计入收支统计
   repeated AttachmentView attachments = 17;    // 小票 / 支付截图等
-  optional uint32 family_id = 18;              // 0 = 私有流水；>0 = 共享账户上的家庭流水
-  optional string operator_user_id = 19;       // 记账人（家庭流水中用于显示「谁记的」）
+  optional uint32 group_id = 18;              // 0 = 私有流水；>0 = 共享账户上的群组流水
+  optional string operator_user_id = 19;       // 记账人（群组流水中用于显示「谁记的」）
   optional string operator_name = 20;          // 记账人昵称
 }
 
@@ -118,7 +118,7 @@ message TransactionListRespData {
 message TransactionSummaryReq {
   optional int32 year = 1;
   optional int32 month = 2;
-  optional DataScope scope = 3;      // 缺省 PRIVATE；FAMILY = 家庭共享账
+  optional DataScope scope = 3;      // 缺省 PRIVATE；GROUP = 群组共享账
 }
 
 // TransactionSummaryRespData 月度收支汇总响应数据
@@ -197,7 +197,7 @@ message TransactionStatsBatchReq {
   optional TransactionType category_stats_type = 3;
   optional string start_date = 4;  // 自定义区间起始日期 YYYY-MM-DD，优先于 year/month
   optional string end_date = 5;    // 自定义区间结束日期 YYYY-MM-DD
-  optional DataScope scope = 6;    // 缺省 PRIVATE；FAMILY = 家庭共享账
+  optional DataScope scope = 6;    // 缺省 PRIVATE；GROUP = 群组共享账
 }
 
 // TransactionStatsBatchRespData 统计批量查询响应

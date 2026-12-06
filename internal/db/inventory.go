@@ -22,18 +22,18 @@ func InventoryItemCreate(item *entity.InventoryItemORM) error {
 	return db.Create(item).Error
 }
 
-// InventoryItemGetByNameScoped 按名字取物品：先找私有，再找家庭共享
+// InventoryItemGetByNameScoped 按名字取物品：先找私有，再找群组共享
 //
-// 同名时优先命中自己的私有物品，避免家庭共享把个人物品「遮住」。
+// 同名时优先命中自己的私有物品，避免群组共享把个人物品「遮住」。
 func InventoryItemGetByNameScoped(scope DataScope, name string) (*entity.InventoryItemORM, error) {
 	if scope.IncludePrivate {
 		if row, err := InventoryItemGetByName(scope.UserId, name); err == nil {
 			return row, nil
 		}
 	}
-	if scope.IncludeFamily && scope.FamilyId > 0 {
+	if scope.IncludeGroup && scope.GroupId > 0 {
 		var row entity.InventoryItemORM
-		if err := db.Where("family_id = ? AND name = ?", scope.FamilyId, name).First(&row).Error; err != nil {
+		if err := db.Where("group_id = ? AND name = ?", scope.GroupId, name).First(&row).Error; err != nil {
 			return nil, err
 		}
 		return &row, nil
@@ -53,7 +53,7 @@ func InventoryItemGetById(id uint32, userId string) (*entity.InventoryItemORM, e
 
 // InventoryItemGetByIdAny 按 ID 取物品（不校验归属）
 //
-// 只给「已经做过家庭权限校验」的服务层用。
+// 只给「已经做过群组权限校验」的服务层用。
 func InventoryItemGetByIdAny(id uint32) (*entity.InventoryItemORM, error) {
 	var row entity.InventoryItemORM
 	if err := db.Where("id = ?", id).First(&row).Error; err != nil {
@@ -62,10 +62,10 @@ func InventoryItemGetByIdAny(id uint32) (*entity.InventoryItemORM, error) {
 	return &row, nil
 }
 
-// InventoryItemSetFamily 切换物品归属（0 = 私有；>0 = 家庭共享）
-func InventoryItemSetFamily(id uint32, familyId uint32) error {
+// InventoryItemSetGroup 切换物品归属（0 = 私有；>0 = 群组共享）
+func InventoryItemSetGroup(id uint32, groupId uint32) error {
 	return db.Model(&entity.InventoryItemORM{}).Where("id = ?", id).
-		Update("family_id", familyId).Error
+		Update("group_id", groupId).Error
 }
 
 // inventoryItemScopeWhere 物品的私有/共享过滤条件（不给别名）
@@ -82,12 +82,12 @@ func inventoryItemScopeWhereAs(scope DataScope, alias string) (string, []any) {
 	var parts []string
 	var args []any
 	if scope.IncludePrivate {
-		parts = append(parts, "("+prefix+"user_id = ? AND COALESCE("+prefix+"family_id, 0) = 0)")
+		parts = append(parts, "("+prefix+"user_id = ? AND COALESCE("+prefix+"group_id, 0) = 0)")
 		args = append(args, scope.UserId)
 	}
-	if scope.IncludeFamily && scope.FamilyId > 0 {
-		parts = append(parts, prefix+"family_id = ?")
-		args = append(args, scope.FamilyId)
+	if scope.IncludeGroup && scope.GroupId > 0 {
+		parts = append(parts, prefix+"group_id = ?")
+		args = append(args, scope.GroupId)
 	}
 	if len(parts) == 0 {
 		return "1 = 0", nil
@@ -168,7 +168,7 @@ type InventoryStockRow struct {
 	ItemId        uint32
 	Name          string
 	UserId        string
-	FamilyId      uint32
+	GroupId      uint32
 	BaseUnit      string
 	CategoryPath  string
 	Sensitivity   int32
@@ -195,7 +195,7 @@ func InventoryStockScoped(scope DataScope) ([]InventoryStockRow, error) {
 		SELECT i.id AS item_id,
 		       i.name,
 		       COALESCE(i.user_id, '') AS user_id,
-		       COALESCE(i.family_id, 0) AS family_id,
+		       COALESCE(i.group_id, 0) AS group_id,
 		       COALESCE(i.base_unit,'') AS base_unit,
 		       COALESCE(i.category_path,'') AS category_path,
 		       COALESCE(i.sensitivity,0) AS sensitivity,
