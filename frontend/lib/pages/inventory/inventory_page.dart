@@ -445,6 +445,7 @@ class _InventoryTile extends StatelessWidget {
           );
           if (context.mounted) {
             context.read<InventoryCubit>().load();
+            context.read<InventoryCubit>().loadVocabulary();
           }
         },
       ),

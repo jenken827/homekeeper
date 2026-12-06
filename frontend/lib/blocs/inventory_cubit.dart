@@ -115,7 +115,8 @@ class InventoryCubit extends Cubit<InventoryState> {
   }
 
   Future<void> loadVocabulary() async {
-    final res = await _repo.inventoryVocabulary(scope: state.scope);
+    // 分类/位置建议不分范围：私有和群组里用过的都列出来，避免切到「家庭」后筛选为空
+    final res = await _repo.inventoryVocabulary(scope: DataScope.DATA_SCOPE_ALL);
     if (!res.success || res.data == null) {
       return;
     }
@@ -130,6 +131,7 @@ class InventoryCubit extends Cubit<InventoryState> {
     if (scope == state.scope) return;
     emit(state.copyWith(scope: scope, items: const []));
     load();
+    loadVocabulary();
   }
 
   void setKeyword(String keyword) {
@@ -279,6 +281,7 @@ class InventoryCubit extends Cubit<InventoryState> {
     }
     emit(state.copyWith(notice: '已加入库存：$name'));
     await load();
+    await loadVocabulary();
     return true;
   }
 
@@ -306,6 +309,7 @@ class InventoryCubit extends Cubit<InventoryState> {
     }
     emit(state.copyWith(notice: '已保存'));
     await load();
+    await loadVocabulary();
     return true;
   }
 
