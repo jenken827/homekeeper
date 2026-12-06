@@ -26,7 +26,9 @@ class ScopeSelector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final al = AppLocalizations.of(context)!;
-    final currentId = groupId ?? (groups.isEmpty ? null : groups.first.id);
+    final currentId = groups.any((g) => g.id == groupId)
+        ? groupId
+        : (groups.isEmpty ? null : groups.first.id);
     final canGroup = groups.isNotEmpty;
     return Wrap(
       spacing: 8,
