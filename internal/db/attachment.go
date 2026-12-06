@@ -121,6 +121,43 @@ func AttachmentListAll() ([]*entity.AttachmentORM, error) {
 	return rows, err
 }
 
+// AttachmentGetByIdAny 按 ID 取附件（不校验归属；可见性由调用方判断）
+func AttachmentGetByIdAny(id uint32) (*entity.AttachmentORM, error) {
+	var row entity.AttachmentORM
+	if err := db.Where("id = ?", id).First(&row).Error; err != nil {
+		return nil, err
+	}
+	return &row, nil
+}
+
+// AttachmentVisibleInGroup 附件是否挂在指定群组可见的数据上
+//
+// 物品图片看物品的 group_id；流水图片看转出/转入账户是否属于该群组。
+// 群组成员读共享数据里的图片走这里，不复制附件行。
+func AttachmentVisibleInGroup(attachmentId, groupId uint32) (bool, error) {
+	if groupId == 0 {
+		return false, nil
+	}
+	var n int64
+	if err := db.Table("inventory_item_attachments ia").
+		Joins("JOIN inventory_items i ON i.id = ia.item_id").
+		Where("ia.attachment_id = ? AND i.group_id = ?", attachmentId, groupId).
+		Count(&n).Error; err != nil {
+		return false, err
+	}
+	if n > 0 {
+		return true, nil
+	}
+	if err := db.Table("transaction_attachments ta").
+		Joins("JOIN transactions t ON t.id = ta.transaction_id").
+		Joins("JOIN asset_accounts a ON a.id = t.asset_account_id OR a.id = t.transfer_account_id").
+		Where("ta.attachment_id = ? AND a.group_id = ?", attachmentId, groupId).
+		Count(&n).Error; err != nil {
+		return false, err
+	}
+	return n > 0, nil
+}
+
 // AttachmentListByIds 批量取（保持传入顺序，缺失的跳过）
 func AttachmentListByIds(ids []uint32) ([]*entity.AttachmentORM, error) {
 	if len(ids) == 0 {

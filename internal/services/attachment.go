@@ -196,9 +196,23 @@ func attachmentObjectName(sha, mime string) string {
 // 老数据可能还没有缩略图文件，这里现场生成一次并落盘；实在生成不了（webp、小图）
 // 就回退原图——宁可慢一点，也别让用户看到破图。
 func AttachmentLoad(ctx context.Context, userId string, id uint32, thumb bool) ([]byte, string, *models.Err) {
-	row, err := db.AttachmentGetById(id, userId)
+	row, err := db.AttachmentGetByIdAny(id)
 	if err != nil {
 		return nil, "", &models.Err{E: errors.New("图片不存在"), C: native.RespCode_PARAMS_ERROR}
+	}
+	// 群组成员可以读共享物品/共享流水上的图片，但仅限这些关联数据确实属于本群组
+	if row.UserId == nil || *row.UserId != userId {
+		visible := false
+		access, aerr := GroupAccessOf(userId)
+		if aerr == nil && access != nil {
+			visible, err = db.AttachmentVisibleInGroup(id, access.GroupId)
+			if err != nil {
+				return nil, "", &models.Err{E: err, C: native.RespCode_DB_ERROR}
+			}
+		}
+		if !visible {
+			return nil, "", &models.Err{E: errors.New("图片不存在"), C: native.RespCode_PARAMS_ERROR}
+		}
 	}
 	rel := derefStr(row.StoragePath)
 
@@ -430,8 +444,9 @@ func AttachmentLink(userId string, req *native.AttachmentLinkReq) *models.Err {
 	if req.GetAttachmentId() == 0 {
 		return &models.Err{E: errors.New("缺少 attachment_id"), C: native.RespCode_PARAMS_ERROR}
 	}
-	if _, _, e := AttachmentLoad(context.Background(), userId, req.GetAttachmentId(), false); e != nil {
-		return e
+	// 关联操作仍然只允许附件所有者，避免把别人的共享图片挂到自己的数据上
+	if _, err := db.AttachmentGetById(req.GetAttachmentId(), userId); err != nil {
+		return &models.Err{E: errors.New("图片不存在"), C: native.RespCode_PARAMS_ERROR}
 	}
 	if txId := req.GetTransactionId(); txId != 0 {
 		return AttachmentLinkTransaction(userId, req.GetAttachmentId(), txId)
@@ -444,7 +459,9 @@ func AttachmentLink(userId string, req *native.AttachmentLinkReq) *models.Err {
 
 // AttachmentLinkTransaction 挂到流水
 func AttachmentLinkTransaction(userId string, attachmentId, transactionId uint32) *models.Err {
-	if _, err := db.TransactionGetById(transactionId, userId); err != nil {
+	tx, err := db.TransactionGetByIdAny(transactionId)
+	if err != nil || tx.UserId == nil || *tx.UserId != userId {
+		// 和改/删流水一致：只有记账人本人能往这笔流水上挂图
 		return &models.Err{E: errors.New("流水不存在"), C: native.RespCode_PARAMS_ERROR}
 	}
 	if err := db.TransactionAttach(transactionId, []uint32{attachmentId}); err != nil {
@@ -455,8 +472,8 @@ func AttachmentLinkTransaction(userId string, attachmentId, transactionId uint32
 
 // AttachmentLinkInventoryItem 挂到物品（可选设为封面）
 func AttachmentLinkInventoryItem(userId string, attachmentId, itemId uint32, asCover bool) *models.Err {
-	if _, err := db.InventoryItemGetById(itemId, userId); err != nil {
-		return &models.Err{E: errors.New("物品不存在"), C: native.RespCode_PARAMS_ERROR}
+	if _, e := requireItemWrite(userId, itemId); e != nil {
+		return e
 	}
 	if err := db.InventoryItemAttach(itemId, []uint32{attachmentId}); err != nil {
 		return &models.Err{E: fmt.Errorf("关联图片失败: %w", err), C: native.RespCode_INTERNAL_ERROR}
