@@ -103,8 +103,16 @@ class _AssetsView extends StatelessWidget {
                 Center(
                   child: ScopeSelector(
                     scope: state.scope,
-                    onChanged: (v) =>
-                        context.read<AssetAccountCubit>().setScope(v),
+                    groups: group.groups,
+                    groupId: state.groupId ?? group.selectedGroupId,
+                    onChanged: (v, gid) {
+                      if (gid != null) {
+                        context.read<GroupCubit>().select(gid);
+                      }
+                      context
+                          .read<AssetAccountCubit>()
+                          .setScope(v, groupId: gid);
+                    },
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -301,6 +309,9 @@ class _AssetsView extends StatelessWidget {
                         currentBalance: balance.round(),
                         accountType: accountType,
                         scope: scope,
+                        groupId: (account?.groupId.toInt() ?? 0) > 0
+                            ? account!.groupId.toInt()
+                            : null,
                       );
                     } else {
                       cubit.createAccount(
@@ -309,6 +320,9 @@ class _AssetsView extends StatelessWidget {
                         currentBalance: balance.round(),
                         accountType: accountType,
                         scope: scope,
+                        groupId: scope == DataScope.DATA_SCOPE_GROUP
+                            ? group.selectedGroupId
+                            : null,
                       );
                     }
                     Navigator.pop(ctx);

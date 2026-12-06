@@ -117,10 +117,11 @@ class ServerRepository {
     int page = 1,
     int pageSize = 100,
     DataScope scope = DataScope.DATA_SCOPE_ALL,
+    int? groupId,
   }) async {
     return _post(
       'native.AssetAccountService/AssetAccountList',
-      AssetAccountListReq(page: page, pageSize: pageSize, scope: scope),
+      AssetAccountListReq(page: page, pageSize: pageSize, scope: scope, groupId: groupId),
       AssetAccountListRespData(),
     );
   }
@@ -133,6 +134,7 @@ class ServerRepository {
     String? note,
     AccountType? accountType,
     DataScope scope = DataScope.DATA_SCOPE_PRIVATE,
+    int? groupId,
   }) async {
     return _post(
       'native.AssetAccountService/AssetAccountCreate',
@@ -144,6 +146,7 @@ class ServerRepository {
         note: note,
         accountType: accountType,
         scope: scope,
+        groupId: groupId,
       ),
       AssetAccountListRespData(),
     );
@@ -158,6 +161,7 @@ class ServerRepository {
     String? note,
     AccountType? accountType,
     DataScope? scope,
+    int? groupId,
   }) async {
     return _postVoid(
       'native.AssetAccountService/AssetAccountUpdate',
@@ -170,6 +174,7 @@ class ServerRepository {
         note: note,
         accountType: accountType,
         scope: scope,
+        groupId: groupId,
       ),
     );
   }
@@ -183,20 +188,22 @@ class ServerRepository {
 
   Future<ApiResult<AssetAccountSummaryRespData>> assetAccountSummary({
     DataScope scope = DataScope.DATA_SCOPE_PRIVATE,
+    int? groupId,
   }) async {
     return _post(
       'native.AssetAccountService/AssetAccountSummary',
-      AssetAccountListReq(scope: scope),
+      AssetAccountListReq(scope: scope, groupId: groupId),
       AssetAccountSummaryRespData(),
     );
   }
 
   Future<ApiResult<void>> assetAccountRecalculateBalance({
     DataScope scope = DataScope.DATA_SCOPE_PRIVATE,
+    int? groupId,
   }) async {
     return _postVoid(
       'native.AssetAccountService/AssetAccountRecalculateBalance',
-      AssetAccountListReq(scope: scope),
+      AssetAccountListReq(scope: scope, groupId: groupId),
     );
   }
 
@@ -219,49 +226,51 @@ class ServerRepository {
     );
   }
 
-  Future<ApiResult<void>> groupUpdate(String name) async {
+  Future<ApiResult<void>> groupUpdate(int groupId, String name) async {
     return _postVoid(
       'native.GroupService/GroupUpdate',
-      GroupUpdateReq(name: name),
+      GroupUpdateReq(groupId: groupId, name: name),
     );
   }
 
   Future<ApiResult<GroupGetRespData>> groupAddMember({
+    required int groupId,
     required String username,
     GroupPermission permission = GroupPermission.GROUP_PERMISSION_READ,
   }) async {
     return _post(
       'native.GroupService/GroupAddMember',
-      GroupAddMemberReq(username: username, permission: permission),
+      GroupAddMemberReq(groupId: groupId, username: username, permission: permission),
       GroupGetRespData(),
     );
   }
 
   Future<ApiResult<GroupGetRespData>> groupUpdateMember({
+    required int groupId,
     required String userId,
     required GroupPermission permission,
   }) async {
     return _post(
       'native.GroupService/GroupUpdateMember',
-      GroupUpdateMemberReq(userId: userId, permission: permission),
+      GroupUpdateMemberReq(groupId: groupId, userId: userId, permission: permission),
       GroupGetRespData(),
     );
   }
 
-  Future<ApiResult<GroupGetRespData>> groupRemoveMember(String userId) async {
+  Future<ApiResult<GroupGetRespData>> groupRemoveMember(int groupId, String userId) async {
     return _post(
       'native.GroupService/GroupRemoveMember',
-      GroupRemoveMemberReq(userId: userId),
+      GroupRemoveMemberReq(groupId: groupId, userId: userId),
       GroupGetRespData(),
     );
   }
 
-  Future<ApiResult<void>> groupLeave() async {
-    return _postVoid('native.GroupService/GroupLeave', GroupLeaveReq());
+  Future<ApiResult<void>> groupLeave(int groupId) async {
+    return _postVoid('native.GroupService/GroupLeave', GroupLeaveReq(groupId: groupId));
   }
 
-  Future<ApiResult<void>> groupDissolve() async {
-    return _postVoid('native.GroupService/GroupDissolve', GroupDissolveReq());
+  Future<ApiResult<void>> groupDissolve(int groupId) async {
+    return _postVoid('native.GroupService/GroupDissolve', GroupDissolveReq(groupId: groupId));
   }
 
   // ========== Category API ==========
@@ -319,6 +328,7 @@ class ServerRepository {
     int page = 1,
     int pageSize = 200,
     DataScope scope = DataScope.DATA_SCOPE_PRIVATE,
+    int? groupId,
   }) async {
     return _post(
       'native.InventoryService/InventoryList',
@@ -331,6 +341,7 @@ class ServerRepository {
         page: page,
         pageSize: pageSize,
         scope: scope,
+        groupId: groupId,
       ),
       InventoryListRespData(),
     );
@@ -359,6 +370,7 @@ class ServerRepository {
     String? note,
     List<String> aliases = const [],
     DataScope scope = DataScope.DATA_SCOPE_PRIVATE,
+    int? groupId,
   }) async {
     return _post(
       'native.InventoryService/InventoryCreate',
@@ -374,6 +386,7 @@ class ServerRepository {
         note: note,
         aliases: aliases,
         scope: scope,
+        groupId: groupId,
       ),
       InventoryCreateRespData(),
     );
@@ -388,6 +401,7 @@ class ServerRepository {
     int? sensitivity,
     List<String> aliases = const [],
     DataScope? scope,
+    int? groupId,
   }) async {
     return _postVoid(
       'native.InventoryService/InventoryUpdate',
@@ -400,6 +414,7 @@ class ServerRepository {
         sensitivity: sensitivity,
         aliases: aliases,
         scope: scope,
+        groupId: groupId,
       ),
     );
   }
@@ -493,20 +508,22 @@ class ServerRepository {
   Future<ApiResult<InventoryExpiringRespData>> inventoryExpiring({
     int days = 7,
     DataScope scope = DataScope.DATA_SCOPE_ALL,
+    int? groupId,
   }) async {
     return _post(
       'native.InventoryService/InventoryExpiring',
-      InventoryExpiringReq(days: days, scope: scope),
+      InventoryExpiringReq(days: days, scope: scope, groupId: groupId),
       InventoryExpiringRespData(),
     );
   }
 
   Future<ApiResult<InventoryVocabularyRespData>> inventoryVocabulary({
     DataScope scope = DataScope.DATA_SCOPE_ALL,
+    int? groupId,
   }) async {
     return _post(
       'native.InventoryService/InventoryVocabulary',
-      InventoryVocabularyReq(scope: scope),
+      InventoryVocabularyReq(scope: scope, groupId: groupId),
       InventoryVocabularyRespData(),
     );
   }
@@ -624,6 +641,7 @@ class ServerRepository {
     int? assetAccountId,
     List<int> tagIds = const [],
     DataScope scope = DataScope.DATA_SCOPE_PRIVATE,
+    int? groupId,
   }) async {
     return _post(
       'native.TransactionService/TransactionList',
@@ -637,6 +655,7 @@ class ServerRepository {
         assetAccountId: assetAccountId,
         tagIds: tagIds,
         scope: scope,
+        groupId: groupId,
       ),
       TransactionListRespData(),
     );
@@ -705,10 +724,12 @@ class ServerRepository {
     String? startDate,
     String? endDate,
     DataScope scope = DataScope.DATA_SCOPE_PRIVATE,
+    int? groupId,
   }) async {
     final req = TransactionStatsBatchReq(
       categoryStatsType: categoryStatsType,
       scope: scope,
+      groupId: groupId,
     );
     if (year != null) req.year = year;
     if (month != null && month > 0) req.month = month;
@@ -729,6 +750,7 @@ class ServerRepository {
     required String endDate,
     TrendGranularity granularity = TrendGranularity.TREND_DAY,
     DataScope scope = DataScope.DATA_SCOPE_PRIVATE,
+    int? groupId,
   }) async {
     return _post(
       'native.TransactionService/TransactionTrend',
@@ -737,6 +759,7 @@ class ServerRepository {
         endDate: endDate,
         granularity: granularity,
         scope: scope,
+        groupId: groupId,
       ),
       TransactionTrendRespData(),
     );

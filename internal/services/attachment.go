@@ -203,11 +203,17 @@ func AttachmentLoad(ctx context.Context, userId string, id uint32, thumb bool) (
 	// 群组成员可以读共享物品/共享流水上的图片，但仅限这些关联数据确实属于本群组
 	if row.UserId == nil || *row.UserId != userId {
 		visible := false
-		access, aerr := GroupAccessOf(userId)
-		if aerr == nil && access != nil {
-			visible, err = db.AttachmentVisibleInGroup(id, access.GroupId)
-			if err != nil {
-				return nil, "", &models.Err{E: err, C: native.RespCode_DB_ERROR}
+		accesses, aerr := GroupAccessesOf(userId)
+		if aerr == nil {
+			for _, access := range accesses {
+				ok, verr := db.AttachmentVisibleInGroup(id, access.GroupId)
+				if verr != nil {
+					return nil, "", &models.Err{E: verr, C: native.RespCode_DB_ERROR}
+				}
+				if ok {
+					visible = true
+					break
+				}
 			}
 		}
 		if !visible {

@@ -35,6 +35,7 @@ class StatsState {
   final TrendGranularity trendGranularity;
   /// 我的 / 群组共享账
   final DataScope scope;
+  final int? groupId;
   final String? error;
 
   StatsState({
@@ -52,6 +53,7 @@ class StatsState {
     this.trend = const [],
     this.trendGranularity = TrendGranularity.TREND_DAY,
     this.scope = DataScope.DATA_SCOPE_PRIVATE,
+    this.groupId,
     this.error,
   }) : currentMonth = currentMonth ?? DateTime.now();
 
@@ -70,6 +72,7 @@ class StatsState {
     List<TransactionTrendPoint>? trend,
     TrendGranularity? trendGranularity,
     DataScope? scope,
+    int? groupId,
     String? error,
   }) {
     return StatsState(
@@ -87,6 +90,7 @@ class StatsState {
       trend: trend ?? this.trend,
       trendGranularity: trendGranularity ?? this.trendGranularity,
       scope: scope ?? this.scope,
+      groupId: groupId ?? this.groupId,
       error: error,
     );
   }
@@ -122,13 +126,13 @@ class StatsCubit extends Cubit<StatsState> {
           startDate: startDate,
           endDate: endDate,
           categoryStatsType: state.categoryStatsType,
-          scope: state.scope,
+          scope: state.scope, groupId: state.groupId,
         );
         final trendFuture = _repo.transactionTrend(
           startDate: startDate,
           endDate: endDate,
           granularity: granularity,
-          scope: state.scope,
+          scope: state.scope, groupId: state.groupId,
         );
         final batchRes = await batchFuture;
         final trendRes = await trendFuture;
@@ -171,13 +175,13 @@ class StatsCubit extends Cubit<StatsState> {
           year: year,
           month: month,
           categoryStatsType: state.categoryStatsType,
-          scope: state.scope,
+          scope: state.scope, groupId: state.groupId,
         );
         final trendFuture = _repo.transactionTrend(
           startDate: DateFormat('yyyy-MM-dd').format(rangeStart),
           endDate: DateFormat('yyyy-MM-dd').format(rangeEnd),
           granularity: granularity,
-          scope: state.scope,
+          scope: state.scope, groupId: state.groupId,
         );
         final batchRes = await batchFuture;
         final trendRes = await trendFuture;
@@ -212,9 +216,9 @@ class StatsCubit extends Cubit<StatsState> {
   }
 
   /// 切换「我的 / 群组」统计
-  void setScope(DataScope scope) {
-    if (scope == state.scope) return;
-    emit(state.copyWith(scope: scope));
+  void setScope(DataScope scope, {int? groupId}) {
+    if (scope == state.scope && groupId == state.groupId) return;
+    emit(state.copyWith(scope: scope, groupId: groupId ?? state.groupId));
     load();
   }
 

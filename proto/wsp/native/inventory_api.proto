@@ -139,6 +139,7 @@ message InventoryListReq {
   optional bool only_available = 6;    // true = 只看还有货的
   optional int32 expiring_days = 7;    // >0 时只返回该窗口内到期的
   optional DataScope scope = 8;        // 缺省 PRIVATE；ALL = 私有 + 共享
+  optional uint32 group_id = 9;        // scope=GROUP/ALL 时指定群组（0 = 全部可用群组）
 }
 
 message InventoryListRespData {
@@ -172,6 +173,7 @@ message InventoryCreateReq {
   optional string acquired_at = 10;    // YYYY-MM-DD，缺省今天
   optional string note = 11;
   optional DataScope scope = 12;       // PRIVATE（缺省）/ GROUP（群组共享，需写权限）
+  optional uint32 group_id = 13;       // scope=GROUP 时必填
 }
 
 message InventoryCreateRespData {
@@ -190,6 +192,7 @@ message InventoryUpdateReq {
   optional string default_location = 7;
   // 仅创建者可切换归属：PRIVATE ↔ GROUP（批次与流水跟着物品走）
   optional DataScope scope = 8;
+  optional uint32 group_id = 9;        // scope=GROUP 时必填
 }
 
 message InventoryDeleteReq {
@@ -282,6 +285,7 @@ message InventorySetExpiryRespData {
 message InventoryExpiringReq {
   optional int32 days = 1;             // 缺省 7
   optional DataScope scope = 2;        // 缺省 PRIVATE；首页用 ALL
+  optional uint32 group_id = 3;        // scope=GROUP/ALL 时指定群组
 }
 
 message InventoryExpiringRespData {
@@ -291,6 +295,7 @@ message InventoryExpiringRespData {
 // InventoryVocabularyReq 已用过的分类/位置候选
 message InventoryVocabularyReq {
   optional DataScope scope = 1;        // 缺省 PRIVATE；ALL = 含群组共享
+  optional uint32 group_id = 2;        // scope=GROUP/ALL 时指定群组（0 = 全部可用群组）
 }
 
 message InventoryVocabularyRespData {

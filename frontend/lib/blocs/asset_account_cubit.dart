@@ -8,6 +8,7 @@ class AssetAccountState {
   final List<AssetAccountView> accounts;
   final AssetAccountSummaryRespData? summary;
   final DataScope scope;
+  final int? groupId;
   final String? error;
 
   AssetAccountState({
@@ -15,6 +16,7 @@ class AssetAccountState {
     this.accounts = const [],
     this.summary,
     this.scope = DataScope.DATA_SCOPE_PRIVATE,
+    this.groupId,
     this.error,
   });
 
@@ -23,6 +25,7 @@ class AssetAccountState {
     List<AssetAccountView>? accounts,
     AssetAccountSummaryRespData? summary,
     DataScope? scope,
+    int? groupId,
     String? error,
   }) {
     return AssetAccountState(
@@ -30,6 +33,7 @@ class AssetAccountState {
       accounts: accounts ?? this.accounts,
       summary: summary ?? this.summary,
       scope: scope ?? this.scope,
+      groupId: groupId ?? this.groupId,
       error: error,
     );
   }
@@ -43,7 +47,7 @@ class AssetAccountCubit extends Cubit<AssetAccountState> {
   Future<void> load() async {
     emit(state.copyWith(isLoading: true, error: null));
     try {
-      final accRes = await _repo.assetAccountList(scope: state.scope);
+      final accRes = await _repo.assetAccountList(scope: state.scope, groupId: state.groupId);
       if (!accRes.success) {
         emit(state.copyWith(
           isLoading: false,
@@ -52,7 +56,7 @@ class AssetAccountCubit extends Cubit<AssetAccountState> {
         return;
       }
 
-      final sumRes = await _repo.assetAccountSummary(scope: state.scope);
+      final sumRes = await _repo.assetAccountSummary(scope: state.scope, groupId: state.groupId);
       if (!sumRes.success) {
         emit(state.copyWith(
           isLoading: false,
@@ -72,9 +76,14 @@ class AssetAccountCubit extends Cubit<AssetAccountState> {
   }
 
   /// 切换「我的 / 群组」视图
-  void setScope(DataScope scope) {
-    if (scope == state.scope) return;
-    emit(state.copyWith(scope: scope, accounts: const [], summary: null));
+  void setScope(DataScope scope, {int? groupId}) {
+    if (scope == state.scope && groupId == state.groupId) return;
+    emit(state.copyWith(
+      scope: scope,
+      groupId: groupId ?? state.groupId,
+      accounts: const [],
+      summary: null,
+    ));
     load();
   }
 
@@ -84,6 +93,7 @@ class AssetAccountCubit extends Cubit<AssetAccountState> {
     int? currentBalance,
     AccountType? accountType,
     DataScope? scope,
+    int? groupId,
   }) async {
     try {
       final res = await _repo.assetAccountCreate(
@@ -92,6 +102,7 @@ class AssetAccountCubit extends Cubit<AssetAccountState> {
         currentBalance: currentBalance,
         accountType: accountType,
         scope: scope ?? state.scope,
+        groupId: groupId ?? state.groupId,
       );
       if (!res.success) {
         emit(state.copyWith(error: res.message ?? '创建账户失败'));
@@ -110,6 +121,7 @@ class AssetAccountCubit extends Cubit<AssetAccountState> {
     int? currentBalance,
     AccountType? accountType,
     DataScope? scope,
+    int? groupId,
   }) async {
     try {
       final res = await _repo.assetAccountUpdate(
@@ -119,6 +131,7 @@ class AssetAccountCubit extends Cubit<AssetAccountState> {
         currentBalance: currentBalance,
         accountType: accountType,
         scope: scope,
+        groupId: groupId ?? state.groupId,
       );
       if (!res.success) {
         emit(state.copyWith(error: res.message ?? '更新账户失败'));

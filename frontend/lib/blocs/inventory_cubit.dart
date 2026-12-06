@@ -18,6 +18,7 @@ class InventoryState {
   final String? error;
   final String? notice;
   final DataScope scope;
+  final int? groupId;
 
   InventoryState({
     this.isLoading = false,
@@ -33,6 +34,7 @@ class InventoryState {
     this.error,
     this.notice,
     this.scope = DataScope.DATA_SCOPE_PRIVATE,
+    this.groupId,
   });
 
   InventoryState copyWith({
@@ -49,6 +51,7 @@ class InventoryState {
     String? error,
     String? notice,
     DataScope? scope,
+    int? groupId,
     bool clearFilters = false,
   }) {
     return InventoryState(
@@ -67,6 +70,7 @@ class InventoryState {
       error: error,
       notice: notice,
       scope: scope ?? this.scope,
+      groupId: groupId ?? this.groupId,
     );
   }
 
@@ -94,6 +98,7 @@ class InventoryCubit extends Cubit<InventoryState> {
       onlyAvailable: state.onlyAvailable,
       expiringDays: state.expiringDays > 0 ? state.expiringDays : null,
       scope: state.scope,
+      groupId: state.groupId,
     );
     if (!res.success) {
       emit(state.copyWith(isLoading: false, error: res.message));
@@ -107,7 +112,7 @@ class InventoryCubit extends Cubit<InventoryState> {
 
   /// 首页用的临期概览（不进入筛选状态）
   Future<void> loadExpiring({int days = 7}) async {
-    final res = await _repo.inventoryExpiring(days: days);
+    final res = await _repo.inventoryExpiring(days: days, groupId: state.groupId);
     if (!res.success) {
       return;
     }
@@ -116,7 +121,7 @@ class InventoryCubit extends Cubit<InventoryState> {
 
   Future<void> loadVocabulary() async {
     // 分类/位置建议不分范围：私有和群组里用过的都列出来，避免切到「家庭」后筛选为空
-    final res = await _repo.inventoryVocabulary(scope: DataScope.DATA_SCOPE_ALL);
+    final res = await _repo.inventoryVocabulary(scope: DataScope.DATA_SCOPE_ALL, groupId: state.groupId);
     if (!res.success || res.data == null) {
       return;
     }
@@ -127,9 +132,13 @@ class InventoryCubit extends Cubit<InventoryState> {
   }
 
   /// 切换「我的 / 群组」视图
-  void setScope(DataScope scope) {
-    if (scope == state.scope) return;
-    emit(state.copyWith(scope: scope, items: const []));
+  void setScope(DataScope scope, {int? groupId}) {
+    if (scope == state.scope && groupId == state.groupId) return;
+    emit(state.copyWith(
+      scope: scope,
+      groupId: groupId ?? state.groupId,
+      items: const [],
+    ));
     load();
     loadVocabulary();
   }
@@ -274,6 +283,7 @@ class InventoryCubit extends Cubit<InventoryState> {
       qty: qty,
       expiresAt: expiresAt,
       scope: state.scope,
+      groupId: state.groupId,
     );
     if (!res.success) {
       emit(state.copyWith(error: res.message));
@@ -302,6 +312,7 @@ class InventoryCubit extends Cubit<InventoryState> {
       defaultLocation: defaultLocation,
       aliases: aliases,
       scope: scope,
+      groupId: state.groupId,
     );
     if (!res.success) {
       emit(state.copyWith(error: res.message));

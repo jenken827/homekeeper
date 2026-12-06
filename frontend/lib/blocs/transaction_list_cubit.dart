@@ -31,6 +31,7 @@ class TransactionListState {
 
   /// 我的 / 群组共享流水
   final DataScope scope;
+  final int? groupId;
 
   // 筛选用的数据源
   final Map<int, Category> categoryMap;
@@ -54,6 +55,7 @@ class TransactionListState {
     this.selectedTagIds = const [],
     this.keyword = '',
     this.scope = DataScope.DATA_SCOPE_PRIVATE,
+    this.groupId,
     this.categoryMap = const {},
     this.accounts = const [],
     this.tags = const [],
@@ -79,6 +81,7 @@ class TransactionListState {
     List<int>? selectedTagIds,
     String? keyword,
     DataScope? scope,
+    int? groupId,
     Map<int, Category>? categoryMap,
     List<AssetAccountView>? accounts,
     List<Tag>? tags,
@@ -102,6 +105,7 @@ class TransactionListState {
       selectedTagIds: selectedTagIds ?? this.selectedTagIds,
       keyword: keyword ?? this.keyword,
       scope: scope ?? this.scope,
+      groupId: groupId ?? this.groupId,
       categoryMap: categoryMap ?? this.categoryMap,
       accounts: accounts ?? this.accounts,
       tags: tags ?? this.tags,
@@ -162,6 +166,7 @@ class TransactionListCubit extends Cubit<TransactionListState> {
         assetAccountId: state.selectedAccountId,
         tagIds: state.selectedTagIds,
         scope: state.scope,
+        groupId: state.groupId,
       );
 
       if (!txRes.success) {
@@ -224,10 +229,11 @@ class TransactionListCubit extends Cubit<TransactionListState> {
   }
 
   /// 切换「我的 / 群组」流水
-  void setScope(DataScope scope) {
-    if (scope == state.scope) return;
+  void setScope(DataScope scope, {int? groupId}) {
+    if (scope == state.scope && groupId == state.groupId) return;
     emit(state.copyWith(
       scope: scope,
+      groupId: groupId ?? state.groupId,
       page: 1,
       transactions: [],
       hasMore: true,

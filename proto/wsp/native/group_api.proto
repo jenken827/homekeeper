@@ -70,43 +70,51 @@ message GroupCreateReq {
 // GroupGetReq 查询当前用户所在群组
 message GroupGetReq {}
 
-// GroupGetRespData group 为空表示还没加入任何群组
+// GroupGetRespData 当前用户加入的全部群组（空表示还没加入任何群组）
 message GroupGetRespData {
-  optional GroupView group = 1;
+  repeated GroupView groups = 1;
 }
 
 // GroupUpdateReq 修改群组名称（仅创建者）
 message GroupUpdateReq {
-  optional string name = 1;
+  optional uint32 group_id = 1;
+  optional string name = 2;
 }
 
 // GroupAddMemberReq 按用户名把已注册用户加入群组（仅创建者）
 //
 // 默认给 READ；创建者可随时改成 WRITE。
 message GroupAddMemberReq {
-  optional string username = 1;
-  optional GroupPermission permission = 2;
+  optional uint32 group_id = 1;
+  optional string username = 2;
+  optional GroupPermission permission = 3;
 }
 
 // GroupUpdateMemberReq 修改成员权限（仅创建者）
 message GroupUpdateMemberReq {
-  optional string user_id = 1;
-  optional GroupPermission permission = 2;
+  optional uint32 group_id = 1;
+  optional string user_id = 2;
+  optional GroupPermission permission = 3;
 }
 
 // GroupRemoveMemberReq 移除成员（仅创建者；被移除者不再能访问共享数据）
 message GroupRemoveMemberReq {
-  optional string user_id = 1;
+  optional uint32 group_id = 1;
+  optional string user_id = 2;
 }
 
 // GroupLeaveReq 退出群组（创建者不能直接退出，需先解散或移除自己以外的成员后解散）
-message GroupLeaveReq {}
+message GroupLeaveReq {
+  optional uint32 group_id = 1;
+}
 
 // GroupDissolveReq 解散群组（仅创建者）
 //
 // 解散后：共享账户/物品回到各自创建者的私有数据；共享账户上别人记的流水
 // 归并到账户创建者名下，避免出现谁都看不到的孤儿流水。
-message GroupDissolveReq {}
+message GroupDissolveReq {
+  optional uint32 group_id = 1;
+}
 
 service GroupService {
   rpc GroupCreate(GroupCreateReq) returns (BaseResp);

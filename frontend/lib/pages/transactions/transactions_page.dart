@@ -110,13 +110,23 @@ class _TransactionsViewState extends State<_TransactionsView> {
             if (context.watch<GroupCubit>().state.hasGroup)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                child: ScopeSelector(
-                  scope: context.select(
-                    (TransactionListCubit c) => c.state.scope,
-                  ),
-                  onChanged: (v) =>
-                      context.read<TransactionListCubit>().setScope(v),
-                ),
+                child: Builder(builder: (context) {
+                  final group = context.watch<GroupCubit>().state;
+                  final tx = context.watch<TransactionListCubit>().state;
+                  return ScopeSelector(
+                    scope: tx.scope,
+                    groups: group.groups,
+                    groupId: tx.groupId ?? group.selectedGroupId,
+                    onChanged: (v, gid) {
+                      if (gid != null) {
+                        context.read<GroupCubit>().select(gid);
+                      }
+                      context
+                          .read<TransactionListCubit>()
+                          .setScope(v, groupId: gid);
+                    },
+                  );
+                }),
               ),
             _MonthSelector(),
             _FilterBar(),

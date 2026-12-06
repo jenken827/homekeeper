@@ -10,9 +10,9 @@ import (
 	"jenken827.com/jenken827/homekeeper/proto/gen/native"
 )
 
-func sptr(v string) *string { return &v }
+func sptr(v string) *string   { return &v }
 func u32ptr(v uint32) *uint32 { return &v }
-func i64ptr(v int64) *int64 { return &v }
+func i64ptr(v int64) *int64   { return &v }
 
 func TestGroupSharing(t *testing.T) {
 	if _, err := db.NewTestDB(t.Name()); err != nil {
@@ -42,28 +42,31 @@ func TestGroupSharing(t *testing.T) {
 	if e != nil {
 		t.Fatalf("create group: %v", e)
 	}
-	groupID := view.Group.GetId()
+	groupID := view.Groups[0].GetId()
 	if e := GroupAddMember(ctx, alice, &native.GroupAddMemberReq{
+		GroupId:    u32ptr(groupID),
 		Username:   sptr(bobName),
 		Permission: permPtr(native.GroupPermission_GROUP_PERMISSION_WRITE),
 	}); e != nil {
 		t.Fatalf("add bob: %v", e)
 	}
 	if e := GroupAddMember(ctx, alice, &native.GroupAddMemberReq{
+		GroupId:    u32ptr(groupID),
 		Username:   sptr(carolName),
 		Permission: permPtr(native.GroupPermission_GROUP_PERMISSION_READ),
 	}); e != nil {
 		t.Fatalf("add carol: %v", e)
 	}
 
-	if bobView, e := GroupGet(ctx, bob); e != nil || bobView.Group == nil {
+	if bobView, e := GroupGet(ctx, bob); e != nil || len(bobView.GetGroups()) != 1 {
 		t.Fatalf("bob group get: %v %v", bobView, e)
 	}
 
 	// Alice 建共享账户，Bob 建私有账户
 	sharedID, e := AssetAccountCreate(ctx, alice, &native.AssetAccountCreateReq{
-		Name:  sptr("群组钱包"),
-		Scope: scopePtr(native.DataScope_DATA_SCOPE_GROUP),
+		Name:    sptr("群组钱包"),
+		Scope:   scopePtr(native.DataScope_DATA_SCOPE_GROUP),
+		GroupId: u32ptr(groupID),
 	})
 	if e != nil {
 		t.Fatalf("create shared account: %v", e)
@@ -83,7 +86,8 @@ func TestGroupSharing(t *testing.T) {
 		t.Fatalf("bob private list: %v %v", priv, e)
 	}
 	fam, _, e := AssetAccountList(ctx, bob, &native.AssetAccountListReq{
-		Scope: scopePtr(native.DataScope_DATA_SCOPE_GROUP),
+		Scope:   scopePtr(native.DataScope_DATA_SCOPE_GROUP),
+		GroupId: u32ptr(groupID),
 	})
 	if e != nil || len(fam) != 1 || fam[0].GetId() != sharedID {
 		t.Fatalf("bob group list: %v %v", fam, e)
@@ -140,9 +144,10 @@ func TestGroupSharing(t *testing.T) {
 
 	// 群组统计包含所有成员在共享账户上的流水；个人统计不包含
 	sum, e := TransactionSummary(ctx, bob, &native.TransactionSummaryReq{
-		Year:  i32ptr(2026),
-		Month: i32ptr(3),
-		Scope: scopePtr(native.DataScope_DATA_SCOPE_GROUP),
+		Year:    i32ptr(2026),
+		Month:   i32ptr(3),
+		Scope:   scopePtr(native.DataScope_DATA_SCOPE_GROUP),
+		GroupId: u32ptr(groupID),
 	})
 	if e != nil || sum.GetTotalExpense() != 300 {
 		t.Fatalf("group summary = %v, %v", sum, e)
@@ -156,10 +161,10 @@ func TestGroupSharing(t *testing.T) {
 	}
 
 	// 解散群组：账户回到创建者私有，流水归属账户创建者，成员关系清空
-	if e := GroupDissolve(ctx, alice); e != nil {
+	if e := GroupDissolve(ctx, alice, &native.GroupDissolveReq{GroupId: u32ptr(groupID)}); e != nil {
 		t.Fatalf("dissolve: %v", e)
 	}
-	if v, _ := GroupGet(ctx, bob); v.GetGroup() != nil {
+	if v, _ := GroupGet(ctx, bob); len(v.GetGroups()) != 0 {
 		t.Fatalf("bob still in group after dissolve")
 	}
 	acc, err := db.AssetAccountGetByIdAny(sharedID)
@@ -185,9 +190,9 @@ func TestGroupSharing(t *testing.T) {
 }
 
 func permPtr(v native.GroupPermission) *native.GroupPermission { return &v }
-func scopePtr(v native.DataScope) *native.DataScope              { return &v }
-func ttPtr(v native.TransactionType) *native.TransactionType    { return &v }
-func i32ptr(v int32) *int32                                     { return &v }
+func scopePtr(v native.DataScope) *native.DataScope            { return &v }
+func ttPtr(v native.TransactionType) *native.TransactionType   { return &v }
+func i32ptr(v int32) *int32                                    { return &v }
 
 func firstCategory(t *testing.T, uid string) uint32 {
 	t.Helper()
@@ -196,4 +201,103 @@ func firstCategory(t *testing.T, uid string) uint32 {
 		t.Fatalf("category for %s: %v", uid, err)
 	}
 	return *list[0].Id
+}
+
+// TestMultiGroup 一个用户可以创建/加入多个群组，数据按 group_id 隔离
+func TestMultiGroup(t *testing.T) {
+	if _, err := db.NewTestDB(t.Name()); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	mkUser := func(username string) (string, string) {
+		u := &entity.UserORM{Username: sptr(username), Nickname: sptr(username), PasswordHash: sptr("x")}
+		if err := db.UserCreate(u); err != nil {
+			t.Fatal(err)
+		}
+		return username, strconv.FormatUint(uint64(*u.Id), 10)
+	}
+	aliceName, alice := mkUser("alice2")
+	bobName, bob := mkUser("bob2")
+
+	g1View, e := GroupCreate(ctx, alice, &native.GroupCreateReq{Name: sptr("家庭")})
+	if e != nil {
+		t.Fatalf("create g1: %v", e)
+	}
+	g1 := g1View.Groups[0].GetId()
+	g2View, e := GroupCreate(ctx, alice, &native.GroupCreateReq{Name: sptr("旅行")})
+	if e != nil {
+		t.Fatalf("create g2: %v", e)
+	}
+	g2 := g2View.Groups[len(g2View.Groups)-1].GetId()
+	if g1 == g2 {
+		t.Fatalf("group ids duplicated")
+	}
+	if got := len(g2View.GetGroups()); got != 2 {
+		t.Fatalf("alice groups = %d, want 2", got)
+	}
+
+	for _, gid := range []uint32{g1, g2} {
+		if e := GroupAddMember(ctx, alice, &native.GroupAddMemberReq{
+			GroupId:    u32ptr(gid),
+			Username:   sptr(bobName),
+			Permission: permPtr(native.GroupPermission_GROUP_PERMISSION_WRITE),
+		}); e != nil {
+			t.Fatalf("add bob to %d: %v", gid, e)
+		}
+	}
+	if v, e := GroupGet(ctx, bob); e != nil || len(v.GetGroups()) != 2 {
+		t.Fatalf("bob groups = %v, %v", v, e)
+	}
+
+	a1, e := AssetAccountCreate(ctx, alice, &native.AssetAccountCreateReq{
+		Name: sptr("家庭钱包"), Scope: scopePtr(native.DataScope_DATA_SCOPE_GROUP), GroupId: u32ptr(g1),
+	})
+	if e != nil {
+		t.Fatalf("account g1: %v", e)
+	}
+	a2, e := AssetAccountCreate(ctx, alice, &native.AssetAccountCreateReq{
+		Name: sptr("旅行钱包"), Scope: scopePtr(native.DataScope_DATA_SCOPE_GROUP), GroupId: u32ptr(g2),
+	})
+	if e != nil {
+		t.Fatalf("account g2: %v", e)
+	}
+	list1, _, e := AssetAccountList(ctx, bob, &native.AssetAccountListReq{
+		Scope: scopePtr(native.DataScope_DATA_SCOPE_GROUP), GroupId: u32ptr(g1),
+	})
+	if e != nil || len(list1) != 1 || list1[0].GetId() != a1 {
+		t.Fatalf("g1 list = %v, %v", list1, e)
+	}
+	list2, _, e := AssetAccountList(ctx, bob, &native.AssetAccountListReq{
+		Scope: scopePtr(native.DataScope_DATA_SCOPE_GROUP), GroupId: u32ptr(g2),
+	})
+	if e != nil || len(list2) != 1 || list2[0].GetId() != a2 {
+		t.Fatalf("g2 list = %v, %v", list2, e)
+	}
+	all, _, e := AssetAccountList(ctx, bob, &native.AssetAccountListReq{
+		Scope: scopePtr(native.DataScope_DATA_SCOPE_ALL),
+	})
+	if e != nil || len(all) != 2 {
+		t.Fatalf("all list = %v, %v", all, e)
+	}
+
+	// GROUP 不传 group_id 且有多个群组时必须要求选择，不能默默取第一个
+	if _, _, e := AssetAccountList(ctx, bob, &native.AssetAccountListReq{
+		Scope: scopePtr(native.DataScope_DATA_SCOPE_GROUP),
+	}); e == nil || e.C != native.RespCode_PARAMS_ERROR {
+		t.Fatalf("ambiguous group should fail, got %v", e)
+	}
+
+	// 退出 g2 只影响 g2
+	if e := GroupLeave(ctx, bob, &native.GroupLeaveReq{GroupId: u32ptr(g2)}); e != nil {
+		t.Fatalf("leave g2: %v", e)
+	}
+	if v, _ := GroupGet(ctx, bob); len(v.GetGroups()) != 1 || v.Groups[0].GetId() != g1 {
+		t.Fatalf("bob groups after leave = %v", v)
+	}
+	if _, _, e := AssetAccountList(ctx, bob, &native.AssetAccountListReq{
+		Scope: scopePtr(native.DataScope_DATA_SCOPE_GROUP), GroupId: u32ptr(g2),
+	}); e == nil || e.C != native.RespCode_PERMISSION_DENIED {
+		t.Fatalf("g2 access after leave should be denied, got %v", e)
+	}
+	_ = aliceName
 }

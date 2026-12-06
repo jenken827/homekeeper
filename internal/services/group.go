@@ -8,17 +8,17 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"gorm.io/gorm"
 	"google.golang.org/protobuf/types/known/timestamppb"
+	"gorm.io/gorm"
 	"jenken827.com/jenken827/homekeeper/internal/db"
 	"jenken827.com/jenken827/homekeeper/internal/models"
 	"jenken827.com/jenken827/homekeeper/proto/gen/entity"
 	"jenken827.com/jenken827/homekeeper/proto/gen/native"
 )
 
-// GroupAccess 当前用户在当前群组里的身份与权限
+// GroupAccess 当前用户在某一个群组里的身份与权限
 type GroupAccess struct {
-	GroupId   uint32
+	GroupId    uint32
 	Role       native.GroupRole
 	Permission native.GroupPermission
 }
@@ -33,17 +33,41 @@ func (a *GroupAccess) IsOwner() bool {
 	return a != nil && a.Role == native.GroupRole_GROUP_ROLE_OWNER
 }
 
-// GroupAccessOf 查询用户所在群组；没加入群组返回 (nil, nil)
-func GroupAccessOf(userId string) (*GroupAccess, error) {
-	m, err := db.GroupMemberGetByUser(userId)
+// GroupAccessesOf 查询用户加入的全部群组（按加入顺序）
+func GroupAccessesOf(userId string) ([]*GroupAccess, error) {
+	rows, err := db.GroupMembersByUser(userId)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*GroupAccess, 0, len(rows))
+	for _, m := range rows {
+		if m.GroupId == nil || *m.GroupId == 0 {
+			continue
+		}
+		role := native.GroupRole_GROUP_ROLE_MEMBER
+		if m.Role != nil && *m.Role != 0 {
+			role = native.GroupRole(*m.Role)
+		}
+		permission := native.GroupPermission_GROUP_PERMISSION_READ
+		if m.Permission != nil && *m.Permission != 0 {
+			permission = native.GroupPermission(*m.Permission)
+		}
+		out = append(out, &GroupAccess{GroupId: *m.GroupId, Role: role, Permission: permission})
+	}
+	return out, nil
+}
+
+// GroupAccessFor 查询用户在指定群组的身份；不是成员返回 (nil, nil)
+func GroupAccessFor(userId string, groupId uint32) (*GroupAccess, error) {
+	if groupId == 0 {
+		return nil, nil
+	}
+	m, err := db.GroupMemberGet(groupId, userId)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
 		}
 		return nil, err
-	}
-	if m.GroupId == nil || *m.GroupId == 0 {
-		return nil, nil
 	}
 	role := native.GroupRole_GROUP_ROLE_MEMBER
 	if m.Role != nil && *m.Role != 0 {
@@ -53,10 +77,37 @@ func GroupAccessOf(userId string) (*GroupAccess, error) {
 	if m.Permission != nil && *m.Permission != 0 {
 		permission = native.GroupPermission(*m.Permission)
 	}
-	return &GroupAccess{GroupId: *m.GroupId, Role: role, Permission: permission}, nil
+	return &GroupAccess{GroupId: groupId, Role: role, Permission: permission}, nil
 }
 
-// mustGroup 取当前群组，没有就报错（需要群组的接口用）
+// GroupAccessMap 用户在各群组里的权限（列表展示用）
+func GroupAccessMap(userId string) (map[uint32]*GroupAccess, error) {
+	rows, err := GroupAccessesOf(userId)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uint32]*GroupAccess, len(rows))
+	for _, a := range rows {
+		out[a.GroupId] = a
+	}
+	return out, nil
+}
+
+// GroupAccessOf 查询用户最早加入的群组；没加入群组返回 (nil, nil)
+//
+// 兼容只支持单个群组的老调用点；新代码请用 GroupAccessFor。
+func GroupAccessOf(userId string) (*GroupAccess, error) {
+	m, err := db.GroupMemberGetByUser(userId)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return GroupAccessFor(userId, derefUint32(m.GroupId))
+}
+
+// mustGroup 取用户最早加入的群组，没有就报错（老接口兼容）
 func mustGroup(userId string) (*GroupAccess, *models.Err) {
 	access, err := GroupAccessOf(userId)
 	if err != nil {
@@ -68,9 +119,35 @@ func mustGroup(userId string) (*GroupAccess, *models.Err) {
 	return access, nil
 }
 
-// mustGroupOwner 只有群组创建者能管理成员
-func mustGroupOwner(userId string) (*GroupAccess, *models.Err) {
-	access, e := mustGroup(userId)
+// mustGroupFor 取指定群组；groupId=0 且只加入了一个群组时自动取它
+func mustGroupFor(userId string, groupId uint32) (*GroupAccess, *models.Err) {
+	if groupId == 0 {
+		accesses, err := GroupAccessesOf(userId)
+		if err != nil {
+			return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
+		}
+		switch len(accesses) {
+		case 0:
+			return nil, &models.Err{E: errors.New("还没有加入群组"), C: native.RespCode_PERMISSION_DENIED}
+		case 1:
+			return accesses[0], nil
+		default:
+			return nil, &models.Err{E: errors.New("请指定群组"), C: native.RespCode_PARAMS_ERROR}
+		}
+	}
+	access, err := GroupAccessFor(userId, groupId)
+	if err != nil {
+		return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
+	}
+	if access == nil {
+		return nil, &models.Err{E: errors.New("你不在这个群组里"), C: native.RespCode_PERMISSION_DENIED}
+	}
+	return access, nil
+}
+
+// mustGroupOwnerFor 只有群组创建者能管理成员
+func mustGroupOwnerFor(userId string, groupId uint32) (*GroupAccess, *models.Err) {
+	access, e := mustGroupFor(userId, groupId)
 	if e != nil {
 		return nil, e
 	}
@@ -80,55 +157,81 @@ func mustGroupOwner(userId string) (*GroupAccess, *models.Err) {
 	return access, nil
 }
 
-// resolveDataScope 把请求里的 DataScope 归一成 db 层作用域
+// resolveDataScope 把请求里的 DataScope + groupId 归一成 db 层作用域
 //
-// 缺省按 PRIVATE；GROUP 需要真的在群组里；ALL 只在列表类接口允许。
-func resolveDataScope(userId string, raw native.DataScope, allowAll bool) (db.DataScope, *models.Err) {
-	access, err := GroupAccessOf(userId)
+// 缺省按 PRIVATE；GROUP 需要真的在指定群组里；ALL 只在列表类接口允许，
+// 且 groupId=0 时表示「本人可访问的全部群组」。
+func resolveDataScope(userId string, raw native.DataScope, groupId uint32, allowAll bool) (db.DataScope, *models.Err) {
+	accesses, err := GroupAccessesOf(userId)
 	if err != nil {
 		return db.DataScope{}, &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
 	switch raw {
 	case native.DataScope_DATA_SCOPE_GROUP:
-		if access == nil {
+		if groupId > 0 {
+			for _, a := range accesses {
+				if a.GroupId == groupId {
+					return db.GroupScope(groupId), nil
+				}
+			}
+			return db.DataScope{}, &models.Err{E: errors.New("你不在这个群组里"), C: native.RespCode_PERMISSION_DENIED}
+		}
+		if len(accesses) == 0 {
 			return db.DataScope{}, &models.Err{E: errors.New("还没有加入群组"), C: native.RespCode_PERMISSION_DENIED}
 		}
-		return db.GroupScope(access.GroupId), nil
+		if len(accesses) > 1 {
+			return db.DataScope{}, &models.Err{E: errors.New("请先选择群组"), C: native.RespCode_PARAMS_ERROR}
+		}
+		return db.GroupScope(accesses[0].GroupId), nil
 	case native.DataScope_DATA_SCOPE_ALL:
 		if !allowAll {
 			return db.DataScope{}, &models.Err{E: errors.New("这个接口不支持全部范围"), C: native.RespCode_PARAMS_ERROR}
 		}
-		if access == nil {
-			return db.PrivateScope(userId), nil
+		ids := make([]uint32, 0, len(accesses))
+		for _, a := range accesses {
+			ids = append(ids, a.GroupId)
 		}
-		return db.AllScope(userId, access.GroupId), nil
+		if groupId > 0 {
+			allowed := false
+			for _, id := range ids {
+				if id == groupId {
+					allowed = true
+					break
+				}
+			}
+			if !allowed {
+				return db.DataScope{}, &models.Err{E: errors.New("你不在这个群组里"), C: native.RespCode_PERMISSION_DENIED}
+			}
+			ids = []uint32{groupId}
+		}
+		return db.AllScope(userId, ids...), nil
 	default:
 		return db.PrivateScope(userId), nil
 	}
 }
 
-// GroupGet 查询当前用户所在群组
+// GroupGet 查询当前用户加入的全部群组
 func GroupGet(ctx context.Context, userId string) (*native.GroupGetRespData, *models.Err) {
-	access, err := GroupAccessOf(userId)
+	accesses, err := GroupAccessesOf(userId)
 	if err != nil {
 		return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
-	if access == nil {
-		return &native.GroupGetRespData{}, nil
-	}
-
-	f, err := db.GroupGetById(access.GroupId)
-	if err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return &native.GroupGetRespData{}, nil
+	resp := &native.GroupGetRespData{}
+	for _, access := range accesses {
+		f, err := db.GroupGetById(access.GroupId)
+		if err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				continue
+			}
+			return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
 		}
-		return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
+		view, e := buildGroupView(ctx, f, access)
+		if e != nil {
+			return nil, e
+		}
+		resp.Groups = append(resp.Groups, view)
 	}
-	view, e := buildGroupView(ctx, f, access)
-	if e != nil {
-		return nil, e
-	}
-	return &native.GroupGetRespData{Group: view}, nil
+	return resp, nil
 }
 
 // buildGroupView 组装群组 + 成员展示信息
@@ -178,16 +281,8 @@ func buildGroupView(ctx context.Context, f *entity.GroupORM, access *GroupAccess
 	return view, nil
 }
 
-// GroupCreate 创建群组，创建者自动成为 OWNER
+// GroupCreate 创建群组，创建者自动成为 OWNER；一个用户可以创建/加入多个群组
 func GroupCreate(ctx context.Context, userId string, req *native.GroupCreateReq) (*native.GroupGetRespData, *models.Err) {
-	existing, err := GroupAccessOf(userId)
-	if err != nil {
-		return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
-	}
-	if existing != nil {
-		return nil, &models.Err{E: errors.New("已经在一个群组里，先退出或解散才能新建"), C: native.RespCode_ALREADY_EXISTS}
-	}
-
 	name := strings.TrimSpace(req.GetName())
 	if name == "" {
 		name = "我的群组"
@@ -213,7 +308,7 @@ func GroupCreate(ctx context.Context, userId string, req *native.GroupCreateReq)
 
 // GroupUpdate 修改群组名称（仅创建者）
 func GroupUpdate(ctx context.Context, userId string, req *native.GroupUpdateReq) *models.Err {
-	access, e := mustGroupOwner(userId)
+	access, e := mustGroupOwnerFor(userId, req.GetGroupId())
 	if e != nil {
 		return e
 	}
@@ -240,7 +335,7 @@ func normalizePermission(raw native.GroupPermission) native.GroupPermission {
 
 // GroupAddMember 按用户名把已注册用户加入群组（仅创建者）
 func GroupAddMember(ctx context.Context, userId string, req *native.GroupAddMemberReq) *models.Err {
-	access, e := mustGroupOwner(userId)
+	access, e := mustGroupOwnerFor(userId, req.GetGroupId())
 	if e != nil {
 		return e
 	}
@@ -261,18 +356,16 @@ func GroupAddMember(ctx context.Context, userId string, req *native.GroupAddMemb
 	}
 
 	targetId := strconv.FormatUint(uint64(derefUint32(target.Id)), 10)
-	inGroup, err := GroupAccessOf(targetId)
-	if err != nil {
+	if _, err := db.GroupMemberGet(access.GroupId, targetId); err == nil {
+		return &models.Err{E: errors.New("该用户已经在这个群组里"), C: native.RespCode_ALREADY_EXISTS}
+	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
 		return &models.Err{E: err, C: native.RespCode_DB_ERROR}
-	}
-	if inGroup != nil {
-		return &models.Err{E: errors.New("该用户已经在别的群组里"), C: native.RespCode_ALREADY_EXISTS}
 	}
 
 	role := int32(native.GroupRole_GROUP_ROLE_MEMBER)
 	permission := int32(normalizePermission(req.GetPermission()))
 	member := &entity.GroupMemberORM{
-		GroupId:   &access.GroupId,
+		GroupId:    &access.GroupId,
 		UserId:     &targetId,
 		Role:       &role,
 		Permission: &permission,
@@ -285,7 +378,7 @@ func GroupAddMember(ctx context.Context, userId string, req *native.GroupAddMemb
 
 // GroupUpdateMember 修改成员权限（仅创建者；不能改创建者自己）
 func GroupUpdateMember(ctx context.Context, userId string, req *native.GroupUpdateMemberReq) *models.Err {
-	access, e := mustGroupOwner(userId)
+	access, e := mustGroupOwnerFor(userId, req.GetGroupId())
 	if e != nil {
 		return e
 	}
@@ -321,7 +414,7 @@ func groupMemberTarget(groupId uint32, rawUserId string) (*entity.GroupMemberORM
 
 // GroupRemoveMember 移除成员（仅创建者）
 func GroupRemoveMember(ctx context.Context, userId string, req *native.GroupRemoveMemberReq) *models.Err {
-	access, e := mustGroupOwner(userId)
+	access, e := mustGroupOwnerFor(userId, req.GetGroupId())
 	if e != nil {
 		return e
 	}
@@ -336,23 +429,23 @@ func GroupRemoveMember(ctx context.Context, userId string, req *native.GroupRemo
 }
 
 // GroupLeave 退出群组（创建者不行，得先解散）
-func GroupLeave(ctx context.Context, userId string) *models.Err {
-	access, e := mustGroup(userId)
+func GroupLeave(ctx context.Context, userId string, req *native.GroupLeaveReq) *models.Err {
+	access, e := mustGroupFor(userId, req.GetGroupId())
 	if e != nil {
 		return e
 	}
 	if access.IsOwner() {
 		return &models.Err{E: errors.New("创建者不能直接退出，请解散群组"), C: native.RespCode_PERMISSION_DENIED}
 	}
-	if err := db.GroupMemberDeleteByUser(userId); err != nil {
+	if err := db.GroupMemberDeleteByUserAndGroup(userId, access.GroupId); err != nil {
 		return &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
 	return nil
 }
 
 // GroupDissolve 解散群组（仅创建者）
-func GroupDissolve(ctx context.Context, userId string) *models.Err {
-	access, e := mustGroupOwner(userId)
+func GroupDissolve(ctx context.Context, userId string, req *native.GroupDissolveReq) *models.Err {
+	access, e := mustGroupOwnerFor(userId, req.GetGroupId())
 	if e != nil {
 		return e
 	}
@@ -364,9 +457,7 @@ func GroupDissolve(ctx context.Context, userId string) *models.Err {
 	return nil
 }
 
-// int32Enum 已不需要：proto 枚举的指针可直接在 *int32 之间转换
-
-// groupIdFor 当前用户的群组 ID（0 = 没加入群组）
+// groupIdFor 用户最早加入的群组 ID（0 = 没加入群组）
 func groupIdFor(userId string) uint32 {
 	access, err := GroupAccessOf(userId)
 	if err != nil || access == nil {

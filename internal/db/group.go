@@ -51,13 +51,22 @@ func GroupMemberGet(groupId uint32, userId string) (*entity.GroupMemberORM, erro
 	return &m, nil
 }
 
-// GroupMemberGetByUser 取某人所在的群组（一个用户同时只属于一个群组）
+// GroupMemberGetByUser 取某人最早加入的群组（兼容旧调用）
 func GroupMemberGetByUser(userId string) (*entity.GroupMemberORM, error) {
 	var m entity.GroupMemberORM
-	if err := db.Where("user_id = ?", userId).First(&m).Error; err != nil {
+	if err := db.Where("user_id = ?", userId).Order("id ASC").First(&m).Error; err != nil {
 		return nil, err
 	}
 	return &m, nil
+}
+
+// GroupMembersByUser 取某人加入的全部群组成员行
+func GroupMembersByUser(userId string) ([]*entity.GroupMemberORM, error) {
+	var rows []*entity.GroupMemberORM
+	if err := db.Where("user_id = ?", userId).Order("id ASC").Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	return rows, nil
 }
 
 // GroupMembers 群组全部成员
@@ -85,9 +94,14 @@ func GroupMemberDelete(id uint32) error {
 	return db.Delete(&entity.GroupMemberORM{}, id).Error
 }
 
-// GroupMemberDeleteByUser 按用户移除成员（删账号时用）
+// GroupMemberDeleteByUser 按用户移除全部成员行（删账号时用）
 func GroupMemberDeleteByUser(userId string) error {
 	return db.Where("user_id = ?", userId).Delete(&entity.GroupMemberORM{}).Error
+}
+
+// GroupMemberDeleteByUserAndGroup 退出指定群组
+func GroupMemberDeleteByUserAndGroup(userId string, groupId uint32) error {
+	return db.Where("user_id = ? AND group_id = ?", userId, groupId).Delete(&entity.GroupMemberORM{}).Error
 }
 
 // GroupDissolve 解散群组：共享数据回到各创建者的私有数据
@@ -146,43 +160,66 @@ func GroupTransferOwner(groupId uint32, newOwnerUserId string) error {
 	})
 }
 
-// GroupHandleUserDelete 删账号前处理群组关系
+// GroupHandleUserDelete 删账号前处理全部群组关系
 //
 // 创建者删号：群组里还有别人就把创建者转给最早加入的成员，只剩自己才解散；
-// 普通成员：直接移除成员行。
+// 普通成员：只移除这个群组的成员行（其它群组不受影响）。
 func GroupHandleUserDelete(userId string) error {
-	m, err := GroupMemberGetByUser(userId)
-	if err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil
-		}
-		return err
-	}
-	if m.GroupId == nil || *m.GroupId == 0 {
-		return nil
-	}
-	f, err := GroupGetById(*m.GroupId)
-	if err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return GroupMemberDeleteByUser(userId)
-		}
-		return err
-	}
-	if f.OwnerUserId == nil || *f.OwnerUserId != userId {
-		return GroupMemberDeleteByUser(userId)
-	}
-	members, err := GroupMembers(*f.Id)
+	rows, err := GroupMembersByUser(userId)
 	if err != nil {
 		return err
 	}
-	for _, other := range members {
-		if other.UserId == nil || *other.UserId == userId {
+	for _, m := range rows {
+		if m.GroupId == nil || *m.GroupId == 0 {
 			continue
 		}
-		if err := GroupTransferOwner(*f.Id, *other.UserId); err != nil {
+		groupId := *m.GroupId
+		f, err := GroupGetById(groupId)
+		if err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				if err := GroupMemberDelete(derefU32(m.Id)); err != nil {
+					return err
+				}
+				continue
+			}
 			return err
 		}
-		return GroupMemberDeleteByUser(userId)
+		if f.OwnerUserId == nil || *f.OwnerUserId != userId {
+			if err := GroupMemberDelete(derefU32(m.Id)); err != nil {
+				return err
+			}
+			continue
+		}
+		members, err := GroupMembers(groupId)
+		if err != nil {
+			return err
+		}
+		transferred := false
+		for _, other := range members {
+			if other.UserId == nil || *other.UserId == userId {
+				continue
+			}
+			if err := GroupTransferOwner(groupId, *other.UserId); err != nil {
+				return err
+			}
+			if err := GroupMemberDelete(derefU32(m.Id)); err != nil {
+				return err
+			}
+			transferred = true
+			break
+		}
+		if !transferred {
+			if err := GroupDissolve(groupId); err != nil {
+				return err
+			}
+		}
 	}
-	return GroupDissolve(*f.Id)
+	return nil
+}
+
+func derefU32(v *uint32) uint32 {
+	if v == nil {
+		return 0
+	}
+	return *v
 }

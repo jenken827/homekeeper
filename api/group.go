@@ -102,7 +102,7 @@ func (s *GroupServer) GroupLeave(ctx context.Context, req *connect.Request[nativ
 	if userId == "" {
 		return response.ErrResp(notLoggedIn())
 	}
-	if err := services.GroupLeave(ctx, userId); err != nil {
+	if err := services.GroupLeave(ctx, userId, req.Msg); err != nil {
 		return response.ErrResp(err)
 	}
 	return response.SuccessResp(nil)
@@ -113,7 +113,7 @@ func (s *GroupServer) GroupDissolve(ctx context.Context, req *connect.Request[na
 	if userId == "" {
 		return response.ErrResp(notLoggedIn())
 	}
-	if err := services.GroupDissolve(ctx, userId); err != nil {
+	if err := services.GroupDissolve(ctx, userId, req.Msg); err != nil {
 		return response.ErrResp(err)
 	}
 	return response.SuccessResp(nil)

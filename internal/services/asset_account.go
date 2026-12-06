@@ -26,11 +26,11 @@ func assetAccountAccess(userId string, accountId uint32) (*entity.AssetAccountOR
 	if account.UserId != nil && *account.UserId == userId {
 		return account, nil, true, true, nil
 	}
-	access, aerr := GroupAccessOf(userId)
+	access, aerr := GroupAccessFor(userId, derefUint32(account.GroupId))
 	if aerr != nil {
 		return nil, nil, false, false, &models.Err{E: aerr, C: native.RespCode_DB_ERROR}
 	}
-	if account.GroupId != nil && *account.GroupId > 0 && access != nil && access.GroupId == *account.GroupId {
+	if account.GroupId != nil && *account.GroupId > 0 && access != nil {
 		return account, access, access.CanWrite(), false, nil
 	}
 	return nil, nil, false, false, &models.Err{E: errors.New("没有权限操作这个账户"), C: native.RespCode_PERMISSION_DENIED}
@@ -47,7 +47,7 @@ func AssetAccountCreate(ctx context.Context, userId string, req *native.AssetAcc
 		accountType = req.GetAccountType()
 	}
 
-	groupId, e := accountGroupForCreate(userId, req.GetScope(), accountType)
+	groupId, e := accountGroupForCreate(userId, req.GetScope(), req.GetGroupId(), accountType)
 	if e != nil {
 		return 0, e
 	}
@@ -71,10 +71,10 @@ func AssetAccountCreate(ctx context.Context, userId string, req *native.AssetAcc
 }
 
 // accountGroupForCreate 解析新账户归属；共享账户要求群组成员且有写权限
-func accountGroupForCreate(userId string, raw native.DataScope, accountType native.AccountType) (uint32, *models.Err) {
+func accountGroupForCreate(userId string, raw native.DataScope, groupId uint32, accountType native.AccountType) (uint32, *models.Err) {
 	switch raw {
 	case native.DataScope_DATA_SCOPE_GROUP:
-		access, e := mustGroup(userId)
+		access, e := mustGroupFor(userId, groupId)
 		if e != nil {
 			return 0, e
 		}
@@ -101,16 +101,16 @@ func AssetAccountList(ctx context.Context, userId string, req *native.AssetAccou
 		pageSize = int(req.GetPageSize())
 	}
 
-	scope, e := resolveDataScope(userId, req.GetScope(), true)
+	scope, e := resolveDataScope(userId, req.GetScope(), req.GetGroupId(), true)
 	if e != nil {
 		return nil, 0, e
 	}
-	list, total, err := db.AssetAccountListScoped(scope.UserId, scope.GroupId, scope.IncludePrivate, scope.IncludeGroup, page, pageSize)
+	list, total, err := db.AssetAccountListScoped(scope, page, pageSize)
 	if err != nil {
 		return nil, 0, &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
 
-	access, aerr := GroupAccessOf(userId)
+	accesses, aerr := GroupAccessMap(userId)
 	if aerr != nil {
 		return nil, 0, &models.Err{E: aerr, C: native.RespCode_DB_ERROR}
 	}
@@ -121,7 +121,7 @@ func AssetAccountList(ctx context.Context, userId string, req *native.AssetAccou
 
 	result := make([]*native.AssetAccountView, len(list))
 	for i, item := range list {
-		result[i] = toAssetAccountView(item, userId, access, ownerNames)
+		result[i] = toAssetAccountView(item, userId, accesses[derefUint32(item.GroupId)], ownerNames)
 	}
 	return result, total, nil
 }
@@ -173,7 +173,7 @@ func toAssetAccountView(a *entity.AssetAccountORM, userId string, access *GroupA
 		SortOrder:      a.SortOrder,
 		Note:           a.Note,
 		AccountType:    (*native.AccountType)(a.AccountType),
-		GroupId:       a.GroupId,
+		GroupId:        a.GroupId,
 		OwnerUserId:    a.UserId,
 		CanWrite:       &canWrite,
 		CanManage:      &canManage,
@@ -239,7 +239,7 @@ func accountGroupForUpdate(userId string, account *entity.AssetAccountORM, req *
 	case native.DataScope_DATA_SCOPE_PRIVATE:
 		return 0, groupIdOfAccount(account) > 0, nil
 	case native.DataScope_DATA_SCOPE_GROUP:
-		access, e := mustGroup(userId)
+		access, e := mustGroupFor(userId, req.GetGroupId())
 		if e != nil {
 			return 0, false, e
 		}
@@ -292,12 +292,11 @@ func AssetAccountDelete(ctx context.Context, userId string, req *native.AssetAcc
 
 // AssetAccountSummary 资产汇总；scope 支持 PRIVATE / GROUP
 func AssetAccountSummary(ctx context.Context, userId string, req *native.AssetAccountListReq) (*native.AssetAccountSummaryRespData, *models.Err) {
-	scope, e := resolveDataScope(userId, req.GetScope(), false)
+	scope, e := resolveDataScope(userId, req.GetScope(), req.GetGroupId(), false)
 	if e != nil {
 		return nil, e
 	}
-	totalAssets, totalIncome, totalExpense, accounts, err := db.AssetAccountSummaryScoped(
-		scope.UserId, scope.GroupId, scope.IncludePrivate, scope.IncludeGroup)
+	totalAssets, totalIncome, totalExpense, accounts, err := db.AssetAccountSummaryScoped(scope)
 	if err != nil {
 		return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
 	}
@@ -311,7 +310,7 @@ func AssetAccountSummary(ctx context.Context, userId string, req *native.AssetAc
 
 // AssetAccountRecalculateBalance 重算账户累计收支
 func AssetAccountRecalculateBalance(ctx context.Context, userId string, req *native.AssetAccountListReq) *models.Err {
-	scope, e := resolveDataScope(userId, req.GetScope(), false)
+	scope, e := resolveDataScope(userId, req.GetScope(), req.GetGroupId(), false)
 	if e != nil {
 		return e
 	}

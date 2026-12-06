@@ -99,11 +99,11 @@ func inventoryItemAccessOf(userId string, itemId uint32) (*entity.InventoryItemO
 	if item.UserId != nil && *item.UserId == userId {
 		return item, true, true, nil
 	}
-	access, aerr := GroupAccessOf(userId)
+	access, aerr := GroupAccessFor(userId, derefUint32(item.GroupId))
 	if aerr != nil {
 		return nil, false, false, &models.Err{E: aerr, C: native.RespCode_DB_ERROR}
 	}
-	if item.GroupId != nil && *item.GroupId > 0 && access != nil && access.GroupId == *item.GroupId {
+	if item.GroupId != nil && *item.GroupId > 0 && access != nil {
 		return item, access.CanWrite(), false, nil
 	}
 	return nil, false, false, &models.Err{E: errors.New("没有权限操作这个物品"), C: native.RespCode_PERMISSION_DENIED}
@@ -136,24 +136,24 @@ func itemView(row db.InventoryStockRow, userId string, access *GroupAccess, name
 	qty := row.Qty
 	lotCount := int32(row.LotCount)
 	canManage := row.UserId == userId
-	canWrite := canManage || (row.GroupId > 0 && access != nil && access.GroupId == row.GroupId && access.CanWrite())
+	canWrite := canManage || (row.GroupId > 0 && access != nil && access.CanWrite())
 	view := &native.InventoryItemView{
-		Id:              &row.ItemId,
-		Name:            strPtrValue(row.Name),
-		CategoryPath:    strPtrValue(row.CategoryPath),
-		BaseUnit:        strPtrValue(row.BaseUnit),
-		Sensitivity:     &row.Sensitivity,
-		DefaultLocation: strPtrValue(row.Location),
-		Qty:             &qty,
-		SoonestExpiry:   strPtrValue(row.SoonestExpiry),
-		ExpiresInDays:   &expiresIn,
-		LotCount:        &lotCount,
-		Zero:            boolPtr(qty <= 0.0001),
+		Id:                &row.ItemId,
+		Name:              strPtrValue(row.Name),
+		CategoryPath:      strPtrValue(row.CategoryPath),
+		BaseUnit:          strPtrValue(row.BaseUnit),
+		Sensitivity:       &row.Sensitivity,
+		DefaultLocation:   strPtrValue(row.Location),
+		Qty:               &qty,
+		SoonestExpiry:     strPtrValue(row.SoonestExpiry),
+		ExpiresInDays:     &expiresIn,
+		LotCount:          &lotCount,
+		Zero:              boolPtr(qty <= 0.0001),
 		CoverAttachmentId: &row.CoverId,
-		GroupId:         &row.GroupId,
-		OwnerUserId:      &row.UserId,
-		CanWrite:         &canWrite,
-		CanManage:        &canManage,
+		GroupId:           &row.GroupId,
+		OwnerUserId:       &row.UserId,
+		CanWrite:          &canWrite,
+		CanManage:         &canManage,
 	}
 	if name, ok := names[row.UserId]; ok && name != "" {
 		view.OwnerName = &name
@@ -193,7 +193,7 @@ func boolPtr(v bool) *bool { return &v }
 
 // InventoryListView 库存列表（关键字/分类/位置/临期过滤 + 分页）
 func InventoryListView(ctx context.Context, userId string, req *native.InventoryListReq) ([]*native.InventoryItemView, int32, *models.Err) {
-	scope, e := resolveDataScope(userId, req.GetScope(), true)
+	scope, e := resolveDataScope(userId, req.GetScope(), req.GetGroupId(), true)
 	if e != nil {
 		return nil, 0, e
 	}
@@ -201,7 +201,7 @@ func InventoryListView(ctx context.Context, userId string, req *native.Inventory
 	if err != nil {
 		return nil, 0, inventoryErr(err)
 	}
-	access, aerr := GroupAccessOf(userId)
+	accesses, aerr := GroupAccessMap(userId)
 	if aerr != nil {
 		return nil, 0, &models.Err{E: aerr, C: native.RespCode_DB_ERROR}
 	}
@@ -241,7 +241,7 @@ func InventoryListView(ctx context.Context, userId string, req *native.Inventory
 		if location != "" && !strings.HasPrefix(row.Location, location) {
 			continue
 		}
-		view := itemView(row, userId, access, ownerNames)
+		view := itemView(row, userId, accesses[row.GroupId], ownerNames)
 		// 已过期的东西也要出现在临期列表里（而且排最前）：用户最需要处理的就是它
 		if expiringDays > 0 {
 			days := view.GetExpiresInDays()
@@ -452,12 +452,12 @@ func InventoryCreateItem(ctx context.Context, userId string, req *native.Invento
 	if name == "" {
 		return nil, &models.Err{E: errors.New("物品名不能为空"), C: native.RespCode_PARAMS_ERROR}
 	}
-	scope, e := resolveDataScope(userId, req.GetScope(), false)
+	scope, e := resolveDataScope(userId, req.GetScope(), req.GetGroupId(), false)
 	if e != nil {
 		return nil, e
 	}
 	if scope.IsGroup() {
-		access, aerr := mustGroup(userId)
+		access, aerr := mustGroupFor(userId, scope.GroupId)
 		if aerr != nil {
 			return nil, aerr
 		}
@@ -628,7 +628,7 @@ func inventoryItemUpdateScope(userId string, item *entity.InventoryItemORM, req 
 			return inventoryErr(err)
 		}
 	case native.DataScope_DATA_SCOPE_GROUP:
-		access, e := mustGroup(userId)
+		access, e := mustGroupFor(userId, req.GetGroupId())
 		if e != nil {
 			return e
 		}

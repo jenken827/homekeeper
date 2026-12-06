@@ -337,7 +337,7 @@ func TransactionList(ctx context.Context, userId string, req *native.Transaction
 		}
 	}
 
-	scope, e := resolveDataScope(userId, req.GetScope(), true)
+	scope, e := resolveDataScope(userId, req.GetScope(), req.GetGroupId(), true)
 	if e != nil {
 		return nil, 0, e
 	}
@@ -363,7 +363,7 @@ func TransactionSummary(ctx context.Context, userId string, req *native.Transact
 		return nil, &models.Err{E: errors.New("缺少年份"), C: native.RespCode_PARAMS_ERROR}
 	}
 
-	scope, e := resolveDataScope(userId, req.GetScope(), false)
+	scope, e := resolveDataScope(userId, req.GetScope(), req.GetGroupId(), false)
 	if e != nil {
 		return nil, e
 	}
@@ -387,7 +387,7 @@ func TransactionCategoryStats(ctx context.Context, userId string, req *native.Tr
 		return nil, &models.Err{E: errors.New("缺少类型"), C: native.RespCode_PARAMS_ERROR}
 	}
 
-	scope, e := resolveDataScope(userId, req.GetScope(), false)
+	scope, e := resolveDataScope(userId, req.GetScope(), req.GetGroupId(), false)
 	if e != nil {
 		return nil, e
 	}
@@ -403,7 +403,7 @@ func TransactionAssetAccountStats(ctx context.Context, userId string, req *nativ
 		return nil, &models.Err{E: errors.New("缺少年份"), C: native.RespCode_PARAMS_ERROR}
 	}
 
-	scope, e := resolveDataScope(userId, req.GetScope(), false)
+	scope, e := resolveDataScope(userId, req.GetScope(), req.GetGroupId(), false)
 	if e != nil {
 		return nil, e
 	}
@@ -419,7 +419,7 @@ func TransactionTagStats(ctx context.Context, userId string, req *native.Transac
 		return nil, &models.Err{E: errors.New("缺少年份或月份"), C: native.RespCode_PARAMS_ERROR}
 	}
 
-	scope, e := resolveDataScope(userId, req.GetScope(), false)
+	scope, e := resolveDataScope(userId, req.GetScope(), req.GetGroupId(), false)
 	if e != nil {
 		return nil, e
 	}
@@ -457,7 +457,7 @@ func TransactionStatsBatch(ctx context.Context, userId string, req *native.Trans
 		catStatsType = native.TransactionType_EXPENSE
 	}
 
-	scope, e := resolveDataScope(userId, req.GetScope(), false)
+	scope, e := resolveDataScope(userId, req.GetScope(), req.GetGroupId(), false)
 	if e != nil {
 		return nil, e
 	}
@@ -631,7 +631,7 @@ func TransactionTrend(ctx context.Context, userId string, req *native.Transactio
 	byMonth := granularity == native.TrendGranularity_TREND_MONTH
 
 	// end 是含的日期，查询用左闭右开
-	scope, e := resolveDataScope(userId, req.GetScope(), false)
+	scope, e := resolveDataScope(userId, req.GetScope(), req.GetGroupId(), false)
 	if e != nil {
 		return nil, e
 	}

@@ -45,6 +45,17 @@ class _GroupView extends StatelessWidget {
           appBar: AppBar(
             title: Text(al.groupTitle),
             actions: [
+              if (group != null)
+                IconButton(
+                  icon: const Icon(Icons.group_add_outlined),
+                  tooltip: al.groupCreate,
+                  onPressed: () => _promptName(
+                    context,
+                    title: al.groupCreate,
+                    onDone: (name) =>
+                        context.read<GroupCubit>().create(name),
+                  ),
+                ),
               if (state.isOwner && group != null)
                 IconButton(
                   icon: const Icon(Icons.edit_outlined),
@@ -53,20 +64,32 @@ class _GroupView extends StatelessWidget {
                     context,
                     title: al.groupName,
                     initial: group.name,
-                    onDone: (name) =>
-                        context.read<GroupCubit>().rename(name),
+                    onDone: (name) => context
+                        .read<GroupCubit>()
+                        .rename(group.id, name),
                   ),
                 ),
             ],
           ),
-          body: state.isLoading && group == null
+          body: state.isLoading && state.groups.isEmpty
               ? const Center(child: CircularProgressIndicator())
-              : group == null
+              : state.groups.isEmpty
                   ? _EmptyState(al: al)
-                  : _GroupBody(group: group, state: state, al: al),
+                  : Column(
+                      children: [
+                        _GroupSwitcher(state: state, al: al),
+                        Expanded(
+                          child: _GroupBody(
+                            group: group!,
+                            state: state,
+                            al: al,
+                          ),
+                        ),
+                      ],
+                    ),
           floatingActionButton: state.isOwner && group != null
               ? FloatingActionButton.extended(
-                  onPressed: () => _addMember(context, al),
+                  onPressed: () => _addMember(context, al, group.id),
                   icon: const Icon(Icons.person_add_alt),
                   label: Text(al.groupAddMember),
                 )
@@ -79,6 +102,7 @@ class _GroupView extends StatelessWidget {
   Future<void> _addMember(
     BuildContext context,
     AppLocalizations al,
+    int groupId,
   ) async {
     final usernameCtrl = TextEditingController();
     var permission = GroupPermission.GROUP_PERMISSION_WRITE;
@@ -134,8 +158,47 @@ class _GroupView extends StatelessWidget {
     if (ok == true && context.mounted) {
       final name = usernameCtrl.text.trim();
       if (name.isEmpty) return;
-      await context.read<GroupCubit>().addMember(name, permission);
+      await context.read<GroupCubit>().addMember(groupId, name, permission);
     }
+  }
+}
+
+/// 群组切换：多个群组时横向排列，点一下切换当前管理的群组
+class _GroupSwitcher extends StatelessWidget {
+  final GroupState state;
+  final AppLocalizations al;
+
+  const _GroupSwitcher({required this.state, required this.al});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 56,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        children: [
+          for (final g in state.groups)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: ChoiceChip(
+                label: Text(g.name),
+                selected: g.id == state.selectedGroup?.id,
+                onSelected: (_) => context.read<GroupCubit>().select(g.id),
+              ),
+            ),
+          ActionChip(
+            avatar: const Icon(Icons.add, size: 18),
+            label: Text(al.groupCreate),
+            onPressed: () => _promptName(
+              context,
+              title: al.groupCreate,
+              onDone: (name) => context.read<GroupCubit>().create(name),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -227,6 +290,7 @@ class _GroupBody extends StatelessWidget {
         const SizedBox(height: 8),
         ...group.members.map((m) => _MemberTile(
               member: m,
+              groupId: group.id,
               isOwner: state.isOwner,
               al: al,
             )),
@@ -248,7 +312,7 @@ class _GroupBody extends StatelessWidget {
               context,
               title: al.groupDissolve,
               message: al.groupDissolveConfirm,
-              onConfirm: () => context.read<GroupCubit>().dissolve(),
+              onConfirm: () => context.read<GroupCubit>().dissolve(group.id),
               danger: true,
             ),
             icon: const Icon(Icons.link_off),
@@ -261,7 +325,7 @@ class _GroupBody extends StatelessWidget {
               context,
               title: al.groupLeave,
               message: al.groupLeaveConfirm,
-              onConfirm: () => context.read<GroupCubit>().leave(),
+              onConfirm: () => context.read<GroupCubit>().leave(group.id),
               danger: true,
             ),
             icon: const Icon(Icons.logout),
@@ -284,11 +348,13 @@ class _GroupBody extends StatelessWidget {
 
 class _MemberTile extends StatelessWidget {
   final GroupMemberView member;
+  final int groupId;
   final bool isOwner;
   final AppLocalizations al;
 
   const _MemberTile({
     required this.member,
+    required this.groupId,
     required this.isOwner,
     required this.al,
   });
@@ -321,11 +387,12 @@ class _MemberTile extends StatelessWidget {
                       context,
                       title: al.groupRemove,
                       message: al.groupRemoveConfirm,
-                      onConfirm: () => cubit.removeMember(member.userId),
+                      onConfirm: () => cubit.removeMember(groupId, member.userId),
                       danger: true,
                     );
                   } else {
                     cubit.updateMember(
+                      groupId,
                       member.userId,
                       value == 'write'
                           ? GroupPermission.GROUP_PERMISSION_WRITE

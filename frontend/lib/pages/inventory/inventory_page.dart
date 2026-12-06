@@ -83,8 +83,14 @@ class _InventoryView extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                 child: ScopeSelector(
                   scope: inventory.scope,
-                  onChanged: (v) =>
-                      context.read<InventoryCubit>().setScope(v),
+                  groups: group.groups,
+                  groupId: inventory.groupId ?? group.selectedGroupId,
+                  onChanged: (v, gid) {
+                    if (gid != null) {
+                      context.read<GroupCubit>().select(gid);
+                    }
+                    context.read<InventoryCubit>().setScope(v, groupId: gid);
+                  },
                 ),
               ),
             const _InventorySearchBar(),

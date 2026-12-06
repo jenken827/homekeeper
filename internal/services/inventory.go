@@ -563,7 +563,7 @@ func pickLot(userId string, itemId, lotId uint32) (*entity.InventoryLotORM, *mod
 
 // InventoryVocabulary 已有位置与分类：给模型当"可用取值表"，避免同一个柜子写出两种叫法
 func InventoryVocabulary(ctx context.Context, userId string, req *native.InventoryVocabularyReq) (locations []string, categories []string, e *models.Err) {
-	scope, e := resolveDataScope(userId, req.GetScope(), true)
+	scope, e := resolveDataScope(userId, req.GetScope(), req.GetGroupId(), true)
 	if e != nil {
 		return nil, nil, e
 	}

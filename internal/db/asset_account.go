@@ -73,26 +73,42 @@ func AssetAccountSetGroup(id uint32, groupId uint32) error {
 
 // assetAccountScopeWhere 私有/共享列表的过滤条件
 //
-// 私有 = 本人创建的、且没有挂在群组上的账户；共享 = group_id 等于当前群组。
-func assetAccountScopeWhere(userId string, groupId uint32, includePrivate, includeGroup bool) (string, []any) {
-	switch {
-	case includePrivate && includeGroup && groupId > 0:
-		return "((user_id = ? AND COALESCE(group_id, 0) = 0) OR group_id = ?)", []any{userId, groupId}
-	case includeGroup && groupId > 0:
-		return "group_id = ?", []any{groupId}
-	case includePrivate:
-		return "user_id = ? AND COALESCE(group_id, 0) = 0", []any{userId}
-	default:
+// 私有 = 本人创建的、且没有挂在群组上的账户；共享 = group_id 属于当前作用域的群组。
+func assetAccountScopeWhere(scope DataScope) (string, []any) {
+	var parts []string
+	var args []any
+	if scope.IncludePrivate {
+		parts = append(parts, "(user_id = ? AND COALESCE(group_id, 0) = 0)")
+		args = append(args, scope.UserId)
+	}
+	if scope.IncludeGroup {
+		cond, groupArgs := groupCond("group_id", scope.Groups())
+		parts = append(parts, cond)
+		args = append(args, groupArgs...)
+	}
+	if len(parts) == 0 {
 		return "1 = 0", nil
 	}
+	return "(" + joinOr(parts) + ")", args
+}
+
+func joinOr(parts []string) string {
+	out := ""
+	for i, p := range parts {
+		if i > 0 {
+			out += " OR "
+		}
+		out += p
+	}
+	return out
 }
 
 // AssetAccountListScoped 按私有/共享作用域列出账户
-func AssetAccountListScoped(userId string, groupId uint32, includePrivate, includeGroup bool, page, pageSize int) ([]*entity.AssetAccountORM, int64, error) {
+func AssetAccountListScoped(scope DataScope, page, pageSize int) ([]*entity.AssetAccountORM, int64, error) {
 	var list []*entity.AssetAccountORM
 	var total int64
 
-	where, args := assetAccountScopeWhere(userId, groupId, includePrivate, includeGroup)
+	where, args := assetAccountScopeWhere(scope)
 	query := db.Model(&entity.AssetAccountORM{}).Where(where, args...)
 
 	if err := query.Count(&total).Error; err != nil {
@@ -191,12 +207,12 @@ func AssetAccountApplyTransfer(tx *gorm.DB, fromAccountId, toAccountId uint32, a
 
 // AssetAccountSummary 资产账户汇总统计（含每个账户的收支明细）
 func AssetAccountSummary(userId string) (totalAssets, totalIncome, totalExpense int64, accounts []*native.AssetAccountStatItem, err error) {
-	return AssetAccountSummaryScoped(userId, 0, true, false)
+	return AssetAccountSummaryScoped(PrivateScope(userId))
 }
 
 // AssetAccountSummaryScoped 按私有/共享作用域汇总
-func AssetAccountSummaryScoped(userId string, groupId uint32, includePrivate, includeGroup bool) (totalAssets, totalIncome, totalExpense int64, accounts []*native.AssetAccountStatItem, err error) {
-	where, args := assetAccountScopeWhere(userId, groupId, includePrivate, includeGroup)
+func AssetAccountSummaryScoped(scope DataScope) (totalAssets, totalIncome, totalExpense int64, accounts []*native.AssetAccountStatItem, err error) {
+	where, args := assetAccountScopeWhere(scope)
 
 	// 汇总：直接 SUM 资产表字段
 	var result struct {

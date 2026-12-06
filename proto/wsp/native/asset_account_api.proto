@@ -62,6 +62,7 @@ message AssetAccountCreateReq {
   optional AccountType account_type = 6;
   // PRIVATE（缺省）= 个人账户，GROUP = 群组共享账户（需要群组成员写权限）
   optional DataScope scope = 7;
+  optional uint32 group_id = 8;  // scope=GROUP 时必填
 }
 
 // AssetAccountUpdateReq 更新资产账户请求
@@ -75,6 +76,7 @@ message AssetAccountUpdateReq {
   optional AccountType account_type = 7;
   // 仅创建者可切换归属：PRIVATE ↔ GROUP（历史流水跟着账户走）
   optional DataScope scope = 8;
+  optional uint32 group_id = 9;
 }
 
 // AssetAccountDeleteReq 删除资产账户请求
@@ -88,6 +90,7 @@ message AssetAccountListReq {
   optional int32 page_size = 2;
   // 缺省 PRIVATE；ALL = 私有 + 共享（记账表单的账户下拉用）
   optional DataScope scope = 3;
+  optional uint32 group_id = 4;  // scope=GROUP 时指定哪个群组
 }
 
 // AssetAccountListRespData 资产账户列表响应数据

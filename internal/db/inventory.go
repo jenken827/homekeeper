@@ -31,9 +31,13 @@ func InventoryItemGetByNameScoped(scope DataScope, name string) (*entity.Invento
 			return row, nil
 		}
 	}
-	if scope.IncludeGroup && scope.GroupId > 0 {
+	if scope.IncludeGroup {
+		cond, args := groupCond("group_id", scope.Groups())
+		if cond == "1 = 0" {
+			return nil, gorm.ErrRecordNotFound
+		}
 		var row entity.InventoryItemORM
-		if err := db.Where("group_id = ? AND name = ?", scope.GroupId, name).First(&row).Error; err != nil {
+		if err := db.Where(cond+" AND name = ?", append(args, name)...).First(&row).Error; err != nil {
 			return nil, err
 		}
 		return &row, nil
@@ -85,9 +89,10 @@ func inventoryItemScopeWhereAs(scope DataScope, alias string) (string, []any) {
 		parts = append(parts, "("+prefix+"user_id = ? AND COALESCE("+prefix+"group_id, 0) = 0)")
 		args = append(args, scope.UserId)
 	}
-	if scope.IncludeGroup && scope.GroupId > 0 {
-		parts = append(parts, prefix+"group_id = ?")
-		args = append(args, scope.GroupId)
+	if scope.IncludeGroup {
+		cond, groupArgs := groupCond(prefix+"group_id", scope.Groups())
+		parts = append(parts, cond)
+		args = append(args, groupArgs...)
 	}
 	if len(parts) == 0 {
 		return "1 = 0", nil
@@ -168,7 +173,7 @@ type InventoryStockRow struct {
 	ItemId        uint32
 	Name          string
 	UserId        string
-	GroupId      uint32
+	GroupId       uint32
 	BaseUnit      string
 	CategoryPath  string
 	Sensitivity   int32

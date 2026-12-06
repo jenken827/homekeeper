@@ -77,12 +77,20 @@ class _StatsView extends StatelessWidget {
             children: [
               if (group.hasGroup) ...[
                 Center(
-                  child: ScopeSelector(
-                    scope: context.select(
-                      (StatsCubit c) => c.state.scope,
-                    ),
-                    onChanged: (v) => context.read<StatsCubit>().setScope(v),
-                  ),
+                  child: Builder(builder: (context) {
+                    final stats = context.watch<StatsCubit>().state;
+                    return ScopeSelector(
+                      scope: stats.scope,
+                      groups: group.groups,
+                      groupId: stats.groupId ?? group.selectedGroupId,
+                      onChanged: (v, gid) {
+                        if (gid != null) {
+                          context.read<GroupCubit>().select(gid);
+                        }
+                        context.read<StatsCubit>().setScope(v, groupId: gid);
+                      },
+                    );
+                  }),
                 ),
                 const SizedBox(height: 8),
               ],
