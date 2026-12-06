@@ -280,6 +280,38 @@ func TestMultiGroup(t *testing.T) {
 		t.Fatalf("all list = %v, %v", all, e)
 	}
 
+	// 流水按账户所属群组隔离
+	cat := firstCategory(t, alice)
+	for i, acc := range []uint32{a1, a2} {
+		if _, e := TransactionCreate(ctx, alice, &native.TransactionCreateReq{
+			Amount:         i64ptr(int64(100 * (i + 1))),
+			Type:           ttPtr(native.TransactionType_EXPENSE),
+			CategoryId:     u32ptr(cat),
+			AssetAccountId: u32ptr(acc),
+			RecordDate:     sptr("2026-03-15"),
+		}); e != nil {
+			t.Fatalf("tx on %d: %v", acc, e)
+		}
+	}
+	tx1, _, e := TransactionList(ctx, bob, &native.TransactionListReq{
+		Scope: scopePtr(native.DataScope_DATA_SCOPE_GROUP), GroupId: u32ptr(g1),
+	})
+	if e != nil || len(tx1) != 1 || tx1[0].GetAssetAccountId() != a1 {
+		t.Fatalf("g1 tx = %v, %v", tx1, e)
+	}
+	tx2, _, e := TransactionList(ctx, bob, &native.TransactionListReq{
+		Scope: scopePtr(native.DataScope_DATA_SCOPE_GROUP), GroupId: u32ptr(g2),
+	})
+	if e != nil || len(tx2) != 1 || tx2[0].GetAssetAccountId() != a2 {
+		t.Fatalf("g2 tx = %v, %v", tx2, e)
+	}
+	txAll, _, e := TransactionList(ctx, bob, &native.TransactionListReq{
+		Scope: scopePtr(native.DataScope_DATA_SCOPE_ALL),
+	})
+	if e != nil || len(txAll) != 2 {
+		t.Fatalf("all tx = %v, %v", txAll, e)
+	}
+
 	// GROUP 不传 group_id 且有多个群组时必须要求选择，不能默默取第一个
 	if _, _, e := AssetAccountList(ctx, bob, &native.AssetAccountListReq{
 		Scope: scopePtr(native.DataScope_DATA_SCOPE_GROUP),
