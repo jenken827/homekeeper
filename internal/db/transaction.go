@@ -444,7 +444,8 @@ func TransactionAssetAccountStatsScoped(scope DataScope, year, month int, transa
 		accountWhere = "a.group_id = ?"
 		accountArgs = []any{scope.GroupId}
 	}
-	args := append(accountArgs, start, end, txType)
+	// 占位符顺序：JOIN 里的 record_date/type 在前，WHERE 里的账户条件在后
+	args := append([]any{start, end, txType}, accountArgs...)
 
 	raw := `
 		SELECT
