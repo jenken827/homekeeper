@@ -210,7 +210,11 @@ func InventoryListView(ctx context.Context, userId string, req *native.Inventory
 	keyword := strings.TrimSpace(req.GetKeyword())
 	category := strings.TrimSpace(req.GetCategoryPath())
 	location := strings.TrimSpace(req.GetLocationPath())
-	onlyAvailable := req.GetOnlyAvailable()
+	// 已用完的物品默认不返回：列表页不该被空壳占满。调用方要全量时显式传 false。
+	onlyAvailable := true
+	if req.OnlyAvailable != nil {
+		onlyAvailable = req.GetOnlyAvailable()
+	}
 	expiringDays := int(req.GetExpiringDays())
 
 	// 别名搜索：关键字命中别名也算

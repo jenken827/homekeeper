@@ -27,7 +27,7 @@ class InventoryState {
     this.keyword = '',
     this.categoryFilter,
     this.locationFilter,
-    this.onlyAvailable = false,
+    this.onlyAvailable = true,
     this.expiringDays = 0,
     this.locations = const [],
     this.categories = const [],
@@ -53,16 +53,20 @@ class InventoryState {
     DataScope? scope,
     int? groupId,
     bool clearFilters = false,
+    bool clearCategory = false,
+    bool clearLocation = false,
   }) {
     return InventoryState(
       isLoading: isLoading ?? this.isLoading,
       items: items ?? this.items,
       expiring: expiring ?? this.expiring,
       keyword: keyword ?? this.keyword,
-      categoryFilter:
-          clearFilters ? null : (categoryFilter ?? this.categoryFilter),
-      locationFilter:
-          clearFilters ? null : (locationFilter ?? this.locationFilter),
+      categoryFilter: clearFilters || clearCategory
+          ? null
+          : (categoryFilter ?? this.categoryFilter),
+      locationFilter: clearFilters || clearLocation
+          ? null
+          : (locationFilter ?? this.locationFilter),
       onlyAvailable: onlyAvailable ?? this.onlyAvailable,
       expiringDays: expiringDays ?? this.expiringDays,
       locations: locations ?? this.locations,
@@ -79,8 +83,11 @@ class InventoryState {
       keyword.isNotEmpty ||
       categoryFilter != null ||
       locationFilter != null ||
-      onlyAvailable ||
+      !onlyAvailable ||
       expiringDays > 0;
+
+  /// 是否在显示已用完的物品（默认关闭）
+  bool get showEmpty => !onlyAvailable;
 }
 
 /// 库存列表 Cubit：查询、筛选、以及列表页能做的写操作
@@ -178,8 +185,33 @@ class InventoryCubit extends Cubit<InventoryState> {
     emit(state.copyWith(
       keyword: '',
       clearFilters: true,
-      onlyAvailable: false,
+      onlyAvailable: true,
       expiringDays: 0,
+    ));
+    load();
+  }
+
+  /// 是否显示已用完的物品（默认不显示）
+  void setShowEmpty(bool show) {
+    if (state.showEmpty == show) return;
+    emit(state.copyWith(onlyAvailable: !show));
+    load();
+  }
+
+  /// 筛选面板一次提交多个条件，只打一次接口
+  void applyFilters({
+    String? category,
+    String? location,
+    int expiringDays = 0,
+    bool showEmpty = false,
+  }) {
+    emit(state.copyWith(
+      categoryFilter: category,
+      locationFilter: location,
+      expiringDays: expiringDays,
+      onlyAvailable: !showEmpty,
+      clearCategory: category == null,
+      clearLocation: location == null,
     ));
     load();
   }

@@ -70,6 +70,14 @@ class _InventoryView extends StatelessWidget {
           title: Text(al.inventoryTitle),
           actions: [
             IconButton(
+              icon: Badge(
+                isLabelVisible: inventory.hasFilters,
+                child: const Icon(Icons.filter_list),
+              ),
+              tooltip: al.inventoryFilterTitle,
+              onPressed: () => _showFilterSheet(context),
+            ),
+            IconButton(
               icon: const Icon(Icons.add),
               tooltip: al.inventoryAdd,
               onPressed: canCreate ? () => _addItem(context) : null,
@@ -94,7 +102,7 @@ class _InventoryView extends StatelessWidget {
                 ),
               ),
             const _InventorySearchBar(),
-            const _InventoryFilterBar(),
+            const _InventoryActiveFilters(),
             const Expanded(child: _InventoryList()),
           ],
         ),
@@ -105,6 +113,160 @@ class _InventoryView extends StatelessWidget {
         bottomNavigationBar:
             const MainBottomNav(currentIndex: MainTab.inventory),
       ),
+    );
+  }
+
+  /// 筛选面板：状态 / 位置 / 分类，选完一次提交（和流水页同一套交互）
+  Future<void> _showFilterSheet(BuildContext context) async {
+    final al = AppLocalizations.of(context)!;
+    final cubit = context.read<InventoryCubit>();
+    final state = cubit.state;
+
+    var tempExpiring = state.expiringDays;
+    var tempShowEmpty = state.showEmpty;
+    String? tempCategory = state.categoryFilter;
+    String? tempLocation = state.locationFilter;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          return DraggableScrollableSheet(
+            initialChildSize: 0.6,
+            minChildSize: 0.35,
+            maxChildSize: 0.9,
+            expand: false,
+            builder: (ctx, scrollController) => Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: Row(
+                    children: [
+                      Text(al.inventoryFilterTitle,
+                          style: Theme.of(ctx).textTheme.titleLarge),
+                      const Spacer(),
+                      TextButton(
+                        onPressed: () => setSheetState(() {
+                          tempExpiring = 0;
+                          tempShowEmpty = false;
+                          tempCategory = null;
+                          tempLocation = null;
+                        }),
+                        child: Text(al.inventoryClearFilters),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: ListView(
+                    controller: scrollController,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    children: [
+                      _sectionTitle(al.inventoryFilterStatus),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          FilterChip(
+                            label: Text(al.inventoryFilterExpiring),
+                            selected: tempExpiring > 0,
+                            onSelected: (v) => setSheetState(
+                                () => tempExpiring = v ? 7 : 0),
+                          ),
+                          FilterChip(
+                            label: Text(al.inventoryShowEmpty),
+                            selected: tempShowEmpty,
+                            onSelected: (v) =>
+                                setSheetState(() => tempShowEmpty = v),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      _sectionTitle(al.inventoryFilterLocation),
+                      _optionChips(
+                        ctx,
+                        options: state.locations,
+                        selected: tempLocation,
+                        labelOf: inventoryLocationLabel,
+                        onSelected: (value) =>
+                            setSheetState(() => tempLocation = value),
+                      ),
+                      const SizedBox(height: 16),
+                      _sectionTitle(al.inventoryFilterCategory),
+                      _optionChips(
+                        ctx,
+                        options: state.categories,
+                        selected: tempCategory,
+                        labelOf: inventoryCategoryLabel,
+                        onSelected: (value) =>
+                            setSheetState(() => tempCategory = value),
+                      ),
+                      const SizedBox(height: 24),
+                    ],
+                  ),
+                ),
+                SafeArea(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: () {
+                          cubit.applyFilters(
+                            category: tempCategory,
+                            location: tempLocation,
+                            expiringDays: tempExpiring,
+                            showEmpty: tempShowEmpty,
+                          );
+                          Navigator.pop(ctx);
+                        },
+                        child: Text(al.inventoryApplyFilters),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _sectionTitle(String title) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Text(title,
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+    );
+  }
+
+  Widget _optionChips(
+    BuildContext ctx, {
+    required List<String> options,
+    required String? selected,
+    required String Function(BuildContext, String) labelOf,
+    required void Function(String?) onSelected,
+  }) {
+    final al = AppLocalizations.of(ctx)!;
+    return Wrap(
+      spacing: 8,
+      runSpacing: 4,
+      children: [
+        FilterChip(
+          label: Text(al.all),
+          selected: selected == null,
+          onSelected: (_) => onSelected(null),
+        ),
+        ...options.map((option) => FilterChip(
+              label: Text(labelOf(ctx, option)),
+              selected: selected == option,
+              onSelected: (_) =>
+                  onSelected(selected == option ? null : option),
+            )),
+      ],
     );
   }
 
@@ -196,58 +358,79 @@ class _InventorySearchBarState extends State<_InventorySearchBar> {
 }
 
 /// 筛选条：临期 / 只看有货 / 位置 / 分类
-class _InventoryFilterBar extends StatelessWidget {
-  const _InventoryFilterBar();
+/// 已选筛选条件（可单独删除），和流水页的 chips 一致
+class _InventoryActiveFilters extends StatelessWidget {
+  const _InventoryActiveFilters();
 
   @override
   Widget build(BuildContext context) {
     final al = AppLocalizations.of(context)!;
-
     return BlocBuilder<InventoryCubit, InventoryState>(
+      buildWhen: (prev, curr) =>
+          prev.keyword != curr.keyword ||
+          prev.categoryFilter != curr.categoryFilter ||
+          prev.locationFilter != curr.locationFilter ||
+          prev.onlyAvailable != curr.onlyAvailable ||
+          prev.expiringDays != curr.expiringDays,
       builder: (context, state) {
+        if (!state.hasFilters) return const SizedBox.shrink();
         final cubit = context.read<InventoryCubit>();
-        return SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-          child: Row(
+        final chips = <Widget>[];
+
+        if (state.keyword.isNotEmpty) {
+          chips.add(_chip(
+            context,
+            '${al.inventorySearchHint}：${state.keyword}',
+            () => cubit.setKeyword(''),
+          ));
+        }
+        if (state.expiringDays > 0) {
+          chips.add(_chip(
+            context,
+            '${al.inventoryFilterExpiring}（${state.expiringDays}）',
+            () => cubit.setExpiringDays(0),
+          ));
+        }
+        if (state.showEmpty) {
+          chips.add(_chip(
+            context,
+            al.inventoryShowEmpty,
+            () => cubit.setShowEmpty(false),
+          ));
+        }
+        if (state.locationFilter != null) {
+          chips.add(_chip(
+            context,
+            '${al.inventoryFilterLocation}: '
+            '${inventoryLocationLabel(context, state.locationFilter!)}',
+            () => cubit.setLocation(null),
+          ));
+        }
+        if (state.categoryFilter != null) {
+          chips.add(_chip(
+            context,
+            '${al.inventoryFilterCategory}: '
+            '${inventoryCategoryLabel(context, state.categoryFilter!)}',
+            () => cubit.setCategory(null),
+          ));
+        }
+        if (chips.isEmpty) return const SizedBox.shrink();
+
+        return Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          child: Wrap(
+            spacing: 6,
+            runSpacing: 4,
             children: [
-              FilterChip(
-                label: Text(al.inventoryFilterExpiring),
-                selected: state.expiringDays > 0,
-                onSelected: (selected) =>
-                    cubit.setExpiringDays(selected ? 7 : 0),
-              ),
-              const SizedBox(width: 8),
-              FilterChip(
-                label: Text(al.inventoryFilterAvailable),
-                selected: state.onlyAvailable,
-                onSelected: cubit.setOnlyAvailable,
-              ),
-              const SizedBox(width: 8),
-              _filterMenu(
-                context,
-                label: al.inventoryFilterLocation,
-                current: state.locationFilter,
-                options: state.locations,
-                onSelected: cubit.setLocation,
-                labelOf: inventoryLocationLabel,
-              ),
-              const SizedBox(width: 8),
-              _filterMenu(
-                context,
-                label: al.inventoryFilterCategory,
-                current: state.categoryFilter,
-                options: state.categories,
-                onSelected: cubit.setCategory,
-                labelOf: inventoryCategoryLabel,
-              ),
-              if (state.hasFilters) ...[
-                const SizedBox(width: 8),
-                TextButton(
+              ...chips,
+              if (chips.length > 1)
+                ActionChip(
+                  label: Text(al.inventoryClearFilters,
+                      style: const TextStyle(fontSize: 12)),
                   onPressed: cubit.clearFilters,
-                  child: Text(al.inventoryClearFilters),
+                  visualDensity: VisualDensity.compact,
                 ),
-              ],
             ],
           ),
         );
@@ -255,38 +438,11 @@ class _InventoryFilterBar extends StatelessWidget {
     );
   }
 
-  Widget _filterMenu(
-    BuildContext context, {
-    required String label,
-    required String? current,
-    required List<String> options,
-    required void Function(String?) onSelected,
-    // 分类存的是英文路径，菜单里要显示本地化名字
-    String Function(BuildContext, String)? labelOf,
-  }) {
-    String display(BuildContext ctx, String raw) =>
-        labelOf == null ? raw : labelOf(ctx, raw);
-    return PopupMenuButton<String>(
-      tooltip: label,
-      onSelected: (value) => onSelected(value.isEmpty ? null : value),
-      itemBuilder: (ctx) => [
-        PopupMenuItem(value: '', child: Text('$label：${AppLocalizations.of(ctx)!.all}')),
-        ...options.map((option) => PopupMenuItem(
-              value: option,
-              child: Text(display(ctx, option)),
-            )),
-      ],
-      child: Chip(
-        avatar: const Icon(Icons.filter_list, size: 18),
-        label: Text(
-          current == null
-              ? label
-              : '$label · ${display(context, current)}',
-        ),
-        backgroundColor: current == null
-            ? null
-            : Theme.of(context).colorScheme.secondaryContainer,
-      ),
+  Widget _chip(BuildContext context, String label, VoidCallback onDeleted) {
+    return Chip(
+      label: Text(label, style: const TextStyle(fontSize: 12)),
+      onDeleted: onDeleted,
+      visualDensity: VisualDensity.compact,
     );
   }
 }
@@ -314,6 +470,18 @@ class _InventoryList extends StatelessWidget {
                     size: 48, color: Colors.grey),
                 const SizedBox(height: 12),
                 Center(child: Text(al.inventoryEmpty)),
+                // 空列表最常见的原因是「已用完的都被藏起来了」，直接告诉用户怎么找回来
+                if (state.onlyAvailable && !state.hasFilters) ...[
+                  const SizedBox(height: 8),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 32),
+                    child: Text(
+                      al.inventoryEmptyHiddenHint,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                ],
               ],
             ),
           );

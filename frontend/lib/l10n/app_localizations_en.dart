@@ -1004,6 +1004,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get inventoryClearFilters => 'Clear filters';
 
   @override
+  String get inventoryFilterTitle => 'Filter';
+
+  @override
+  String get inventoryFilterStatus => 'Status';
+
+  @override
+  String get inventoryShowEmpty => 'Include used-up';
+
+  @override
+  String get inventoryApplyFilters => 'Apply filters';
+
+  @override
+  String get inventoryEmptyHiddenHint =>
+      'Used-up items are hidden by default. Turn on “Include used-up” in the filter.';
+
+  @override
   String get inventoryName => 'Name';
 
   @override

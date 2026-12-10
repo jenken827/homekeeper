@@ -984,6 +984,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get inventoryClearFilters => '清除筛选';
 
   @override
+  String get inventoryFilterTitle => '筛选';
+
+  @override
+  String get inventoryFilterStatus => '状态';
+
+  @override
+  String get inventoryShowEmpty => '含已用完';
+
+  @override
+  String get inventoryApplyFilters => '应用筛选';
+
+  @override
+  String get inventoryEmptyHiddenHint => '已用完的物品默认不显示，可在右上角筛选里打开「含已用完」。';
+
+  @override
   String get inventoryName => '名称';
 
   @override

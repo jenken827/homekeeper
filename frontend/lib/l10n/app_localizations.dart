@@ -2006,6 +2006,36 @@ abstract class AppLocalizations {
   /// **'清除筛选'**
   String get inventoryClearFilters;
 
+  /// No description provided for @inventoryFilterTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'筛选'**
+  String get inventoryFilterTitle;
+
+  /// No description provided for @inventoryFilterStatus.
+  ///
+  /// In zh, this message translates to:
+  /// **'状态'**
+  String get inventoryFilterStatus;
+
+  /// No description provided for @inventoryShowEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'含已用完'**
+  String get inventoryShowEmpty;
+
+  /// No description provided for @inventoryApplyFilters.
+  ///
+  /// In zh, this message translates to:
+  /// **'应用筛选'**
+  String get inventoryApplyFilters;
+
+  /// No description provided for @inventoryEmptyHiddenHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'已用完的物品默认不显示，可在右上角筛选里打开「含已用完」。'**
+  String get inventoryEmptyHiddenHint;
+
   /// No description provided for @inventoryName.
   ///
   /// In zh, this message translates to:

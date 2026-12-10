@@ -73,7 +73,9 @@ class HomeCubit extends Cubit<HomeState> {
 
       // 生活概览的库存部分：一次取全部，本地分成「临期」与「该补货」两组，
       // 少打两次接口（首页在弱网上要快）
-      final inventoryRes = await _repo.inventoryList(pageSize: 500);
+      // 首页要「该补货」这一组，必须带上已用完的物品；列表页那边默认是隐藏的
+      final inventoryRes =
+          await _repo.inventoryList(pageSize: 500, onlyAvailable: false);
       final items = inventoryRes.success
           ? (inventoryRes.data?.list ?? <InventoryItemView>[])
           : <InventoryItemView>[];
