@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -606,17 +608,56 @@ class _AttachmentStrip extends StatelessWidget {
 }
 
 /// 「加图」按钮：给已有物品补一张照片（AI 没挂上时的兜底）
-class _AddPhotoTile extends StatelessWidget {
+class _AddPhotoTile extends StatefulWidget {
   final int itemId;
   final String label;
 
   const _AddPhotoTile({required this.itemId, required this.label});
 
   @override
+  State<_AddPhotoTile> createState() => _AddPhotoTileState();
+}
+
+class _AddPhotoTileState extends State<_AddPhotoTile> {
+  /// 刚拍/刚选到的字节：上传还没回来就先显示本地这张，
+  /// 否则要等「上传 → PFM 同步 → 再下载回来」一整圈，用户对着空白等好几秒。
+  Uint8List? _pending;
+
+  @override
   Widget build(BuildContext context) {
+    final pending = _pending;
+    if (pending != null) {
+      return Stack(
+        children: [
+          AttachmentImage(
+            id: 0,
+            bytes: pending,
+            width: 112,
+            height: 112,
+            tappable: false,
+          ),
+          const Positioned.fill(
+            child: ColoredBox(
+              color: Colors.black26,
+              child: Center(
+                child: SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    valueColor: AlwaysStoppedAnimation(Colors.white),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
     return InkWell(
       borderRadius: BorderRadius.circular(8),
-      onTap: itemId == 0 ? null : () => _addPhoto(context, itemId),
+      onTap: widget.itemId == 0 ? null : _addPhoto,
       child: Container(
         width: 112,
         height: 112,
@@ -629,14 +670,14 @@ class _AddPhotoTile extends StatelessWidget {
           children: [
             const Icon(Icons.add_a_photo_outlined, size: 24),
             const SizedBox(height: 6),
-            Text(label, style: Theme.of(context).textTheme.bodySmall),
+            Text(widget.label, style: Theme.of(context).textTheme.bodySmall),
           ],
         ),
       ),
     );
   }
 
-  Future<void> _addPhoto(BuildContext context, int itemId) async {
+  Future<void> _addPhoto() async {
     final al = AppLocalizations.of(context)!;
     final messenger = ScaffoldMessenger.of(context);
     final cubit = context.read<InventoryDetailCubit>();
@@ -669,20 +710,29 @@ class _AddPhotoTile extends StatelessWidget {
       final picked = await ImagePicker().pickImage(source: source);
       if (picked == null) return;
       final bytes = await picked.readAsBytes();
+      if (!mounted) return;
+      setState(() => _pending = bytes);
+
       final mime = picked.mimeType ?? _guessMime(picked.path);
       final result = await repo.attachmentCreate(
         data: bytes,
         mimeType: mime,
-        inventoryItemId: itemId,
+        inventoryItemId: widget.itemId,
       );
       if (!result.success) {
         messenger.showSnackBar(SnackBar(content: Text(result.message ?? al.error)));
+        if (mounted) setState(() => _pending = null);
         return;
       }
-      AttachmentCache.instance.clear();
+      // 字节本来就在手上：直接塞进缓存，列表里这张图不用再从服务端下一遍。
+      // 注意别 clear()——那会把别的图也清掉，等于每加一张图全列表重下一遍。
+      final id = result.data?.id.toInt() ?? 0;
+      if (id > 0) AttachmentCache.instance.seed(id, bytes);
       await cubit.load();
+      if (mounted) setState(() => _pending = null);
       messenger.showSnackBar(SnackBar(content: Text(al.inventoryAddPhoto)));
     } catch (e) {
+      if (mounted) setState(() => _pending = null);
       messenger.showSnackBar(SnackBar(content: Text('$e')));
     }
   }

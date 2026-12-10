@@ -16,12 +16,25 @@ class AttachmentStore {
   static const String _boxName = 'attachment_cache.db';
   static const int maxEntries = 300;
 
+  /// 键前缀：换前缀等于让旧缓存整体失效。
+  ///
+  /// v1 存的是「缩略图还没生成时 PFM 回退给的**原图**」——一张手机照片 2MB，
+  /// 300 条就是几百 MB。v2 起服务端会自己缩图，顺手在首次打开时清掉 v1。
+  static const String keyPrefix = 'v2:';
+
   Box? _box;
 
   Future<Box> _open() async {
     final cached = _box;
     if (cached != null && cached.isOpen) return cached;
     final box = await Hive.openBox(_boxName);
+    // 清掉旧前缀的条目（只跑一次：清完就没有了）
+    final legacy = box.keys
+        .where((key) => !'$key'.startsWith(keyPrefix))
+        .toList(growable: false);
+    if (legacy.isNotEmpty) {
+      await box.deleteAll(legacy);
+    }
     _box = box;
     return box;
   }

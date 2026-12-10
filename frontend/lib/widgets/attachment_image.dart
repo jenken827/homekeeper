@@ -17,15 +17,31 @@ class AttachmentCache extends ChangeNotifier {
 
   static final AttachmentCache instance = AttachmentCache._();
 
+  /// 内存里最多留这么多字节。
+  ///
+  /// 一张手机照片 2MB，不设上限的话翻几十张就是几百 MB，系统会先杀别的 App 再杀我们。
+  static const int _maxMemoryBytes = 48 << 20;
+
   final Map<String, Uint8List> _bytes = {};
   final Map<String, Future<Uint8List?>> _inflight = {};
   // 记录失败的键，供组件显示「点一下重试」而不是一直转圈
   final Set<String> _failed = {};
 
-  static String _key(int id, bool thumb) => '$id:${thumb ? 't' : 'o'}';
+  static String _key(int id, bool thumb) =>
+      '${AttachmentStore.keyPrefix}$id:${thumb ? 't' : 'o'}';
 
   /// 已有的字节（同步，命中就能直接渲染）
   Uint8List? peek(int id, {bool thumb = true}) => _bytes[_key(id, thumb)];
+
+  /// 把本地已有的字节直接放进缓存。
+  ///
+  /// 用在「刚拍完 / 刚上传成功」：字节本来就在手上，没必要再向服务端要一遍
+  /// （服务端那张图可能还要回源 PFM，一圈下来好几秒）。
+  void seed(int id, Uint8List bytes) {
+    if (id <= 0 || bytes.isEmpty) return;
+    _put(_key(id, true), bytes);
+    _put(_key(id, false), bytes);
+  }
 
   /// 这张图是不是已经确定加载失败
   bool failed(int id, {bool thumb = true}) => _failed.contains(_key(id, thumb));
@@ -84,9 +100,22 @@ class AttachmentCache extends ChangeNotifier {
   }
 
   void _put(String key, Uint8List data) {
+    // 先删再插：Map 保持插入顺序，末尾就是「最近用过」，淘汰时从头部删
+    _bytes.remove(key);
     _bytes[key] = data;
     _failed.remove(key);
+    _evict();
     notifyListeners();
+  }
+
+  /// 超出 [\_maxMemoryBytes] 时淘汰最久没用的（至少留一条，别刚塞进来就删掉）
+  void _evict() {
+    if (_bytes.isEmpty) return;
+    var total = _bytes.values.fold<int>(0, (sum, bytes) => sum + bytes.length);
+    while (total > _maxMemoryBytes && _bytes.length > 1) {
+      final oldest = _bytes.keys.first;
+      total -= _bytes.remove(oldest)?.length ?? 0;
+    }
   }
 
   /// 丢掉失败标记，让组件重新请求
@@ -136,7 +165,13 @@ class AttachmentImage extends StatelessWidget {
   Widget build(BuildContext context) {
     final radius = borderRadius ?? BorderRadius.circular(8);
     final image = bytes != null
-        ? Image.memory(bytes!, width: width, height: height, fit: fit)
+        ? Image.memory(
+            bytes!,
+            width: width,
+            height: height,
+            fit: fit,
+            cacheWidth: decodePixelsFor(context, width, height),
+          )
         : _RemoteImage(
             id: id,
             thumb: useThumb,
@@ -151,6 +186,22 @@ class AttachmentImage extends StatelessWidget {
       child: clipped,
     );
   }
+}
+
+/// 解码尺寸：按「显示逻辑像素 × 设备像素比」算，最多 2048。
+///
+/// 不设这个，一张 4000px 宽的手机照片会按原尺寸解码成约 48MB 位图；
+/// Flutter 的图片缓存默认只有 100MB，翻两三张就开始淘汰，上下滑动时
+/// 每滑回来一次都要重新解码（看着就是「已经加载过又要重新加载」）。
+int? decodePixelsFor(BuildContext context, double? width, double? height) {
+  double? longest;
+  if (width != null && width > 0) longest = width;
+  if (height != null && height > 0 && (longest == null || height > longest)) {
+    longest = height;
+  }
+  if (longest == null) return null;
+  final ratio = MediaQuery.maybeOf(context)?.devicePixelRatio ?? 1.0;
+  return (longest * ratio).round().clamp(64, 2048);
 }
 
 class _RemoteImage extends StatefulWidget {
@@ -216,6 +267,7 @@ class _RemoteImageState extends State<_RemoteImage> {
             height: widget.height,
             fit: widget.fit,
             gaplessPlayback: true,
+            cacheWidth: decodePixelsFor(context, widget.width, widget.height),
           );
         }
 

@@ -11,6 +11,7 @@ import (
 
 	"jenken827.com/jenken827/homekeeper/globals"
 	"jenken827.com/jenken827/homekeeper/internal/db"
+	"jenken827.com/jenken827/homekeeper/proto/gen/entity"
 	"jenken827.com/jenken827/homekeeper/proto/gen/native"
 )
 
@@ -324,5 +325,48 @@ func TestAttachedImageIsNotReusedAcrossTurns(t *testing.T) {
 	}
 	if len(ids) != 0 {
 		t.Fatalf("已经归属过的图片不该再挂给新物品: %v", ids)
+	}
+}
+
+// PFM 存的图片：thumb=true 时拿到的原图要就地缩成缩略图并落本地缓存，第二次直接读缓存
+func TestPfmThumbCacheShrinksAndReuses(t *testing.T) {
+	setupAttachmentTest(t)
+	original := makeTestPNG(t, 1200, 900)
+
+	sha := "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789"
+	row := &entity.AttachmentORM{Sha256: &sha, Mime: strPtrValue("image/png")}
+
+	first := cachePfmThumb(row, original)
+	if len(first) >= len(original) {
+		t.Fatalf("缩略图没变小: %d vs %d", len(first), len(original))
+	}
+	cachePath := pfmThumbCachePath(row)
+	if _, err := os.Stat(cachePath); err != nil {
+		t.Fatalf("缩略图应当落到本地缓存: %v", err)
+	}
+
+	cached, ok := loadPfmThumb(row)
+	if !ok {
+		t.Fatal("第二次应当命中本地缓存")
+	}
+	if !bytes.Equal(cached, first) {
+		t.Fatal("缓存内容与首次返回的不一致")
+	}
+}
+
+// 已经是缩略图（长边 ≤400）就直接缓存原样，不要重复编码
+func TestPfmThumbCacheKeepsSmallImage(t *testing.T) {
+	setupAttachmentTest(t)
+	small := makeTestPNG(t, 400, 300)
+
+	sha := "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+	row := &entity.AttachmentORM{Sha256: &sha}
+	got := cachePfmThumb(row, small)
+	if !bytes.Equal(got, small) {
+		t.Fatal("小图应当原样返回")
+	}
+	cached, ok := loadPfmThumb(row)
+	if !ok || !bytes.Equal(cached, small) {
+		t.Fatal("小图应当原样进缓存")
 	}
 }

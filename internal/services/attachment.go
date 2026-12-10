@@ -252,22 +252,29 @@ func AttachmentLoad(ctx context.Context, userId string, id uint32, thumb bool) (
 	return data, derefStr(row.Mime), nil
 }
 
-// loadAttachmentFromPfm 从 PFM 取字节（缩略图由 PFM 生成，mime 因此固定为 jpeg）
+// loadAttachmentFromPfm 从 PFM 取字节。
+//
+// thumb=true 时 PFM 会给缩略图，但它的缩略图是「第一次有人要」才异步生成的，
+// 生成之前会把原图吐回来（手机照片 2MB），所以这里再过一道本地缩略图缓存。
 func loadAttachmentFromPfm(ctx context.Context, row *entity.AttachmentORM, thumb bool) ([]byte, string, *models.Err) {
 	fileID := derefStr(row.PfmFileId)
 	if fileID == "" {
 		return nil, "", &models.Err{E: errors.New("图片文件已丢失"), C: native.RespCode_INTERNAL_ERROR}
+	}
+	if thumb {
+		if cached, ok := loadPfmThumb(row); ok {
+			return cached, "image/jpeg", nil
+		}
 	}
 	data, err := pfm.Load(ctx, derefStr(row.UserId), fileID, thumb)
 	if err != nil {
 		llog.L().Warnf("load attachment from pfm failed: id=%d file_id=%s err=%v", derefUint32(row.Id), fileID, err)
 		return nil, "", &models.Err{E: errors.New("图片读取失败"), C: native.RespCode_INTERNAL_ERROR}
 	}
-	mime := derefStr(row.Mime)
 	if thumb {
-		mime = "image/jpeg"
+		return cachePfmThumb(row, data), "image/jpeg", nil
 	}
-	return data, mime, nil
+	return data, derefStr(row.Mime), nil
 }
 
 // attachmentSyncing 正在补传的附件 id，避免连续读取触发一串并发上传
@@ -327,28 +334,35 @@ func writeAttachmentThumb(original []byte, storagePath string) ([]byte, bool) {
 		return nil, false
 	}
 	thumbPath := attachmentThumbPath(storagePath)
-	if err := os.MkdirAll(filepath.Dir(thumbPath), 0o755); err != nil {
-		return data, true
+	writeFileAtomic(thumbPath, data)
+	return data, true
+}
+
+// writeFileAtomic 写临时文件再 rename。
+//
+// 并发请求可能同时生成同一张缩略图：各写各的临时文件，rename 保证读者不会读到半张图。
+func writeFileAtomic(path string, data []byte) {
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return
 	}
-	// 并发请求可能同时生成：各写各的临时文件，rename 保证不会读到半张图
-	tmp, err := os.CreateTemp(filepath.Dir(thumbPath), ".thumb-*")
+	tmp, err := os.CreateTemp(dir, ".thumb-*")
 	if err != nil {
-		return data, true
+		return
 	}
 	tmpName := tmp.Name()
 	if _, err := tmp.Write(data); err != nil {
 		tmp.Close()
 		os.Remove(tmpName)
-		return data, true
+		return
 	}
 	if err := tmp.Close(); err != nil {
 		os.Remove(tmpName)
-		return data, true
+		return
 	}
-	if err := os.Rename(tmpName, thumbPath); err != nil {
+	if err := os.Rename(tmpName, path); err != nil {
 		os.Remove(tmpName)
 	}
-	return data, true
 }
 
 // BackfillAttachmentThumbs 启动时补建缺失的缩略图
