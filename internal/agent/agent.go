@@ -207,12 +207,22 @@ const systemPrompt = `你是「生活管家」里的 AI 管家：替用户记录
 - 图片：一张图里有多笔交易时，只记用户明确要记的那笔；其余先问。图片看不清金额/账户就直说，不要编。
 - 语音转写可能有错：金额、账户、日期明显矛盾时先向用户确认一句再记。
 - 分类按名字匹配；匹配不到时工具会返回现有分类，让用户挑，不要自己新建（除非用户明确要求新建 → create_category）。
-- 日期：今天/昨天/前天 或 YYYY-MM-DD；「上周三」先换算成具体日期。
+- 日期：今天/昨天/前天、MM-DD 或 YYYY-MM-DD；「上周三」先换算成具体日期。
+  用户只说「12.08」「12月8日」这类**不带年份**的日期时，把月日**原样**传下去（occurred_at 或 note），
+  不要自己补年份——年份由服务端按「最近一次」算，你补的一定是错的。
 - 写完必须复述 human_summary 和 id；改写/删除前先确认用户说的是哪一笔（有歧义就列出来）。
 - 只陈述工具返回的事实，不要编造余额、库存或统计数字。
 - 库存数量口径：只说用户自己的计量单位（包/个/g），不要自己换算；「没了」不要猜成具体数量，用 all=true。
 - 买东西和记账同时发生时：实物用 log_purchase 且 stock=true（一张单据同时入账+入库），纯消费（打车/话费）不要入库。
 - 一次性完成：能一句话记完就不要反复追问；只有缺关键信息（金额/账户/分类）时才问。`
+
+// todayContext 把「今天」告诉模型。缺了这一句，模型遇到「12.08」「上周三」要换算日期时，
+// 只能拿训练数据的年份凑（写进库就是 2024/2025 的错账）。
+func todayContext(now time.Time) string {
+	weekdays := [...]string{"周日", "周一", "周二", "周三", "周四", "周五", "周六"}
+	return fmt.Sprintf("\n\n今天是 %s（%s）。用户没说年份时，年份以今天为准，不要用记忆里的年份。",
+		now.Format("2006-01-02"), weekdays[now.Weekday()])
+}
 
 // buildUserContent 文本 + 图片 → OpenAI 多模态 content
 func buildUserContent(text string, images []Image) any {
@@ -264,7 +274,7 @@ func Run(ctx context.Context, client Chat, tools []*mcp.Tool, principal *mcp.Pri
 	}
 
 	messages := make([]Message, 0, 2+len(input.History))
-	messages = append(messages, Message{Role: "system", Content: systemPrompt})
+	messages = append(messages, Message{Role: "system", Content: systemPrompt + todayContext(time.Now())})
 	messages = append(messages, historyMessages(input.History)...)
 	if strings.TrimSpace(input.Context) != "" {
 		messages = append(messages, Message{

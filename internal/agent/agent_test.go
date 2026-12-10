@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"jenken827.com/jenken827/homekeeper/internal/mcp"
 )
@@ -188,5 +189,15 @@ func TestRunBadJSONArguments(t *testing.T) {
 	}
 	if !res.Steps[0].IsError || hits != 0 {
 		t.Fatalf("坏参数不该执行工具: steps=%#v hits=%d", res.Steps, hits)
+	}
+}
+
+func TestTodayContextCarriesDate(t *testing.T) {
+	now := time.Date(2026, 12, 10, 9, 30, 0, 0, time.Local)
+	hint := todayContext(now)
+	for _, want := range []string{"2026-12-10", "周四"} {
+		if !strings.Contains(hint, want) {
+			t.Fatalf("todayContext 缺少 %q：%s", want, hint)
+		}
 	}
 }

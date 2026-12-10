@@ -130,8 +130,8 @@ func toolCreateDeal() *Tool {
 				"amount":{"type":"number","description":"金额，单位元"},
 				"account":{"type":"string","description":"发生账户名或 ID（信用卡/白条选往来账户）"},
 				"category":{"type":"string","description":"分类名或 ID；先用后付消费建议填"},
-				"occurred_at":{"type":"string","description":"今天/昨天/前天 或 YYYY-MM-DD"},
-				"due_date":{"type":"string","description":"约定结清日期 YYYY-MM-DD，可省略"},
+				"occurred_at":{"type":"string","description":"今天/昨天/前天/MM-DD/YYYY-MM-DD（不带年份的月日原样传，服务端补年份）"},
+				"due_date":{"type":"string","description":"约定结清日期 MM-DD 或 YYYY-MM-DD，可省略"},
 				"note":{"type":"string","description":"备注，可省略"}
 			},
 			"required":["direction","counterparty","amount","account"],
@@ -162,7 +162,7 @@ func toolCreateDeal() *Tool {
 				RecordDate:     strPtr(dealDate(call.StrOr("occurred_at", ""))),
 			}
 			if due := call.StrOr("due_date", ""); due != "" {
-				if parsed, ok := parseWhen(due); ok {
+				if parsed, ok := parseWhenAhead(due); ok {
 					req.DueDate = strPtr(parsed.Format("2006-01-02"))
 				}
 			}
@@ -208,7 +208,7 @@ func toolSettleDeal() *Tool {
 				"fee":{"type":"number","description":"利息/手续费，单位元，可省略"},
 				"account":{"type":"string","description":"资金账户名或 ID（付款/收款账户）"},
 				"deal_account":{"type":"string","description":"被冲抵的往来账户名或 ID"},
-				"occurred_at":{"type":"string","description":"今天/昨天/前天 或 YYYY-MM-DD"},
+				"occurred_at":{"type":"string","description":"今天/昨天/前天/MM-DD/YYYY-MM-DD（不带年份的月日原样传，服务端补年份）"},
 				"category":{"type":"string","description":"利息/手续费的分类，可省略"},
 				"note":{"type":"string","description":"备注，可省略"}
 			},

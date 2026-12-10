@@ -596,3 +596,82 @@ func TestPurchaseWithInlineExpiry(t *testing.T) {
 		t.Fatalf("location = %v", items[0]["location"])
 	}
 }
+
+func TestParseWhenMonthDayWithoutYear(t *testing.T) {
+	now := time.Now()
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.Local)
+
+	// 不带年份的月日按「最近一次」解释：默认当年，今年那天还没到就退回去年
+	for _, offset := range []int{-40, -3, -1, 0, 1, 2, 5} {
+		target := today.AddDate(0, 0, offset)
+		want := target
+		if target.After(today.AddDate(0, 0, 1)) {
+			want = target.AddDate(-1, 0, 0)
+		}
+		inputs := []string{
+			target.Format("01.02"),
+			target.Format("01-02"),
+			target.Format("01/02"),
+			fmt.Sprintf("%d月%d日", int(target.Month()), target.Day()),
+			fmt.Sprintf("%d月%d号", int(target.Month()), target.Day()),
+		}
+		for _, raw := range inputs {
+			got, ok := parseWhen(raw)
+			if !ok {
+				t.Fatalf("parseWhen(%q) 失败", raw)
+			}
+			if !got.Equal(want) {
+				t.Fatalf("parseWhen(%q) = %s，期望 %s", raw, got.Format("2006-01-02"), want.Format("2006-01-02"))
+			}
+		}
+	}
+}
+
+func TestParseWhenExplicitYearWins(t *testing.T) {
+	cases := map[string]string{
+		"2024-12-08":  "2024-12-08",
+		"2025/11/26":  "2025-11-26",
+		"2024年12月8日":  "2024-12-08",
+		"2025年11月26号": "2025-11-26",
+	}
+	for raw, want := range cases {
+		got, ok := parseWhen(raw)
+		if !ok {
+			t.Fatalf("parseWhen(%q) 失败", raw)
+		}
+		if got.Format("2006-01-02") != want {
+			t.Fatalf("parseWhen(%q) = %s，期望 %s", raw, got.Format("2006-01-02"), want)
+		}
+	}
+}
+
+func TestParseWhenRejectsImpossibleDates(t *testing.T) {
+	// 47.73 / 13.40 是金额不是日期；2 月 30 日不存在；空串交给调用方兜底
+	for _, raw := range []string{"47.73", "13.40", "2月30日", "", "上周三"} {
+		if got, ok := parseWhen(raw); ok {
+			t.Fatalf("parseWhen(%q) 不该解析成功，却得到 %s", raw, got.Format("2006-01-02"))
+		}
+	}
+}
+
+func TestParseWhenAheadMonthDayWithoutYear(t *testing.T) {
+	now := time.Now()
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.Local)
+
+	// 到期日按「下一次」解释：默认当年，今年那天已经过了就顺延到明年
+	for _, offset := range []int{-40, -3, -2, 0, 1, 5, 40} {
+		target := today.AddDate(0, 0, offset)
+		want := target
+		if target.Before(today.AddDate(0, 0, -1)) {
+			want = target.AddDate(1, 0, 0)
+		}
+		raw := target.Format("01-02")
+		got, ok := parseWhenAhead(raw)
+		if !ok {
+			t.Fatalf("parseWhenAhead(%q) 失败", raw)
+		}
+		if !got.Equal(want) {
+			t.Fatalf("parseWhenAhead(%q) = %s，期望 %s", raw, got.Format("2006-01-02"), want.Format("2006-01-02"))
+		}
+	}
+}

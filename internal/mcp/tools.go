@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -68,29 +69,91 @@ func cents(amount float64) int64 {
 	return int64(math.Round(amount * 100))
 }
 
-// parseWhen 解析用户在自然语言里说的时间；只认少量固定词，其余交给 ParseFlexibleDate。
+// parseWhen 解析用户在自然语言里说的时间；只认少量固定词与常见日期写法，其余交给 ParseFlexibleDate。
+//
+// 不带年份的写法（`12.08` / `12-8` / `12/8` / `12月8日`）按「最近一次」解释：默认当年，
+// 今年那天还没到就用去年。年份**必须**在这里定，不能让模型自己补——模型会拿训练数据的
+// 年份凑（2024/2025），写进库就成了错账。
 func parseWhen(raw string) (time.Time, bool) {
+	return parseWhenWith(raw, false)
+}
+
+// parseWhenAhead 解析「以后某天」（到期日、约定结清日）：不带年份时默认当年，
+// 今年那天已经过了就用明年。
+func parseWhenAhead(raw string) (time.Time, bool) {
+	return parseWhenWith(raw, true)
+}
+
+func parseWhenWith(raw string, ahead bool) (time.Time, bool) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
 		return time.Time{}, false
 	}
 	now := time.Now()
-	switch raw {
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.Local)
+	switch strings.ToLower(raw) {
 	case "今天", "today":
-		return time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.Local), true
+		return today, true
 	case "昨天", "yesterday":
-		d := now.AddDate(0, 0, -1)
-		return time.Date(d.Year(), d.Month(), d.Day(), 0, 0, 0, 0, time.Local), true
+		return today.AddDate(0, 0, -1), true
 	case "前天":
-		d := now.AddDate(0, 0, -2)
-		return time.Date(d.Year(), d.Month(), d.Day(), 0, 0, 0, 0, time.Local), true
+		return today.AddDate(0, 0, -2), true
 	}
 	for _, layout := range []string{"2006-01-02", "2006/01/02", "2006-01-02T15:04:05", time.RFC3339} {
 		if t, err := time.ParseInLocation(layout, raw, time.Local); err == nil {
 			return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.Local), true
 		}
 	}
+	return parseMonthDay(raw, today, ahead)
+}
+
+var (
+	monthDayDotted  = regexp.MustCompile(`^(\d{1,2})[./-](\d{1,2})$`)
+	monthDayChinese = regexp.MustCompile(`^(?:(\d{4})年)?(\d{1,2})月(\d{1,2})[日号]?$`)
+)
+
+// parseMonthDay 解析月日：`12.08` / `12-8` / `12/8` / `12月8日` / `2026年12月8日`。
+func parseMonthDay(raw string, today time.Time, ahead bool) (time.Time, bool) {
+	if m := monthDayChinese.FindStringSubmatch(raw); m != nil {
+		return buildDate(atoiOrZero(m[1]), atoiOrZero(m[2]), atoiOrZero(m[3]), today, ahead)
+	}
+	if m := monthDayDotted.FindStringSubmatch(raw); m != nil {
+		return buildDate(0, atoiOrZero(m[1]), atoiOrZero(m[2]), today, ahead)
+	}
 	return time.Time{}, false
+}
+
+// buildDate 组装当天 0 点。year=0 表示用户没说年份：按「最近一次」补。
+func buildDate(year, month, day int, today time.Time, ahead bool) (time.Time, bool) {
+	if month < 1 || month > 12 || day < 1 || day > 31 {
+		return time.Time{}, false
+	}
+	implicit := year == 0
+	if implicit {
+		year = today.Year()
+	}
+	d := time.Date(year, time.Month(month), day, 0, 0, 0, 0, time.Local)
+	if d.Month() != time.Month(month) || d.Day() != day { // 2 月 30 日这类不存在的日期
+		return time.Time{}, false
+	}
+	if !implicit {
+		return d, true
+	}
+	if ahead && d.Before(today.AddDate(0, 0, -1)) { // 到期日：今年这天已经过了 → 明年
+		return time.Date(year+1, time.Month(month), day, 0, 0, 0, 0, time.Local), true
+	}
+	if !ahead && d.After(today.AddDate(0, 0, 1)) { // 记账：今年这天还没到 → 去年那次
+		return time.Date(year-1, time.Month(month), day, 0, 0, 0, 0, time.Local), true
+	}
+	return d, true
+}
+
+func atoiOrZero(raw string) int {
+	value, err := strconv.Atoi(raw)
+	if err != nil {
+		return 0
+	}
+	return value
 }
 
 // categories 取该用户的分类（名字匹配用）
@@ -107,9 +170,9 @@ func categories(ctx context.Context, userId string) ([]*native.Category, error) 
 // accounts 取该用户可见的资产账户（私有 + 群组共享）
 func accounts(ctx context.Context, userId string) ([]*native.AssetAccountView, error) {
 	list, _, e := services.AssetAccountList(ctx, userId, &native.AssetAccountListReq{
-		Page:  ptrInt32(1),
+		Page:     ptrInt32(1),
 		PageSize: ptrInt32(200),
-		Scope:   native.DataScope_DATA_SCOPE_ALL.Enum(),
+		Scope:    native.DataScope_DATA_SCOPE_ALL.Enum(),
 	})
 	if e != nil {
 		return nil, e.E
@@ -423,7 +486,7 @@ func toolLogExpense() *Tool {
 			"金额口径：amount 单位是**元**（不是分），可以说小数。\n" +
 			"分类口径：category 传用户说的分类名（如「餐饮」「交通」）；匹配不到时工具会返回现有分类列表，请让用户挑，不要自己新建。\n" +
 			"账户口径：account 传账户名（如「微信」）；只有一个账户时可以省略。\n" +
-			"时间口径：occurred_at 支持 今天/昨天/前天 或 YYYY-MM-DD；用户说『上周三』请先换算成具体日期。\n" +
+			"时间口径：occurred_at 支持 今天/昨天/前天/MM-DD/YYYY-MM-DD（不带年份的月日原样传，服务端补年份）；用户说『上周三』请先换算成具体日期；只说『12.08』这种月日就原样传，不要自己补年份。\n" +
 			"一次只说一笔；多笔请分多次调用。记账明细不含备注时不要编造。",
 		Schema: mustSchema(`{
 			"type":"object",
@@ -433,7 +496,7 @@ func toolLogExpense() *Tool {
 				"category":{"type":"string","description":"分类名或 ID"},
 				"account":{"type":"string","description":"账户名或 ID；能从支付方式判断时务必传"},
 				"account_hint":{"type":"string","description":"用户原话里跟账户/支付方式有关的片段，如「用微信」「刷信用卡」"},
-				"occurred_at":{"type":"string","description":"今天/昨天/前天 或 YYYY-MM-DD"},
+				"occurred_at":{"type":"string","description":"今天/昨天/前天/MM-DD/YYYY-MM-DD（不带年份的月日原样传，服务端补年份）"},
 				"note":{"type":"string","description":"用户原话里的补充说明，可省略"},
 				"tags":{"type":"array","items":{"type":"string"},"description":"标签名列表，可省略"}
 			},
@@ -470,7 +533,7 @@ func toolLogExpense() *Tool {
 			if raw := call.StrOr("occurred_at", ""); raw != "" {
 				parsed, ok := parseWhen(raw)
 				if !ok {
-					return errorf("occurred_at 格式不对: %s（支持 今天/昨天/前天/YYYY-MM-DD）", raw), nil
+					return errorf("occurred_at 格式不对: %s（支持 今天/昨天/前天/MM-DD/YYYY-MM-DD）", raw), nil
 				}
 				date = parsed
 			}
@@ -544,7 +607,7 @@ func toolLogPurchase() *Tool {
 				"amount":{"type":"number","description":"整单金额，单位元；省略时取行金额之和"},
 				"category":{"type":"string","description":"整单分类名或 ID（draft=false 时必填）"},
 				"account":{"type":"string","description":"账户名或 ID（draft=false 时必填）"},
-				"occurred_at":{"type":"string","description":"今天/昨天/前天 或 YYYY-MM-DD"},
+				"occurred_at":{"type":"string","description":"今天/昨天/前天/MM-DD/YYYY-MM-DD（不带年份的月日原样传，服务端补年份）"},
 				"merchant":{"type":"string","description":"商家，如「永辉超市」"},
 				"note":{"type":"string","description":"补充说明，可省略"},
 				"draft":{"type":"boolean","description":"缺省 true：只落单据，不生成交易"},
@@ -1056,13 +1119,13 @@ func toolSetExpiry() *Tool {
 		Title:    "设置到期日",
 		ReadOnly: false,
 		Description: "给某样东西设到期日。用户说『这袋米能放半年』『牛奶下周三过期』时调用——" +
-			"**请先把相对时间换算成具体日期**再传 expires_at（YYYY-MM-DD）。\n" +
+			"expires_at 支持 MM-DD 或 YYYY-MM-DD；用户只说「12 月 8 日」就传 12-08，年份由服务端补。\n" +
 			"不传 lot_id 时作用于最新买入的那批；同名有多批且用户指的不是最新的，才需要先查批次。",
 		Schema: mustSchema(`{
 			"type":"object",
 			"properties":{
 				"name":{"type":"string","description":"物品名"},
-				"expires_at":{"type":"string","description":"YYYY-MM-DD"},
+				"expires_at":{"type":"string","description":"MM-DD 或 YYYY-MM-DD"},
 				"lot_id":{"type":"integer","description":"指定批次，可省略"}
 			},
 			"required":["name","expires_at"],
@@ -1075,9 +1138,9 @@ func toolSetExpiry() *Tool {
 			if name == "" || raw == "" {
 				return errorf("name 与 expires_at 都必填"), nil
 			}
-			date, ok := parseWhen(raw)
+			date, ok := parseWhenAhead(raw)
 			if !ok {
-				return errorf("expires_at 格式不对: %s（要 YYYY-MM-DD）", raw), nil
+				return errorf("expires_at 格式不对: %s（要 YYYY-MM-DD 或 MM-DD）", raw), nil
 			}
 			expires := date.Format("2006-01-02")
 

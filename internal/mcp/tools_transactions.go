@@ -28,7 +28,7 @@ func toolTransferMoney() *Tool {
 				"amount":{"type":"number","description":"金额，单位元"},
 				"from_account":{"type":"string","description":"转出账户名或 ID"},
 				"to_account":{"type":"string","description":"转入账户名或 ID"},
-				"occurred_at":{"type":"string","description":"今天/昨天/前天 或 YYYY-MM-DD"},
+				"occurred_at":{"type":"string","description":"今天/昨天/前天/MM-DD/YYYY-MM-DD（不带年份的月日原样传，服务端补年份）"},
 				"note":{"type":"string","description":"备注，可省略"},
 				"tags":{"type":"array","items":{"type":"string"},"description":"标签名列表，可省略"}
 			},
@@ -102,7 +102,7 @@ func toolListTransactions() *Tool {
 		ReadOnly: true,
 		Description: "按时间/类型/账户/分类查具体流水（最多 50 条）。用户问「昨天买了什么」「这个月餐饮几笔」" +
 			"「最近记的账」或需要拿到某笔的 id 去修改/删除时调用。\n" +
-			"时间缺省为最近 30 天；start_date/end_date 支持 今天/昨天/前天 或 YYYY-MM-DD。\n" +
+			"时间缺省为最近 30 天；start_date/end_date 支持 今天/昨天/前天/MM-DD/YYYY-MM-DD（不带年份的月日原样传，服务端补年份）。\n" +
 			"只返回摘要列表，不含联系方式等敏感信息。",
 		Schema: mustSchema(`{
 			"type":"object",
@@ -232,7 +232,7 @@ func toolUpdateTransaction() *Tool {
 				"amount":{"type":"number","description":"新金额，单位元"},
 				"category":{"type":"string","description":"新分类名或 ID"},
 				"account":{"type":"string","description":"新账户名或 ID"},
-				"occurred_at":{"type":"string","description":"新日期：今天/昨天/前天 或 YYYY-MM-DD"},
+				"occurred_at":{"type":"string","description":"新日期：今天/昨天/前天/MM-DD/YYYY-MM-DD（不带年份的月日原样传，服务端补年份）"},
 				"note":{"type":"string","description":"新备注"},
 				"type":{"type":"string","enum":["expense","income"],"description":"改成支出或收入"},
 				"tags":{"type":"array","items":{"type":"string"},"description":"替换成这些标签"}
