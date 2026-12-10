@@ -11,11 +11,11 @@ import 'package:image_picker/image_picker.dart';
 import 'package:homekeeper/widgets/attachment_image.dart';
 import 'package:homekeeper/proto/native/attachment_api.pb.dart';
 import 'package:homekeeper/proto/native/enum.pbenum.dart';
+import 'package:homekeeper/proto/native/group_api.pb.dart';
 import 'package:homekeeper/proto/native/inventory_api.pb.dart';
 import 'package:homekeeper/utils/inventory_display.dart';
 import 'package:homekeeper/widgets/ai_fab.dart';
 import 'package:homekeeper/widgets/inventory_dialogs.dart';
-import 'package:homekeeper/widgets/scope_selector.dart';
 
 /// 物品详情：档案、批次（含借出/丢弃状态）、最近流水，以及所有写操作
 class InventoryDetailPage extends StatelessWidget {
@@ -304,10 +304,10 @@ class _MetaRow extends StatelessWidget {
   }
 }
 
-/// 归属：私有 / 共享给哪个群组
+/// 归属：私有 / 共享到哪个群组
 ///
-/// 用户可能加入了多个群组，所以这里必须是「选群组」而不是一个共享开关——
-/// 只发 DATA_SCOPE_GROUP 不带 group_id 时，服务端在多个群组下只能报「请选择群组」。
+/// 点一下弹出选择面板（我的 / 各个群组），选完才发请求——用户可能加入了多个群组，
+/// 必须让他明确挑一个；只有恰好一个群组时也要把名字显示出来，别让人猜。
 class _ShareCard extends StatelessWidget {
   final InventoryItemView item;
 
@@ -316,58 +316,89 @@ class _ShareCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final al = AppLocalizations.of(context)!;
-    final shared = item.groupId.toInt() != 0;
+    final groupState = context.watch<GroupCubit>().state;
+    final currentId = item.groupId.toInt();
+    final currentName = _groupNameOf(groupState.groups, currentId);
+    final subtitle = currentId == 0
+        ? al.sharePrivateOnly
+        : '${al.shareToGroup}：$currentName';
     return Card(
       margin: const EdgeInsets.only(top: 12),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      child: ListTile(
+        leading: const Icon(Icons.groups_outlined),
+        title: Text(al.shareWithGroup),
+        subtitle: Text(subtitle),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => _pickScope(context),
+      ),
+    );
+  }
+
+  String _groupNameOf(List<GroupView> groups, int id) {
+    for (final g in groups) {
+      if (g.id == id) return g.name;
+    }
+    return '群组 #$id';
+  }
+
+  Future<void> _pickScope(BuildContext context) async {
+    final al = AppLocalizations.of(context)!;
+    final cubit = context.read<InventoryDetailCubit>();
+    final groups = context.read<GroupCubit>().state.groups;
+    final current = item.groupId.toInt();
+
+    final choice = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                const Icon(Icons.groups_outlined, size: 18),
-                const SizedBox(width: 8),
-                Text(al.shareWithGroup, style: Theme.of(context).textTheme.titleSmall),
-              ],
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Text(
+                al.shareToGroup,
+                style: Theme.of(ctx).textTheme.titleMedium,
+              ),
             ),
-            const SizedBox(height: 8),
-            BlocBuilder<GroupCubit, GroupState>(
-              builder: (context, groupState) {
-                if (groupState.groups.isEmpty) {
-                  return Text(
-                    al.groupNoneYet,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  );
-                }
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    ScopeSelector(
-                      scope: shared
-                          ? DataScope.DATA_SCOPE_GROUP
-                          : DataScope.DATA_SCOPE_PRIVATE,
-                      groups: groupState.groups,
-                      groupId: shared ? item.groupId.toInt() : null,
-                      dense: true,
-                      onChanged: (scope, groupId) {
-                        context
-                            .read<InventoryDetailCubit>()
-                            .updateScope(scope, groupId: groupId);
-                      },
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      shared ? al.shareWithGroupShared : al.shareWithGroupHint,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ],
-                );
-              },
+            ListTile(
+              leading: const Icon(Icons.person_outline),
+              title: Text(al.scopePrivate),
+              subtitle: Text(al.sharePrivateOnly),
+              trailing: current == 0 ? const Icon(Icons.check) : null,
+              onTap: () => Navigator.pop(ctx, 0),
             ),
+            for (final g in groups)
+              _groupTile(ctx, g, current),
+            if (groups.isEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+                child: Text(al.groupNoneYet),
+              ),
           ],
         ),
       ),
+    );
+    if (choice == null || choice == current) return;
+    await cubit.updateScope(
+      choice == 0 ? DataScope.DATA_SCOPE_PRIVATE : DataScope.DATA_SCOPE_GROUP,
+      groupId: choice == 0 ? null : choice,
+    );
+  }
+
+  Widget _groupTile(BuildContext ctx, GroupView g, int current) {
+    final al = AppLocalizations.of(ctx)!;
+    final canWrite = g.myRole == GroupRole.GROUP_ROLE_OWNER ||
+        g.myPermission == GroupPermission.GROUP_PERMISSION_WRITE;
+    final subtitle = canWrite ? al.groupReadWrite : al.groupReadOnly;
+    return ListTile(
+      leading: const Icon(Icons.groups),
+      title: Text(g.name, overflow: TextOverflow.ellipsis),
+      subtitle: Text(subtitle),
+      trailing: current == g.id ? const Icon(Icons.check) : null,
+      enabled: canWrite,
+      onTap: canWrite ? () => Navigator.pop(ctx, g.id) : null,
     );
   }
 }

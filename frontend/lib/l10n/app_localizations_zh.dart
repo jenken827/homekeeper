@@ -1491,6 +1491,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get shareToGroup => '共享到群组';
 
   @override
+  String get sharePrivateOnly => '只有自己能看';
+
+  @override
   String get shareWithGroupShared => '已共享，群组成员都能看到；有写权限的成员还能记账和操作库存。';
 
   @override

@@ -536,6 +536,7 @@
   "shareWithGroup": "Share with group",
   "shareWithGroupHint": "Group members can view it; members with edit permission can also record transactions or manage inventory.",
   "shareToGroup": "Share with group",
+  "sharePrivateOnly": "Only you can see it",
   "shareWithGroupShared": "Shared: every member can see it, and members with write access can record transactions and manage stock.",
   "groupNoneYet": "No group yet. Create one under Settings → Groups, then come back to share.",
   "onlyCreatorCanEdit": "Only the creator can edit, delete, or change sharing",

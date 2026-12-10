@@ -1519,6 +1519,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shareToGroup => 'Share with group';
 
   @override
+  String get sharePrivateOnly => 'Only you can see it';
+
+  @override
   String get shareWithGroupShared =>
       'Shared: every member can see it, and members with write access can record transactions and manage stock.';
 

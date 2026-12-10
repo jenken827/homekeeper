@@ -3002,6 +3002,12 @@ abstract class AppLocalizations {
   /// **'共享到群组'**
   String get shareToGroup;
 
+  /// No description provided for @sharePrivateOnly.
+  ///
+  /// In zh, this message translates to:
+  /// **'只有自己能看'**
+  String get sharePrivateOnly;
+
   /// No description provided for @shareWithGroupShared.
   ///
   /// In zh, this message translates to:
