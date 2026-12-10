@@ -147,12 +147,18 @@ class InventoryDetailCubit extends Cubit<InventoryDetailState> {
   }
 
   /// 切换共享范围（仅创建者可操作，服务端会再校验）
-  Future<void> updateScope(bool shared) async {
+  /// 改归属：私有 / 共享到哪个群组
+  ///
+  /// 共享必须带上具体 group_id——用户可能加入了多个群组，只发 scope 服务端只能报「请选择群组」。
+  Future<void> updateScope(DataScope scope, {int? groupId}) async {
+    if (scope == DataScope.DATA_SCOPE_GROUP && (groupId ?? 0) == 0) {
+      emit(state.copyWith(error: '请先选择要共享到哪个群组'));
+      return;
+    }
     final res = await _repo.inventoryUpdate(
       id: itemId,
-      scope: shared
-          ? DataScope.DATA_SCOPE_GROUP
-          : DataScope.DATA_SCOPE_PRIVATE,
+      scope: scope,
+      groupId: scope == DataScope.DATA_SCOPE_GROUP ? groupId : null,
     );
     await _after(res.success, res.message, '共享范围已更新');
   }

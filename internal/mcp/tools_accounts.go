@@ -62,9 +62,30 @@ func recentAccountUsage(ctx context.Context, userId string) map[uint32]accountUs
 //  3. 都没给时按最近 30 天使用次数猜一个（只有一个账户就直接用）；
 //  4. 猜不出来或并列第一时把候选返回给模型，让它反问用户。
 func resolveAccountSmart(ctx context.Context, userId, spec, hint string) (uint32, string, bool, []string, error) {
+	return resolveAccountSmartIn(ctx, userId, spec, hint, 0, false)
+}
+
+// resolveAccountSmartIn 同 resolveAccountSmart，但可以限定范围（记到某个群组/只看私有）
+func resolveAccountSmartIn(ctx context.Context, userId, spec, hint string, groupID uint32, scoped bool) (uint32, string, bool, []string, error) {
 	list, err := accounts(ctx, userId)
 	if err != nil {
 		return 0, "", false, nil, err
+	}
+	if scoped {
+		filtered := make([]*native.AssetAccountView, 0, len(list))
+		for _, item := range list {
+			if item.GetGroupId() == groupID {
+				filtered = append(filtered, item)
+			}
+		}
+		list = filtered
+		if len(list) == 0 {
+			where := "私有范围"
+			if groupID > 0 {
+				where = "这个群组"
+			}
+			return 0, "", false, nil, fmt.Errorf("%s里还没有资产账户，请先在 App 里创建一个", where)
+		}
 	}
 	if len(list) == 0 {
 		return 0, "", false, nil, fmt.Errorf("还没有资产账户，请先在 App 里创建一个")
@@ -74,15 +95,15 @@ func resolveAccountSmart(ctx context.Context, userId, spec, hint string) (uint32
 	hint = strings.TrimSpace(hint)
 	if spec != "" {
 		// 模型明确给了账户：匹配不上就把候选还给它，不要按 hint 或用量悄悄换一个
-		id, name, _, matchErr := resolveAccount(ctx, userId, spec)
+		id, name, _, matchErr := resolveAccountIn(ctx, userId, spec, groupID, scoped)
 		if matchErr != nil {
-			_, _, candidates, _ := resolveAccount(ctx, userId, spec)
+			_, _, candidates, _ := resolveAccountIn(ctx, userId, spec, groupID, scoped)
 			return 0, "", false, candidates, matchErr
 		}
 		return id, name, false, nil, nil
 	}
 	if hint != "" {
-		if id, name, _, matchErr := resolveAccount(ctx, userId, hint); matchErr == nil {
+		if id, name, _, matchErr := resolveAccountIn(ctx, userId, hint, groupID, scoped); matchErr == nil {
 			return id, name, false, nil, nil
 		}
 	}
@@ -126,13 +147,15 @@ func toolCreateAccount() *Tool {
 			"用户说「我还有个招行卡」「新开一张信用卡」「加个现金账户」时调用。\n" +
 			"金额口径：balance 是**当前余额，单位元**，可为 0；信用卡这类欠款账户可以传负数。\n" +
 			"类型口径：account_type=normal（普通）/ deal（往来/先用后付，余额可为负）。\n" +
-			"已存在同名账户时会报错并把现有账户列出来，不要重复创建。",
+			"已存在同名账户时会报错并把现有账户列出来，不要重复创建。\n" +
+			"群组口径：用户说「这是家里/书房共用的卡」时传 group（先 list_groups 确认群组名）；没说就建私有。",
 		Schema: mustSchema(`{
 			"type":"object",
 			"properties":{
 				"name":{"type":"string","description":"账户名，如「招商银行」「现金」"},
 				"account_type":{"type":"string","enum":["normal","deal"],"description":"缺省 normal"},
 				"balance":{"type":"number","description":"当前余额，单位元，缺省 0"},
+				"group":{"type":"string","description":"共享到哪个群组：群组名或 id；省略=私有。用户说「这是家里的卡」时传"},
 				"note":{"type":"string","description":"备注，可省略"}
 			},
 			"required":["name"],
@@ -145,13 +168,23 @@ func toolCreateAccount() *Tool {
 				return errorf("name 不能为空"), nil
 			}
 
+			groupID, groupName, permission, groupErr := groupRef(ctx, userId, call.StrOr("group", ""))
+			if groupErr != nil {
+				return errorf("%v", groupErr), nil
+			}
+			if groupID > 0 && (permission == nil ||
+				*permission != native.GroupPermission_GROUP_PERMISSION_WRITE) {
+				return errorf("你在群组「%s」是只读权限，不能在里面新建共享账户", groupName), nil
+			}
+
 			existing, err := accounts(ctx, userId)
 			if err != nil {
 				return errorf("读取账户失败: %v", err), nil
 			}
+			// 同名只在同一范围里算重复：自己的「微信」和家里的「微信」是两笔账
 			for _, item := range existing {
-				if item.GetName() == name {
-					return errorf("已经有叫「%s」的账户了（ID %d），不用重复创建", name, item.GetId()), nil
+				if item.GetName() == name && item.GetGroupId() == groupID {
+					return errorf("这个范围里已经有叫「%s」的账户了（ID %d），不用重复创建", name, item.GetId()), nil
 				}
 			}
 
@@ -170,6 +203,10 @@ func toolCreateAccount() *Tool {
 				AccountType:    accountType.Enum(),
 				Color:          strPtr("#50c495"),
 			}
+			if groupID > 0 {
+				req.Scope = native.DataScope_DATA_SCOPE_GROUP.Enum()
+				req.GroupId = &groupID
+			}
 			if note := call.StrOr("note", ""); note != "" {
 				req.Note = &note
 			}
@@ -183,14 +220,20 @@ func toolCreateAccount() *Tool {
 				kind = "往来账户"
 			}
 			summary := fmt.Sprintf("已新建%s「%s」，余额 %.2f 元", kind, name, yuan(balance))
-			return jsonResult(map[string]any{
+			payload := map[string]any{
 				"ok":            true,
 				"account_id":    id,
 				"name":          name,
 				"account_type":  strings.ToLower(accountType.String()),
 				"balance_yuan":  yuan(balance),
 				"human_summary": summary,
-			}), nil
+			}
+			if groupID > 0 {
+				payload["group_id"] = groupID
+				payload["group_name"] = groupName
+				payload["human_summary"] = summary + fmt.Sprintf("，已共享到「%s」", groupName)
+			}
+			return jsonResult(payload), nil
 		},
 	}
 }

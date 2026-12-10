@@ -17,6 +17,8 @@ const instructions = "生活管家（homekeeper）是家庭记账 + 物品库存
 	"记账前先用 list_accounts / query_spending 了解上下文；金额单位是元（不是分）。" +
 	"用户说『昨天』『上周』时换算成具体日期再传 occurred_at；只说『12.08』『12月8日』这种不带年份的月日就原样传，年份由服务端补，不要自己补。" +
 	"用户没说账户时，把原话里的账户线索放进 account_hint；不确定就用 list_accounts 里 used_last_30d 最高的账户，并在回复里说明。" +
+	"群组（共享小组）：用户说「记到 <群组名>」『家里共用的』时先 list_groups 确认名字，再把 group 传给写工具；" +
+	"没说就记私有，多个群组又没说哪个要先问。记账的归属跟着账户（list_accounts 的 group_name），入库的归属看 group 参数。" +
 	"库存侧：问『还有没有/剩多少』用 inventory_search 或 inventory_detail；问『快过期了』用 expiring_soon；" +
 	"买之前先用 check_before_buy 查重；『没了/吃完了』用 log_consume(all=true)；盘点用 log_adjust（传实际数量）；" +
 	"借出/归还/丢弃/送人用 set_lot_state，note 里写清借给谁或原因；换位置用 move_item。" +

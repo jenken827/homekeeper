@@ -20,6 +20,7 @@ import (
 type StockRow struct {
 	ItemId        uint32
 	Name          string
+	GroupId       uint32 // 0 = 私有物品；>0 = 群组共享
 	BaseUnit      string
 	CategoryPath  string
 	Sensitivity   int32
@@ -62,6 +63,19 @@ func dayOf(raw string) string {
 // 一句「买了挂面」在记账那边只是一行金额，在库存这边是一个批次——
 // 两边共用同一张单据，所以入库不需要再录一次。
 func InventoryStockFromReceipt(ctx context.Context, userId string, receiptId uint32) (int, *models.Err) {
+	return InventoryStockFromReceiptInGroup(ctx, userId, receiptId, 0)
+}
+
+// InventoryStockFromReceiptInGroup 同上，但把这次入库的物品记到指定群组（groupID=0 为私有）。
+//
+// 群组是 2026-12 加的概念：AI/接口得能说清「这袋米是家里共用的」，
+// 否则所有东西都会落在创建者私有空间，群组成员在共享范围里永远看不到。
+func InventoryStockFromReceiptInGroup(ctx context.Context, userId string, receiptId, groupID uint32) (int, *models.Err) {
+	if groupID > 0 {
+		if e := requireGroupWriteAccess(userId, groupID, "入库到共享群组"); e != nil {
+			return 0, e
+		}
+	}
 	receipt, items, err := db.ReceiptGetById(receiptId, userId)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -96,7 +110,7 @@ func InventoryStockFromReceipt(ctx context.Context, userId string, receiptId uin
 			unit = *item.Unit
 		}
 
-		invItem, err := InventoryEnsureItem(ctx, userId, name, unit)
+		invItem, err := InventoryEnsureItemInGroup(ctx, userId, name, unit, groupID)
 		if err != nil {
 			return added, err
 		}
@@ -138,9 +152,21 @@ func InventoryStockFromReceipt(ctx context.Context, userId string, receiptId uin
 	return added, nil
 }
 
-// InventoryEnsureItem 按名字找物品，没有就建一个
+// InventoryEnsureItem 按名字找物品，没有就建一个（私有）
 func InventoryEnsureItem(ctx context.Context, userId, name, unit string) (*entity.InventoryItemORM, *models.Err) {
-	if existing, err := db.InventoryItemGetByName(userId, name); err == nil {
+	return InventoryEnsureItemInGroup(ctx, userId, name, unit, 0)
+}
+
+// InventoryEnsureItemInGroup 按名字在指定作用域里找物品，没有就建到该群组（groupID=0 为私有）。
+//
+// 同名物品在私有和群组里可能各有一份（自己的雨伞 vs 家里共用的雨伞），
+// 所以查找必须限定作用域，不能跨范围复用。
+func InventoryEnsureItemInGroup(ctx context.Context, userId, name, unit string, groupID uint32) (*entity.InventoryItemORM, *models.Err) {
+	scope := db.PrivateScope(userId)
+	if groupID > 0 {
+		scope = db.GroupScope(groupID)
+	}
+	if existing, err := db.InventoryItemGetByNameScoped(scope, name); err == nil {
 		return existing, nil
 	}
 	baseUnit := unit
@@ -154,6 +180,9 @@ func InventoryEnsureItem(ctx context.Context, userId, name, unit string) (*entit
 		BaseUnit:     &baseUnit,
 		CategoryPath: strPtrValue(inferInventoryCategory(name)),
 		Sensitivity:  &sensitivity,
+	}
+	if groupID > 0 {
+		row.GroupId = &groupID
 	}
 	if err := db.InventoryItemCreate(row); err != nil {
 		return nil, &models.Err{E: err, C: native.RespCode_DB_ERROR}
@@ -201,6 +230,7 @@ func InventorySearchScoped(ctx context.Context, scope db.DataScope, keyword, cat
 		item := StockRow{
 			ItemId:        row.ItemId,
 			Name:          row.Name,
+			GroupId:       row.GroupId,
 			BaseUnit:      row.BaseUnit,
 			CategoryPath:  row.CategoryPath,
 			Sensitivity:   row.Sensitivity,

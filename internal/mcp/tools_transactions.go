@@ -29,6 +29,7 @@ func toolTransferMoney() *Tool {
 				"from_account":{"type":"string","description":"转出账户名或 ID"},
 				"to_account":{"type":"string","description":"转入账户名或 ID"},
 				"occurred_at":{"type":"string","description":"今天/昨天/前天/MM-DD/YYYY-MM-DD（不带年份的月日原样传，服务端补年份）"},
+				"group":{"type":"string","description":"转到/转出哪个共享群组里的账户：群组名或 id；同名账户跨范围时必传"},
 				"note":{"type":"string","description":"备注，可省略"},
 				"tags":{"type":"array","items":{"type":"string"},"description":"标签名列表，可省略"}
 			},
@@ -42,11 +43,21 @@ func toolTransferMoney() *Tool {
 				return errorf("amount 必须是正数（单位元）"), nil
 			}
 
-			fromId, fromName, _, err := resolveAccount(ctx, userId, call.StrOr("from_account", ""))
+			groupSpec := call.StrOr("group", "")
+			groupID, groupName, permission, groupErr := groupRef(ctx, userId, groupSpec)
+			if groupErr != nil {
+				return errorf("%v", groupErr), nil
+			}
+			scoped := groupSpec != ""
+			if groupID > 0 && (permission == nil ||
+				*permission != native.GroupPermission_GROUP_PERMISSION_WRITE) {
+				return errorf("你在群组「%s」是只读权限，不能在里面转账", groupName), nil
+			}
+			fromId, fromName, _, err := resolveAccountIn(ctx, userId, call.StrOr("from_account", ""), groupID, scoped)
 			if err != nil {
 				return errorf("转出账户：%v", err), nil
 			}
-			toId, toName, _, err := resolveAccount(ctx, userId, call.StrOr("to_account", ""))
+			toId, toName, _, err := resolveAccountIn(ctx, userId, call.StrOr("to_account", ""), groupID, scoped)
 			if err != nil {
 				return errorf("转入账户：%v", err), nil
 			}

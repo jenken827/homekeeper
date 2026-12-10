@@ -2996,6 +2996,24 @@ abstract class AppLocalizations {
   /// **'开启后群组成员可查看；有可记账权限的成员还能记账或操作库存。'**
   String get shareWithGroupHint;
 
+  /// No description provided for @shareToGroup.
+  ///
+  /// In zh, this message translates to:
+  /// **'共享到群组'**
+  String get shareToGroup;
+
+  /// No description provided for @shareWithGroupShared.
+  ///
+  /// In zh, this message translates to:
+  /// **'已共享，群组成员都能看到；有写权限的成员还能记账和操作库存。'**
+  String get shareWithGroupShared;
+
+  /// No description provided for @groupNoneYet.
+  ///
+  /// In zh, this message translates to:
+  /// **'还没有群组。先在「设置 → 群组」里建一个，再回来共享。'**
+  String get groupNoneYet;
+
   /// No description provided for @onlyCreatorCanEdit.
   ///
   /// In zh, this message translates to:

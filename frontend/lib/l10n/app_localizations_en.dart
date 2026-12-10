@@ -1516,6 +1516,17 @@ class AppLocalizationsEn extends AppLocalizations {
       'Group members can view it; members with edit permission can also record transactions or manage inventory.';
 
   @override
+  String get shareToGroup => 'Share with group';
+
+  @override
+  String get shareWithGroupShared =>
+      'Shared: every member can see it, and members with write access can record transactions and manage stock.';
+
+  @override
+  String get groupNoneYet =>
+      'No group yet. Create one under Settings → Groups, then come back to share.';
+
+  @override
   String get onlyCreatorCanEdit =>
       'Only the creator can edit, delete, or change sharing';
 

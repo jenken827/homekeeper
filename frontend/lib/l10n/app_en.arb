@@ -535,6 +535,9 @@
   "sharedItem": "Group item",
   "shareWithGroup": "Share with group",
   "shareWithGroupHint": "Group members can view it; members with edit permission can also record transactions or manage inventory.",
+  "shareToGroup": "Share with group",
+  "shareWithGroupShared": "Shared: every member can see it, and members with write access can record transactions and manage stock.",
+  "groupNoneYet": "No group yet. Create one under Settings → Groups, then come back to share.",
   "onlyCreatorCanEdit": "Only the creator can edit, delete, or change sharing",
   "recordedBy": "Recorded by",
   "groupStatsHint": "Scope: all transactions on group-shared accounts"

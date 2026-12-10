@@ -210,6 +210,12 @@ class _AssetsView extends StatelessWidget {
         (isEdit && (account?.groupId.toInt() ?? 0) != 0
             ? DataScope.DATA_SCOPE_GROUP
             : (isEdit ? DataScope.DATA_SCOPE_PRIVATE : cubit.state.scope));
+    // 共享到哪个群组：编辑时取该账户所在群组，新建时取页面当前选中的群组。
+    // 用户可能加了多个群组，所以这一项要和「共享」开关分开选。
+    var groupId = isEdit
+        ? (account?.groupId.toInt() ?? 0)
+        : (group.selectedGroup?.id ?? 0);
+    if (groupId == 0) groupId = group.selectedGroup?.id ?? 0;
 
     await showDialog(
       context: context,
@@ -262,9 +268,37 @@ class _AssetsView extends StatelessWidget {
                         scope = v
                             ? DataScope.DATA_SCOPE_GROUP
                             : DataScope.DATA_SCOPE_PRIVATE;
-                        if (v) accountType = AccountType.NORMAL;
+                        if (v) {
+                          accountType = AccountType.NORMAL;
+                          if (groupId == 0) {
+                            groupId = group.selectedGroup?.id ?? 0;
+                          }
+                        }
                       }),
                     ),
+                    // 多个群组时必须让用户挑一个，否则只能记到「默认」那个
+                    if (scope == DataScope.DATA_SCOPE_GROUP &&
+                        group.groups.length > 1)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: DropdownButtonFormField<int>(
+                          initialValue: group.groups
+                                  .any((g) => g.id == groupId)
+                              ? groupId
+                              : group.groups.first.id,
+                          decoration: InputDecoration(labelText: al.shareToGroup),
+                          items: [
+                            for (final g in group.groups)
+                              DropdownMenuItem(
+                                value: g.id,
+                                child: Text(g.name, overflow: TextOverflow.ellipsis),
+                              ),
+                          ],
+                          onChanged: (v) => setDialogState(() {
+                            if (v != null) groupId = v;
+                          }),
+                        ),
+                      ),
                   ],
                   const SizedBox(height: 16),
                   ListTile(
@@ -309,8 +343,8 @@ class _AssetsView extends StatelessWidget {
                         currentBalance: balance.round(),
                         accountType: accountType,
                         scope: scope,
-                        groupId: (account?.groupId.toInt() ?? 0) > 0
-                            ? account!.groupId.toInt()
+                        groupId: scope == DataScope.DATA_SCOPE_GROUP
+                            ? (groupId > 0 ? groupId : null)
                             : null,
                       );
                     } else {
@@ -321,7 +355,7 @@ class _AssetsView extends StatelessWidget {
                         accountType: accountType,
                         scope: scope,
                         groupId: scope == DataScope.DATA_SCOPE_GROUP
-                            ? group.selectedGroupId
+                            ? (groupId > 0 ? groupId : null)
                             : null,
                       );
                     }

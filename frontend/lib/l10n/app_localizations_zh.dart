@@ -1488,6 +1488,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get shareWithGroupHint => '开启后群组成员可查看；有可记账权限的成员还能记账或操作库存。';
 
   @override
+  String get shareToGroup => '共享到群组';
+
+  @override
+  String get shareWithGroupShared => '已共享，群组成员都能看到；有写权限的成员还能记账和操作库存。';
+
+  @override
+  String get groupNoneYet => '还没有群组。先在「设置 → 群组」里建一个，再回来共享。';
+
+  @override
   String get onlyCreatorCanEdit => '只有创建者可以修改、删除或改变共享范围';
 
   @override

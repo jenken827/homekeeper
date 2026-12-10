@@ -17,6 +17,7 @@ import (
 // coreTools 全部工具（顺序即声明顺序）
 func coreTools() []*Tool {
 	return []*Tool{
+		toolListGroups(),
 		toolListAccounts(),
 		toolCreateAccount(),
 		toolUpdateAccount(),
@@ -230,9 +231,33 @@ func resolveCategory(ctx context.Context, userId, spec string) (uint32, string, 
 
 // resolveAccount 名字（或 ID）→ 资产账户；只给一个账户时可以省略
 func resolveAccount(ctx context.Context, userId, spec string) (uint32, string, []string, error) {
+	return resolveAccountIn(ctx, userId, spec, 0, false)
+}
+
+// resolveAccountIn 同 resolveAccount，但可以限定范围（scoped=true 时只看该群组，groupID=0 表示只看私有）。
+//
+// 为什么要限定：共享之后「微信」可能私有和群组各有一个，光看名字分不出来，
+// 记错范围就是另一本账。
+func resolveAccountIn(ctx context.Context, userId, spec string, groupID uint32, scoped bool) (uint32, string, []string, error) {
 	list, err := accounts(ctx, userId)
 	if err != nil {
 		return 0, "", nil, err
+	}
+	if scoped {
+		filtered := make([]*native.AssetAccountView, 0, len(list))
+		for _, item := range list {
+			if item.GetGroupId() == groupID {
+				filtered = append(filtered, item)
+			}
+		}
+		list = filtered
+		if len(list) == 0 {
+			where := "私有范围"
+			if groupID > 0 {
+				where = "这个群组"
+			}
+			return 0, "", nil, fmt.Errorf("%s里还没有资产账户", where)
+		}
 	}
 	if len(list) == 0 {
 		return 0, "", nil, fmt.Errorf("还没有资产账户，请先在 App 里创建一个")
@@ -257,10 +282,25 @@ func resolveAccount(ctx context.Context, userId, spec string) (uint32, string, [
 		}
 	}
 	want := strings.TrimSpace(spec)
+	var sameName []*native.AssetAccountView
 	for _, item := range list {
 		if item.GetName() == want {
-			return item.GetId(), item.GetName(), nil, nil
+			sameName = append(sameName, item)
 		}
+	}
+	if len(sameName) == 1 {
+		return sameName[0].GetId(), sameName[0].GetName(), nil, nil
+	}
+	if len(sameName) > 1 {
+		// 同名跨范围：列出来让模型带 group 重试，别自己挑一个
+		names := groupNames(ctx, userId)
+		candidates := make([]string, 0, len(sameName))
+		for _, item := range sameName {
+			candidates = append(candidates, fmt.Sprintf("%s（%s）",
+				item.GetName(), scopeWord(item.GetGroupId(), names)))
+		}
+		return 0, "", nil, fmt.Errorf("有多个叫 %q 的账户：%s，请用 group 指明范围",
+			want, strings.Join(candidates, "、"))
 	}
 	var matched []*native.AssetAccountView
 	for _, item := range list {
@@ -311,6 +351,7 @@ func toolListAccounts() *Tool {
 				return errorf("读取账户失败: %v", err), nil
 			}
 			usage := recentAccountUsage(ctx, call.Principal.UserIDString())
+			names := groupNames(ctx, call.Principal.UserIDString())
 			items := make([]map[string]any, 0, len(list))
 			total := 0.0
 			for _, item := range list {
@@ -321,6 +362,13 @@ func toolListAccounts() *Tool {
 					"balance_yuan": yuan(item.GetCurrentBalance()),
 					"account_type": item.GetAccountType().String(),
 					"note":         item.GetNote(),
+					// 共享账户上的流水自动属于该群组：模型靠这两项判断该记到哪
+					"group_id":   item.GetGroupId(),
+					"group_name": scopeWord(item.GetGroupId(), names),
+					"can_write":  item.GetCanWrite(),
+				}
+				if item.GetOwnerName() != "" && item.GetGroupId() > 0 {
+					row["owner_name"] = item.GetOwnerName()
 				}
 				if stat, ok := usage[item.GetId()]; ok {
 					row["used_last_30d"] = stat.Count
@@ -496,6 +544,7 @@ func toolLogExpense() *Tool {
 				"category":{"type":"string","description":"分类名或 ID"},
 				"account":{"type":"string","description":"账户名或 ID；能从支付方式判断时务必传"},
 				"account_hint":{"type":"string","description":"用户原话里跟账户/支付方式有关的片段，如「用微信」「刷信用卡」"},
+				"group":{"type":"string","description":"这笔账记到哪个共享群组：群组名或 id；省略=跟账户保持一致。同名账户跨范围时必须传"},
 				"occurred_at":{"type":"string","description":"今天/昨天/前天/MM-DD/YYYY-MM-DD（不带年份的月日原样传，服务端补年份）"},
 				"note":{"type":"string","description":"用户原话里的补充说明，可省略"},
 				"tags":{"type":"array","items":{"type":"string"},"description":"标签名列表，可省略"}
@@ -518,8 +567,17 @@ func toolLogExpense() *Tool {
 			if err != nil {
 				return errorf("%v", err), nil
 			}
-			accountId, accountName, accountGuess, _, err := resolveAccountSmart(
-				ctx, userId, call.StrOr("account", ""), call.StrOr("account_hint", ""))
+			groupID, groupName, permission, groupErr := groupRef(ctx, userId, call.StrOr("group", ""))
+			if groupErr != nil {
+				return errorf("%v", groupErr), nil
+			}
+			if groupID > 0 && (permission == nil ||
+				*permission != native.GroupPermission_GROUP_PERMISSION_WRITE) {
+				return errorf("你在群组「%s」是只读权限，不能往里面记账", groupName), nil
+			}
+			accountId, accountName, accountGuess, _, err := resolveAccountSmartIn(
+				ctx, userId, call.StrOr("account", ""), call.StrOr("account_hint", ""),
+				groupID, call.StrOr("group", "") != "")
 			if err != nil {
 				return errorf("%v", err), nil
 			}
@@ -600,7 +658,8 @@ func toolLogPurchase() *Tool {
 			"明细口径：items 里只填用户说到的字段——只报了名字就只传 phrase；报了数量和单价就都传。\n" +
 			"  行金额与整单金额都齐时工具会校验合计，不等于会报错（小票折扣/抹零最容易出错），此时请把差额说给用户。\n" +
 			"草稿口径：draft 默认 true，只落单据不生成交易；用户明确说『记上』且给了分类和账户时才传 false。\n" +
-			"分类/账户口径与 log_expense 相同：匹配不到会返回候选，请让用户挑。",
+			"分类/账户口径与 log_expense 相同：匹配不到会返回候选，请让用户挑。\n" +
+			"群组口径：用户说「这是家里共用的」并给了群组名时传 group（先 list_groups 确认名字）；没说就记私有。",
 		Schema: mustSchema(`{
 			"type":"object",
 			"properties":{
@@ -612,6 +671,7 @@ func toolLogPurchase() *Tool {
 				"note":{"type":"string","description":"补充说明，可省略"},
 				"draft":{"type":"boolean","description":"缺省 true：只落单据，不生成交易"},
 				"stock":{"type":"boolean","description":"缺省 false：为 true 时把行项目入库存（买了实物才开）"},
+				"group":{"type":"string","description":"入库到哪个共享群组：群组名或 id；省略=私有。用户说「记到家里/记到 XX 群组」时传"},
 				"items":{"type":"array","description":"行项目，可为空数组","items":{
 					"type":"object",
 					"properties":{
@@ -732,7 +792,22 @@ func toolLogPurchase() *Tool {
 
 			// 入库是独立开关：买了实物才开（打车、服务类不进库存）
 			if call.BoolOr("stock", false) {
-				added, stockErr := services.InventoryStockFromReceipt(ctx, userId, receiptId)
+				groupID, groupName, perm, groupErr := groupRef(ctx, userId, call.StrOr("group", ""))
+				if groupErr != nil {
+					payload["stock_error"] = groupErr.Error()
+					payload["human_summary"] = summary + "；入库失败：" + groupErr.Error()
+					return jsonResult(payload), nil
+				}
+				if groupID > 0 && (perm == nil || *perm != native.GroupPermission_GROUP_PERMISSION_WRITE) {
+					payload["stock_error"] = "你在该群组是只读权限，不能往里面加物品"
+					payload["human_summary"] = summary + "；入库失败：该群组只读"
+					return jsonResult(payload), nil
+				}
+				added, stockErr := services.InventoryStockFromReceiptInGroup(ctx, userId, receiptId, groupID)
+				if groupErr == nil && groupID > 0 && added > 0 {
+					payload["group_id"] = groupID
+					payload["group_name"] = groupName
+				}
 				if stockErr != nil {
 					payload["stock_error"] = stockErr.E.Error()
 				} else {
@@ -968,6 +1043,7 @@ func toolInventorySearch() *Tool {
 			}
 
 			items := make([]map[string]any, 0, len(rows))
+			names := groupNames(ctx, userId)
 			for _, row := range rows {
 				item := map[string]any{
 					"item_id":    row.ItemId,
@@ -975,6 +1051,8 @@ func toolInventorySearch() *Tool {
 					"qty":        row.Qty,
 					"unit":       row.BaseUnit,
 					"expires_in": row.ExpiresInDays,
+					"group_id":   row.GroupId,
+					"group_name": scopeWord(row.GroupId, names),
 				}
 				if row.Location != "" {
 					item["location"] = row.Location
@@ -1090,6 +1168,7 @@ func toolExpiringSoon() *Tool {
 				return errorf("查询失败: %v", e.E), nil
 			}
 			items := make([]map[string]any, 0, len(rows))
+			names := groupNames(ctx, userId)
 			for _, row := range rows {
 				items = append(items, map[string]any{
 					"item_id":    row.ItemId,
@@ -1099,6 +1178,8 @@ func toolExpiringSoon() *Tool {
 					"expires_at": row.SoonestExpiry,
 					"expires_in": row.ExpiresInDays,
 					"location":   row.Location,
+					"group_id":   row.GroupId,
+					"group_name": scopeWord(row.GroupId, names),
 				})
 			}
 			summary := fmt.Sprintf("%d 天内到期 %d 项", days, len(items))

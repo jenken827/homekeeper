@@ -145,6 +145,27 @@ func mustGroupFor(userId string, groupId uint32) (*GroupAccess, *models.Err) {
 	return access, nil
 }
 
+// requireGroupWriteAccess 往群组里写数据前的权限闸：必须是成员且不是只读。
+//
+// 「能不能看见」和「能不能写」是两回事：AI 只读成员问「家里有多少米」要能答，
+// 但入库/记账必须挡住（群组成员默认只读，创建者才能加人、改权限）。
+func requireGroupWriteAccess(userId string, groupId uint32, what string) *models.Err {
+	if groupId == 0 {
+		return nil
+	}
+	access, err := GroupAccessFor(userId, groupId)
+	if err != nil {
+		return &models.Err{E: err, C: native.RespCode_DB_ERROR}
+	}
+	if access == nil {
+		return &models.Err{E: errors.New("你不在这个群组里"), C: native.RespCode_PERMISSION_DENIED}
+	}
+	if !access.CanWrite() {
+		return &models.Err{E: fmt.Errorf("你在该群组是只读权限，不能%s", what), C: native.RespCode_PERMISSION_DENIED}
+	}
+	return nil
+}
+
 // mustGroupOwnerFor 只有群组创建者能管理成员
 func mustGroupOwnerFor(userId string, groupId uint32) (*GroupAccess, *models.Err) {
 	access, e := mustGroupFor(userId, groupId)

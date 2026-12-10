@@ -4,15 +4,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:homekeeper/api/server_repository.dart';
+import 'package:homekeeper/blocs/group_cubit.dart';
 import 'package:homekeeper/blocs/inventory_detail_cubit.dart';
 import 'package:homekeeper/l10n/l10n.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:homekeeper/widgets/attachment_image.dart';
 import 'package:homekeeper/proto/native/attachment_api.pb.dart';
+import 'package:homekeeper/proto/native/enum.pbenum.dart';
 import 'package:homekeeper/proto/native/inventory_api.pb.dart';
 import 'package:homekeeper/utils/inventory_display.dart';
 import 'package:homekeeper/widgets/ai_fab.dart';
 import 'package:homekeeper/widgets/inventory_dialogs.dart';
+import 'package:homekeeper/widgets/scope_selector.dart';
 
 /// 物品详情：档案、批次（含借出/丢弃状态）、最近流水，以及所有写操作
 class InventoryDetailPage extends StatelessWidget {
@@ -22,11 +25,19 @@ class InventoryDetailPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (_) => InventoryDetailCubit(
-        context.read<ServerRepository>(),
-        itemId,
-      )..load(),
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider(
+          create: (_) => InventoryDetailCubit(
+            context.read<ServerRepository>(),
+            itemId,
+          )..load(),
+        ),
+        // 共享给哪个群组要现查：详情页是从列表 push 出来的，拿不到列表页的 GroupCubit
+        BlocProvider(
+          create: (_) => GroupCubit(context.read<ServerRepository>())..load(),
+        ),
+      ],
       child: const _InventoryDetailView(),
     );
   }
@@ -93,17 +104,7 @@ class _InventoryDetailView extends StatelessWidget {
                             ),
                           ),
                         if (item != null && item.canManage)
-                          Card(
-                            margin: const EdgeInsets.only(top: 12),
-                            child: SwitchListTile(
-                              value: item.groupId.toInt() != 0,
-                              title: Text(al.shareWithGroup),
-                              subtitle: Text(al.shareWithGroupHint),
-                              onChanged: (v) => context
-                                  .read<InventoryDetailCubit>()
-                                  .updateScope(v),
-                            ),
-                          ),
+                          _ShareCard(item: item),
                         const SizedBox(height: 12),
                         _AttachmentStrip(
                           attachments: state.attachments,
@@ -298,6 +299,74 @@ class _MetaRow extends StatelessWidget {
             child: Text(text, style: TextStyle(fontSize: 13, color: color)),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// 归属：私有 / 共享给哪个群组
+///
+/// 用户可能加入了多个群组，所以这里必须是「选群组」而不是一个共享开关——
+/// 只发 DATA_SCOPE_GROUP 不带 group_id 时，服务端在多个群组下只能报「请选择群组」。
+class _ShareCard extends StatelessWidget {
+  final InventoryItemView item;
+
+  const _ShareCard({required this.item});
+
+  @override
+  Widget build(BuildContext context) {
+    final al = AppLocalizations.of(context)!;
+    final shared = item.groupId.toInt() != 0;
+    return Card(
+      margin: const EdgeInsets.only(top: 12),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.groups_outlined, size: 18),
+                const SizedBox(width: 8),
+                Text(al.shareWithGroup, style: Theme.of(context).textTheme.titleSmall),
+              ],
+            ),
+            const SizedBox(height: 8),
+            BlocBuilder<GroupCubit, GroupState>(
+              builder: (context, groupState) {
+                if (groupState.groups.isEmpty) {
+                  return Text(
+                    al.groupNoneYet,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  );
+                }
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ScopeSelector(
+                      scope: shared
+                          ? DataScope.DATA_SCOPE_GROUP
+                          : DataScope.DATA_SCOPE_PRIVATE,
+                      groups: groupState.groups,
+                      groupId: shared ? item.groupId.toInt() : null,
+                      dense: true,
+                      onChanged: (scope, groupId) {
+                        context
+                            .read<InventoryDetailCubit>()
+                            .updateScope(scope, groupId: groupId);
+                      },
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      shared ? al.shareWithGroupShared : al.shareWithGroupHint,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                );
+              },
+            ),
+          ],
+        ),
       ),
     );
   }
