@@ -1708,4 +1708,39 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get noteCalendarPickDay => 'Pick a day to see its entries';
+
+  @override
+  String get moduleFinance => 'Money';
+
+  @override
+  String get moduleItems => 'Items';
+
+  @override
+  String get moduleEvents => 'Events';
+
+  @override
+  String get bottomNavFinance => 'Money';
+
+  @override
+  String get bottomNavItems => 'Items';
+
+  @override
+  String get bottomNavEvents => 'Events';
+
+  @override
+  String get quickActions => 'Quick actions';
+
+  @override
+  String get quickRecurring => 'Recurring';
+
+  @override
+  String get quickCategories => 'Categories';
+
+  @override
+  String get quickTags => 'Tags';
+
+  @override
+  String eventHubSummary(int notebooks, int entries) {
+    return '$notebooks notebooks · $entries entries';
+  }
 }

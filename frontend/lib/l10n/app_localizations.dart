@@ -3355,6 +3355,72 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'选一天查看当天的记录'**
   String get noteCalendarPickDay;
+
+  /// No description provided for @moduleFinance.
+  ///
+  /// In zh, this message translates to:
+  /// **'资金管理'**
+  String get moduleFinance;
+
+  /// No description provided for @moduleItems.
+  ///
+  /// In zh, this message translates to:
+  /// **'物品管理'**
+  String get moduleItems;
+
+  /// No description provided for @moduleEvents.
+  ///
+  /// In zh, this message translates to:
+  /// **'事件管理'**
+  String get moduleEvents;
+
+  /// No description provided for @bottomNavFinance.
+  ///
+  /// In zh, this message translates to:
+  /// **'资金'**
+  String get bottomNavFinance;
+
+  /// No description provided for @bottomNavItems.
+  ///
+  /// In zh, this message translates to:
+  /// **'物品'**
+  String get bottomNavItems;
+
+  /// No description provided for @bottomNavEvents.
+  ///
+  /// In zh, this message translates to:
+  /// **'事件'**
+  String get bottomNavEvents;
+
+  /// No description provided for @quickActions.
+  ///
+  /// In zh, this message translates to:
+  /// **'常用功能'**
+  String get quickActions;
+
+  /// No description provided for @quickRecurring.
+  ///
+  /// In zh, this message translates to:
+  /// **'周期记账'**
+  String get quickRecurring;
+
+  /// No description provided for @quickCategories.
+  ///
+  /// In zh, this message translates to:
+  /// **'分类'**
+  String get quickCategories;
+
+  /// No description provided for @quickTags.
+  ///
+  /// In zh, this message translates to:
+  /// **'标签'**
+  String get quickTags;
+
+  /// No description provided for @eventHubSummary.
+  ///
+  /// In zh, this message translates to:
+  /// **'{notebooks} 本日记本 · {entries} 条记录'**
+  String eventHubSummary(int notebooks, int entries);
 }
 
 class _AppLocalizationsDelegate

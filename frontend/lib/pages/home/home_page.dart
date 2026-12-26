@@ -6,17 +6,15 @@ import 'package:homekeeper/api/server_repository.dart';
 import 'package:homekeeper/blocs/home_cubit.dart';
 import 'package:homekeeper/l10n/l10n.dart';
 import 'package:homekeeper/proto/native/enum.pbenum.dart';
-import 'package:homekeeper/proto/native/inventory_api.pb.dart';
 import 'package:homekeeper/proto/native/transaction_api.pb.dart';
 import 'package:homekeeper/router/router.dart';
-import 'package:homekeeper/utils/inventory_display.dart';
 import 'package:homekeeper/widgets/ai_fab.dart';
 import 'package:homekeeper/widgets/main_bottom_nav.dart';
+import 'package:homekeeper/widgets/module_settings_button.dart';
 
-/// 生活概览：这个月花了多少 + 家里什么快过期/该补货 + 最近流水
+/// 资金管理首页：本月收支、常用入口、最近流水
 ///
-/// 首页不再只是「财务看板」：生活管家要回答的是「今天要处理什么」，
-/// 所以临期和缺货排在流水前面。
+/// 首页只回答「钱」的问题；临期与补货归物品管理，随手记归事件管理。
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
 
@@ -49,18 +47,14 @@ class _HomeView extends StatelessWidget {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text(al.appName),
+          title: Text(al.moduleFinance),
           actions: [
             IconButton(
               icon: const Icon(Icons.add),
               tooltip: al.transactionAdd,
-              onPressed: () async {
-                await context.push(TransactionAddRoute().location);
-                if (context.mounted) {
-                  context.read<HomeCubit>().load();
-                }
-              },
+              onPressed: () => _openAddTransaction(context),
             ),
+            const ModuleSettingsButton(),
           ],
         ),
         body: BlocBuilder<HomeCubit, HomeState>(
@@ -79,60 +73,66 @@ class _HomeView extends StatelessWidget {
                     income: (summary?.totalIncome ?? Int64(0)).toInt(),
                     expense: (summary?.totalExpense ?? Int64(0)).toInt(),
                   ),
-                  const SizedBox(height: 20),
-                  _SectionHeader(
-                    title: al.homeExpiringTitle,
-                    actionLabel: al.inventoryTitle,
-                    onAction: () => context.go(InventoryRoute().location),
+                  const SizedBox(height: 24),
+                  Text(
+                    al.quickActions,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
-                  const SizedBox(height: 8),
-                  if (state.expiring.isEmpty)
-                    _EmptyHint(text: al.homeExpiringEmpty)
-                  else
-                    ...state.expiring.take(5).map(
-                          (item) => _InventoryRow(
-                            item: item,
-                            trailing: expiryLabel(
-                              context,
-                              item.expiresInDays,
-                              hasExpiry: true,
-                            ),
-                            trailingColor: expiryColor(
-                              item.expiresInDays,
-                              hasExpiry: true,
-                            ),
-                          ),
-                        ),
-                  if (state.zero.isNotEmpty) ...[
-                    const SizedBox(height: 16),
-                    _SectionHeader(
-                      title: al.homeZeroTitle,
-                      actionLabel: al.inventoryTitle,
-                      onAction: () => context.go(InventoryRoute().location),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: state.zero.take(12).map((item) {
-                        return ActionChip(
-                          avatar: Icon(
-                            inventoryIcon(item.categoryPath),
-                            size: 16,
-                          ),
-                          label: Text(item.name),
-                          onPressed: () => context.push(
-                            InventoryDetailRoute(id: item.id.toInt()).location,
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                  ],
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 12),
+                  _QuickActionsGrid(
+                    actions: [
+                      _QuickAction(
+                        icon: Icons.add_circle_outline,
+                        label: al.transactionAdd,
+                        onTap: () => _openAddTransaction(context),
+                      ),
+                      _QuickAction(
+                        icon: Icons.receipt_long,
+                        label: al.bottomNavTransactions,
+                        onTap: () => context.push(TransactionsRoute().location),
+                      ),
+                      _QuickAction(
+                        icon: Icons.account_balance_wallet_outlined,
+                        label: al.bottomNavAssets,
+                        onTap: () => context.push(AssetsRoute().location),
+                      ),
+                      _QuickAction(
+                        icon: Icons.pie_chart_outline,
+                        label: al.bottomNavStats,
+                        onTap: () => context.push(StatsRoute().location),
+                      ),
+                      _QuickAction(
+                        icon: Icons.swap_horiz,
+                        label: al.bottomNavDeal,
+                        onTap: () => context.push(DealRoute().location),
+                      ),
+                      _QuickAction(
+                        icon: Icons.repeat,
+                        label: al.quickRecurring,
+                        onTap: () =>
+                            context.push(RecurringTasksRoute().location),
+                      ),
+                      _QuickAction(
+                        icon: Icons.category_outlined,
+                        label: al.quickCategories,
+                        onTap: () => context.push(CategoriesRoute().location),
+                      ),
+                      _QuickAction(
+                        icon: Icons.label_outline,
+                        label: al.quickTags,
+                        onTap: () => context.push(TagsRoute().location),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
                   _SectionHeader(
                     title: al.homeRecentTransactions,
                     actionLabel: al.viewAll,
-                    onAction: () => context.go(TransactionsRoute().location),
+                    onAction: () =>
+                        context.push(TransactionsRoute().location),
                   ),
                   const SizedBox(height: 8),
                   if (state.transactions.isEmpty)
@@ -149,9 +149,77 @@ class _HomeView extends StatelessWidget {
           heroTag: 'ai-fab-home',
           onReturn: () => context.read<HomeCubit>().load(),
         ),
-        // 首页挂在「流水」这个入口下：它有流水列表，选址不当会让用户以为首页不存在
         bottomNavigationBar:
-            const MainBottomNav(currentIndex: MainTab.home),
+            const MainBottomNav(currentIndex: MainTab.finance),
+      ),
+    );
+  }
+
+  Future<void> _openAddTransaction(BuildContext context) async {
+    await context.push(TransactionAddRoute().location);
+    if (context.mounted) {
+      await context.read<HomeCubit>().load();
+    }
+  }
+}
+
+class _QuickActionsGrid extends StatelessWidget {
+  final List<_QuickAction> actions;
+
+  const _QuickActionsGrid({required this.actions});
+
+  @override
+  Widget build(BuildContext context) {
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: actions.length,
+      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: 90,
+        mainAxisExtent: 86,
+        mainAxisSpacing: 12,
+        crossAxisSpacing: 12,
+      ),
+      itemBuilder: (_, index) => actions[index],
+    );
+  }
+}
+
+class _QuickAction extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  const _QuickAction({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 26, color: scheme.primary),
+              const SizedBox(height: 6),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelMedium,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -197,45 +265,6 @@ class _EmptyHint extends StatelessWidget {
   }
 }
 
-/// 首页上的库存一行
-class _InventoryRow extends StatelessWidget {
-  final InventoryItemView item;
-  final String trailing;
-  final Color trailingColor;
-
-  const _InventoryRow({
-    required this.item,
-    required this.trailing,
-    required this.trailingColor,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: ListTile(
-        dense: true,
-        leading: CircleAvatar(
-          radius: 16,
-          child: Icon(inventoryIcon(item.categoryPath), size: 16),
-        ),
-        title: Text(item.name),
-        subtitle: Text(
-          '${inventoryQty(item.qty)} ${item.baseUnit}'
-          '${item.defaultLocation.isEmpty ? '' : ' · ${inventoryLocationLabel(context, item.defaultLocation)}'}',
-        ),
-        trailing: Text(
-          trailing,
-          style: TextStyle(fontSize: 12, color: trailingColor),
-        ),
-        onTap: () => context.push(
-          InventoryDetailRoute(id: item.id.toInt()).location,
-        ),
-      ),
-    );
-  }
-}
-
 class _SummaryCard extends StatelessWidget {
   final int income;
   final int expense;
@@ -251,6 +280,7 @@ class _SummaryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final al = AppLocalizations.of(context)!;
     final balance = income - expense;
+    final scheme = Theme.of(context).colorScheme;
 
     return Card(
       child: Padding(
@@ -259,7 +289,9 @@ class _SummaryCard extends StatelessWidget {
           children: [
             Text(
               al.homeMonthBalance,
-              style: TextStyle(fontSize: 14, color: Colors.grey[600]),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
             ),
             const SizedBox(height: 8),
             Text(
@@ -306,9 +338,15 @@ class _SummaryItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Column(
       children: [
-        Text(label, style: TextStyle(fontSize: 12, color: Colors.grey[600])),
+        Text(
+          label,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+        ),
         const SizedBox(height: 4),
         Text(
           '¥$value',
@@ -358,12 +396,9 @@ class _TransactionItemTile extends StatelessWidget {
             ),
             Text(
               dateStr,
-              style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+              style: const TextStyle(fontSize: 12, color: Colors.grey),
             ),
           ],
-        ),
-        onTap: () => context.push(
-          TransactionEditRoute(id: transaction.id.toInt()).location,
         ),
       ),
     );

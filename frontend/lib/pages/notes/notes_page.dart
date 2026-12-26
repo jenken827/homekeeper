@@ -9,6 +9,7 @@ import 'package:homekeeper/proto/native/group_api.pb.dart';
 import 'package:homekeeper/proto/native/note_api.pb.dart';
 import 'package:homekeeper/router/router.dart';
 import 'package:homekeeper/widgets/main_bottom_nav.dart';
+import 'package:homekeeper/widgets/module_settings_button.dart';
 
 class NotesPage extends StatelessWidget {
   const NotesPage({super.key});
@@ -38,7 +39,7 @@ class _NotesView extends StatelessWidget {
       builder: (context, state) {
         return Scaffold(
           appBar: AppBar(
-            title: Text(al.noteTitle),
+            title: Text(al.moduleEvents),
             actions: [
               IconButton(
                 icon: const Icon(Icons.search),
@@ -55,6 +56,7 @@ class _NotesView extends StatelessWidget {
                 tooltip: al.noteTrashTitle,
                 onPressed: () => context.push(NoteTrashRoute().location),
               ),
+              const ModuleSettingsButton(),
             ],
           ),
           body: state.isLoading && state.notebooks.isEmpty
@@ -63,13 +65,13 @@ class _NotesView extends StatelessWidget {
                   ? Center(child: Text(al.noteNotebookEmpty))
                   : RefreshIndicator(
                       onRefresh: () => context.read<NoteNotebookCubit>().load(),
-                      child: ListView.builder(
+                      child: ListView(
                         padding: const EdgeInsets.fromLTRB(8, 8, 8, 96),
-                        itemCount: state.notebooks.length,
-                        itemBuilder: (context, index) {
-                          final nb = state.notebooks[index];
-                          return _NotebookTile(notebook: nb);
-                        },
+                        children: [
+                          _EventsOverviewCard(notebooks: state.notebooks),
+                          for (final nb in state.notebooks)
+                            _NotebookTile(notebook: nb),
+                        ],
                       ),
                     ),
           floatingActionButton: FloatingActionButton.extended(
@@ -77,9 +79,28 @@ class _NotesView extends StatelessWidget {
             icon: const Icon(Icons.add),
             label: Text(al.noteNotebookAdd),
           ),
-          bottomNavigationBar: const MainBottomNav(currentIndex: MainTab.notes),
+          bottomNavigationBar: const MainBottomNav(currentIndex: MainTab.events),
         );
       },
+    );
+  }
+}
+
+class _EventsOverviewCard extends StatelessWidget {
+  final List<NoteNotebookView> notebooks;
+  const _EventsOverviewCard({required this.notebooks});
+
+  @override
+  Widget build(BuildContext context) {
+    final al = AppLocalizations.of(context)!;
+    final entries = notebooks.fold<int>(0, (sum, n) => sum + n.entryCount);
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: ListTile(
+        leading: const CircleAvatar(child: Icon(Icons.event_note_outlined)),
+        title: Text(al.noteTitle),
+        subtitle: Text(al.eventHubSummary(notebooks.length, entries)),
+      ),
     );
   }
 }

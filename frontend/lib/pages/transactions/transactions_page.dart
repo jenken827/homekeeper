@@ -232,7 +232,7 @@ class _TransactionsViewState extends State<_TransactionsView> {
           onReturn: () => context.read<TransactionListCubit>().refresh(),
         ),
         bottomNavigationBar:
-            const MainBottomNav(currentIndex: MainTab.transactions),
+            const MainBottomNav(currentIndex: MainTab.finance),
       ),
     );
   }

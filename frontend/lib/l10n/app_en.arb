@@ -594,5 +594,26 @@
   "noteSaveFileFailed": "Failed to save file",
   "noteSaved": "Saved",
   "noteCalendarTitle": "{year}-{month}",
-  "noteCalendarPickDay": "Pick a day to see its entries"
+  "noteCalendarPickDay": "Pick a day to see its entries",
+  "moduleFinance": "Money",
+  "moduleItems": "Items",
+  "moduleEvents": "Events",
+  "bottomNavFinance": "Money",
+  "bottomNavItems": "Items",
+  "bottomNavEvents": "Events",
+  "quickActions": "Quick actions",
+  "quickRecurring": "Recurring",
+  "quickCategories": "Categories",
+  "quickTags": "Tags",
+  "eventHubSummary": "{notebooks} notebooks · {entries} entries",
+  "@eventHubSummary": {
+    "placeholders": {
+      "notebooks": {
+        "type": "int"
+      },
+      "entries": {
+        "type": "int"
+      }
+    }
+  }
 }

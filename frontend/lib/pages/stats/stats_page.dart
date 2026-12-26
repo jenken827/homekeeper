@@ -123,7 +123,7 @@ class _StatsView extends StatelessWidget {
         heroTag: 'ai-fab-stats',
         onReturn: () => context.read<StatsCubit>().load(),
       ),
-      bottomNavigationBar: const MainBottomNav(currentIndex: MainTab.stats),
+      bottomNavigationBar: const MainBottomNav(currentIndex: MainTab.finance),
     );
   }
 }

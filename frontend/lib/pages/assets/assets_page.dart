@@ -139,7 +139,7 @@ class _AssetsView extends StatelessWidget {
         heroTag: 'ai-fab-assets',
         onReturn: () => context.read<AssetAccountCubit>().load(),
       ),
-      bottomNavigationBar: const MainBottomNav(currentIndex: MainTab.assets),
+      bottomNavigationBar: const MainBottomNav(currentIndex: MainTab.finance),
     );
   }
 

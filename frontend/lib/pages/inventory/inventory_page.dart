@@ -15,6 +15,7 @@ import 'package:homekeeper/widgets/attachment_image.dart';
 import 'package:homekeeper/widgets/ai_fab.dart';
 import 'package:homekeeper/widgets/inventory_dialogs.dart';
 import 'package:homekeeper/widgets/main_bottom_nav.dart';
+import 'package:homekeeper/widgets/module_settings_button.dart';
 import 'package:homekeeper/widgets/scope_selector.dart';
 
 /// 库存页：家里有什么、还剩多少、什么时候到期
@@ -67,7 +68,7 @@ class _InventoryView extends StatelessWidget {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text(al.inventoryTitle),
+          title: Text(al.moduleItems),
           actions: [
             IconButton(
               icon: Badge(
@@ -82,6 +83,7 @@ class _InventoryView extends StatelessWidget {
               tooltip: al.inventoryAdd,
               onPressed: canCreate ? () => _addItem(context) : null,
             ),
+            const ModuleSettingsButton(),
           ],
         ),
         body: Column(
@@ -111,7 +113,7 @@ class _InventoryView extends StatelessWidget {
           onReturn: () => context.read<InventoryCubit>().load(),
         ),
         bottomNavigationBar:
-            const MainBottomNav(currentIndex: MainTab.inventory),
+            const MainBottomNav(currentIndex: MainTab.items),
       ),
     );
   }

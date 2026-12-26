@@ -1672,4 +1672,39 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get noteCalendarPickDay => '选一天查看当天的记录';
+
+  @override
+  String get moduleFinance => '资金管理';
+
+  @override
+  String get moduleItems => '物品管理';
+
+  @override
+  String get moduleEvents => '事件管理';
+
+  @override
+  String get bottomNavFinance => '资金';
+
+  @override
+  String get bottomNavItems => '物品';
+
+  @override
+  String get bottomNavEvents => '事件';
+
+  @override
+  String get quickActions => '常用功能';
+
+  @override
+  String get quickRecurring => '周期记账';
+
+  @override
+  String get quickCategories => '分类';
+
+  @override
+  String get quickTags => '标签';
+
+  @override
+  String eventHubSummary(int notebooks, int entries) {
+    return '$notebooks 本日记本 · $entries 条记录';
+  }
 }

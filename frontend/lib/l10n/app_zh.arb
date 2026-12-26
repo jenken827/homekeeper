@@ -635,5 +635,26 @@
   "noteSaveFileFailed": "保存文件失败",
   "noteSaved": "已保存",
   "noteCalendarTitle": "{year}年{month}月",
-  "noteCalendarPickDay": "选一天查看当天的记录"
+  "noteCalendarPickDay": "选一天查看当天的记录",
+  "moduleFinance": "资金管理",
+  "moduleItems": "物品管理",
+  "moduleEvents": "事件管理",
+  "bottomNavFinance": "资金",
+  "bottomNavItems": "物品",
+  "bottomNavEvents": "事件",
+  "quickActions": "常用功能",
+  "quickRecurring": "周期记账",
+  "quickCategories": "分类",
+  "quickTags": "标签",
+  "eventHubSummary": "{notebooks} 本日记本 · {entries} 条记录",
+  "@eventHubSummary": {
+    "placeholders": {
+      "notebooks": {
+        "type": "int"
+      },
+      "entries": {
+        "type": "int"
+      }
+    }
+  }
 }
