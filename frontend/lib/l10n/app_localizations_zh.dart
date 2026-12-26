@@ -1634,4 +1634,42 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get noteImagePickFailed => '图片处理失败';
+
+  @override
+  String get noteKindFile => '文件';
+
+  @override
+  String get noteKindAudio => '语音';
+
+  @override
+  String get noteAttach => '添加附件';
+
+  @override
+  String get noteFileTooLarge => '文件太大（上限 25 MB）';
+
+  @override
+  String get noteFilePickFailed => '文件读取或上传失败';
+
+  @override
+  String get noteFileLoadFailed => '文件加载失败';
+
+  @override
+  String get noteAudioLoadFailed => '语音加载失败';
+
+  @override
+  String get noteAudioPlayFailed => '语音播放失败';
+
+  @override
+  String get noteSaveFileFailed => '保存文件失败';
+
+  @override
+  String get noteSaved => '已保存';
+
+  @override
+  String noteCalendarTitle(Object month, Object year) {
+    return '$year年$month月';
+  }
+
+  @override
+  String get noteCalendarPickDay => '选一天查看当天的记录';
 }

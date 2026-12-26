@@ -197,6 +197,54 @@ class NoteEntryCubit extends Cubit<NoteEntryState> {
     );
   }
 
+  Future<bool> createFile({
+    required List<int> bytes,
+    required String name,
+    required String mimeType,
+  }) async {
+    final up = await _repo.attachmentCreate(
+      data: bytes,
+      mimeType: mimeType,
+      allowAny: true,
+    );
+    if (!up.success) {
+      emit(state.copyWith(error: up.message ?? '文件上传失败'));
+      return false;
+    }
+    final id = up.data!.id.toInt();
+    final payload = NoteFilePayload(attachmentId: id, name: name);
+    return create(
+      kind: payload.kind,
+      payload: payload.encode(),
+      attachmentIds: [id],
+    );
+  }
+
+  Future<bool> createAudio({
+    required List<int> bytes,
+    required int durationMs,
+  }) async {
+    final up = await _repo.attachmentCreate(
+      data: bytes,
+      mimeType: 'audio/wav',
+      allowAny: true,
+    );
+    if (!up.success) {
+      emit(state.copyWith(error: up.message ?? '语音上传失败'));
+      return false;
+    }
+    final id = up.data!.id.toInt();
+    final payload = NoteAudioPayload(
+      attachmentId: id,
+      durationMs: durationMs,
+    );
+    return create(
+      kind: payload.kind,
+      payload: payload.encode(),
+      attachmentIds: [id],
+    );
+  }
+
   Future<bool> updatePayload(
     NoteEntryView entry,
     NotePayload payload, {

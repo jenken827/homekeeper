@@ -46,6 +46,11 @@ class _NotesView extends StatelessWidget {
                 onPressed: () => context.push(NoteSearchRoute().location),
               ),
               IconButton(
+                icon: const Icon(Icons.calendar_month),
+                tooltip: al.noteCalendarTitle(DateTime.now().year, DateTime.now().month),
+                onPressed: () => context.push(NoteCalendarRoute().location),
+              ),
+              IconButton(
                 icon: const Icon(Icons.delete_outline),
                 tooltip: al.noteTrashTitle,
                 onPressed: () => context.push(NoteTrashRoute().location),

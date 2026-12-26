@@ -1,6 +1,11 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:record/record.dart';
 import 'package:homekeeper/api/server_repository.dart';
 import 'package:homekeeper/blocs/note_cubit.dart';
 import 'package:homekeeper/l10n/l10n.dart';
@@ -35,6 +40,13 @@ class _NoteDetailViewState extends State<_NoteDetailView> {
   String _notebookName = '';
   String _kind = NoteTextPayload.kindName;
 
+  AudioRecorder? _recorder;
+  StreamSubscription<Uint8List>? _audioSub;
+  final List<int> _audioChunks = [];
+  Timer? _timer;
+  bool _recording = false;
+  int _recordSeconds = 0;
+
   @override
   void initState() {
     super.initState();
@@ -54,6 +66,9 @@ class _NoteDetailViewState extends State<_NoteDetailView> {
 
   @override
   void dispose() {
+    _timer?.cancel();
+    _audioSub?.cancel();
+    _recorder?.dispose();
     _input.dispose();
     super.dispose();
   }
@@ -116,11 +131,44 @@ class _NoteDetailViewState extends State<_NoteDetailView> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      IconButton(
-                        tooltip: al.noteKindImage,
-                        icon: const Icon(Icons.image_outlined),
-                        onPressed: _pickImage,
-                      ),
+                      if (_recording)
+                        IconButton(
+                          tooltip: al.noteKindAudio,
+                          icon: const Icon(Icons.stop_circle, color: Colors.red),
+                          onPressed: _stopRecord,
+                        )
+                      else
+                        PopupMenuButton<String>(
+                          tooltip: al.noteAttach,
+                          icon: const Icon(Icons.add_circle_outline),
+                          onSelected: (v) {
+                            if (v == 'image') _pickImage();
+                            if (v == 'file') _pickFile();
+                            if (v == 'audio') _toggleRecord();
+                          },
+                          itemBuilder: (_) => [
+                            PopupMenuItem(
+                              value: 'image',
+                              child: Text(al.noteKindImage),
+                            ),
+                            PopupMenuItem(
+                              value: 'file',
+                              child: Text(al.noteKindFile),
+                            ),
+                            PopupMenuItem(
+                              value: 'audio',
+                              child: Text(al.noteKindAudio),
+                            ),
+                          ],
+                        ),
+                      if (_recording)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 4),
+                          child: Text(
+                            '${_recordSeconds}s',
+                            style: const TextStyle(color: Colors.red),
+                          ),
+                        ),
                       PopupMenuButton<String>(
                         tooltip: al.noteKindText,
                         icon: Icon(_kindIcon),
@@ -209,12 +257,12 @@ class _NoteDetailViewState extends State<_NoteDetailView> {
           children: [
             ListTile(
               leading: const Icon(Icons.photo_camera_outlined),
-              title: const Text('拍照'),
+              title: Text(al.aiCamera),
               onTap: () => Navigator.pop(ctx, ImageSource.camera),
             ),
             ListTile(
               leading: const Icon(Icons.photo_library_outlined),
-              title: const Text('相册'),
+              title: Text(al.aiGallery),
               onTap: () => Navigator.pop(ctx, ImageSource.gallery),
             ),
           ],
@@ -243,6 +291,182 @@ class _NoteDetailViewState extends State<_NoteDetailView> {
         SnackBar(content: Text(al.noteImagePickFailed)),
       );
     }
+  }
+
+  Future<void> _pickFile() async {
+    final al = AppLocalizations.of(context)!;
+    final picked = await openFile();
+    if (picked == null) return;
+    final bytes = await picked.readAsBytes();
+    if (!mounted) return;
+    if (bytes.length > 25 * 1024 * 1024) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(al.noteFileTooLarge)),
+      );
+      return;
+    }
+    final name = picked.name;
+    final mime = picked.mimeType ??
+        _mimeFromName(name) ??
+        'application/octet-stream';
+    final ok = await context.read<NoteEntryCubit>().createFile(
+          bytes: bytes,
+          name: name,
+          mimeType: mime,
+        );
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(al.noteFilePickFailed)),
+      );
+    }
+  }
+
+  String? _mimeFromName(String name) {
+    final lower = name.toLowerCase();
+    if (lower.endsWith('.txt')) return 'text/plain';
+    if (lower.endsWith('.pdf')) return 'application/pdf';
+    if (lower.endsWith('.json')) return 'application/json';
+    if (lower.endsWith('.zip')) return 'application/zip';
+    if (lower.endsWith('.mp3')) return 'audio/mpeg';
+    if (lower.endsWith('.wav')) return 'audio/wav';
+    if (lower.endsWith('.m4a')) return 'audio/mp4';
+    if (lower.endsWith('.mp4')) return 'video/mp4';
+    if (lower.endsWith('.png')) return 'image/png';
+    if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg';
+    if (lower.endsWith('.webp')) return 'image/webp';
+    if (lower.endsWith('.gif')) return 'image/gif';
+    return null;
+  }
+
+  Future<void> _toggleRecord() async {
+    if (_recording) {
+      await _stopRecord();
+      return;
+    }
+    final al = AppLocalizations.of(context)!;
+    final recorder = AudioRecorder();
+    final allowed = await recorder.hasPermission();
+    if (!allowed) {
+      await recorder.dispose();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(al.aiMicPermission)),
+        );
+      }
+      return;
+    }
+    try {
+      final stream = await recorder.startStream(
+        const RecordConfig(
+          encoder: AudioEncoder.wav,
+          sampleRate: 16000,
+          numChannels: 1,
+          echoCancel: true,
+          noiseSuppress: true,
+        ),
+      );
+      if (!mounted) {
+        await recorder.dispose();
+        return;
+      }
+      _audioChunks.clear();
+      _recorder = recorder;
+      _audioSub = stream.listen(_audioChunks.addAll);
+      _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (!mounted) return;
+        setState(() => _recordSeconds++);
+        if (_recordSeconds >= 120) _stopRecord();
+      });
+      setState(() {
+        _recording = true;
+        _recordSeconds = 0;
+      });
+    } catch (e) {
+      await recorder.dispose();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('$e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _stopRecord() async {
+    if (!_recording || !mounted) return;
+    final al = AppLocalizations.of(context)!;
+    setState(() => _recording = false);
+    _timer?.cancel();
+    _timer = null;
+    final recorder = _recorder;
+    _recorder = null;
+    final done = Completer<void>();
+    final sub = _audioSub;
+    _audioSub = null;
+    if (sub != null) {
+      sub.onDone(done.complete);
+    } else {
+      done.complete();
+    }
+    await recorder?.stop();
+    await done.future.timeout(const Duration(seconds: 2), onTimeout: () {});
+    await sub?.cancel();
+    await recorder?.dispose();
+
+    final pcm = Uint8List.fromList(_audioChunks);
+    _audioChunks.clear();
+    final seconds = _recordSeconds;
+    if (pcm.length < 4000) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(al.aiRecordingTooShort)),
+        );
+      }
+      return;
+    }
+    if (!mounted) return;
+    final ok = await context.read<NoteEntryCubit>().createAudio(
+          bytes: _pcmToWav(pcm),
+          durationMs: seconds * 1000,
+        );
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(al.noteFilePickFailed)),
+      );
+    }
+  }
+
+  /// PCM16 单声道 16kHz → WAV（服务端只存字节，播放器按 audio/wav 识别）
+  Uint8List _pcmToWav(Uint8List pcm) {
+    const sampleRate = 16000;
+    const channels = 1;
+    const bits = 16;
+    final byteRate = sampleRate * channels * bits ~/ 8;
+    final blockAlign = channels * bits ~/ 8;
+    final header = ByteData(44);
+    void tag(int offset, String value) {
+      for (var i = 0; i < value.length; i++) {
+        header.setUint8(offset + i, value.codeUnitAt(i));
+      }
+    }
+
+    tag(0, 'RIFF');
+    header.setUint32(4, 36 + pcm.length, Endian.little);
+    tag(8, 'WAVE');
+    tag(12, 'fmt ');
+    header.setUint32(16, 16, Endian.little);
+    header.setUint16(20, 1, Endian.little);
+    header.setUint16(22, channels, Endian.little);
+    header.setUint32(24, sampleRate, Endian.little);
+    header.setUint32(28, byteRate, Endian.little);
+    header.setUint16(32, blockAlign, Endian.little);
+    header.setUint16(34, bits, Endian.little);
+    tag(36, 'data');
+    header.setUint32(40, pcm.length, Endian.little);
+
+    final out = Uint8List(44 + pcm.length);
+    out.setAll(0, header.buffer.asUint8List());
+    out.setAll(44, pcm);
+    return out;
   }
 
   Future<void> _deleteEntry(NoteEntryView entry) async {

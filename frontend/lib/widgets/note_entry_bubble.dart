@@ -1,9 +1,12 @@
 import 'dart:typed_data';
 
+import 'package:audioplayers/audioplayers.dart';
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:homekeeper/api/server_repository.dart';
+import 'package:homekeeper/l10n/l10n.dart';
 import 'package:homekeeper/models/note_content.dart';
 import 'package:homekeeper/proto/native/note_api.pb.dart';
 
@@ -236,34 +239,215 @@ class _NoteContent extends StatelessWidget {
               ),
           ],
         );
-      case NoteAudioPayload(:final durationMs, :final caption):
-        return Row(
-          children: [
-            const Icon(Icons.audiotrack),
-            const SizedBox(width: 6),
-            Text(
-              (caption?.isNotEmpty == true ? caption! : '语音') +
-                  (durationMs != null
-                      ? '  ${(durationMs / 1000).toStringAsFixed(1)}s'
-                      : ''),
-            ),
-          ],
+      case NoteAudioPayload(:final attachmentId, :final durationMs, :final caption):
+        return _AudioBubble(
+          attachmentId: attachmentId,
+          durationMs: durationMs,
+          caption: caption,
+          mime: _attachmentMime(entry, attachmentId),
         );
-      case NoteFilePayload(:final name, :final caption):
-        return Row(
-          children: [
-            const Icon(Icons.attach_file),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                caption?.isNotEmpty == true ? '$name · $caption' : name,
-              ),
-            ),
-          ],
+      case NoteFilePayload(:final attachmentId, :final name, :final caption):
+        return _FileBubble(
+          attachmentId: attachmentId,
+          name: name,
+          caption: caption,
+          mime: _attachmentMime(entry, attachmentId),
         );
       case NoteUnknownPayload(:final kind, :final raw):
         return Text('[$kind] $raw', maxLines: 4, overflow: TextOverflow.ellipsis);
     }
+  }
+}
+
+String _attachmentMime(NoteEntryView entry, int attachmentId) {
+  for (final a in entry.attachments) {
+    if (a.id.toInt() == attachmentId) return a.mime;
+  }
+  return 'application/octet-stream';
+}
+
+class _AudioBubble extends StatefulWidget {
+  const _AudioBubble({
+    required this.attachmentId,
+    required this.mime,
+    this.durationMs,
+    this.caption,
+  });
+  final int attachmentId;
+  final String mime;
+  final int? durationMs;
+  final String? caption;
+
+  @override
+  State<_AudioBubble> createState() => _AudioBubbleState();
+}
+
+class _AudioBubbleState extends State<_AudioBubble> {
+  final AudioPlayer _player = AudioPlayer();
+  List<int>? _bytes;
+  bool _loading = false;
+
+  @override
+  void dispose() {
+    _player.dispose();
+    super.dispose();
+  }
+
+  Future<void> _toggle() async {
+    if (_loading) return;
+    if (_player.state == PlayerState.playing) {
+      await _player.stop();
+      return;
+    }
+    setState(() => _loading = true);
+    try {
+      if (_bytes == null) {
+        final res = await context
+            .read<ServerRepository>()
+            .attachmentGet(widget.attachmentId);
+        if (!mounted) return;
+        if (!res.success || res.data == null) {
+          final al = AppLocalizations.of(context)!;
+          _snack(al.noteAudioLoadFailed);
+          return;
+        }
+        _bytes = res.data!.data;
+      }
+      if (!mounted) return;
+      await _player.play(
+        BytesSource(Uint8List.fromList(_bytes!), mimeType: widget.mime),
+      );
+    } catch (_) {
+      if (mounted) {
+        final al = AppLocalizations.of(context)!;
+        _snack(al.noteAudioPlayFailed);
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  void _snack(String text) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final duration = widget.durationMs == null
+        ? ''
+        : '  ${(widget.durationMs! / 1000).toStringAsFixed(1)}s';
+    return Row(
+      children: [
+        StreamBuilder<PlayerState>(
+          stream: _player.onPlayerStateChanged,
+          builder: (context, snapshot) {
+            final playing = snapshot.data == PlayerState.playing;
+            return IconButton(
+              icon: _loading
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Icon(playing ? Icons.stop_circle : Icons.play_circle),
+              onPressed: _toggle,
+              visualDensity: VisualDensity.compact,
+            );
+          },
+        ),
+        Expanded(
+          child: Text(
+            (widget.caption?.isNotEmpty == true ? widget.caption! : '语音') +
+                duration,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _FileBubble extends StatefulWidget {
+  const _FileBubble({
+    required this.attachmentId,
+    required this.name,
+    required this.mime,
+    this.caption,
+  });
+  final int attachmentId;
+  final String name;
+  final String mime;
+  final String? caption;
+
+  @override
+  State<_FileBubble> createState() => _FileBubbleState();
+}
+
+class _FileBubbleState extends State<_FileBubble> {
+  bool _saving = false;
+
+  Future<void> _save() async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      final res = await context
+          .read<ServerRepository>()
+          .attachmentGet(widget.attachmentId);
+      if (!mounted) return;
+      if (!res.success || res.data == null) {
+        final al = AppLocalizations.of(context)!;
+        _snack(al.noteFileLoadFailed);
+        return;
+      }
+      final location = await getSaveLocation(suggestedName: widget.name);
+      if (location == null || !mounted) return;
+      final file = XFile.fromData(
+        Uint8List.fromList(res.data!.data),
+        name: widget.name,
+        mimeType: widget.mime,
+      );
+      await file.saveTo(location.path);
+      if (mounted) {
+        final al = AppLocalizations.of(context)!;
+        _snack(al.noteSaved);
+      }
+    } catch (_) {
+      if (mounted) {
+        final al = AppLocalizations.of(context)!;
+        _snack(al.noteSaveFileFailed);
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  void _snack(String text) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        IconButton(
+          icon: _saving
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.download_outlined),
+          onPressed: _save,
+          visualDensity: VisualDensity.compact,
+        ),
+        Expanded(
+          child: Text(
+            widget.caption?.isNotEmpty == true
+                ? '${widget.name} · ${widget.caption}'
+                : widget.name,
+          ),
+        ),
+      ],
+    );
   }
 }
 

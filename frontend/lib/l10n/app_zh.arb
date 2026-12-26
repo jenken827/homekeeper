@@ -623,5 +623,17 @@
   "noteEditTodo": "编辑待办（每行一条）",
   "noteEditTable": "编辑表格",
   "noteEditCaption": "编辑图片说明",
-  "noteImagePickFailed": "图片处理失败"
+  "noteImagePickFailed": "图片处理失败",
+  "noteKindFile": "文件",
+  "noteKindAudio": "语音",
+  "noteAttach": "添加附件",
+  "noteFileTooLarge": "文件太大（上限 25 MB）",
+  "noteFilePickFailed": "文件读取或上传失败",
+  "noteFileLoadFailed": "文件加载失败",
+  "noteAudioLoadFailed": "语音加载失败",
+  "noteAudioPlayFailed": "语音播放失败",
+  "noteSaveFileFailed": "保存文件失败",
+  "noteSaved": "已保存",
+  "noteCalendarTitle": "{year}年{month}月",
+  "noteCalendarPickDay": "选一天查看当天的记录"
 }

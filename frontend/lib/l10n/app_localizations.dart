@@ -3283,6 +3283,78 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'图片处理失败'**
   String get noteImagePickFailed;
+
+  /// No description provided for @noteKindFile.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件'**
+  String get noteKindFile;
+
+  /// No description provided for @noteKindAudio.
+  ///
+  /// In zh, this message translates to:
+  /// **'语音'**
+  String get noteKindAudio;
+
+  /// No description provided for @noteAttach.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加附件'**
+  String get noteAttach;
+
+  /// No description provided for @noteFileTooLarge.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件太大（上限 25 MB）'**
+  String get noteFileTooLarge;
+
+  /// No description provided for @noteFilePickFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件读取或上传失败'**
+  String get noteFilePickFailed;
+
+  /// No description provided for @noteFileLoadFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件加载失败'**
+  String get noteFileLoadFailed;
+
+  /// No description provided for @noteAudioLoadFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'语音加载失败'**
+  String get noteAudioLoadFailed;
+
+  /// No description provided for @noteAudioPlayFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'语音播放失败'**
+  String get noteAudioPlayFailed;
+
+  /// No description provided for @noteSaveFileFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存文件失败'**
+  String get noteSaveFileFailed;
+
+  /// No description provided for @noteSaved.
+  ///
+  /// In zh, this message translates to:
+  /// **'已保存'**
+  String get noteSaved;
+
+  /// No description provided for @noteCalendarTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'{year}年{month}月'**
+  String noteCalendarTitle(Object month, Object year);
+
+  /// No description provided for @noteCalendarPickDay.
+  ///
+  /// In zh, this message translates to:
+  /// **'选一天查看当天的记录'**
+  String get noteCalendarPickDay;
 }
 
 class _AppLocalizationsDelegate

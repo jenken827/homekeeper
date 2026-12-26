@@ -1670,4 +1670,42 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get noteImagePickFailed => 'Image processing failed';
+
+  @override
+  String get noteKindFile => 'File';
+
+  @override
+  String get noteKindAudio => 'Audio';
+
+  @override
+  String get noteAttach => 'Attach';
+
+  @override
+  String get noteFileTooLarge => 'File is too large (max 25 MB)';
+
+  @override
+  String get noteFilePickFailed => 'Failed to read or upload file';
+
+  @override
+  String get noteFileLoadFailed => 'Failed to load file';
+
+  @override
+  String get noteAudioLoadFailed => 'Failed to load audio';
+
+  @override
+  String get noteAudioPlayFailed => 'Failed to play audio';
+
+  @override
+  String get noteSaveFileFailed => 'Failed to save file';
+
+  @override
+  String get noteSaved => 'Saved';
+
+  @override
+  String noteCalendarTitle(Object month, Object year) {
+    return '$year-$month';
+  }
+
+  @override
+  String get noteCalendarPickDay => 'Pick a day to see its entries';
 }
