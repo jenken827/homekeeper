@@ -145,9 +145,9 @@ func ensureDefaultCategoriesTx(tx *gorm.DB, userId string) (map[string]uint32, e
 // initData 初始化基础数据
 func initData() error {
 	// 分类改为按用户创建（见 UserCreate），此处不再播种全局数据；
-	// 仅保留一次性的图标格式迁移。
+	// 仅保留一次性的图标格式迁移与内置日记本补齐。
 	migrateCategoryIcons()
-	return nil
+	return EnsureBuiltinNoteNotebooks()
 }
 
 // migrateCategoryIcons 将旧版字符串格式的图标数据迁移为 JSON 格式

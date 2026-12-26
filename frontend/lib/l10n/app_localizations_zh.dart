@@ -1707,4 +1707,56 @@ class AppLocalizationsZh extends AppLocalizations {
   String eventHubSummary(int notebooks, int entries) {
     return '$notebooks 本日记本 · $entries 条记录';
   }
+
+  @override
+  String get refresh => '刷新';
+
+  @override
+  String get retry => '重试';
+
+  @override
+  String get noteAutoTodoHint =>
+      '内置待办本：消息会自动变成待办；标题以 08.12 开头会加入日程，点右侧循环图标设为每年提醒';
+
+  @override
+  String get noteTodoYearlyOn => '已设为每年提醒，点击取消';
+
+  @override
+  String get noteTodoYearlyOff => '设为每年提醒（长驻待办）';
+
+  @override
+  String get noteBuiltinTodo => '自动待办';
+
+  @override
+  String get noteScheduleTitle => '日程提醒';
+
+  @override
+  String noteScheduleCardSummary(int today, int total) {
+    return '今天 $today 条 · 共 $total 条';
+  }
+
+  @override
+  String get noteScheduleCardEmpty => '在待办标题开头写 08.12 会自动加入日程';
+
+  @override
+  String get noteScheduleCardError => '日程加载失败，点此重试';
+
+  @override
+  String get noteScheduleOverdue => '已逾期';
+
+  @override
+  String get noteScheduleToday => '今天';
+
+  @override
+  String get noteScheduleUpcoming => '即将到来';
+
+  @override
+  String get noteScheduleYearly => '每年';
+
+  @override
+  String get noteScheduleEmpty => '还没有日程提醒';
+
+  @override
+  String get noteScheduleEmptyHint =>
+      '在待办标题开头写 mm.dd（如 08.12 妈妈生日）会自动加入；点待办右侧的循环图标可设为每年提醒，适合作生日等长驻待办。';
 }

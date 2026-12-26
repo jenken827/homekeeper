@@ -33,8 +33,10 @@ func UserCreate(u *entity.UserORM) error {
 			return nil
 		}
 		userId := strconv.FormatUint(uint64(*u.Id), 10)
-		_, err := ensureDefaultCategoriesTx(tx, userId)
-		return err
+		if _, err := ensureDefaultCategoriesTx(tx, userId); err != nil {
+			return err
+		}
+		return ensureBuiltinNoteNotebookTx(tx, userId)
 	})
 }
 

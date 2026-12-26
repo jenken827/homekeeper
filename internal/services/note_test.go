@@ -2,8 +2,10 @@ package services
 
 import (
 	"context"
+	"encoding/json"
 	"strconv"
 	"testing"
+	"time"
 
 	"jenken827.com/jenken827/homekeeper/globals"
 	"jenken827.com/jenken827/homekeeper/internal/db"
@@ -31,7 +33,7 @@ func TestNoteLifecycle(t *testing.T) {
 	if e != nil {
 		t.Fatalf("create notebook: %v", e)
 	}
-	if _, total, e := NoteNotebookListView(ctx, user, &native.NoteNotebookListReq{}); e != nil || total != 1 {
+	if _, total, e := NoteNotebookListView(ctx, user, &native.NoteNotebookListReq{}); e != nil || total != 2 {
 		t.Fatalf("notebook list: total=%d err=%v", total, e)
 	}
 
@@ -200,5 +202,171 @@ func TestNoteEntryRejectsForeignAttachment(t *testing.T) {
 		NotebookId: u32ptr(nbID), Kind: sptr("text"), Payload: sptr(`{}`), AttachmentIds: []uint32{attID},
 	}); e == nil {
 		t.Fatal("不应允许引用别人的附件")
+	}
+}
+
+func TestNoteBuiltinTodoNotebook(t *testing.T) {
+	ctx, user := setupNoteTest(t)
+	list, _, e := NoteNotebookListView(ctx, user, &native.NoteNotebookListReq{})
+	if e != nil {
+		t.Fatal(e)
+	}
+	var builtin *native.NoteNotebookView
+	for _, nb := range list {
+		if nb.GetBuiltin() {
+			builtin = nb
+			break
+		}
+	}
+	if builtin == nil || builtin.GetDefaultKind() != "todo" || builtin.GetName() != "待办" {
+		t.Fatalf("builtin notebook = %v", builtin)
+	}
+
+	entryID, e := NoteEntryCreate(ctx, user, &native.NoteEntryCreateReq{
+		NotebookId: builtin.Id,
+		Kind:       sptr("text"),
+		Payload:    sptr(`{"text":"08.12 妈妈生日\n牛奶"}`),
+	})
+	if e != nil {
+		t.Fatalf("create auto todo: %v", e)
+	}
+	entries, _, e := NoteEntryListView(ctx, user, &native.NoteEntryListReq{NotebookId: builtin.Id})
+	if e != nil || len(entries) != 1 || entries[0].GetKind() != "todo" {
+		t.Fatalf("auto todo entries = %v err=%v", entries, e)
+	}
+	var payload struct {
+		Items []struct {
+			Title string `json:"title"`
+		} `json:"items"`
+	}
+	if err := json.Unmarshal([]byte(entries[0].GetPayload()), &payload); err != nil || len(payload.Items) != 2 {
+		t.Fatalf("auto todo payload = %s err=%v", entries[0].GetPayload(), err)
+	}
+	if _, e := NoteEntryCreate(ctx, user, &native.NoteEntryCreateReq{
+		NotebookId: builtin.Id,
+		Kind:       sptr("table"),
+		Payload:    sptr(`{"columns":[],"rows":[]}`),
+	}); e == nil {
+		t.Fatal("非待办类型不应能写进内置待办本")
+	}
+	if e := NoteNotebookDelete(ctx, user, &native.NoteNotebookDeleteReq{Id: builtin.Id}); e == nil {
+		t.Fatal("内置待办本不应能删除")
+	}
+	if e := NoteNotebookUpdate(ctx, user, &native.NoteNotebookUpdateReq{
+		Id:    builtin.Id,
+		Scope: scopePtr(native.DataScope_DATA_SCOPE_PRIVATE),
+	}); e == nil {
+		t.Fatal("内置待办本不应能更改共享范围")
+	}
+	_ = entryID
+}
+
+func TestEnsureBuiltinTodoNotebookTakesOverExistingTodo(t *testing.T) {
+	if _, err := db.NewTestDB("note_takeover_" + t.Name()); err != nil {
+		t.Fatal(err)
+	}
+	u := &entity.UserORM{Username: sptr("legacy"), Nickname: sptr("Legacy"), PasswordHash: sptr("x")}
+	if err := db.GetDB().Create(u).Error; err != nil {
+		t.Fatal(err)
+	}
+	userId := strconv.FormatUint(uint64(*u.Id), 10)
+	ctx := context.Background()
+	todoID, e := NoteNotebookCreate(ctx, userId, &native.NoteNotebookCreateReq{Name: sptr("TODO")})
+	if e != nil {
+		t.Fatal(e)
+	}
+	for i := 0; i < 2; i++ {
+		if err := db.EnsureBuiltinNoteNotebookForUser(userId); err != nil {
+			t.Fatalf("ensure builtin %d: %v", i, err)
+		}
+	}
+	list, total, e := NoteNotebookListView(ctx, userId, &native.NoteNotebookListReq{})
+	if e != nil || total != 1 || len(list) != 1 {
+		t.Fatalf("list total=%d len=%d err=%v", total, len(list), e)
+	}
+	if list[0].GetId() != todoID || !list[0].GetBuiltin() || list[0].GetDefaultKind() != "todo" {
+		t.Fatalf("takeover notebook = %v", list[0])
+	}
+}
+
+func TestNoteReminderDateMath(t *testing.T) {
+	now := time.Date(2026, 12, 26, 10, 0, 0, 0, time.Local)
+	d, ok := nextNoteReminderDate(now, 8, 12, true)
+	if !ok || d.Format("2006-01-02") != "2027-08-12" {
+		t.Fatalf("yearly next = %v ok=%v", d, ok)
+	}
+	d, ok = nextNoteReminderDate(now, 8, 12, false)
+	if !ok || d.Format("2006-01-02") != "2026-08-12" {
+		t.Fatalf("one-off = %v ok=%v", d, ok)
+	}
+	d, ok = nextNoteReminderDate(now, 2, 29, true)
+	if !ok || d.Format("2006-01-02") != "2028-02-29" {
+		t.Fatalf("leap yearly = %v ok=%v", d, ok)
+	}
+	if _, _, ok := parseNoteReminderDate("08.12妈妈生日"); !ok {
+		t.Fatal("应接受紧接中文的 mm.dd")
+	}
+	if _, _, ok := parseNoteReminderDate("08.12.2026 生日"); ok {
+		t.Fatal("不应接受点号年份")
+	}
+	if _, _, ok := parseNoteReminderDate("8.12 生日"); ok {
+		t.Fatal("应严格使用两位月份")
+	}
+}
+
+func TestNoteReminderList(t *testing.T) {
+	ctx, user := setupNoteTest(t)
+	nbList, _, e := NoteNotebookListView(ctx, user, &native.NoteNotebookListReq{})
+	if e != nil {
+		t.Fatal(e)
+	}
+	var todoNB *native.NoteNotebookView
+	for _, nb := range nbList {
+		if nb.GetBuiltin() {
+			todoNB = nb
+			break
+		}
+	}
+	if todoNB == nil {
+		t.Fatal("missing builtin todo notebook")
+	}
+	payload := `{"items":[
+		{"id":"a","title":"08.12 妈妈生日","yearly":true},
+		{"id":"b","title":"08.13 已完成的每年提醒","yearly":true,"done":true},
+		{"id":"c","title":"12.31 跨年"},
+		{"id":"d","title":"01.01 已完成","done":true},
+		{"id":"e","title":"没有日期"}
+	]}`
+	if _, e := NoteEntryCreate(ctx, user, &native.NoteEntryCreateReq{
+		NotebookId: todoNB.Id, Kind: sptr("todo"), Payload: sptr(payload),
+	}); e != nil {
+		t.Fatal(e)
+	}
+	reminders, total, e := NoteReminderListView(ctx, user, &native.NoteReminderListReq{
+		Scope: native.DataScope_DATA_SCOPE_ALL.Enum(),
+	})
+	if e != nil || total != 3 || len(reminders) != 3 {
+		t.Fatalf("reminders total=%d len=%d err=%v", total, len(reminders), e)
+	}
+	byID := map[string]*native.NoteReminder{}
+	for _, r := range reminders {
+		byID[r.GetItemId()] = r
+	}
+	if byID["c"] == nil || byID["c"].GetYearly() || byID["c"].GetNotebookName() != "待办" || byID["c"].GetOwnerName() != "Alice" {
+		t.Fatalf("one-off reminder = %v", byID["c"])
+	}
+	if byID["b"] == nil || !byID["b"].GetYearly() {
+		t.Fatalf("yearly done reminder should stay: %v", byID["b"])
+	}
+	if byID["d"] != nil || byID["e"] != nil {
+		t.Fatalf("done one-off / undated item should be skipped: %v %v", byID["d"], byID["e"])
+	}
+	if byID["a"] == nil {
+		t.Fatal("missing yearly reminder")
+	}
+	want, _ := nextNoteReminderDate(time.Now(), 8, 12, true)
+	d, _ := time.ParseInLocation("2006-01-02", byID["a"].GetDueDate(), time.Local)
+	if !want.Equal(d) {
+		t.Fatalf("yearly due = %s, want %s", byID["a"].GetDueDate(), want.Format("2006-01-02"))
 	}
 }

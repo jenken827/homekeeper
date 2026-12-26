@@ -37,8 +37,11 @@ class _NoteDetailView extends StatefulWidget {
 
 class _NoteDetailViewState extends State<_NoteDetailView> {
   final _input = TextEditingController();
-  String _notebookName = '';
+  NoteNotebookView? _notebook;
   String _kind = NoteTextPayload.kindName;
+
+  bool get _autoTodo => _notebook?.defaultKind == NoteTodoPayload.kindName;
+  String get _notebookName => _notebook?.name ?? '';
 
   AudioRecorder? _recorder;
   StreamSubscription<Uint8List>? _audioSub;
@@ -50,15 +53,21 @@ class _NoteDetailViewState extends State<_NoteDetailView> {
   @override
   void initState() {
     super.initState();
-    _loadNotebookName();
+    _loadNotebook();
   }
 
-  Future<void> _loadNotebookName() async {
-    final res = await context.read<ServerRepository>().noteNotebookList();
+  Future<void> _loadNotebook() async {
+    final res =
+        await context.read<ServerRepository>().noteNotebookList(pageSize: 200);
     if (!mounted || !res.success) return;
     for (final nb in res.data?.list ?? const <NoteNotebookView>[]) {
       if (nb.id.toInt() == widget.notebookId) {
-        setState(() => _notebookName = nb.name);
+        setState(() {
+          _notebook = nb;
+          if (nb.defaultKind == NoteTodoPayload.kindName) {
+            _kind = NoteTodoPayload.kindName;
+          }
+        });
         break;
       }
     }
@@ -116,6 +125,9 @@ class _NoteDetailViewState extends State<_NoteDetailView> {
                                   onToggleTodo: entry.canWrite
                                       ? (payload) => cubit.updatePayload(entry, payload)
                                       : null,
+                                  onToggleYearly: entry.canWrite
+                                      ? (payload) => cubit.updatePayload(entry, payload)
+                                      : null,
                                   onSetTime: entry.canWrite
                                       ? () => _setDisplayTime(entry)
                                       : null,
@@ -124,6 +136,31 @@ class _NoteDetailViewState extends State<_NoteDetailView> {
                             ),
                           ),
               ),
+              if (_autoTodo)
+                Container(
+                  width: double.infinity,
+                  color: Theme.of(context)
+                      .colorScheme
+                      .primaryContainer
+                      .withValues(alpha: 0.55),
+                  padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.checklist,
+                        size: 16,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          al.noteAutoTodoHint,
+                          style: Theme.of(context).textTheme.labelSmall,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               SafeArea(
                 top: false,
                 child: Padding(
@@ -131,36 +168,38 @@ class _NoteDetailViewState extends State<_NoteDetailView> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      if (_recording)
-                        IconButton(
-                          tooltip: al.noteKindAudio,
-                          icon: const Icon(Icons.stop_circle, color: Colors.red),
-                          onPressed: _stopRecord,
-                        )
-                      else
-                        PopupMenuButton<String>(
-                          tooltip: al.noteAttach,
-                          icon: const Icon(Icons.add_circle_outline),
-                          onSelected: (v) {
-                            if (v == 'image') _pickImage();
-                            if (v == 'file') _pickFile();
-                            if (v == 'audio') _toggleRecord();
-                          },
-                          itemBuilder: (_) => [
-                            PopupMenuItem(
-                              value: 'image',
-                              child: Text(al.noteKindImage),
-                            ),
-                            PopupMenuItem(
-                              value: 'file',
-                              child: Text(al.noteKindFile),
-                            ),
-                            PopupMenuItem(
-                              value: 'audio',
-                              child: Text(al.noteKindAudio),
-                            ),
-                          ],
-                        ),
+                      if (!_autoTodo) ...[
+                        if (_recording)
+                          IconButton(
+                            tooltip: al.noteKindAudio,
+                            icon: const Icon(Icons.stop_circle, color: Colors.red),
+                            onPressed: _stopRecord,
+                          )
+                        else
+                          PopupMenuButton<String>(
+                            tooltip: al.noteAttach,
+                            icon: const Icon(Icons.add_circle_outline),
+                            onSelected: (v) {
+                              if (v == 'image') _pickImage();
+                              if (v == 'file') _pickFile();
+                              if (v == 'audio') _toggleRecord();
+                            },
+                            itemBuilder: (_) => [
+                              PopupMenuItem(
+                                value: 'image',
+                                child: Text(al.noteKindImage),
+                              ),
+                              PopupMenuItem(
+                                value: 'file',
+                                child: Text(al.noteKindFile),
+                              ),
+                              PopupMenuItem(
+                                value: 'audio',
+                                child: Text(al.noteKindAudio),
+                              ),
+                            ],
+                          ),
+                      ],
                       if (_recording)
                         Padding(
                           padding: const EdgeInsets.only(right: 4),
@@ -169,26 +208,27 @@ class _NoteDetailViewState extends State<_NoteDetailView> {
                             style: const TextStyle(color: Colors.red),
                           ),
                         ),
-                      PopupMenuButton<String>(
-                        tooltip: al.noteKindText,
-                        icon: Icon(_kindIcon),
-                        initialValue: _kind,
-                        onSelected: (v) => setState(() => _kind = v),
-                        itemBuilder: (_) => [
-                          PopupMenuItem(
-                            value: NoteTextPayload.kindName,
-                            child: Text(al.noteKindText),
-                          ),
-                          PopupMenuItem(
-                            value: NoteTodoPayload.kindName,
-                            child: Text(al.noteKindTodo),
-                          ),
-                          PopupMenuItem(
-                            value: NoteTablePayload.kindName,
-                            child: Text(al.noteKindTable),
-                          ),
-                        ],
-                      ),
+                      if (!_autoTodo)
+                        PopupMenuButton<String>(
+                          tooltip: al.noteKindText,
+                          icon: Icon(_kindIcon),
+                          initialValue: _kind,
+                          onSelected: (v) => setState(() => _kind = v),
+                          itemBuilder: (_) => [
+                            PopupMenuItem(
+                              value: NoteTextPayload.kindName,
+                              child: Text(al.noteKindText),
+                            ),
+                            PopupMenuItem(
+                              value: NoteTodoPayload.kindName,
+                              child: Text(al.noteKindTodo),
+                            ),
+                            PopupMenuItem(
+                              value: NoteTablePayload.kindName,
+                              child: Text(al.noteKindTable),
+                            ),
+                          ],
+                        ),
                       Expanded(
                         child: TextField(
                           controller: _input,
@@ -234,7 +274,7 @@ class _NoteDetailViewState extends State<_NoteDetailView> {
     if (text.isEmpty) return;
     final cubit = context.read<NoteEntryCubit>();
     bool ok;
-    if (_kind == NoteTodoPayload.kindName) {
+    if (_autoTodo || _kind == NoteTodoPayload.kindName) {
       final payload = NoteTodoPayload(items: parseTodoLines(text));
       ok = await cubit.create(kind: payload.kind, payload: payload.encode());
     } else if (_kind == NoteTablePayload.kindName) {
@@ -550,13 +590,14 @@ class _NoteDetailViewState extends State<_NoteDetailView> {
       final old = {for (final item in payload.items) item.title: item};
       final items = [
         for (final item in parseTodoLines(text))
-          if (old[item.title]?.done == true)
+          if (old[item.title] != null)
             NoteTodoItem(
               id: old[item.title]!.id,
               title: item.title,
-              done: true,
+              done: old[item.title]!.done,
               dueAt: old[item.title]!.dueAt,
               doneAt: old[item.title]!.doneAt,
+              yearly: old[item.title]!.yearly,
             )
           else
             item,

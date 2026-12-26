@@ -61,6 +61,18 @@ func (s *NoteServer) NoteNotebookDelete(ctx context.Context, req *connect.Reques
 	return response.SuccessResp(nil)
 }
 
+func (s *NoteServer) NoteReminderList(ctx context.Context, req *connect.Request[native.NoteReminderListReq]) (*connect.Response[native.BaseResp], error) {
+	userId := getUserId(ctx)
+	if userId == "" {
+		return response.ErrResp(noUserErr())
+	}
+	list, _, e := services.NoteReminderListView(ctx, userId, req.Msg)
+	if e != nil {
+		return response.ErrResp(e)
+	}
+	return response.SuccessResp(&native.NoteReminderListRespData{List: list})
+}
+
 func (s *NoteServer) NoteEntryList(ctx context.Context, req *connect.Request[native.NoteEntryListReq]) (*connect.Response[native.BaseResp], error) {
 	userId := getUserId(ctx)
 	if userId == "" {

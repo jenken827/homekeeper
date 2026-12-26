@@ -3421,6 +3421,102 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'{notebooks} 本日记本 · {entries} 条记录'**
   String eventHubSummary(int notebooks, int entries);
+
+  /// No description provided for @refresh.
+  ///
+  /// In zh, this message translates to:
+  /// **'刷新'**
+  String get refresh;
+
+  /// No description provided for @retry.
+  ///
+  /// In zh, this message translates to:
+  /// **'重试'**
+  String get retry;
+
+  /// No description provided for @noteAutoTodoHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'内置待办本：消息会自动变成待办；标题以 08.12 开头会加入日程，点右侧循环图标设为每年提醒'**
+  String get noteAutoTodoHint;
+
+  /// No description provided for @noteTodoYearlyOn.
+  ///
+  /// In zh, this message translates to:
+  /// **'已设为每年提醒，点击取消'**
+  String get noteTodoYearlyOn;
+
+  /// No description provided for @noteTodoYearlyOff.
+  ///
+  /// In zh, this message translates to:
+  /// **'设为每年提醒（长驻待办）'**
+  String get noteTodoYearlyOff;
+
+  /// No description provided for @noteBuiltinTodo.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动待办'**
+  String get noteBuiltinTodo;
+
+  /// No description provided for @noteScheduleTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'日程提醒'**
+  String get noteScheduleTitle;
+
+  /// No description provided for @noteScheduleCardSummary.
+  ///
+  /// In zh, this message translates to:
+  /// **'今天 {today} 条 · 共 {total} 条'**
+  String noteScheduleCardSummary(int today, int total);
+
+  /// No description provided for @noteScheduleCardEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'在待办标题开头写 08.12 会自动加入日程'**
+  String get noteScheduleCardEmpty;
+
+  /// No description provided for @noteScheduleCardError.
+  ///
+  /// In zh, this message translates to:
+  /// **'日程加载失败，点此重试'**
+  String get noteScheduleCardError;
+
+  /// No description provided for @noteScheduleOverdue.
+  ///
+  /// In zh, this message translates to:
+  /// **'已逾期'**
+  String get noteScheduleOverdue;
+
+  /// No description provided for @noteScheduleToday.
+  ///
+  /// In zh, this message translates to:
+  /// **'今天'**
+  String get noteScheduleToday;
+
+  /// No description provided for @noteScheduleUpcoming.
+  ///
+  /// In zh, this message translates to:
+  /// **'即将到来'**
+  String get noteScheduleUpcoming;
+
+  /// No description provided for @noteScheduleYearly.
+  ///
+  /// In zh, this message translates to:
+  /// **'每年'**
+  String get noteScheduleYearly;
+
+  /// No description provided for @noteScheduleEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'还没有日程提醒'**
+  String get noteScheduleEmpty;
+
+  /// No description provided for @noteScheduleEmptyHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'在待办标题开头写 mm.dd（如 08.12 妈妈生日）会自动加入；点待办右侧的循环图标可设为每年提醒，适合作生日等长驻待办。'**
+  String get noteScheduleEmptyHint;
 }
 
 class _AppLocalizationsDelegate

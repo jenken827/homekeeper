@@ -30,6 +30,8 @@ message NoteNotebook {
   optional int32 sort_order = 7;
   optional uint32 avatar_attachment_id = 8;
   optional google.protobuf.Timestamp deleted_at = 9;
+  optional string default_kind = 10;    // 新记录默认 kind；todo = 待办日记本
+  optional bool builtin = 11;           // 系统内置，不可删除
 }
 
 // NoteEntry 一条随手记记录
@@ -65,6 +67,8 @@ message NoteNotebookView {
   optional bool can_manage = 10;          // 改名 / 删除 / 切换共享
   optional google.protobuf.Timestamp created_at = 11;
   optional google.protobuf.Timestamp updated_at = 12;
+  optional string default_kind = 13;
+  optional bool builtin = 14;
 }
 
 // NoteEntryView 一条记录（带附件元信息）
@@ -84,6 +88,27 @@ message NoteEntryView {
   repeated AttachmentView attachments = 13;
   optional string external_source = 14;
   optional string external_id = 15;
+}
+
+// NoteReminder 日程提醒（由待办标题开头的 mm.dd 推导）
+message NoteReminder {
+  optional uint32 entry_id = 1;
+  optional uint32 notebook_id = 2;
+  optional string notebook_name = 3;
+  optional string item_id = 4;
+  optional string title = 5;
+  optional string due_date = 6;         // YYYY-MM-DD，按服务端本地日期计算
+  optional bool yearly = 7;             // 每年自动提醒（长期待办）
+  optional bool done = 8;
+  optional string owner_name = 9;
+}
+
+message NoteReminderListReq {
+  optional DataScope scope = 1;
+  optional uint32 group_id = 2;
+}
+message NoteReminderListRespData {
+  repeated NoteReminder list = 1;
 }
 
 // NoteNotebookListReq 日记本列表
@@ -190,6 +215,8 @@ service NoteService {
   rpc NoteNotebookCreate(NoteNotebookCreateReq) returns (BaseResp);
   rpc NoteNotebookUpdate(NoteNotebookUpdateReq) returns (BaseResp);
   rpc NoteNotebookDelete(NoteNotebookDeleteReq) returns (BaseResp);
+
+  rpc NoteReminderList(NoteReminderListReq) returns (BaseResp);
 
   rpc NoteEntryList(NoteEntryListReq) returns (BaseResp);
   rpc NoteEntryCreate(NoteEntryCreateReq) returns (BaseResp);

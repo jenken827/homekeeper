@@ -97,6 +97,9 @@ func NoteNotebookUpdate(ctx context.Context, userId string, req *native.NoteNote
 		if !canManage {
 			return noteDeniedErr("只有日记本创建者可以修改共享归属")
 		}
+		if derefBool(nb.Builtin) {
+			return noteParamErr("内置待办日记本不能更改共享范围")
+		}
 		groupID, e := resolveNoteShareTarget(userId, req.GetScope(), req.GetGroupId())
 		if e != nil {
 			return e
@@ -124,6 +127,9 @@ func NoteNotebookDelete(ctx context.Context, userId string, req *native.NoteNote
 	}
 	if !canManage {
 		return noteDeniedErr("只有日记本创建者可以删除这个日记本")
+	}
+	if derefBool(nb.Builtin) {
+		return noteParamErr("内置待办日记本不能删除")
 	}
 	if nb.DeletedAt != nil {
 		return nil
@@ -186,6 +192,10 @@ func NoteEntryCreate(ctx context.Context, userId string, req *native.NoteEntryCr
 		return 0, noteParamErr("记录类型不能为空")
 	}
 	payload := req.GetPayload()
+	kind, payload, e = normalizeNoteEntryKindForNotebook(nb, kind, payload)
+	if e != nil {
+		return 0, e
+	}
 	if len(payload) > maxNotePayloadBytes {
 		return 0, noteParamErr("记录内容太长")
 	}
@@ -571,6 +581,8 @@ func buildNoteNotebookViews(userId string, rows []entity.NoteNotebookORM) ([]*na
 			EntryCount:         &count,
 			CanWrite:           &canWrite,
 			CanManage:          &canManage,
+			DefaultKind:        row.DefaultKind,
+			Builtin:            row.Builtin,
 		}
 		if name := ownerNames[derefStr(row.UserId)]; name != "" {
 			view.OwnerName = strPtrValue(name)

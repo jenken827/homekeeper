@@ -56,3 +56,55 @@ func TestNoteCreateTodo(t *testing.T) {
 		t.Fatalf("note_create todo failed: %v %v", err, result.Content)
 	}
 }
+
+func TestNoteCreateChoosesBuiltinTodo(t *testing.T) {
+	call := newTestCall(t, map[string]any{"kind": "text", "text": "今天去公园"})
+	ctx := context.Background()
+	userId := fmt.Sprintf("%d", call.Principal.UserID)
+	if _, e := services.NoteNotebookCreate(ctx, userId, &native.NoteNotebookCreateReq{Name: noteStrPtr("日常")}); e != nil {
+		t.Fatalf("create notebook: %v", e)
+	}
+	list, _, e := services.NoteNotebookListView(ctx, userId, &native.NoteNotebookListReq{
+		Scope: native.DataScope_DATA_SCOPE_ALL.Enum(),
+	})
+	if e != nil {
+		t.Fatal(e)
+	}
+	var builtinID, normalID uint32
+	for _, nb := range list {
+		if nb.GetBuiltin() {
+			builtinID = nb.GetId()
+		} else if nb.GetName() == "日常" {
+			normalID = nb.GetId()
+		}
+	}
+	if builtinID == 0 || normalID == 0 {
+		t.Fatalf("notebooks = %v", list)
+	}
+
+	textCall := newTestCallFrom(call, map[string]any{"kind": "text", "text": "今天去公园"})
+	textResult, err := toolNoteCreate().Handler(ctx, textCall)
+	if err != nil || textResult.IsError {
+		t.Fatalf("text create failed: %v %v", err, textResult.Content)
+	}
+	if got := textResult.Structured.(map[string]any)["notebook_id"]; got != normalID {
+		t.Fatalf("text notebook = %v, want %d", got, normalID)
+	}
+
+	todoCall := newTestCallFrom(call, map[string]any{"kind": "todo", "text": "08.12 妈妈生日"})
+	todoResult, err := toolNoteCreate().Handler(ctx, todoCall)
+	if err != nil || todoResult.IsError {
+		t.Fatalf("todo create failed: %v %v", err, todoResult.Content)
+	}
+	if got := todoResult.Structured.(map[string]any)["notebook_id"]; got != builtinID {
+		t.Fatalf("todo notebook = %v, want %d", got, builtinID)
+	}
+}
+
+func newTestCallFrom(base *Call, args map[string]any) *Call {
+	return &Call{
+		Args:      args,
+		Principal: base.Principal,
+		Settings:  base.Settings,
+	}
+}

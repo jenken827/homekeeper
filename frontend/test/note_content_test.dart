@@ -23,6 +23,35 @@ void main() {
     expect(decoded.items[1].done, isFalse);
   });
 
+  test('todo yearly flag survives encode and toggle', () {
+    const item = NoteTodoItem(
+      id: 'i_1',
+      title: '08.12 妈妈生日',
+      yearly: true,
+    );
+    final todo = NoteTodoPayload(items: [item]);
+    final decoded =
+        decodeNotePayload('todo', todo.encode()) as NoteTodoPayload;
+    expect(decoded.items.single.yearly, isTrue);
+    final toggled = decoded.toggle(0, nowMs: 123);
+    expect(toggled.items.single.yearly, isTrue);
+    expect(toggled.items.single.done, isTrue);
+    final off = toggled.toggleYearly(0);
+    expect(off.items.single.yearly, isFalse);
+    expect(off.items.single.done, isTrue);
+  });
+
+  test('todo date prefix parsing is strict and validates dates', () {
+    expect(parseNoteTodoMonthDay('08.12 妈妈生日'), (8, 12));
+    expect(parseNoteTodoMonthDay('08.12妈妈生日'), (8, 12));
+    expect(parseNoteTodoMonthDay('02.29 闰日'), (2, 29));
+    expect(parseNoteTodoMonthDay('8.12 生日'), isNull);
+    expect(parseNoteTodoMonthDay('08.12.2026 生日'), isNull);
+    expect(parseNoteTodoMonthDay('02.30 生日'), isNull);
+    expect(noteTodoDatePrefix('08.12 妈妈生日'), '08.12');
+    expect(stripNoteTodoDatePrefix('08.12 妈妈生日'), '妈妈生日');
+  });
+
   test('table parse and serialize', () {
     final table = parseTableText('项目|金额\n房租|3000\n水电|180');
     expect(table.columns, hasLength(2));

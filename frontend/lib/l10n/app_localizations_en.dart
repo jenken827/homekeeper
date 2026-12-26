@@ -1743,4 +1743,57 @@ class AppLocalizationsEn extends AppLocalizations {
   String eventHubSummary(int notebooks, int entries) {
     return '$notebooks notebooks · $entries entries';
   }
+
+  @override
+  String get refresh => 'Refresh';
+
+  @override
+  String get retry => 'Retry';
+
+  @override
+  String get noteAutoTodoHint =>
+      'Built-in todo notebook: messages become todos automatically. A title starting with 08.12 joins the schedule; tap the repeat icon to remind every year.';
+
+  @override
+  String get noteTodoYearlyOn => 'Yearly reminder on. Tap to turn off';
+
+  @override
+  String get noteTodoYearlyOff => 'Remind every year (long-lived todo)';
+
+  @override
+  String get noteBuiltinTodo => 'Auto todo';
+
+  @override
+  String get noteScheduleTitle => 'Schedule';
+
+  @override
+  String noteScheduleCardSummary(int today, int total) {
+    return '$today today · $total total';
+  }
+
+  @override
+  String get noteScheduleCardEmpty =>
+      'Start a todo title with 08.12 to add it to the schedule';
+
+  @override
+  String get noteScheduleCardError => 'Failed to load schedule. Tap to retry';
+
+  @override
+  String get noteScheduleOverdue => 'Overdue';
+
+  @override
+  String get noteScheduleToday => 'Today';
+
+  @override
+  String get noteScheduleUpcoming => 'Upcoming';
+
+  @override
+  String get noteScheduleYearly => 'Yearly';
+
+  @override
+  String get noteScheduleEmpty => 'No schedule reminders yet';
+
+  @override
+  String get noteScheduleEmptyHint =>
+      'Start a todo title with mm.dd (e.g. 08.12 Mom\'s birthday) to add it automatically. Tap the repeat icon on a todo to remind every year, ideal for birthdays and other long-lived todos.';
 }

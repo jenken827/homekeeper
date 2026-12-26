@@ -59,7 +59,7 @@ func noteEntrySummary(kind, payload string) string {
 	return "[" + kind + "]"
 }
 
-func resolveNoteNotebook(ctx context.Context, userId, spec string) (*native.NoteNotebookView, error) {
+func resolveNoteNotebook(ctx context.Context, userId, spec string, preferBuiltinTodo bool) (*native.NoteNotebookView, error) {
 	list, _, e := services.NoteNotebookListView(ctx, userId, &native.NoteNotebookListReq{
 		Scope:    native.DataScope_DATA_SCOPE_ALL.Enum(),
 		Page:     ptrInt32(1),
@@ -73,7 +73,23 @@ func resolveNoteNotebook(ctx context.Context, userId, spec string) (*native.Note
 	}
 	spec = strings.TrimSpace(spec)
 	if spec == "" {
-		if len(list) == 1 {
+		if preferBuiltinTodo {
+			for _, nb := range list {
+				if nb.GetBuiltin() && nb.GetDefaultKind() == "todo" {
+					return nb, nil
+				}
+			}
+		}
+		normal := make([]*native.NoteNotebookView, 0, len(list))
+		for _, nb := range list {
+			if !nb.GetBuiltin() {
+				normal = append(normal, nb)
+			}
+		}
+		if len(normal) == 1 {
+			return normal[0], nil
+		}
+		if len(list) == 1 && !list[0].GetBuiltin() {
 			return list[0], nil
 		}
 		names := make([]string, 0, len(list))
@@ -123,7 +139,7 @@ func toolNoteSearch() *Tool {
 			notebookSpec := call.StrOr("notebook", "")
 			notebookID := uint32(0)
 			if notebookSpec != "" {
-				nb, err := resolveNoteNotebook(ctx, userId, notebookSpec)
+				nb, err := resolveNoteNotebook(ctx, userId, notebookSpec, false)
 				if err != nil {
 					return errorf("%v", err), nil
 				}
@@ -172,7 +188,7 @@ func toolNoteCreate() *Tool {
 		ReadOnly: false,
 		Description: "在随手记里新建一条记录。用户说「记一下……」「帮我写个日记」「记到随手记」时调用。" +
 			"kind=text 时 text 是正文；kind=todo 时 text 每行是一条待办（服务端拆成 items）。" +
-			"notebook 省略时：只有一个日记本就用它，多个必须让用户指定。",
+			"notebook 省略时：kind=todo 优先用内置待办本；其他情况只有一个普通日记本就用它，多个必须让用户指定。",
 		Schema: mustSchema(`{
 			"type":"object",
 			"properties":{
@@ -221,7 +237,7 @@ func toolNoteCreate() *Tool {
 			default:
 				return errorf("不支持的 kind：%s（只支持 text / todo）", kind), nil
 			}
-			nb, err := resolveNoteNotebook(ctx, userId, call.StrOr("notebook", ""))
+			nb, err := resolveNoteNotebook(ctx, userId, call.StrOr("notebook", ""), kind == "todo")
 			if err != nil {
 				return errorf("%v", err), nil
 			}

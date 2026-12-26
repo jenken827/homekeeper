@@ -656,5 +656,27 @@
         "type": "int"
       }
     }
-  }
+  },
+  "refresh": "刷新",
+  "retry": "重试",
+  "noteAutoTodoHint": "内置待办本：消息会自动变成待办；标题以 08.12 开头会加入日程，点右侧循环图标设为每年提醒",
+  "noteTodoYearlyOn": "已设为每年提醒，点击取消",
+  "noteTodoYearlyOff": "设为每年提醒（长驻待办）",
+  "noteBuiltinTodo": "自动待办",
+  "noteScheduleTitle": "日程提醒",
+  "noteScheduleCardSummary": "今天 {today} 条 · 共 {total} 条",
+  "@noteScheduleCardSummary": {
+    "placeholders": {
+      "today": {"type": "int"},
+      "total": {"type": "int"}
+    }
+  },
+  "noteScheduleCardEmpty": "在待办标题开头写 08.12 会自动加入日程",
+  "noteScheduleCardError": "日程加载失败，点此重试",
+  "noteScheduleOverdue": "已逾期",
+  "noteScheduleToday": "今天",
+  "noteScheduleUpcoming": "即将到来",
+  "noteScheduleYearly": "每年",
+  "noteScheduleEmpty": "还没有日程提醒",
+  "noteScheduleEmptyHint": "在待办标题开头写 mm.dd（如 08.12 妈妈生日）会自动加入；点待办右侧的循环图标可设为每年提醒，适合作生日等长驻待办。"
 }

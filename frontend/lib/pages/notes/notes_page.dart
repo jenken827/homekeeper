@@ -3,11 +3,13 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:homekeeper/api/server_repository.dart';
 import 'package:homekeeper/blocs/note_cubit.dart';
+import 'package:homekeeper/blocs/note_reminder_cubit.dart';
 import 'package:homekeeper/l10n/l10n.dart';
 import 'package:homekeeper/proto/native/enum.pbenum.dart';
 import 'package:homekeeper/proto/native/group_api.pb.dart';
 import 'package:homekeeper/proto/native/note_api.pb.dart';
 import 'package:homekeeper/router/router.dart';
+import 'package:homekeeper/utils/note_reminder.dart';
 import 'package:homekeeper/widgets/main_bottom_nav.dart';
 import 'package:homekeeper/widgets/module_settings_button.dart';
 
@@ -16,8 +18,17 @@ class NotesPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (_) => NoteNotebookCubit(context.read<ServerRepository>())..load(),
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider(
+          create: (_) =>
+              NoteNotebookCubit(context.read<ServerRepository>())..load(),
+        ),
+        BlocProvider(
+          create: (_) =>
+              NoteReminderCubit(context.read<ServerRepository>())..load(),
+        ),
+      ],
       child: const _NotesView(),
     );
   }
@@ -64,11 +75,17 @@ class _NotesView extends StatelessWidget {
               : state.notebooks.isEmpty
                   ? Center(child: Text(al.noteNotebookEmpty))
                   : RefreshIndicator(
-                      onRefresh: () => context.read<NoteNotebookCubit>().load(),
+                      onRefresh: () async {
+                        await Future.wait([
+                          context.read<NoteNotebookCubit>().load(),
+                          context.read<NoteReminderCubit>().load(),
+                        ]);
+                      },
                       child: ListView(
                         padding: const EdgeInsets.fromLTRB(8, 8, 8, 96),
                         children: [
                           _EventsOverviewCard(notebooks: state.notebooks),
+                          const _EventsScheduleCard(),
                           for (final nb in state.notebooks)
                             _NotebookTile(notebook: nb),
                         ],
@@ -105,6 +122,56 @@ class _EventsOverviewCard extends StatelessWidget {
   }
 }
 
+class _EventsScheduleCard extends StatelessWidget {
+  const _EventsScheduleCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final al = AppLocalizations.of(context)!;
+    final state = context.watch<NoteReminderCubit>().state;
+    final now = DateTime.now();
+    final today = state.reminders
+        .where((r) => noteReminderIsToday(r, now))
+        .length;
+    final String subtitle;
+    if (state.error != null && state.reminders.isEmpty) {
+      subtitle = al.noteScheduleCardError;
+    } else if (state.reminders.isEmpty) {
+      subtitle = state.isLoading ? al.loading : al.noteScheduleCardEmpty;
+    } else {
+      subtitle = al.noteScheduleCardSummary(today, state.reminders.length);
+    }
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: ListTile(
+        leading: const CircleAvatar(
+          child: Icon(Icons.notifications_active_outlined),
+        ),
+        title: Text(al.noteScheduleTitle),
+        subtitle: Text(subtitle),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (today > 0)
+              Badge(
+                label: Text('$today'),
+                backgroundColor: Theme.of(context).colorScheme.primary,
+              ),
+            const SizedBox(width: 8),
+            const Icon(Icons.chevron_right),
+          ],
+        ),
+        onTap: () async {
+          await context.push(NoteScheduleRoute().location);
+          if (context.mounted) {
+            await context.read<NoteReminderCubit>().load();
+          }
+        },
+      ),
+    );
+  }
+}
+
 class _NotebookTile extends StatelessWidget {
   const _NotebookTile({required this.notebook});
   final NoteNotebookView notebook;
@@ -116,12 +183,20 @@ class _NotebookTile extends StatelessWidget {
     return Card(
       child: ListTile(
         leading: CircleAvatar(
-          child: Icon(shared ? Icons.group : Icons.menu_book_outlined),
+          child: Icon(
+            notebook.builtin
+                ? Icons.checklist
+                : (shared ? Icons.group : Icons.menu_book_outlined),
+          ),
         ),
         title: Text(notebook.name),
         subtitle: Text(
-          '${al.noteEntryCount(notebook.entryCount)}'
-          '${shared ? ' · ${notebook.hasOwnerName() ? notebook.ownerName : al.noteNotebookShared}' : ''}',
+          [
+            al.noteEntryCount(notebook.entryCount),
+            if (notebook.builtin) al.noteBuiltinTodo,
+            if (shared)
+              notebook.hasOwnerName() ? notebook.ownerName : al.noteNotebookShared,
+          ].join(' · '),
         ),
         onTap: () => context.push(
           NoteDetailRoute(notebookId: notebook.id.toInt()).location,
@@ -159,9 +234,9 @@ class _NotebookTile extends StatelessWidget {
                 itemBuilder: (_) => [
                   if (notebook.canWrite)
                     PopupMenuItem(value: 'rename', child: Text(al.noteNotebookRename)),
-                  if (notebook.canManage)
+                  if (notebook.canManage && !notebook.builtin)
                     PopupMenuItem(value: 'share', child: Text(al.noteShareTitle)),
-                  if (notebook.canManage)
+                  if (notebook.canManage && !notebook.builtin)
                     PopupMenuItem(value: 'delete', child: Text(al.noteNotebookDelete)),
                 ],
               )

@@ -22,3 +22,4 @@ export 'note_detail_route.dart' hide $appRoutes;
 export 'note_search_route.dart' hide $appRoutes;
 export 'note_trash_route.dart' hide $appRoutes;
 export 'note_calendar_route.dart' hide $appRoutes;
+export 'note_schedule_route.dart' hide $appRoutes;

@@ -615,5 +615,27 @@
         "type": "int"
       }
     }
-  }
+  },
+  "refresh": "Refresh",
+  "retry": "Retry",
+  "noteAutoTodoHint": "Built-in todo notebook: messages become todos automatically. A title starting with 08.12 joins the schedule; tap the repeat icon to remind every year.",
+  "noteTodoYearlyOn": "Yearly reminder on. Tap to turn off",
+  "noteTodoYearlyOff": "Remind every year (long-lived todo)",
+  "noteBuiltinTodo": "Auto todo",
+  "noteScheduleTitle": "Schedule",
+  "noteScheduleCardSummary": "{today} today · {total} total",
+  "@noteScheduleCardSummary": {
+    "placeholders": {
+      "today": {"type": "int"},
+      "total": {"type": "int"}
+    }
+  },
+  "noteScheduleCardEmpty": "Start a todo title with 08.12 to add it to the schedule",
+  "noteScheduleCardError": "Failed to load schedule. Tap to retry",
+  "noteScheduleOverdue": "Overdue",
+  "noteScheduleToday": "Today",
+  "noteScheduleUpcoming": "Upcoming",
+  "noteScheduleYearly": "Yearly",
+  "noteScheduleEmpty": "No schedule reminders yet",
+  "noteScheduleEmptyHint": "Start a todo title with mm.dd (e.g. 08.12 Mom's birthday) to add it automatically. Tap the repeat icon on a todo to remind every year, ideal for birthdays and other long-lived todos."
 }

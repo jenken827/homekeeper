@@ -18,6 +18,7 @@ class NoteEntryBubble extends StatelessWidget {
     this.onEdit,
     this.onDelete,
     this.onToggleTodo,
+    this.onToggleYearly,
     this.onSetTime,
     this.onRestore,
     this.onPurge,
@@ -28,6 +29,7 @@ class NoteEntryBubble extends StatelessWidget {
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
   final ValueChanged<NotePayload>? onToggleTodo;
+  final ValueChanged<NotePayload>? onToggleYearly;
   final VoidCallback? onSetTime;
   final VoidCallback? onRestore;
   final VoidCallback? onPurge;
@@ -85,6 +87,7 @@ class NoteEntryBubble extends StatelessWidget {
                       payload: payload,
                       entry: entry,
                       onToggleTodo: onToggleTodo,
+                      onToggleYearly: onToggleYearly,
                     ),
                   ],
                 ),
@@ -143,10 +146,12 @@ class _NoteContent extends StatelessWidget {
     required this.payload,
     required this.entry,
     this.onToggleTodo,
+    this.onToggleYearly,
   });
   final NotePayload payload;
   final NoteEntryView entry;
   final ValueChanged<NotePayload>? onToggleTodo;
+  final ValueChanged<NotePayload>? onToggleYearly;
 
   @override
   Widget build(BuildContext context) {
@@ -163,30 +168,7 @@ class _NoteContent extends StatelessWidget {
                 padding: const EdgeInsets.only(bottom: 4),
                 child: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
               ),
-            for (var i = 0; i < items.length; i++)
-              Row(
-                children: [
-                  Checkbox(
-                    value: items[i].done,
-                    onChanged: onToggleTodo == null
-                        ? null
-                        : (_) => onToggleTodo!(todo.toggle(i)),
-                    visualDensity: VisualDensity.compact,
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  Expanded(
-                    child: Text(
-                      items[i].title,
-                      style: items[i].done
-                          ? const TextStyle(
-                              decoration: TextDecoration.lineThrough,
-                              color: Colors.grey,
-                            )
-                          : null,
-                    ),
-                  ),
-                ],
-              ),
+            for (var i = 0; i < items.length; i++) _todoRow(context, todo, i, items[i]),
           ],
         );
       case NoteTablePayload(:final title, :final columns, :final rows):
@@ -256,6 +238,72 @@ class _NoteContent extends StatelessWidget {
       case NoteUnknownPayload(:final kind, :final raw):
         return Text('[$kind] $raw', maxLines: 4, overflow: TextOverflow.ellipsis);
     }
+  }
+
+  Widget _todoRow(
+    BuildContext context,
+    NoteTodoPayload todo,
+    int index,
+    NoteTodoItem item,
+  ) {
+    final al = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final prefix = noteTodoDatePrefix(item.title);
+    final rest = prefix == null ? item.title : item.title.substring(prefix.length);
+    final textStyle = item.done
+        ? const TextStyle(
+            decoration: TextDecoration.lineThrough,
+            color: Colors.grey,
+          )
+        : null;
+    final showYearly = onToggleYearly != null && prefix != null;
+    return Row(
+      children: [
+        Checkbox(
+          value: item.done,
+          onChanged: onToggleTodo == null
+              ? null
+              : (_) => onToggleTodo!(todo.toggle(index)),
+          visualDensity: VisualDensity.compact,
+          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+        Expanded(
+          child: Text.rich(
+            TextSpan(
+              children: [
+                if (prefix != null)
+                  TextSpan(
+                    text: prefix,
+                    style: TextStyle(
+                      color: item.done
+                          ? theme.colorScheme.outline
+                          : theme.colorScheme.primary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                TextSpan(text: rest),
+              ],
+            ),
+            style: textStyle,
+          ),
+        ),
+        if (showYearly)
+          IconButton(
+            tooltip: item.yearly ? al.noteTodoYearlyOn : al.noteTodoYearlyOff,
+            icon: Icon(
+              Icons.repeat,
+              size: 18,
+              color: item.yearly
+                  ? theme.colorScheme.primary
+                  : theme.colorScheme.outline,
+            ),
+            visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+            onPressed: () => onToggleYearly!(todo.toggleYearly(index)),
+          ),
+      ],
+    );
   }
 }
 

@@ -32,12 +32,14 @@ final class NoteTodoItem {
     this.done = false,
     this.dueAt,
     this.doneAt,
+    this.yearly = false,
   });
   final String id;
   final String title;
   final bool done;
   final int? dueAt;
   final int? doneAt;
+  final bool yearly;
 
   Map<String, Object?> toJson() => {
         'id': id,
@@ -45,6 +47,7 @@ final class NoteTodoItem {
         'done': done,
         if (dueAt != null) 'dueAt': dueAt,
         if (doneAt != null) 'doneAt': doneAt,
+        if (yearly) 'yearly': true,
       };
 
   static NoteTodoItem? fromJson(Object? raw) {
@@ -58,6 +61,7 @@ final class NoteTodoItem {
       done: raw['done'] == true,
       dueAt: raw['dueAt'] is int ? raw['dueAt'] as int : null,
       doneAt: raw['doneAt'] is int ? raw['doneAt'] as int : null,
+      yearly: raw['yearly'] == true,
     );
   }
 }
@@ -80,14 +84,35 @@ final class NoteTodoPayload extends NotePayload {
     final next = [...items];
     final item = next[index];
     next[index] = item.done
-        ? NoteTodoItem(id: item.id, title: item.title, dueAt: item.dueAt)
+        ? NoteTodoItem(
+            id: item.id,
+            title: item.title,
+            dueAt: item.dueAt,
+            yearly: item.yearly,
+          )
         : NoteTodoItem(
             id: item.id,
             title: item.title,
             done: true,
             dueAt: item.dueAt,
             doneAt: nowMs ?? DateTime.now().millisecondsSinceEpoch,
+            yearly: item.yearly,
           );
+    return copyWith(items: next);
+  }
+
+  NoteTodoPayload toggleYearly(int index) {
+    if (index < 0 || index >= items.length) return this;
+    final next = [...items];
+    final item = next[index];
+    next[index] = NoteTodoItem(
+      id: item.id,
+      title: item.title,
+      done: item.done,
+      dueAt: item.dueAt,
+      doneAt: item.doneAt,
+      yearly: !item.yearly,
+    );
     return copyWith(items: next);
   }
 
@@ -302,6 +327,36 @@ NotePayload decodeNotePayload(String kind, String payload) {
     default:
       return NoteUnknownPayload(kind, payload);
   }
+}
+
+/// 待办标题开头的 mm.dd。后面必须跟空格、行尾或非数字/点号，
+/// 与后端 NoteReminderList 的识别规则保持一致。
+final RegExp _todoDatePrefixPattern =
+    RegExp(r'^(\d{2})\.(\d{2})(?=\s|$|[^0-9.])');
+
+/// 从标题开头解析 mm.dd；只校验月日，年份由日程提醒按当前日期推导。
+(int, int)? parseNoteTodoMonthDay(String title) {
+  final match = _todoDatePrefixPattern.firstMatch(title);
+  if (match == null) return null;
+  final month = int.tryParse(match.group(1)!);
+  final day = int.tryParse(match.group(2)!);
+  if (month == null || day == null) return null;
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  final probe = DateTime(2000, month, day);
+  if (probe.month != month || probe.day != day) return null;
+  return (month, day);
+}
+
+/// 取待办标题开头合法的 mm.dd；不合法时返回 null。
+String? noteTodoDatePrefix(String title) {
+  if (parseNoteTodoMonthDay(title) == null) return null;
+  return title.substring(0, 5);
+}
+
+/// 去掉待办标题开头的 mm.dd，用于日程页避免日期重复展示。
+String stripNoteTodoDatePrefix(String title) {
+  if (parseNoteTodoMonthDay(title) == null) return title;
+  return title.substring(5).trim();
 }
 
 /// 把「每行一条」的文本解析成待办项

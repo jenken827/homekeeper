@@ -94,6 +94,7 @@ func NoteEntryGet(id uint32) (*entity.NoteEntryORM, error) {
 type NoteEntryFilter struct {
 	Scope      DataScope
 	NotebookId uint32
+	Kind       string
 	Keyword    string
 	Deleted    bool
 	RangeStart *time.Time
@@ -111,6 +112,9 @@ func NoteEntryList(f NoteEntryFilter) ([]entity.NoteEntryORM, int64, error) {
 		Where(where, args...)
 	if f.NotebookId > 0 {
 		q = q.Where("e.notebook_id = ?", f.NotebookId)
+	}
+	if f.Kind != "" {
+		q = q.Where("e.kind = ?", f.Kind)
 	}
 	if f.Deleted {
 		q = q.Where("e.deleted_at IS NOT NULL")

@@ -1169,6 +1169,17 @@ class ServerRepository {
     );
   }
 
+  Future<ApiResult<NoteReminderListRespData>> noteReminderList({
+    DataScope scope = DataScope.DATA_SCOPE_ALL,
+    int groupId = 0,
+  }) async {
+    return _post(
+      'native.NoteService/NoteReminderList',
+      NoteReminderListReq(scope: scope, groupId: groupId),
+      NoteReminderListRespData(),
+    );
+  }
+
   Future<ApiResult<NoteNotebookCreateRespData>> noteNotebookCreate({
     required String name,
     DataScope scope = DataScope.DATA_SCOPE_PRIVATE,
