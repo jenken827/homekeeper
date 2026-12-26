@@ -19,3 +19,7 @@ export 'login/login_page.dart';
 export 'agent/agent_chat_page.dart';
 export 'inventory/inventory_page.dart';
 export 'inventory/inventory_detail_page.dart';
+export 'notes/notes_page.dart';
+export 'notes/note_detail_page.dart';
+export 'notes/note_search_page.dart';
+export 'notes/note_trash_page.dart';

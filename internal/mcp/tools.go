@@ -55,6 +55,8 @@ func coreTools() []*Tool {
 		toolSetExpiry(),
 		toolMoveItem(),
 		toolAttachImage(),
+		toolNoteSearch(),
+		toolNoteCreate(),
 	}
 }
 

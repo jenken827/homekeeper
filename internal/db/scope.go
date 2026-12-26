@@ -179,3 +179,25 @@ func (s DataScope) TxAssetWhere(alias string) (string, []any) {
 	}
 	return "(" + strings.Join(parts, " OR ") + ")", args
 }
+
+// NoteNotebookWhere 随手记日记本的可见性条件
+//
+// 私有本按 user_id，共享本按 notebook 自己的 group_id；日记本是权限的最小单位，
+// 记录继承所属日记本的可见性。
+func (s DataScope) NoteNotebookWhere(alias string) (string, []any) {
+	var parts []string
+	var args []any
+	if s.IncludePrivate {
+		parts = append(parts, "("+alias+".user_id = ? AND COALESCE("+alias+".group_id, 0) = 0)")
+		args = append(args, s.UserId)
+	}
+	if s.IncludeGroup {
+		cond, groupArgs := groupCond(alias+".group_id", s.Groups())
+		parts = append(parts, cond)
+		args = append(args, groupArgs...)
+	}
+	if len(parts) == 0 {
+		return "1 = 0", nil
+	}
+	return "(" + strings.Join(parts, " OR ") + ")", args
+}

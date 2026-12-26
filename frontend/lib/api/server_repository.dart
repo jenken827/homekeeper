@@ -6,6 +6,7 @@ import 'package:homekeeper/proto/native/common.pb.dart';
 import 'package:get_it/get_it.dart';
 import 'package:go_router/go_router.dart';
 import 'package:protobuf/protobuf.dart';
+import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 import 'package:talker_flutter/talker_flutter.dart';
 
 import 'package:fixnum/fixnum.dart';
@@ -20,6 +21,7 @@ import '../proto/native/deal_api.pb.dart';
 import '../proto/native/enum.pbenum.dart';
 import '../proto/native/group_api.pb.dart';
 import '../proto/native/inventory_api.pb.dart';
+import '../proto/native/note_api.pb.dart';
 import '../proto/native/tag_api.pb.dart';
 import '../proto/native/transaction_api.pb.dart';
 // PB 的 User 消息与本地模型同名，这里只引入需要的符号避免歧义
@@ -1117,6 +1119,7 @@ class ServerRepository {
     required String mimeType,
     int transactionId = 0,
     int inventoryItemId = 0,
+    bool allowAny = false,
   }) async {
     return _post(
       'native.AttachmentService/AttachmentCreate',
@@ -1125,6 +1128,7 @@ class ServerRepository {
         mimeType: mimeType,
         transactionId: transactionId,
         inventoryItemId: inventoryItemId,
+        allowAny: allowAny,
       ),
       AttachmentCreateRespData(),
       receiveTimeout: const Duration(minutes: 2),
@@ -1142,6 +1146,186 @@ class ServerRepository {
       AgentTranscribeReq(audio: audio, mimeType: mimeType, language: language),
       AgentTranscribeRespData(),
       receiveTimeout: const Duration(minutes: 3),
+    );
+  }
+
+  // ========== Note（随手记）API ==========
+
+  Future<ApiResult<NoteNotebookListRespData>> noteNotebookList({
+    DataScope scope = DataScope.DATA_SCOPE_ALL,
+    int groupId = 0,
+    int page = 1,
+    int pageSize = 100,
+  }) async {
+    return _post(
+      'native.NoteService/NoteNotebookList',
+      NoteNotebookListReq(
+        scope: scope,
+        groupId: groupId,
+        page: page,
+        pageSize: pageSize,
+      ),
+      NoteNotebookListRespData(),
+    );
+  }
+
+  Future<ApiResult<NoteNotebookCreateRespData>> noteNotebookCreate({
+    required String name,
+    DataScope scope = DataScope.DATA_SCOPE_PRIVATE,
+    int groupId = 0,
+    int? sortOrder,
+    int avatarAttachmentId = 0,
+  }) async {
+    return _post(
+      'native.NoteService/NoteNotebookCreate',
+      NoteNotebookCreateReq(
+        name: name,
+        scope: scope,
+        groupId: groupId,
+        sortOrder: sortOrder,
+        avatarAttachmentId: avatarAttachmentId,
+      ),
+      NoteNotebookCreateRespData(),
+    );
+  }
+
+  Future<ApiResult<void>> noteNotebookUpdate({
+    required int id,
+    String? name,
+    int? sortOrder,
+    int? avatarAttachmentId,
+    DataScope? scope,
+    int? groupId,
+  }) async {
+    return _postVoid(
+      'native.NoteService/NoteNotebookUpdate',
+      NoteNotebookUpdateReq(
+        id: id,
+        name: name,
+        sortOrder: sortOrder,
+        avatarAttachmentId: avatarAttachmentId,
+        scope: scope,
+        groupId: groupId,
+      ),
+    );
+  }
+
+  Future<ApiResult<void>> noteNotebookDelete(int id) async {
+    return _postVoid(
+      'native.NoteService/NoteNotebookDelete',
+      NoteNotebookDeleteReq(id: id),
+    );
+  }
+
+  Future<ApiResult<NoteEntryListRespData>> noteEntryList({
+    int notebookId = 0,
+    String keyword = '',
+    DataScope scope = DataScope.DATA_SCOPE_PRIVATE,
+    int groupId = 0,
+    int page = 1,
+    int pageSize = 50,
+    bool deleted = false,
+    DateTime? rangeStart,
+    DateTime? rangeEnd,
+  }) async {
+    return _post(
+      'native.NoteService/NoteEntryList',
+      NoteEntryListReq(
+        notebookId: notebookId,
+        keyword: keyword,
+        scope: scope,
+        groupId: groupId,
+        page: page,
+        pageSize: pageSize,
+        deleted: deleted,
+        rangeStart: rangeStart == null
+            ? null
+            : Timestamp.fromDateTime(rangeStart),
+        rangeEnd: rangeEnd == null
+            ? null
+            : Timestamp.fromDateTime(rangeEnd),
+      ),
+      NoteEntryListRespData(),
+    );
+  }
+
+  Future<ApiResult<NoteEntryCreateRespData>> noteEntryCreate({
+    required int notebookId,
+    required String kind,
+    required String payload,
+    int replyToEntryId = 0,
+    DateTime? displayAt,
+    List<int> attachmentIds = const [],
+    String? externalSource,
+    String? externalId,
+  }) async {
+    return _post(
+      'native.NoteService/NoteEntryCreate',
+      NoteEntryCreateReq(
+        notebookId: notebookId,
+        kind: kind,
+        payload: payload,
+        replyToEntryId: replyToEntryId,
+        displayAt: displayAt == null
+            ? null
+            : Timestamp.fromDateTime(displayAt),
+        attachmentIds: attachmentIds,
+        externalSource: externalSource,
+        externalId: externalId,
+      ),
+      NoteEntryCreateRespData(),
+    );
+  }
+
+  Future<ApiResult<void>> noteEntryUpdate({
+    required int id,
+    int? notebookId,
+    String? kind,
+    String? payload,
+    int? replyToEntryId,
+    DateTime? displayAt,
+    bool clearDisplayAt = false,
+    List<int>? attachmentIds,
+    DateTime? expectedUpdatedAt,
+  }) async {
+    return _postVoid(
+      'native.NoteService/NoteEntryUpdate',
+      NoteEntryUpdateReq(
+        id: id,
+        notebookId: notebookId,
+        kind: kind,
+        payload: payload,
+        replyToEntryId: replyToEntryId,
+        displayAt: displayAt == null
+            ? null
+            : Timestamp.fromDateTime(displayAt),
+        resetDisplayAt: clearDisplayAt,
+        attachmentIds: attachmentIds ?? const [],
+        expectedUpdatedAt: expectedUpdatedAt == null
+            ? null
+            : Timestamp.fromDateTime(expectedUpdatedAt),
+      ),
+    );
+  }
+
+  Future<ApiResult<void>> noteEntryDelete(int id) async {
+    return _postVoid(
+      'native.NoteService/NoteEntryDelete',
+      NoteEntryDeleteReq(id: id),
+    );
+  }
+
+  Future<ApiResult<void>> noteEntryRestore(int id) async {
+    return _postVoid(
+      'native.NoteService/NoteEntryRestore',
+      NoteEntryRestoreReq(id: id),
+    );
+  }
+
+  Future<ApiResult<void>> noteEntryPurge(int id) async {
+    return _postVoid(
+      'native.NoteService/NoteEntryPurge',
+      NoteEntryPurgeReq(id: id),
     );
   }
 

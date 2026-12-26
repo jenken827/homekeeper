@@ -1,0 +1,200 @@
+syntax = "proto3";
+
+package native;
+
+import "google/protobuf/timestamp.proto";
+import "native/attachment_api.proto";
+import "native/common.proto";
+import "native/enum.proto";
+import "sgorm/options.proto";
+
+option go_package = "jenken827.com/jenken827/homekeeper/proto/gen/native";
+
+// 随手记（dailyJottings 合并进生活管家）
+//
+// 记录属于「日记本」，内容按 kind + payload JSON 存：新增一种消息格式只加一个 kind，
+// 不改表结构。与服务端既有模块一致，数据的唯一真相源是服务端；不做离线写入，
+// 客户端每次打开都从服务端拉最新内容。
+
+// NoteNotebook 日记本
+message NoteNotebook {
+  option (sgorm.opts).ormable = true;
+
+  optional uint32 id = 1 [(sgorm.field).tag = {primary_key: true, auto_increment: true}];
+  optional google.protobuf.Timestamp created_at = 2 [(sgorm.field).tag = {auto_create_time: true}];
+  optional google.protobuf.Timestamp updated_at = 3 [(sgorm.field).tag = {auto_update_time: true}];
+
+  optional string user_id = 4 [(sgorm.field).tag = {index: "idx_note_notebooks_user"}];
+  optional uint32 group_id = 5 [(sgorm.field).tag = {index: "idx_note_notebooks_group"}];
+  optional string name = 6;
+  optional int32 sort_order = 7;
+  optional uint32 avatar_attachment_id = 8;
+  optional google.protobuf.Timestamp deleted_at = 9;
+}
+
+// NoteEntry 一条随手记记录
+message NoteEntry {
+  option (sgorm.opts).ormable = true;
+
+  optional uint32 id = 1 [(sgorm.field).tag = {primary_key: true, auto_increment: true}];
+  optional google.protobuf.Timestamp created_at = 2 [(sgorm.field).tag = {auto_create_time: true}];
+  optional google.protobuf.Timestamp updated_at = 3 [(sgorm.field).tag = {auto_update_time: true}];
+
+  optional string user_id = 4 [(sgorm.field).tag = {index: "idx_note_entries_user"}];
+  optional uint32 notebook_id = 5 [(sgorm.field).tag = {index: "idx_note_entries_notebook"}];
+  optional string kind = 6;
+  optional string payload = 7;          // kind 专属内容的 JSON 文本
+  optional uint32 reply_to_entry_id = 8;
+  optional google.protobuf.Timestamp display_at = 9; // 时光机：展示时间；空 = 用 created_at
+  optional google.protobuf.Timestamp deleted_at = 10;
+  optional string external_source = 11;
+  optional string external_id = 12;
+}
+
+// NoteNotebookView 日记本列表项（带权限与条目数）
+message NoteNotebookView {
+  optional uint32 id = 1;
+  optional string name = 2;
+  optional int32 sort_order = 3;
+  optional uint32 group_id = 4;          // 0 = 私有
+  optional string owner_user_id = 5;
+  optional string owner_name = 6;
+  optional uint32 avatar_attachment_id = 7;
+  optional int32 entry_count = 8;        // 未删除的记录数
+  optional bool can_write = 9;
+  optional bool can_manage = 10;          // 改名 / 删除 / 切换共享
+  optional google.protobuf.Timestamp created_at = 11;
+  optional google.protobuf.Timestamp updated_at = 12;
+}
+
+// NoteEntryView 一条记录（带附件元信息）
+message NoteEntryView {
+  optional uint32 id = 1;
+  optional uint32 notebook_id = 2;
+  optional string kind = 3;
+  optional string payload = 4;
+  optional uint32 reply_to_entry_id = 5;
+  optional google.protobuf.Timestamp created_at = 6;
+  optional google.protobuf.Timestamp display_at = 7;
+  optional google.protobuf.Timestamp updated_at = 8;
+  optional google.protobuf.Timestamp deleted_at = 9;
+  optional string owner_user_id = 10;
+  optional string owner_name = 11;
+  optional bool can_write = 12;
+  repeated AttachmentView attachments = 13;
+  optional string external_source = 14;
+  optional string external_id = 15;
+}
+
+// NoteNotebookListReq 日记本列表
+message NoteNotebookListReq {
+  optional DataScope scope = 1;
+  optional uint32 group_id = 2;
+  optional int32 page = 3;
+  optional int32 page_size = 4;
+}
+message NoteNotebookListRespData {
+  repeated NoteNotebookView list = 1;
+  optional int32 total = 2;
+}
+
+// NoteNotebookCreateReq 新建日记本
+message NoteNotebookCreateReq {
+  optional string name = 1;
+  optional DataScope scope = 2;        // 缺省 PRIVATE；GROUP 需要写权限
+  optional uint32 group_id = 3;
+  optional int32 sort_order = 4;
+  optional uint32 avatar_attachment_id = 5;
+}
+message NoteNotebookCreateRespData {
+  optional uint32 id = 1;
+}
+
+// NoteNotebookUpdateReq 改名字/排序/共享归属
+message NoteNotebookUpdateReq {
+  optional uint32 id = 1;
+  optional string name = 2;
+  optional int32 sort_order = 3;
+  optional uint32 avatar_attachment_id = 4;
+  optional DataScope scope = 5;        // 传了才改共享归属
+  optional uint32 group_id = 6;
+}
+
+message NoteNotebookDeleteReq {
+  optional uint32 id = 1;
+}
+
+// NoteEntryListReq 记录列表 / 搜索 / 日历
+//
+// notebook_id = 0 表示跨日记本；keyword 为空表示不搜索；
+// deleted = true 时只列回收站（回收站不参与关键词搜索时可忽略 keyword）。
+message NoteEntryListReq {
+  optional uint32 notebook_id = 1;
+  optional string keyword = 2;
+  optional DataScope scope = 3;
+  optional uint32 group_id = 4;
+  optional int32 page = 5;
+  optional int32 page_size = 6;
+  optional bool deleted = 7;           // true = 回收站
+  optional google.protobuf.Timestamp range_start = 8; // 按展示时间（display_at 缺省 created_at）过滤
+  optional google.protobuf.Timestamp range_end = 9;
+}
+message NoteEntryListRespData {
+  repeated NoteEntryView list = 1;
+  optional int32 total = 2;
+}
+
+// NoteEntryCreateReq 新建记录
+message NoteEntryCreateReq {
+  optional uint32 notebook_id = 1;
+  optional string kind = 2;
+  optional string payload = 3;
+  optional uint32 reply_to_entry_id = 4;
+  optional google.protobuf.Timestamp display_at = 5;
+  optional string external_source = 6;
+  optional string external_id = 7;
+  repeated uint32 attachment_ids = 8;
+}
+message NoteEntryCreateRespData {
+  optional uint32 id = 1;
+}
+
+// NoteEntryUpdateReq 编辑记录
+//
+// 只传需要改的字段；payload 变空串是合法的（由 kind 自己解释）。
+// expected_updated_at 非空时做乐观锁校验，避免两台设备静默覆盖同一条记录。
+message NoteEntryUpdateReq {
+  optional uint32 id = 1;
+  optional uint32 notebook_id = 2;
+  optional string kind = 3;
+  optional string payload = 4;
+  optional uint32 reply_to_entry_id = 5;
+  optional google.protobuf.Timestamp display_at = 6;
+  optional bool reset_display_at = 7;
+  repeated uint32 attachment_ids = 8;   // 传了就整体替换记录关联的附件
+  optional google.protobuf.Timestamp expected_updated_at = 9;
+}
+
+message NoteEntryDeleteReq {
+  optional uint32 id = 1;
+}
+message NoteEntryRestoreReq {
+  optional uint32 id = 1;
+}
+message NoteEntryPurgeReq {
+  optional uint32 id = 1;
+}
+
+service NoteService {
+  rpc NoteNotebookList(NoteNotebookListReq) returns (BaseResp);
+  rpc NoteNotebookCreate(NoteNotebookCreateReq) returns (BaseResp);
+  rpc NoteNotebookUpdate(NoteNotebookUpdateReq) returns (BaseResp);
+  rpc NoteNotebookDelete(NoteNotebookDeleteReq) returns (BaseResp);
+
+  rpc NoteEntryList(NoteEntryListReq) returns (BaseResp);
+  rpc NoteEntryCreate(NoteEntryCreateReq) returns (BaseResp);
+  rpc NoteEntryUpdate(NoteEntryUpdateReq) returns (BaseResp);
+  rpc NoteEntryDelete(NoteEntryDeleteReq) returns (BaseResp);
+  rpc NoteEntryRestore(NoteEntryRestoreReq) returns (BaseResp);
+  rpc NoteEntryPurge(NoteEntryPurgeReq) returns (BaseResp);
+}

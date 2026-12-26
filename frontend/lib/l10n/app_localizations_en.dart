@@ -1555,4 +1555,119 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get groupStatsHint =>
       'Scope: all transactions on group-shared accounts';
+
+  @override
+  String get bottomNavNotes => 'Notes';
+
+  @override
+  String get noteTitle => 'Notes';
+
+  @override
+  String get noteNotebookAdd => 'New notebook';
+
+  @override
+  String get noteNotebookName => 'Notebook name';
+
+  @override
+  String get noteNotebookRename => 'Rename';
+
+  @override
+  String get noteNotebookDelete => 'Delete notebook';
+
+  @override
+  String noteNotebookDeleteConfirm(Object name) {
+    return 'Delete \"$name\"? Its entries will be hidden from lists and search.';
+  }
+
+  @override
+  String get noteNotebookEmpty =>
+      'No notebooks yet. Tap the button to create one';
+
+  @override
+  String get noteNotebookShared => 'Shared with group';
+
+  @override
+  String noteEntryCount(Object count) {
+    return '$count entries';
+  }
+
+  @override
+  String get noteShareTitle => 'Sharing';
+
+  @override
+  String get noteSharePrivate => 'Only me';
+
+  @override
+  String get noteShareNoGroup =>
+      'No writable group yet. Create one in Settings → Group first.';
+
+  @override
+  String get noteEntriesEmpty => 'No entries yet. Write something';
+
+  @override
+  String get noteComposerHint => 'Write something…';
+
+  @override
+  String get noteComposerTodoHint => 'One todo per line';
+
+  @override
+  String get noteComposerTableHint =>
+      'First line is the header; separate cells with |';
+
+  @override
+  String get noteSend => 'Send';
+
+  @override
+  String get noteKindText => 'Text';
+
+  @override
+  String get noteKindTodo => 'Todo';
+
+  @override
+  String get noteKindTable => 'Table';
+
+  @override
+  String get noteKindImage => 'Image';
+
+  @override
+  String get noteDeleteConfirm => 'Move this entry to trash?';
+
+  @override
+  String get notePurge => 'Delete forever';
+
+  @override
+  String get notePurgeConfirm => 'This cannot be undone. Continue?';
+
+  @override
+  String get noteRestore => 'Restore';
+
+  @override
+  String get noteTrashTitle => 'Trash';
+
+  @override
+  String get noteTrashEmpty => 'Trash is empty';
+
+  @override
+  String get noteSearchTitle => 'Search notes';
+
+  @override
+  String get noteSearchHint => 'Search all notebooks';
+
+  @override
+  String get noteSearchEmpty => 'No matching entries';
+
+  @override
+  String get noteEditText => 'Edit text';
+
+  @override
+  String get noteEditTodo => 'Edit todos (one per line)';
+
+  @override
+  String get noteEditTable => 'Edit table';
+
+  @override
+  String get noteEditCaption => 'Edit image caption';
+
+  @override
+  String get noteImagePickFailed => 'Image processing failed';
 }

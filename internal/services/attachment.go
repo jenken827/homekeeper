@@ -30,12 +30,13 @@ import (
 
 // 图片上限与 api 层保持同一口径（这里再拦一次，防止内部调用绕过）
 const (
-	maxAttachmentBytes = 10 << 20
-	maxAttachmentsTurn = 4
+	maxAttachmentBytes     = 10 << 20
+	maxAttachmentsTurn     = 4
+	maxAttachmentFileBytes = 25 << 20
 )
 
 // attachmentSource 允许的来源
-var attachmentSources = map[string]bool{"chat": true, "upload": true}
+var attachmentSources = map[string]bool{"chat": true, "upload": true, "note": true}
 
 // AttachmentSave 把图片落盘并建元信息（同内容按 sha256 去重）。
 //
@@ -94,6 +95,70 @@ func AttachmentSave(ctx context.Context, userId string, data []byte, mimeType, s
 	}
 	if err := db.AttachmentCreate(row); err != nil {
 		return 0, &models.Err{E: fmt.Errorf("保存图片失败: %w", err), C: native.RespCode_INTERNAL_ERROR}
+	}
+	return derefUint32(row.Id), nil
+}
+
+// AttachmentSaveFile 保存随手记的任意文件（图片仍走图片嗅探，其他类型按声明或二进制处理）
+//
+// 与 AttachmentSave 共用去重、存储与 PFM 逻辑；分开入口是为了让流水/物品原有的
+// 「只收图片」校验保持不变，避免误把任意文件当成票据图。
+func AttachmentSaveFile(ctx context.Context, userId string, data []byte, mimeType, source string) (uint32, *models.Err) {
+	if userId == "" {
+		return 0, &models.Err{E: errors.New("用户未登录"), C: native.RespCode_TOKEN_INVALID}
+	}
+	if len(data) == 0 {
+		return 0, &models.Err{E: errors.New("文件内容为空"), C: native.RespCode_PARAMS_ERROR}
+	}
+	if len(data) > maxAttachmentFileBytes {
+		return 0, &models.Err{E: fmt.Errorf("文件太大（上限 %d MB）", maxAttachmentFileBytes>>20), C: native.RespCode_PARAMS_ERROR}
+	}
+	mime := strings.ToLower(strings.TrimSpace(mimeType))
+	if strings.HasPrefix(mime, "image/") {
+		if sniffed, ok := sniffImageMime(data, mime); ok {
+			mime = sniffed
+		}
+	}
+	if mime == "" {
+		mime = "application/octet-stream"
+	}
+	if source == "" {
+		source = "note"
+	}
+	if !attachmentSources[source] {
+		return 0, &models.Err{E: errors.New("未知的附件来源"), C: native.RespCode_PARAMS_ERROR}
+	}
+
+	sum := sha256.Sum256(data)
+	sha := hex.EncodeToString(sum[:])
+	existing, err := db.AttachmentGetBySha(userId, sha)
+	if err == nil && existing.Id != nil {
+		return *existing.Id, nil
+	}
+
+	rel := filepath.Join("attachments", safePathSegment(userId), sha[:2], sha+extensionOf(mime))
+	plan, planErr := resolveAttachmentStorage(ctx, userId, sha, mime, data, rel)
+	if planErr != nil {
+		return 0, planErr
+	}
+	width, height := imageSize(data)
+	size := int64(len(data))
+	row := &entity.AttachmentORM{
+		UserId:      strPtrValue(userId),
+		Sha256:      strPtrValue(sha),
+		Mime:        strPtrValue(mime),
+		Size:        &size,
+		Width:       &width,
+		Height:      &height,
+		StoragePath: plan.storagePath,
+		Source:      strPtrValue(source),
+		PfmFileId:   plan.pfmFileID,
+		PfmBlake3:   plan.blake3,
+		PfmState:    strPtrValue(plan.state),
+		PfmSyncedAt: plan.syncedAt,
+	}
+	if err := db.AttachmentCreate(row); err != nil {
+		return 0, &models.Err{E: fmt.Errorf("保存文件失败: %w", err), C: native.RespCode_INTERNAL_ERROR}
 	}
 	return derefUint32(row.Id), nil
 }
@@ -259,7 +324,11 @@ func AttachmentLoad(ctx context.Context, userId string, id uint32, thumb bool) (
 func loadAttachmentFromPfm(ctx context.Context, row *entity.AttachmentORM, thumb bool) ([]byte, string, *models.Err) {
 	fileID := derefStr(row.PfmFileId)
 	if fileID == "" {
-		return nil, "", &models.Err{E: errors.New("图片文件已丢失"), C: native.RespCode_INTERNAL_ERROR}
+		return nil, "", &models.Err{E: errors.New("附件文件已丢失"), C: native.RespCode_INTERNAL_ERROR}
+	}
+	// 缩略图只对图片有意义；语音/文件必须原样返回
+	if thumb && !strings.HasPrefix(derefStr(row.Mime), "image/") {
+		thumb = false
 	}
 	if thumb {
 		if cached, ok := loadPfmThumb(row); ok {
@@ -442,7 +511,13 @@ func AttachmentViewsOf(ids []uint32) []*native.AttachmentView {
 
 // AttachmentCreate 手动上传（可同时挂到流水 / 物品）
 func AttachmentCreate(ctx context.Context, userId string, req *native.AttachmentCreateReq) (uint32, *models.Err) {
-	id, e := AttachmentSave(ctx, userId, req.GetData(), req.GetMimeType(), "upload")
+	var id uint32
+	var e *models.Err
+	if req.GetAllowAny() {
+		id, e = AttachmentSaveFile(ctx, userId, req.GetData(), req.GetMimeType(), "note")
+	} else {
+		id, e = AttachmentSave(ctx, userId, req.GetData(), req.GetMimeType(), "upload")
+	}
 	if e != nil {
 		return 0, e
 	}
@@ -696,15 +771,44 @@ func imageSize(data []byte) (int32, int32) {
 }
 
 func extensionOf(mime string) string {
-	switch mime {
+	switch strings.ToLower(mime) {
 	case "image/png":
 		return ".png"
 	case "image/webp":
 		return ".webp"
 	case "image/gif":
 		return ".gif"
-	default:
+	case "image/jpeg", "image/jpg":
 		return ".jpg"
+	case "audio/mpeg", "audio/mp3":
+		return ".mp3"
+	case "audio/wav", "audio/x-wav", "audio/wave":
+		return ".wav"
+	case "audio/webm":
+		return ".webm"
+	case "audio/mp4", "audio/m4a", "audio/x-m4a":
+		return ".m4a"
+	case "audio/ogg":
+		return ".ogg"
+	case "video/mp4":
+		return ".mp4"
+	case "video/webm":
+		return ".webm"
+	case "application/pdf":
+		return ".pdf"
+	case "text/plain":
+		return ".txt"
+	case "application/json":
+		return ".json"
+	case "application/zip":
+		return ".zip"
+	case "application/octet-stream":
+		return ".bin"
+	default:
+		if strings.HasPrefix(strings.ToLower(mime), "image/") {
+			return ".jpg"
+		}
+		return ".bin"
 	}
 }
 

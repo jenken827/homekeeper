@@ -3067,6 +3067,222 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'统计范围：群组共享账户上的全部流水'**
   String get groupStatsHint;
+
+  /// No description provided for @bottomNavNotes.
+  ///
+  /// In zh, this message translates to:
+  /// **'记录'**
+  String get bottomNavNotes;
+
+  /// No description provided for @noteTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'随手记'**
+  String get noteTitle;
+
+  /// No description provided for @noteNotebookAdd.
+  ///
+  /// In zh, this message translates to:
+  /// **'新建日记本'**
+  String get noteNotebookAdd;
+
+  /// No description provided for @noteNotebookName.
+  ///
+  /// In zh, this message translates to:
+  /// **'日记本名称'**
+  String get noteNotebookName;
+
+  /// No description provided for @noteNotebookRename.
+  ///
+  /// In zh, this message translates to:
+  /// **'重命名'**
+  String get noteNotebookRename;
+
+  /// No description provided for @noteNotebookDelete.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除日记本'**
+  String get noteNotebookDelete;
+
+  /// No description provided for @noteNotebookDeleteConfirm.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除「{name}」？里面的记录会一起隐藏（不再出现在记录列表和搜索里）。'**
+  String noteNotebookDeleteConfirm(Object name);
+
+  /// No description provided for @noteNotebookEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'还没有日记本，点右下角新建一个'**
+  String get noteNotebookEmpty;
+
+  /// No description provided for @noteNotebookShared.
+  ///
+  /// In zh, this message translates to:
+  /// **'群组共享'**
+  String get noteNotebookShared;
+
+  /// No description provided for @noteEntryCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 条记录'**
+  String noteEntryCount(Object count);
+
+  /// No description provided for @noteShareTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'共享范围'**
+  String get noteShareTitle;
+
+  /// No description provided for @noteSharePrivate.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅自己可见'**
+  String get noteSharePrivate;
+
+  /// No description provided for @noteShareNoGroup.
+  ///
+  /// In zh, this message translates to:
+  /// **'还没有可写的群组，先在「设置 → 群组」里创建。'**
+  String get noteShareNoGroup;
+
+  /// No description provided for @noteEntriesEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'还没有记录，写一条吧'**
+  String get noteEntriesEmpty;
+
+  /// No description provided for @noteComposerHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'写点什么……'**
+  String get noteComposerHint;
+
+  /// No description provided for @noteComposerTodoHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'每行一条待办'**
+  String get noteComposerTodoHint;
+
+  /// No description provided for @noteComposerTableHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'第一行表头，用 | 分隔；后续每行一条数据'**
+  String get noteComposerTableHint;
+
+  /// No description provided for @noteSend.
+  ///
+  /// In zh, this message translates to:
+  /// **'发送'**
+  String get noteSend;
+
+  /// No description provided for @noteKindText.
+  ///
+  /// In zh, this message translates to:
+  /// **'文字'**
+  String get noteKindText;
+
+  /// No description provided for @noteKindTodo.
+  ///
+  /// In zh, this message translates to:
+  /// **'待办'**
+  String get noteKindTodo;
+
+  /// No description provided for @noteKindTable.
+  ///
+  /// In zh, this message translates to:
+  /// **'表格'**
+  String get noteKindTable;
+
+  /// No description provided for @noteKindImage.
+  ///
+  /// In zh, this message translates to:
+  /// **'图片'**
+  String get noteKindImage;
+
+  /// No description provided for @noteDeleteConfirm.
+  ///
+  /// In zh, this message translates to:
+  /// **'把这条记录移入回收站？'**
+  String get noteDeleteConfirm;
+
+  /// No description provided for @notePurge.
+  ///
+  /// In zh, this message translates to:
+  /// **'彻底删除'**
+  String get notePurge;
+
+  /// No description provided for @notePurgeConfirm.
+  ///
+  /// In zh, this message translates to:
+  /// **'彻底删除后不能恢复，确定吗？'**
+  String get notePurgeConfirm;
+
+  /// No description provided for @noteRestore.
+  ///
+  /// In zh, this message translates to:
+  /// **'恢复'**
+  String get noteRestore;
+
+  /// No description provided for @noteTrashTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'回收站'**
+  String get noteTrashTitle;
+
+  /// No description provided for @noteTrashEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'回收站是空的'**
+  String get noteTrashEmpty;
+
+  /// No description provided for @noteSearchTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索记录'**
+  String get noteSearchTitle;
+
+  /// No description provided for @noteSearchHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'输入关键词，搜索全部日记本'**
+  String get noteSearchHint;
+
+  /// No description provided for @noteSearchEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有找到相关记录'**
+  String get noteSearchEmpty;
+
+  /// No description provided for @noteEditText.
+  ///
+  /// In zh, this message translates to:
+  /// **'编辑文字'**
+  String get noteEditText;
+
+  /// No description provided for @noteEditTodo.
+  ///
+  /// In zh, this message translates to:
+  /// **'编辑待办（每行一条）'**
+  String get noteEditTodo;
+
+  /// No description provided for @noteEditTable.
+  ///
+  /// In zh, this message translates to:
+  /// **'编辑表格'**
+  String get noteEditTable;
+
+  /// No description provided for @noteEditCaption.
+  ///
+  /// In zh, this message translates to:
+  /// **'编辑图片说明'**
+  String get noteEditCaption;
+
+  /// No description provided for @noteImagePickFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'图片处理失败'**
+  String get noteImagePickFailed;
 }
 
 class _AppLocalizationsDelegate

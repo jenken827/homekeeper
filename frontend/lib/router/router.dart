@@ -17,3 +17,7 @@ export 'deal_entry_detail_route.dart' hide $appRoutes;
 export 'login_route.dart' hide $appRoutes;
 export 'inventory_route.dart' hide $appRoutes;
 export 'inventory_detail_route.dart' hide $appRoutes;
+export 'notes_route.dart' hide $appRoutes;
+export 'note_detail_route.dart' hide $appRoutes;
+export 'note_search_route.dart' hide $appRoutes;
+export 'note_trash_route.dart' hide $appRoutes;

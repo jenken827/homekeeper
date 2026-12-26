@@ -17,6 +17,10 @@ import 'login_route.dart' as login;
 import 'change_password_route.dart' as change_password;
 import 'inventory_route.dart' as inventory;
 import 'inventory_detail_route.dart' as inventory_detail;
+import 'notes_route.dart' as notes;
+import 'note_detail_route.dart' as note_detail;
+import 'note_search_route.dart' as note_search;
+import 'note_trash_route.dart' as note_trash;
 
 final GoRouter approuter = GoRouter(
   initialLocation: login.LoginRoute().location,
@@ -39,5 +43,9 @@ final GoRouter approuter = GoRouter(
     ...deal_entry_detail.$appRoutes,
     ...inventory.$appRoutes,
     ...inventory_detail.$appRoutes,
+    ...notes.$appRoutes,
+    ...note_search.$appRoutes,
+    ...note_trash.$appRoutes,
+    ...note_detail.$appRoutes,
   ],
 );

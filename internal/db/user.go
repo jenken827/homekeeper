@@ -152,6 +152,9 @@ func UserPurgeData(userId string) (map[string]int64, error) {
 			{"asset_accounts", &entity.AssetAccountORM{}},
 			{"agent_messages", &entity.AgentMessageORM{}},
 			{"agent_conversations", &entity.AgentConversationORM{}},
+			{"note_entry_attachments", &NoteEntryAttachment{}},
+			{"note_entries", &entity.NoteEntryORM{}},
+			{"note_notebooks", &entity.NoteNotebookORM{}},
 			{"attachments", &entity.AttachmentORM{}},
 		}
 		// 附件是「用户 → 附件 → 关联表」三层，删用户时先把关联行清掉，
@@ -164,6 +167,7 @@ func UserPurgeData(userId string) (map[string]int64, error) {
 			{"receipt_attachments", "attachment_id"},
 			{"transaction_attachments", "attachment_id"},
 			{"inventory_item_attachments", "attachment_id"},
+			{"note_entry_attachments", "attachment_id"},
 		} {
 			if err := tx.Exec("DELETE FROM "+link.table+" WHERE "+link.column+" IN (SELECT id FROM attachments WHERE user_id = ?)", userId).Error; err != nil {
 				return err

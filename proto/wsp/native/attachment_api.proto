@@ -19,7 +19,7 @@ option go_package = "jenken827.com/jenken827/homekeeper/proto/gen/native";
 // 的凭证，复制多份既浪费又会各自漂移。
 // ============================================================
 
-// Attachment 一份上传的文件（目前只有图片）
+// Attachment 一份上传的文件（流水/物品/随手记共用；图片可生成缩略图）
 message Attachment {
   option (sgorm.opts).ormable = true;
 
@@ -70,6 +70,7 @@ message AttachmentCreateReq {
   optional string mime_type = 2;
   optional uint32 transaction_id = 3;
   optional uint32 inventory_item_id = 4;
+  optional bool allow_any = 5;         // true = 允许任意文件类型（随手记的语音/文件/图片）
 }
 
 message AttachmentCreateRespData {

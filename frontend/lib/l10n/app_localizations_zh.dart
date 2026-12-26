@@ -1522,4 +1522,116 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get groupStatsHint => '统计范围：群组共享账户上的全部流水';
+
+  @override
+  String get bottomNavNotes => '记录';
+
+  @override
+  String get noteTitle => '随手记';
+
+  @override
+  String get noteNotebookAdd => '新建日记本';
+
+  @override
+  String get noteNotebookName => '日记本名称';
+
+  @override
+  String get noteNotebookRename => '重命名';
+
+  @override
+  String get noteNotebookDelete => '删除日记本';
+
+  @override
+  String noteNotebookDeleteConfirm(Object name) {
+    return '删除「$name」？里面的记录会一起隐藏（不再出现在记录列表和搜索里）。';
+  }
+
+  @override
+  String get noteNotebookEmpty => '还没有日记本，点右下角新建一个';
+
+  @override
+  String get noteNotebookShared => '群组共享';
+
+  @override
+  String noteEntryCount(Object count) {
+    return '$count 条记录';
+  }
+
+  @override
+  String get noteShareTitle => '共享范围';
+
+  @override
+  String get noteSharePrivate => '仅自己可见';
+
+  @override
+  String get noteShareNoGroup => '还没有可写的群组，先在「设置 → 群组」里创建。';
+
+  @override
+  String get noteEntriesEmpty => '还没有记录，写一条吧';
+
+  @override
+  String get noteComposerHint => '写点什么……';
+
+  @override
+  String get noteComposerTodoHint => '每行一条待办';
+
+  @override
+  String get noteComposerTableHint => '第一行表头，用 | 分隔；后续每行一条数据';
+
+  @override
+  String get noteSend => '发送';
+
+  @override
+  String get noteKindText => '文字';
+
+  @override
+  String get noteKindTodo => '待办';
+
+  @override
+  String get noteKindTable => '表格';
+
+  @override
+  String get noteKindImage => '图片';
+
+  @override
+  String get noteDeleteConfirm => '把这条记录移入回收站？';
+
+  @override
+  String get notePurge => '彻底删除';
+
+  @override
+  String get notePurgeConfirm => '彻底删除后不能恢复，确定吗？';
+
+  @override
+  String get noteRestore => '恢复';
+
+  @override
+  String get noteTrashTitle => '回收站';
+
+  @override
+  String get noteTrashEmpty => '回收站是空的';
+
+  @override
+  String get noteSearchTitle => '搜索记录';
+
+  @override
+  String get noteSearchHint => '输入关键词，搜索全部日记本';
+
+  @override
+  String get noteSearchEmpty => '没有找到相关记录';
+
+  @override
+  String get noteEditText => '编辑文字';
+
+  @override
+  String get noteEditTodo => '编辑待办（每行一条）';
+
+  @override
+  String get noteEditTable => '编辑表格';
+
+  @override
+  String get noteEditCaption => '编辑图片说明';
+
+  @override
+  String get noteImagePickFailed => '图片处理失败';
 }

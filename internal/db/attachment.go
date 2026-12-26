@@ -100,7 +100,7 @@ func AttachmentIDsLinked(ids []uint32) (map[uint32]bool, error) {
 	if len(ids) == 0 {
 		return linked, nil
 	}
-	tables := []string{"transaction_attachments", "inventory_item_attachments", "receipt_attachments"}
+	tables := []string{"transaction_attachments", "inventory_item_attachments", "receipt_attachments", "note_entry_attachments"}
 	for _, table := range tables {
 		var found []uint32
 		if err := db.Table(table).Where("attachment_id IN ?", ids).
@@ -152,6 +152,17 @@ func AttachmentVisibleInGroup(attachmentId, groupId uint32) (bool, error) {
 		Joins("JOIN transactions t ON t.id = ta.transaction_id").
 		Joins("JOIN asset_accounts a ON a.id = t.asset_account_id OR a.id = t.transfer_account_id").
 		Where("ta.attachment_id = ? AND a.group_id = ?", attachmentId, groupId).
+		Count(&n).Error; err != nil {
+		return false, err
+	}
+	if n > 0 {
+		return true, nil
+	}
+	// 随手记：附件挂在哪条记录上，就看那条记录的日记本是否属于该群组
+	if err := db.Table("note_entry_attachments nea").
+		Joins("JOIN note_entries e ON e.id = nea.entry_id").
+		Joins("JOIN note_notebooks nb ON nb.id = e.notebook_id").
+		Where("nea.attachment_id = ? AND nb.group_id = ? AND e.deleted_at IS NULL AND nb.deleted_at IS NULL", attachmentId, groupId).
 		Count(&n).Error; err != nil {
 		return false, err
 	}
