@@ -154,7 +154,6 @@ func UserPurgeData(userId string) (map[string]int64, error) {
 			{"asset_accounts", &entity.AssetAccountORM{}},
 			{"agent_messages", &entity.AgentMessageORM{}},
 			{"agent_conversations", &entity.AgentConversationORM{}},
-			{"note_entry_attachments", &NoteEntryAttachment{}},
 			{"note_entries", &entity.NoteEntryORM{}},
 			{"note_notebooks", &entity.NoteNotebookORM{}},
 			{"location_points", &entity.LocationPointORM{}},

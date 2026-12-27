@@ -256,6 +256,33 @@ func TestUserCreateCreatesDefaultCategories(t *testing.T) {
 	}
 }
 
+func TestUserPurgeData(t *testing.T) {
+	setupVerifyDB(t)
+
+	u := &entity.UserORM{Username: ptr("purge")}
+	if err := UserCreate(u); err != nil {
+		t.Fatal(err)
+	}
+	if u.Id == nil {
+		t.Fatal("用户创建后没有 id")
+	}
+	uid := strconv.FormatUint(uint64(*u.Id), 10)
+
+	if _, err := UserPurgeData(uid); err != nil {
+		t.Fatalf("清理用户数据失败: %v", err)
+	}
+
+	for _, model := range []any{&entity.CategoryORM{}, &entity.NoteNotebookORM{}, &entity.NoteEntryORM{}} {
+		var n int64
+		if err := db.Model(model).Where("user_id = ?", uid).Count(&n).Error; err != nil {
+			t.Fatal(err)
+		}
+		if n != 0 {
+			t.Errorf("%T 未清理，剩 %d 行", model, n)
+		}
+	}
+}
+
 // ---------- 旧库迁移 ----------
 
 // legacyColumns 给新结构补回已废弃的列，模拟旧库
