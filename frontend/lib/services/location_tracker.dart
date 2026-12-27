@@ -34,6 +34,7 @@ class LocationTracker extends ChangeNotifier {
   static const _queueKey = 'pending';
   static const _batchSize = 50;
   static const _retryDelay = Duration(seconds: 30);
+  static const _androidLocationInterval = Duration(seconds: 10);
 
   final LocalStorage _ls;
   final ServerRepository _repo;
@@ -411,7 +412,7 @@ class LocationTracker extends ChangeNotifier {
       return AndroidSettings(
         accuracy: LocationAccuracy.high,
         distanceFilter: 0,
-        intervalDuration: const Duration(seconds: 5),
+        intervalDuration: _androidLocationInterval,
         timeLimit: timeout,
       );
     }
@@ -442,7 +443,7 @@ class LocationTracker extends ChangeNotifier {
       return AndroidSettings(
         accuracy: LocationAccuracy.high,
         distanceFilter: 0,
-        intervalDuration: const Duration(seconds: 5),
+        intervalDuration: _androidLocationInterval,
       );
     }
     return const LocationSettings(
