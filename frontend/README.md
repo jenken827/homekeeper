@@ -24,6 +24,8 @@
 | equatable | 值对象相等性比较 |
 | fixnum | Int64 支持（配合 protobuf） |
 | package_info_plus | 读取应用包信息（关于页） |
+| geolocator | 前台定位采集与权限处理（Android / iOS / Web / 桌面） |
+| flutter_map + latlong2 | OSM 地图与轨迹绘制 |
 
 ## 功能特性
 
@@ -36,6 +38,7 @@
 - **资产账户管理**：管理资金载体（微信、支付宝、银行卡等），含余额汇总
 - **往来管理**：借贷/垫付报销/先用后付，支持多对多核销、利息与减免；往来型账户与流水双向自动镜像
 - **周期性记账**：设置固定收支自动记账
+- **位置轨迹（前台）**：打开 App 自动取一次，前台位置变化继续记录；本地加密队列、弱网补传；同时保存 WGS-84 / GCJ-02；OSM 轨迹页与可选高德逆地理编码；与随手记解耦
 - **主题切换**：通过 FlexColorScheme 提供丰富主题
 - **国际化**：中文 / English
 - **Web / PWA**：可安装、离线可用，渲染引擎与字体全部本地化
@@ -57,6 +60,7 @@ lib/
 │   ├── deal/                   # 往来（借贷/垫付报销/先用后付 + 结算核销）
 │   ├── transaction_form/       # 记账表单
 │   ├── recurring_tasks/        # 周期性记账
+│   ├── notes/                  # 日记本 / 记录 / 搜索 / 回收站 / 日历 / 日程提醒 / 位置轨迹
 │   ├── categories/             # 分类管理
 │   ├── tags/                   # 标签管理
 │   ├── login/                  # 登录
@@ -64,7 +68,7 @@ lib/
 │   └── settings/               # 设置（主题、语言、修改密码、关于）
 ├── proto/                  # 生成的 Protobuf Dart 代码（不入库）
 ├── router/                 # go_router 路由定义（*.g.dart 不入库）
-├── services/               # 服务层（local_storage、app_theme、logger）
+├── services/               # 服务层（local_storage、app_theme、logger、位置采集 LocationTracker）
 ├── utils/                  # 工具（platform.dart 平台判定、category_icon 图标序列化、app_config）
 ├── app.dart                # MaterialApp 配置
 └── main.dart               # 应用入口
