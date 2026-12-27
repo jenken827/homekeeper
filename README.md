@@ -361,7 +361,8 @@ pfm:
   高德逆地理编码用 GCJ-02。中国境外不偏移。
 - 地图默认使用 OpenStreetMap，需保留其署名；高德 Web 服务 Key 只用于**用户点开某个点时**
   的逆地理编码，结果缓存到该点，不随轨迹上传批量调用。
-- Android / iOS 只声明「使用期间」定位权限；Web 定位要求 HTTPS（`localhost` 除外）。
+- Android / iOS 只声明「使用期间」定位权限；macOS 走系统定位授权；Web 定位要求 HTTPS
+  （`localhost` 除外）。
 - 未配置高德 Key 时，定位采集、两种坐标与 OSM 底图照常工作，只是不解析地址。
 
 在 `config.yaml` 的 `amap:` 段配置高德开放平台的 **Web 服务** Key（服务端使用，不放进
