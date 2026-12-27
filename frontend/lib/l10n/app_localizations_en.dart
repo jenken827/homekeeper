@@ -1796,4 +1796,156 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get noteScheduleEmptyHint =>
       'Start a todo title with mm.dd (e.g. 08.12 Mom\'s birthday) to add it automatically. Tap the repeat icon on a todo to remind every year, ideal for birthdays and other long-lived todos.';
+
+  @override
+  String get locationCardTitle => 'Location';
+
+  @override
+  String get locationCardSubtitle =>
+      'Records on app open and when location changes';
+
+  @override
+  String get locationTitle => 'Location history';
+
+  @override
+  String get locationStatusRecording => 'Recording';
+
+  @override
+  String get locationStatusStarting => 'Getting location...';
+
+  @override
+  String get locationStatusIdle => 'Not recording';
+
+  @override
+  String get locationStatusPermissionDenied =>
+      'Location permission not granted';
+
+  @override
+  String get locationStatusPermissionDeniedForever =>
+      'Location permission denied';
+
+  @override
+  String get locationStatusServiceDisabled => 'Location services are off';
+
+  @override
+  String get locationStatusError => 'Location failed';
+
+  @override
+  String get locationPermissionTitle => 'Location permission required';
+
+  @override
+  String get locationPermissionMessage =>
+      'Used to record location history. Location and notes are independent; location changes are recorded even without a note.';
+
+  @override
+  String get locationPermissionWebHint =>
+      'Allow location in the browser site settings';
+
+  @override
+  String get locationEnable => 'Enable location';
+
+  @override
+  String get locationOpenSettings => 'Open system settings';
+
+  @override
+  String get locationRefresh => 'Refresh';
+
+  @override
+  String get locationEmpty => 'No location points yet';
+
+  @override
+  String get locationEmptyHint =>
+      'Open the app to record once; movement keeps recording';
+
+  @override
+  String get locationRangeToday => 'Today';
+
+  @override
+  String get locationRangeWeek => 'Last 7 days';
+
+  @override
+  String get locationRangeMonth => 'Last 30 days';
+
+  @override
+  String locationPointCount(int count) {
+    return '$count points';
+  }
+
+  @override
+  String locationPendingCount(int count) {
+    return '$count pending uploads';
+  }
+
+  @override
+  String locationLastCaptured(String time) {
+    return 'Last captured $time';
+  }
+
+  @override
+  String locationLastSync(String time) {
+    return 'Last uploaded $time';
+  }
+
+  @override
+  String get locationGeocode => 'Look up address';
+
+  @override
+  String get locationGeocoding => 'Looking up...';
+
+  @override
+  String get locationNoAddress => 'No address';
+
+  @override
+  String get locationAddressSourceAmap => 'AMap';
+
+  @override
+  String get locationSelectHint =>
+      'Tap a point on the map to see time and address';
+
+  @override
+  String get locationTime => 'Time';
+
+  @override
+  String get locationCoordinates => 'Coordinates';
+
+  @override
+  String get locationAccuracy => 'Accuracy';
+
+  @override
+  String get locationDevice => 'Device';
+
+  @override
+  String get locationSource => 'Source';
+
+  @override
+  String get locationSourceAppOpen => 'App open';
+
+  @override
+  String get locationSourceMovement => 'Location change';
+
+  @override
+  String get locationSourceUnknown => 'Other';
+
+  @override
+  String get locationClose => 'Close';
+
+  @override
+  String get locationMapAttribution => 'OpenStreetMap contributors';
+
+  @override
+  String get locationMapSourceOsm => 'OSM base map';
+
+  @override
+  String locationTruncated(int shown, int total) {
+    return 'Showing latest $shown of $total points';
+  }
+
+  @override
+  String get locationRetry => 'Retry';
+
+  @override
+  String get locationCoordinatesWgs84 => 'WGS-84 coordinates';
+
+  @override
+  String get locationCoordinatesGcj02 => 'GCJ-02 coordinates';
 }

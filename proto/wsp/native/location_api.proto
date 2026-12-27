@@ -1,0 +1,111 @@
+syntax = "proto3";
+
+package native;
+
+import "google/protobuf/timestamp.proto";
+import "native/common.proto";
+import "sgorm/options.proto";
+
+option go_package = "jenken827.com/jenken827/homekeeper/proto/gen/native";
+
+// 位置轨迹
+//
+// 位置是独立数据，不和随手记绑定：打开 App 时记一次，前台运行期间位置变化时继续记。
+// 系统定位给 WGS-84，入库时同时保存换算出的 GCJ-02；切换底图不丢数据。
+// 轨迹由客户端采集，先写本地队列，联网后批量上传；服务端按 (user_id, client_point_id)
+// 做幂等，弱网重传不会重复。
+
+// LocationPoint 一次定位（服务端存储）
+message LocationPoint {
+  option (sgorm.opts).ormable = true;
+
+  optional uint32 id = 1 [(sgorm.field).tag = {primary_key: true, auto_increment: true}];
+  optional google.protobuf.Timestamp created_at = 2 [(sgorm.field).tag = {auto_create_time: true}];
+  optional google.protobuf.Timestamp updated_at = 3 [(sgorm.field).tag = {auto_update_time: true}];
+
+  optional string user_id = 4;
+  optional string device_id = 5;
+  optional string client_point_id = 6;
+  optional google.protobuf.Timestamp captured_at = 7;
+  optional double lat_wgs84 = 8;
+  optional double lng_wgs84 = 9;
+  optional double lat_gcj02 = 10;
+  optional double lng_gcj02 = 11;
+  optional double accuracy_m = 12;
+  optional double altitude_m = 13;
+  optional double speed_mps = 14;
+  optional double heading_deg = 15;
+  optional string source = 16;          // app_open | movement
+  optional string address = 17;         // 逆地理编码缓存
+  optional string address_source = 18;  // amap
+  optional google.protobuf.Timestamp geocoded_at = 19;
+}
+
+// LocationPointView 轨迹点视图
+message LocationPointView {
+  optional uint32 id = 1;
+  optional string device_id = 2;
+  optional string client_point_id = 3;
+  optional google.protobuf.Timestamp captured_at = 4;
+  optional double lat_wgs84 = 5;
+  optional double lng_wgs84 = 6;
+  optional double lat_gcj02 = 7;
+  optional double lng_gcj02 = 8;
+  optional double accuracy_m = 9;
+  optional double altitude_m = 10;
+  optional double speed_mps = 11;
+  optional double heading_deg = 12;
+  optional string source = 13;
+  optional string address = 14;
+  optional string address_source = 15;
+  optional google.protobuf.Timestamp geocoded_at = 16;
+}
+
+// LocationPointInput 客户端上传的位置点
+message LocationPointInput {
+  optional string client_point_id = 1;
+  optional string device_id = 2;
+  optional google.protobuf.Timestamp captured_at = 3;
+  optional double lat_wgs84 = 4;
+  optional double lng_wgs84 = 5;
+  optional double accuracy_m = 6;
+  optional double altitude_m = 7;
+  optional double speed_mps = 8;
+  optional double heading_deg = 9;
+  optional string source = 10;
+}
+
+message LocationPointUploadReq {
+  repeated LocationPointInput points = 1;
+}
+message LocationPointUploadRespData {
+  optional int32 accepted = 1;
+  optional int32 skipped = 2;           // 重复或无效，未新增入库
+}
+
+message LocationPointListReq {
+  optional google.protobuf.Timestamp range_start = 1;
+  optional google.protobuf.Timestamp range_end = 2;
+  optional string device_id = 3;        // 为空 = 所有设备
+  optional int32 page = 4;
+  optional int32 page_size = 5;
+}
+message LocationPointListRespData {
+  repeated LocationPointView list = 1;
+  optional int32 total = 2;
+}
+
+message LocationPointGeocodeReq {
+  optional uint32 id = 1;
+}
+message LocationPointGeocodeRespData {
+  optional string address = 1;
+  optional string address_source = 2;
+  optional google.protobuf.Timestamp geocoded_at = 3;
+}
+
+service LocationService {
+  rpc LocationPointUpload(LocationPointUploadReq) returns (BaseResp);
+  rpc LocationPointList(LocationPointListReq) returns (BaseResp);
+  rpc LocationPointGeocode(LocationPointGeocodeReq) returns (BaseResp);
+}

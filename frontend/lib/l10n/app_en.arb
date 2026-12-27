@@ -637,5 +637,76 @@
   "noteScheduleUpcoming": "Upcoming",
   "noteScheduleYearly": "Yearly",
   "noteScheduleEmpty": "No schedule reminders yet",
-  "noteScheduleEmptyHint": "Start a todo title with mm.dd (e.g. 08.12 Mom's birthday) to add it automatically. Tap the repeat icon on a todo to remind every year, ideal for birthdays and other long-lived todos."
+  "noteScheduleEmptyHint": "Start a todo title with mm.dd (e.g. 08.12 Mom's birthday) to add it automatically. Tap the repeat icon on a todo to remind every year, ideal for birthdays and other long-lived todos.",
+  "locationCardTitle": "Location",
+  "locationCardSubtitle": "Records on app open and when location changes",
+  "locationTitle": "Location history",
+  "locationStatusRecording": "Recording",
+  "locationStatusStarting": "Getting location...",
+  "locationStatusIdle": "Not recording",
+  "locationStatusPermissionDenied": "Location permission not granted",
+  "locationStatusPermissionDeniedForever": "Location permission denied",
+  "locationStatusServiceDisabled": "Location services are off",
+  "locationStatusError": "Location failed",
+  "locationPermissionTitle": "Location permission required",
+  "locationPermissionMessage": "Used to record location history. Location and notes are independent; location changes are recorded even without a note.",
+  "locationPermissionWebHint": "Allow location in the browser site settings",
+  "locationEnable": "Enable location",
+  "locationOpenSettings": "Open system settings",
+  "locationRefresh": "Refresh",
+  "locationEmpty": "No location points yet",
+  "locationEmptyHint": "Open the app to record once; movement keeps recording",
+  "locationRangeToday": "Today",
+  "locationRangeWeek": "Last 7 days",
+  "locationRangeMonth": "Last 30 days",
+  "locationPointCount": "{count} points",
+  "@locationPointCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "locationPendingCount": "{count} pending uploads",
+  "@locationPendingCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "locationLastCaptured": "Last captured {time}",
+  "@locationLastCaptured": {
+    "placeholders": {
+      "time": {"type": "String"}
+    }
+  },
+  "locationLastSync": "Last uploaded {time}",
+  "@locationLastSync": {
+    "placeholders": {
+      "time": {"type": "String"}
+    }
+  },
+  "locationGeocode": "Look up address",
+  "locationGeocoding": "Looking up...",
+  "locationNoAddress": "No address",
+  "locationAddressSourceAmap": "AMap",
+  "locationSelectHint": "Tap a point on the map to see time and address",
+  "locationTime": "Time",
+  "locationCoordinates": "Coordinates",
+  "locationAccuracy": "Accuracy",
+  "locationDevice": "Device",
+  "locationSource": "Source",
+  "locationSourceAppOpen": "App open",
+  "locationSourceMovement": "Location change",
+  "locationSourceUnknown": "Other",
+  "locationClose": "Close",
+  "locationMapAttribution": "OpenStreetMap contributors",
+  "locationMapSourceOsm": "OSM base map",
+  "locationTruncated": "Showing latest {shown} of {total} points",
+  "@locationTruncated": {
+    "placeholders": {
+      "shown": {"type": "int"},
+      "total": {"type": "int"}
+    }
+  },
+  "locationRetry": "Retry",
+  "locationCoordinatesWgs84": "WGS-84 coordinates",
+  "locationCoordinatesGcj02": "GCJ-02 coordinates"
 }

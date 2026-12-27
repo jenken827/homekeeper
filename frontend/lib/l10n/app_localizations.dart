@@ -3517,6 +3517,276 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'在待办标题开头写 mm.dd（如 08.12 妈妈生日）会自动加入；点待办右侧的循环图标可设为每年提醒，适合作生日等长驻待办。'**
   String get noteScheduleEmptyHint;
+
+  /// No description provided for @locationCardTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'位置轨迹'**
+  String get locationCardTitle;
+
+  /// No description provided for @locationCardSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开 App 自动记录，位置变化时继续记录'**
+  String get locationCardSubtitle;
+
+  /// No description provided for @locationTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'位置轨迹'**
+  String get locationTitle;
+
+  /// No description provided for @locationStatusRecording.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在记录'**
+  String get locationStatusRecording;
+
+  /// No description provided for @locationStatusStarting.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在获取定位...'**
+  String get locationStatusStarting;
+
+  /// No description provided for @locationStatusIdle.
+  ///
+  /// In zh, this message translates to:
+  /// **'未在记录'**
+  String get locationStatusIdle;
+
+  /// No description provided for @locationStatusPermissionDenied.
+  ///
+  /// In zh, this message translates to:
+  /// **'未授权定位'**
+  String get locationStatusPermissionDenied;
+
+  /// No description provided for @locationStatusPermissionDeniedForever.
+  ///
+  /// In zh, this message translates to:
+  /// **'定位权限已被拒绝'**
+  String get locationStatusPermissionDeniedForever;
+
+  /// No description provided for @locationStatusServiceDisabled.
+  ///
+  /// In zh, this message translates to:
+  /// **'系统定位服务未开启'**
+  String get locationStatusServiceDisabled;
+
+  /// No description provided for @locationStatusError.
+  ///
+  /// In zh, this message translates to:
+  /// **'定位失败'**
+  String get locationStatusError;
+
+  /// No description provided for @locationPermissionTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'需要定位权限'**
+  String get locationPermissionTitle;
+
+  /// No description provided for @locationPermissionMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'用于记录位置轨迹；位置和日记相互独立，不记日记也会记录位置变化。'**
+  String get locationPermissionMessage;
+
+  /// No description provided for @locationPermissionWebHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'请在浏览器站点设置中允许定位'**
+  String get locationPermissionWebHint;
+
+  /// No description provided for @locationEnable.
+  ///
+  /// In zh, this message translates to:
+  /// **'开启定位'**
+  String get locationEnable;
+
+  /// No description provided for @locationOpenSettings.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开系统设置'**
+  String get locationOpenSettings;
+
+  /// No description provided for @locationRefresh.
+  ///
+  /// In zh, this message translates to:
+  /// **'刷新'**
+  String get locationRefresh;
+
+  /// No description provided for @locationEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'还没有位置记录'**
+  String get locationEmpty;
+
+  /// No description provided for @locationEmptyHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开 App 后会自动记录一次；位置变化时会继续记录'**
+  String get locationEmptyHint;
+
+  /// No description provided for @locationRangeToday.
+  ///
+  /// In zh, this message translates to:
+  /// **'今天'**
+  String get locationRangeToday;
+
+  /// No description provided for @locationRangeWeek.
+  ///
+  /// In zh, this message translates to:
+  /// **'近 7 天'**
+  String get locationRangeWeek;
+
+  /// No description provided for @locationRangeMonth.
+  ///
+  /// In zh, this message translates to:
+  /// **'近 30 天'**
+  String get locationRangeMonth;
+
+  /// No description provided for @locationPointCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 个位置点'**
+  String locationPointCount(int count);
+
+  /// No description provided for @locationPendingCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 条待上传'**
+  String locationPendingCount(int count);
+
+  /// No description provided for @locationLastCaptured.
+  ///
+  /// In zh, this message translates to:
+  /// **'最近记录 {time}'**
+  String locationLastCaptured(String time);
+
+  /// No description provided for @locationLastSync.
+  ///
+  /// In zh, this message translates to:
+  /// **'最近上传 {time}'**
+  String locationLastSync(String time);
+
+  /// No description provided for @locationGeocode.
+  ///
+  /// In zh, this message translates to:
+  /// **'解析地址'**
+  String get locationGeocode;
+
+  /// No description provided for @locationGeocoding.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在解析...'**
+  String get locationGeocoding;
+
+  /// No description provided for @locationNoAddress.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂无地址'**
+  String get locationNoAddress;
+
+  /// No description provided for @locationAddressSourceAmap.
+  ///
+  /// In zh, this message translates to:
+  /// **'高德'**
+  String get locationAddressSourceAmap;
+
+  /// No description provided for @locationSelectHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'点地图上的点查看时间与地址'**
+  String get locationSelectHint;
+
+  /// No description provided for @locationTime.
+  ///
+  /// In zh, this message translates to:
+  /// **'时间'**
+  String get locationTime;
+
+  /// No description provided for @locationCoordinates.
+  ///
+  /// In zh, this message translates to:
+  /// **'经纬度'**
+  String get locationCoordinates;
+
+  /// No description provided for @locationAccuracy.
+  ///
+  /// In zh, this message translates to:
+  /// **'精度'**
+  String get locationAccuracy;
+
+  /// No description provided for @locationDevice.
+  ///
+  /// In zh, this message translates to:
+  /// **'设备'**
+  String get locationDevice;
+
+  /// No description provided for @locationSource.
+  ///
+  /// In zh, this message translates to:
+  /// **'来源'**
+  String get locationSource;
+
+  /// No description provided for @locationSourceAppOpen.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开 App'**
+  String get locationSourceAppOpen;
+
+  /// No description provided for @locationSourceMovement.
+  ///
+  /// In zh, this message translates to:
+  /// **'位置变化'**
+  String get locationSourceMovement;
+
+  /// No description provided for @locationSourceUnknown.
+  ///
+  /// In zh, this message translates to:
+  /// **'其他'**
+  String get locationSourceUnknown;
+
+  /// No description provided for @locationClose.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭'**
+  String get locationClose;
+
+  /// No description provided for @locationMapAttribution.
+  ///
+  /// In zh, this message translates to:
+  /// **'OpenStreetMap 贡献者'**
+  String get locationMapAttribution;
+
+  /// No description provided for @locationMapSourceOsm.
+  ///
+  /// In zh, this message translates to:
+  /// **'OSM 底图'**
+  String get locationMapSourceOsm;
+
+  /// No description provided for @locationTruncated.
+  ///
+  /// In zh, this message translates to:
+  /// **'只显示最新 {shown} 个，共 {total} 个'**
+  String locationTruncated(int shown, int total);
+
+  /// No description provided for @locationRetry.
+  ///
+  /// In zh, this message translates to:
+  /// **'重试'**
+  String get locationRetry;
+
+  /// No description provided for @locationCoordinatesWgs84.
+  ///
+  /// In zh, this message translates to:
+  /// **'WGS-84 坐标'**
+  String get locationCoordinatesWgs84;
+
+  /// No description provided for @locationCoordinatesGcj02.
+  ///
+  /// In zh, this message translates to:
+  /// **'GCJ-02 坐标'**
+  String get locationCoordinatesGcj02;
 }
 
 class _AppLocalizationsDelegate

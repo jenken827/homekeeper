@@ -157,6 +157,7 @@ func UserPurgeData(userId string) (map[string]int64, error) {
 			{"note_entry_attachments", &NoteEntryAttachment{}},
 			{"note_entries", &entity.NoteEntryORM{}},
 			{"note_notebooks", &entity.NoteNotebookORM{}},
+			{"location_points", &entity.LocationPointORM{}},
 			{"attachments", &entity.AttachmentORM{}},
 		}
 		// 附件是「用户 → 附件 → 关联表」三层，删用户时先把关联行清掉，

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:homekeeper/api/server_repository.dart';
@@ -58,6 +60,7 @@ class _LoginPageState extends State<LoginPage> {
         return;
       }
 
+      unawaited(GetIt.I<LocationTracker>().start());
       _navigateToHome();
     } finally {
       if (mounted) {

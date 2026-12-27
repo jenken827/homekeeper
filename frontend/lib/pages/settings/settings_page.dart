@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:get_it/get_it.dart';
@@ -218,6 +220,7 @@ class SettingsPage extends StatelessWidget {
               final ls = GetIt.I<LocalStorage>();
               // 对话状态挂在应用级（见 App），换账号前必须清掉，否则会串号
               context.read<AgentChatCubit>().reset();
+              unawaited(GetIt.I<LocationTracker>().stop(clearPending: true));
               // 图片缓存里有上一个账号的东西，换账号前必须清掉
               AttachmentCache.instance.clear();
               await AttachmentStore.instance.clear();

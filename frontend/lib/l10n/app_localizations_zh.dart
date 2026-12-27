@@ -1759,4 +1759,149 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get noteScheduleEmptyHint =>
       '在待办标题开头写 mm.dd（如 08.12 妈妈生日）会自动加入；点待办右侧的循环图标可设为每年提醒，适合作生日等长驻待办。';
+
+  @override
+  String get locationCardTitle => '位置轨迹';
+
+  @override
+  String get locationCardSubtitle => '打开 App 自动记录，位置变化时继续记录';
+
+  @override
+  String get locationTitle => '位置轨迹';
+
+  @override
+  String get locationStatusRecording => '正在记录';
+
+  @override
+  String get locationStatusStarting => '正在获取定位...';
+
+  @override
+  String get locationStatusIdle => '未在记录';
+
+  @override
+  String get locationStatusPermissionDenied => '未授权定位';
+
+  @override
+  String get locationStatusPermissionDeniedForever => '定位权限已被拒绝';
+
+  @override
+  String get locationStatusServiceDisabled => '系统定位服务未开启';
+
+  @override
+  String get locationStatusError => '定位失败';
+
+  @override
+  String get locationPermissionTitle => '需要定位权限';
+
+  @override
+  String get locationPermissionMessage => '用于记录位置轨迹；位置和日记相互独立，不记日记也会记录位置变化。';
+
+  @override
+  String get locationPermissionWebHint => '请在浏览器站点设置中允许定位';
+
+  @override
+  String get locationEnable => '开启定位';
+
+  @override
+  String get locationOpenSettings => '打开系统设置';
+
+  @override
+  String get locationRefresh => '刷新';
+
+  @override
+  String get locationEmpty => '还没有位置记录';
+
+  @override
+  String get locationEmptyHint => '打开 App 后会自动记录一次；位置变化时会继续记录';
+
+  @override
+  String get locationRangeToday => '今天';
+
+  @override
+  String get locationRangeWeek => '近 7 天';
+
+  @override
+  String get locationRangeMonth => '近 30 天';
+
+  @override
+  String locationPointCount(int count) {
+    return '$count 个位置点';
+  }
+
+  @override
+  String locationPendingCount(int count) {
+    return '$count 条待上传';
+  }
+
+  @override
+  String locationLastCaptured(String time) {
+    return '最近记录 $time';
+  }
+
+  @override
+  String locationLastSync(String time) {
+    return '最近上传 $time';
+  }
+
+  @override
+  String get locationGeocode => '解析地址';
+
+  @override
+  String get locationGeocoding => '正在解析...';
+
+  @override
+  String get locationNoAddress => '暂无地址';
+
+  @override
+  String get locationAddressSourceAmap => '高德';
+
+  @override
+  String get locationSelectHint => '点地图上的点查看时间与地址';
+
+  @override
+  String get locationTime => '时间';
+
+  @override
+  String get locationCoordinates => '经纬度';
+
+  @override
+  String get locationAccuracy => '精度';
+
+  @override
+  String get locationDevice => '设备';
+
+  @override
+  String get locationSource => '来源';
+
+  @override
+  String get locationSourceAppOpen => '打开 App';
+
+  @override
+  String get locationSourceMovement => '位置变化';
+
+  @override
+  String get locationSourceUnknown => '其他';
+
+  @override
+  String get locationClose => '关闭';
+
+  @override
+  String get locationMapAttribution => 'OpenStreetMap 贡献者';
+
+  @override
+  String get locationMapSourceOsm => 'OSM 底图';
+
+  @override
+  String locationTruncated(int shown, int total) {
+    return '只显示最新 $shown 个，共 $total 个';
+  }
+
+  @override
+  String get locationRetry => '重试';
+
+  @override
+  String get locationCoordinatesWgs84 => 'WGS-84 坐标';
+
+  @override
+  String get locationCoordinatesGcj02 => 'GCJ-02 坐标';
 }

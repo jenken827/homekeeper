@@ -21,6 +21,7 @@ import '../proto/native/deal_api.pb.dart';
 import '../proto/native/enum.pbenum.dart';
 import '../proto/native/group_api.pb.dart';
 import '../proto/native/inventory_api.pb.dart';
+import '../proto/native/location_api.pb.dart';
 import '../proto/native/note_api.pb.dart';
 import '../proto/native/tag_api.pb.dart';
 import '../proto/native/transaction_api.pb.dart';
@@ -1341,6 +1342,50 @@ class ServerRepository {
   }
 
   // ========== Deal（往来）API ==========
+
+  // ========== Location API ==========
+
+  Future<ApiResult<LocationPointUploadRespData>> locationPointUpload({
+    required List<LocationPointInput> points,
+  }) async {
+    return _post(
+      'native.LocationService/LocationPointUpload',
+      LocationPointUploadReq(points: points),
+      LocationPointUploadRespData(),
+    );
+  }
+
+  Future<ApiResult<LocationPointListRespData>> locationPointList({
+    DateTime? rangeStart,
+    DateTime? rangeEnd,
+    String? deviceId,
+    int page = 1,
+    int pageSize = 500,
+  }) async {
+    return _post(
+      'native.LocationService/LocationPointList',
+      LocationPointListReq(
+        rangeStart: rangeStart == null
+            ? null
+            : Timestamp.fromDateTime(rangeStart),
+        rangeEnd: rangeEnd == null ? null : Timestamp.fromDateTime(rangeEnd),
+        deviceId: deviceId,
+        page: page,
+        pageSize: pageSize,
+      ),
+      LocationPointListRespData(),
+    );
+  }
+
+  Future<ApiResult<LocationPointGeocodeRespData>> locationPointGeocode(
+    int id,
+  ) async {
+    return _post(
+      'native.LocationService/LocationPointGeocode',
+      LocationPointGeocodeReq(id: id),
+      LocationPointGeocodeRespData(),
+    );
+  }
 
   Future<ApiResult<DealEntryListRespData>> dealEntryList({
     int? entryId,

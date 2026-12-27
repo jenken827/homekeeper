@@ -27,6 +27,7 @@ func route(mux *http.ServeMux) {
 	inventoryRoute(mux)
 	attachmentRoute(mux)
 	noteRoute(mux)
+	locationRoute(mux)
 	agentRoute(mux)
 	mcpRoute(mux)
 	webRoute(mux)
@@ -169,6 +170,15 @@ func dealRoute(mux *http.ServeMux) {
 func noteRoute(mux *http.ServeMux) {
 	s := &api.NoteServer{}
 	path, handler := nativeconnect.NewNoteServiceHandler(s, newInterceptors())
+	mux.Handle(path, handler)
+	service := vanguard.NewService(path, handler)
+	vanguardServices = append(vanguardServices, service)
+}
+
+// LocationRoute 位置轨迹服务路由
+func locationRoute(mux *http.ServeMux) {
+	s := &api.LocationServer{}
+	path, handler := nativeconnect.NewLocationServiceHandler(s, newInterceptors())
 	mux.Handle(path, handler)
 	service := vanguard.NewService(path, handler)
 	vanguardServices = append(vanguardServices, service)

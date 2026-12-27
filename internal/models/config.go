@@ -11,6 +11,17 @@ type Config struct {
 	Mcp   Mcp   `json:"mcp" yaml:"mcp"`
 	Agent Agent `json:"agent" yaml:"agent"`
 	Pfm   Pfm   `json:"pfm" yaml:"pfm"`
+	Amap  Amap  `json:"amap" yaml:"amap"`
+}
+
+// Amap 高德 Web 服务 API（可选）
+//
+// Key 只放服务端配置，接口不回显。当前只用于逆地理编码；禁用 Key 不影响轨迹采集与 OSM 底图。
+type Amap struct {
+	// WebServiceKey 高德开放平台「Web服务」Key
+	WebServiceKey string `json:"web_service_key" yaml:"web_service_key"`
+	// BaseURL 默认 https://restapi.amap.com，测试/代理时可覆盖
+	BaseURL string `json:"base_url" yaml:"base_url"`
 }
 
 // Pfm PFM 文件后端（可选）

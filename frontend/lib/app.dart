@@ -1,15 +1,59 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:get_it/get_it.dart';
 import 'package:homekeeper/api/server_repository.dart';
 import 'package:homekeeper/blocs/agent_chat_cubit.dart';
-import 'package:get_it/get_it.dart';
-import 'services/services.dart';
+import 'package:homekeeper/services/services.dart';
 import 'l10n/l10n.dart';
 import 'router/router.dart';
 
-class App extends StatelessWidget {
+class App extends StatefulWidget {
   const App({super.key, required this.serverRepository});
   final ServerRepository serverRepository;
+
+  @override
+  State<App> createState() => _AppState();
+}
+
+class _AppState extends State<App> with WidgetsBindingObserver {
+  late final LocationTracker _tracker;
+
+  @override
+  void initState() {
+    super.initState();
+    _tracker = GetIt.I<LocationTracker>();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ls = GetIt.I<LocalStorage>();
+      if (ls.isLoggedIn) {
+        unawaited(_tracker.start());
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final ls = GetIt.I<LocalStorage>();
+    if (state == AppLifecycleState.resumed) {
+      if (ls.isLoggedIn) {
+        // 回到前台补取一次当前位置；权限框只在首次打开/登录时主动弹。
+        unawaited(_tracker.start(requestPermission: false));
+      } else {
+        unawaited(_tracker.pause());
+      }
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      unawaited(_tracker.pause());
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -25,12 +69,12 @@ class App extends StatelessWidget {
         );
 
         return RepositoryProvider.value(
-          value: serverRepository,
+          value: widget.serverRepository,
           // AI 对话的状态挂在应用级：切到别的页面时请求照旧在跑，
           // 回来后还能看到「思考中」和刚回来的回复（以前挂在对话页上，
           // 一离开页面 cubit 就被 dispose，回复回来无处可落）。
           child: BlocProvider<AgentChatCubit>(
-            create: (_) => AgentChatCubit(serverRepository),
+            create: (_) => AgentChatCubit(widget.serverRepository),
             child: MaterialApp.router(
               key: navigatorKey,
               debugShowCheckedModeBanner: false,

@@ -72,3 +72,10 @@ pfm:
   # users:
   #   alice: "pfm_app_xxx"
   #   bob: "pfm_app_yyy"
+
+# 高德 Web 服务 API（可选）
+# 平台选择「Web服务」；只用服务端 Key，不放前端。当前用于选中点的逆地理编码。
+# 关闭（Key 留空）不影响位置采集、双坐标存储与 OSM 底图。
+amap:
+  web_service_key: ""
+  base_url: "https://restapi.amap.com"

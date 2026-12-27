@@ -97,6 +97,10 @@ func defaultConfig() *models.Config {
 			TimeoutSeconds: 60,
 		},
 
+		Amap: models.Amap{
+			BaseURL: "https://restapi.amap.com",
+		},
+
 		// PFM 默认关闭：没配凭据时附件继续落本地，升级行为不变
 		Pfm: models.Pfm{
 			Enabled:        false,

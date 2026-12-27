@@ -25,3 +25,4 @@ export 'notes/note_search_page.dart';
 export 'notes/note_trash_page.dart';
 export 'notes/note_calendar_page.dart';
 export 'notes/note_schedule_page.dart';
+export 'notes/location_track_page.dart';

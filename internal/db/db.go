@@ -324,6 +324,7 @@ func autoMigrate() error {
 		&entity.AttachmentORM{},
 		&entity.NoteNotebookORM{},
 		&entity.NoteEntryORM{},
+		&entity.LocationPointORM{},
 		&NoteEntryAttachment{},
 		&entity.AgentConversationORM{},
 		&entity.AgentMessageORM{},
@@ -701,6 +702,13 @@ func createIndexes() error {
 			"CREATE INDEX IF NOT EXISTS idx_deal_allocations_settlement ON deal_allocations(settlement_id)"},
 		{"idx_deal_allocations_entry", "deal_allocations",
 			"CREATE INDEX IF NOT EXISTS idx_deal_allocations_entry ON deal_allocations(entry_id)"},
+		// location_points：轨迹按用户 + 时间范围查询，以及弱网重传幂等
+		{"idx_location_points_user_time", "location_points",
+			"CREATE INDEX IF NOT EXISTS idx_location_points_user_time ON location_points(user_id, captured_at)"},
+		{"idx_location_points_user_device_time", "location_points",
+			"CREATE INDEX IF NOT EXISTS idx_location_points_user_device_time ON location_points(user_id, device_id, captured_at)"},
+		{"idx_location_points_user_client", "location_points",
+			"CREATE UNIQUE INDEX IF NOT EXISTS idx_location_points_user_client ON location_points(user_id, client_point_id)"},
 	}
 	for _, idx := range indexes {
 		if err := db.Exec(idx.SQL).Error; err != nil {

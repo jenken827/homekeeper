@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:get_it/get_it.dart';
 import 'package:go_router/go_router.dart';
 import 'package:homekeeper/api/server_repository.dart';
 import 'package:homekeeper/blocs/note_cubit.dart';
@@ -9,6 +10,7 @@ import 'package:homekeeper/proto/native/enum.pbenum.dart';
 import 'package:homekeeper/proto/native/group_api.pb.dart';
 import 'package:homekeeper/proto/native/note_api.pb.dart';
 import 'package:homekeeper/router/router.dart';
+import 'package:homekeeper/services/location_tracker.dart';
 import 'package:homekeeper/utils/note_reminder.dart';
 import 'package:homekeeper/widgets/main_bottom_nav.dart';
 import 'package:homekeeper/widgets/module_settings_button.dart';
@@ -72,25 +74,30 @@ class _NotesView extends StatelessWidget {
           ),
           body: state.isLoading && state.notebooks.isEmpty
               ? const Center(child: CircularProgressIndicator())
-              : state.notebooks.isEmpty
-                  ? Center(child: Text(al.noteNotebookEmpty))
-                  : RefreshIndicator(
-                      onRefresh: () async {
-                        await Future.wait([
-                          context.read<NoteNotebookCubit>().load(),
-                          context.read<NoteReminderCubit>().load(),
-                        ]);
-                      },
-                      child: ListView(
-                        padding: const EdgeInsets.fromLTRB(8, 8, 8, 96),
-                        children: [
-                          _EventsOverviewCard(notebooks: state.notebooks),
-                          const _EventsScheduleCard(),
-                          for (final nb in state.notebooks)
-                            _NotebookTile(notebook: nb),
-                        ],
-                      ),
-                    ),
+              : RefreshIndicator(
+                  onRefresh: () async {
+                    await Future.wait([
+                      context.read<NoteNotebookCubit>().load(),
+                      context.read<NoteReminderCubit>().load(),
+                    ]);
+                  },
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(8, 8, 8, 96),
+                    children: [
+                      _EventsOverviewCard(notebooks: state.notebooks),
+                      const _EventsScheduleCard(),
+                      const _EventsLocationCard(),
+                      if (state.notebooks.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 24, 16, 24),
+                          child: Center(child: Text(al.noteNotebookEmpty)),
+                        )
+                      else
+                        for (final nb in state.notebooks)
+                          _NotebookTile(notebook: nb),
+                    ],
+                  ),
+                ),
           floatingActionButton: FloatingActionButton.extended(
             onPressed: () => _promptNotebook(context),
             icon: const Icon(Icons.add),
@@ -168,6 +175,38 @@ class _EventsScheduleCard extends StatelessWidget {
           }
         },
       ),
+    );
+  }
+}
+
+class _EventsLocationCard extends StatelessWidget {
+  const _EventsLocationCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final al = AppLocalizations.of(context)!;
+    final tracker = GetIt.I<LocationTracker>();
+    return ListenableBuilder(
+      listenable: tracker,
+      builder: (context, _) {
+        final pending = tracker.pendingCount;
+        return Card(
+          margin: const EdgeInsets.only(bottom: 8),
+          child: ListTile(
+            leading: const CircleAvatar(
+              child: Icon(Icons.location_on_outlined),
+            ),
+            title: Text(al.locationCardTitle),
+            subtitle: Text(
+              pending > 0
+                  ? '${al.locationCardSubtitle} · ${al.locationPendingCount(pending)}'
+                  : al.locationCardSubtitle,
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push(LocationTrackRoute().location),
+          ),
+        );
+      },
     );
   }
 }

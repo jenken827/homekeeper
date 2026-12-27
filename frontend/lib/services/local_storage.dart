@@ -22,6 +22,8 @@ class LocalStorage {
   static const String _boxname = 'box_dosagjeowjsldifwoe.db';
   // 存储设置数据
   static const String _settingsBoxname = 'settings_JDiosjfawefsdlfaf.db';
+  // 位置队列（定位点需要弱网缓存，和日记不同）；仍用同一把本地加密密钥
+  static const String _locationBoxname = 'location_JDfwef8sdf9sdf.db';
 
   // 存储本地加密密钥的键
   static const String _localEncryptionKeyKey = "localencryptkey";
@@ -40,12 +42,16 @@ class LocalStorage {
 
   late final Box _box;
   late final Box _settingsBox;
+  late final Box _locationBox;
 
   String _currentThemeName = '';
 
   String get currentThemeName => _currentThemeName;
 
   Box get settingsBox => _settingsBox;
+
+  /// 位置点本地队列与设备标识；存放未上传的位置点
+  Box get locationBox => _locationBox;
 
   /// 实际生效的后端地址：应用内配置优先，其次编译期注入的默认值
   String? get effectiveServerUrl {
@@ -87,6 +93,10 @@ class LocalStorage {
       encryptionCipher: HiveAesCipher(encryptionKeyUint8List),
     );
     _settingsBox = await Hive.openBox(_settingsBoxname);
+    _locationBox = await Hive.openBox(
+      _locationBoxname,
+      encryptionCipher: HiveAesCipher(encryptionKeyUint8List),
+    );
 
     await _clearLegacyAuthData();
   }
@@ -177,5 +187,19 @@ class LocalStorage {
   /// 清除登录信息（退出登录）
   Future<void> clearLoginInfo() async {
     await _box.delete(_sessionKey);
+  }
+
+  /// 本机定位设备 ID；首次使用时生成，后续复用
+  Future<String> ensureLocationDeviceId() async {
+    final existing = _locationBox.get('device_id');
+    if (existing is String && existing.isNotEmpty) {
+      return existing;
+    }
+    final rnd = Random.secure();
+    final id = List<int>.generate(16, (_) => rnd.nextInt(256))
+        .map((b) => b.toRadixString(16).padLeft(2, '0'))
+        .join();
+    await _locationBox.put('device_id', id);
+    return id;
   }
 }

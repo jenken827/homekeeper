@@ -29,6 +29,7 @@ void main() async {
 
   final sr = ServerRepository();
   GetIt.I.registerSingleton<ServerRepository>(sr);
+  GetIt.I.registerSingleton<LocationTracker>(LocationTracker(ls, sr));
 
   // 根据登录状态设置初始路由
   if (ls.isLoggedIn) {

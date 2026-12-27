@@ -23,6 +23,7 @@ import 'note_search_route.dart' as note_search;
 import 'note_trash_route.dart' as note_trash;
 import 'note_calendar_route.dart' as note_calendar;
 import 'note_schedule_route.dart' as note_schedule;
+import 'location_track_route.dart' as location_track;
 
 final GoRouter approuter = GoRouter(
   initialLocation: login.LoginRoute().location,
@@ -50,6 +51,7 @@ final GoRouter approuter = GoRouter(
     ...note_trash.$appRoutes,
     ...note_calendar.$appRoutes,
     ...note_schedule.$appRoutes,
+    ...location_track.$appRoutes,
     ...note_detail.$appRoutes,
   ],
 );
