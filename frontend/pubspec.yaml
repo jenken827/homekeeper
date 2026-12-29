@@ -40,8 +40,16 @@ dependencies:
   flutter_form_builder: ^10.3.0+2
   form_builder_validators: ^11.3.0
   hive_ce: ^2.19.3
-  hive_ce_flutter: ^2.3.4
+  # 2.4.0+ 引入的 cupertino_ui 对 TargetPlatform 的 switch 未覆盖 ohos，
+  # 在 OHOS Flutter 上编译不过；2.3.4 仍用 Flutter 自带的 Material/Cupertino。
+  hive_ce_flutter: 2.3.4
   flutter_secure_storage: ^10.0.0
+  # 鸿蒙平台实现；其它平台构建时不注册
+  flutter_secure_storage_ohos:
+    git:
+      url: https://gitcode.com/CPF-Flutter/fluttertpc_flutter_secure_storage.git
+      path: flutter_secure_storage_ohos
+      ref: 79fefc87cdd24da6a2e109857c6910782d192b9b
   intl: ^0.20.2
   talker_flutter: ^5.1.15
   flex_color_scheme: ^8.4.0
@@ -54,14 +62,64 @@ dependencies:
   equatable: ^2.0.8
   fixnum: ^1.1.1
   flutter_iconpicker: ^4.0.3
-  package_info_plus: ^8.0.0
-  record: ^7.2.0
+  package_info_plus:
+    git:
+      url: https://gitcode.com/CPF-Flutter/flutter_plus_plugins.git
+      path: packages/package_info_plus/package_info_plus
+      ref: 88701b5127dd2ad8f78924dfb758e27567499791
+  # 鸿蒙分支包含 android/ios/... 其它平台的实现；ref 固定到提交
+  record:
+    git:
+      url: https://gitcode.com/CPF-Flutter/fluttertpc_record.git
+      path: record
+      ref: 4c047dc0472213e276b5ad6d50bd1803bdff503a
   image_picker: ^1.2.4
+  image_picker_harmonyos: ^1.2.4
   file_selector: ^1.1.0
-  audioplayers: ^6.8.1
+  file_selector_harmonyos: ^1.1.0
+  # 鸿蒙实现是纯原生插件，Dart 层用上游 6.5.1；fork 的 Dart 层引用了
+  # TargetPlatform.ohos，会让普通 Flutter 的 Android/Web 测试和构建编译失败。
+  audioplayers: 6.5.1
+  audioplayers_ohos:
+    git:
+      url: https://gitcode.com/CPF-Flutter/flutter_audioplayers.git
+      path: packages/audioplayers_ohos
+      ref: 5e91ae0480a5f3da9f174d4ab2223dabdca1f74d
   geolocator: ^14.0.2
+  flutter_geolocator_ohos:
+    git:
+      url: https://gitcode.com/CPF-Flutter/fluttertpc_geolocator.git
+      path: geolocator_ohos
+      ref: 6fa6307b29fa6bc0e1983b146d2c33de48740862
   flutter_map: ^8.4.0
   latlong2: ^0.10.1
+
+dependency_overrides:
+  # 鸿蒙版本把 package_info_plus 固定成 git 源，而 geolocator 的 linux 实现
+  # 仍要求 hosted；统一到同一来源，避免同一个包两种来源冲突。
+  package_info_plus:
+    git:
+      url: https://gitcode.com/CPF-Flutter/flutter_plus_plugins.git
+      path: packages/package_info_plus/package_info_plus
+      ref: 88701b5127dd2ad8f78924dfb758e27567499791
+  # 鸿蒙实现包自己的 pubspec 把平台接口指到了 git；统一用当前上游版本。
+  geolocator_platform_interface: ^4.5.0
+  # audioplayers 的鸿蒙分支固定了 path_provider 来源；统一到同一 git 源，
+  # 避免同一个包同时要求 hosted / git 两种来源。
+  path_provider:
+    git:
+      url: https://gitcode.com/CPF-Flutter/flutter_packages.git
+      path: packages/path_provider/path_provider
+      ref: provider-v2.1.5-ohos-1.0.0
+  # 8.4.0 的 TargetPlatform switch 未覆盖鸿蒙；third_party 下是补了 default 的副本。
+  flex_color_scheme:
+    path: third_party/flex_color_scheme
+  # 上游 FIleSelectorUtil.ets 大小写不一致，Linux 上编译失败；third_party 下已更名。
+  file_selector_harmonyos:
+    path: third_party/file_selector_harmonyos
+  # 根包和鸿蒙原生插件按 7.1.x 平台接口编写；7.2.0 移除了旧事件。
+  audioplayers_platform_interface: 7.1.1
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

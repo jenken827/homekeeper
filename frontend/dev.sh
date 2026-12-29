@@ -13,6 +13,17 @@ set -e
 # 只保留 arm64：armeabi-v7a / x86_64 用不上，编译它们纯属浪费构建时间和产物空间。
 TARGET_ABIS="android-arm64"
 
+# 鸿蒙构建用的 OHOS Flutter。普通 Flutter 不包含 ohos 目标，必须单独指定。
+# 不设默认值：SDK 路径属于本机环境信息，调用方通过 OHOS_FLUTTER 传入。
+OHOS_FLUTTER="${OHOS_FLUTTER:-}"
+OHOS_TARGET_ABI="ohos-arm64"
+# 设为 0 时加 --no-codesign，仅用于没有签名材料的编译验证，产物不能装到真机。
+OHOS_CODESIGN="${OHOS_CODESIGN:-1}"
+# 手动签名配置（明文密码，只放 .sign/，不入库）；与 DevEco 生成的 sign-config.json5 无关。
+OHOS_SIGN_CONFIG="${OHOS_SIGN_CONFIG:-ohos/.sign/manual-sign.json}"
+# 鸿蒙构建会用 pubspec 版本重写 app.json5；临时备份路径（构建后恢复格式和版本）。
+OHOS_APP_JSON_BACKUP=""
+
 # 显示帮助信息
 show_help() {
     cat << EOF
@@ -22,11 +33,13 @@ show_help() {
   get          获取 Flutter 依赖包
   add          添加 Flutter 依赖包（puro flutter pub add）
   run          运行 Flutter 应用（puro flutter run），可指定设备
+  run-ohos     用鸿蒙版 Flutter 运行应用（可指定设备）
   icon         执行 flutter_launcher_icons 图标生成
   splash       执行 flutter_native_splash 启动页生成
   build_runner 执行 build_runner 代码生成
   web-fonts    同步 Web 字体回退分片（Flutter 升级后需要执行一次）
   build        执行 Flutter 构建（会自动更新构建号）
+  sign-ohos    给未签名 HAP 手动签名（读取 ohos/.sign/manual-sign.json）
   bump         递增版本号（patch +1），提交前先跑这个
   l10n         由 ARB 生成多语言代码（改完 lib/l10n/*.arb 后执行）
   all          执行所有任务（默认行为）
@@ -39,6 +52,7 @@ show_help() {
   macos        构建 macOS 应用
   linux        构建 Linux 应用
   web          构建 Web 应用（PWA，产物为 build/web 静态站点）
+  ohos         构建 HarmonyOS HAP（需设置 OHOS_FLUTTER）
   apk          Android APK 的别名
   appbundle    构建 Android App Bundle
 
@@ -55,6 +69,9 @@ show_help() {
   $0 build android           # 只构建 Android APK
   $0 build windows           # 只构建 Windows 应用
   $0 build web               # 只构建 Web（PWA）
+  $0 build ohos              # 构建 HarmonyOS HAP（OHOS_FLUTTER 指向鸿蒙版 flutter）
+  $0 sign-ohos               # 给 build/ohos/hap 下最新的未签名 HAP 手动签名
+  $0 run-ohos                # 用鸿蒙版 flutter 运行（可再加设备 id）
   $0 build apk               # 构建Android APK（apk是android的别名）
   $0 all android             # 执行所有任务并构建 Android APK
   $0 all                     # 执行所有任务（默认构建 Android APK）
@@ -67,6 +84,12 @@ show_help() {
                     应用内仍可在登录页覆盖该地址
   WEB_WASM          设为 1 时改用 WebAssembly 构建（--wasm）：首屏更小、启动更快
                     （wasm 编译快于 JS 解析），会自动保留 JS 回退路径
+  OHOS_FLUTTER      鸿蒙版 Flutter 的可执行文件路径（…/flutter_flutter/bin/flutter），
+                    构建 / 运行 ohos 时必填；该 SDK 与本机 puro 管理的普通 Flutter 分开
+  OHOS_CODESIGN     设为 0 时跳过签名（仅编译验证，产物不能安装）
+  OHOS_SIGN_CONFIG  手动签名配置，默认 ohos/.sign/manual-sign.json
+  OHOS_SIGN_TOOL    hap-sign-tool.jar 路径；默认取 HOS_SDK_HOME 下的 SDK
+  HOS_SDK_HOME      HarmonyOS SDK 根目录（默认据此查找 hap-sign-tool.jar）
 
 注意:
   - 只有在执行 'build' 或 'all' 命令时才会自动更新构建号
@@ -76,6 +99,10 @@ show_help() {
   - 'add' 命令支持添加多个包，如: $0 add dio hive
   - Web 端登录与原生一致（普通 HTTP 请求），无 OAuth 跳转/redirect_uri；
     PWA 安装与 flutter_secure_storage 都要求 HTTPS（localhost 除外）
+  - 鸿蒙构建还需要 HarmonyOS SDK / ohpm / hvigor / hdc（见 README）；
+    本脚本只负责调用 OHOS_FLUTTER 并整理产物，不替调用方安装 SDK
+  - sign-ohos 直接调用 hap-sign-tool，使用 .sign/manual-sign.json 里的明文密码；
+    它与 DevEco 生成的 .sign/sign-config.json5 是两套配置，后者密码必须由 DevEco 加密
 EOF
 }
 
@@ -106,6 +133,26 @@ check_flutter_commands() {
 
     if ! puro dart --version &> /dev/null; then
         echo "❌ 错误: puro dart 不可用，请确保Puro已正确配置Dart"
+        exit 1
+    fi
+}
+
+# 检查鸿蒙版 Flutter
+#
+# 普通 Flutter 没有 ohos 目标；这里只认调用方给的 OHOS_FLUTTER，
+# 不猜机器路径，也不替调用方安装 HarmonyOS SDK。
+check_ohos_flutter() {
+    if [[ -z "$OHOS_FLUTTER" ]]; then
+        echo "❌ 错误: 未设置 OHOS_FLUTTER，请指向鸿蒙版 Flutter 的 bin/flutter"
+        echo "   例如: OHOS_FLUTTER=/path/to/flutter_flutter/bin/flutter bash dev.sh build ohos"
+        exit 1
+    fi
+    if [[ ! -x "$OHOS_FLUTTER" ]]; then
+        echo "❌ 错误: OHOS_FLUTTER 不可执行: $OHOS_FLUTTER"
+        exit 1
+    fi
+    if ! "$OHOS_FLUTTER" --version &> /dev/null; then
+        echo "❌ 错误: OHOS_FLUTTER 无法运行: $OHOS_FLUTTER"
         exit 1
     fi
 }
@@ -241,6 +288,25 @@ restore_build_number() {
         cp pubspec.yaml.backup pubspec.yaml
         rm pubspec.yaml.backup
         echo "✅ 构建号已恢复"
+    fi
+}
+
+# 备份鸿蒙 app.json5：
+# flutter build hap 会把 pubspec 的版本写进 AppScope/app.json5（并重排成严格 JSON），
+# 构建后必须还原，否则每次构建都会把日期构建号留在仓库里。
+backup_ohos_app_json() {
+    if [[ ! -f "ohos/AppScope/app.json5" ]]; then
+        return 0
+    fi
+    OHOS_APP_JSON_BACKUP="$(mktemp "${TMPDIR:-/tmp}/homekeeper-app-json.XXXXXX")"
+    cp -p "ohos/AppScope/app.json5" "$OHOS_APP_JSON_BACKUP"
+}
+
+restore_ohos_app_json() {
+    if [[ -n "$OHOS_APP_JSON_BACKUP" && -f "$OHOS_APP_JSON_BACKUP" ]]; then
+        cp -p "$OHOS_APP_JSON_BACKUP" "ohos/AppScope/app.json5"
+        rm -f "$OHOS_APP_JSON_BACKUP"
+        OHOS_APP_JSON_BACKUP=""
     fi
 }
 
@@ -390,9 +456,12 @@ run_flutter_build() {
         web)
             build_web "$APP_NAME" "$VERSION" "$BUILD_NUMBER"
             ;;
+        ohos)
+            build_ohos "$APP_NAME" "$VERSION" "$BUILD_NUMBER"
+            ;;
         *)
             echo "❌ 错误: 不支持的平台 '$PLATFORM'"
-            echo "支持的平台: android, apk, appbundle, ios, windows, macos, linux, web"
+            echo "支持的平台: android, apk, appbundle, ios, windows, macos, linux, web, ohos"
             exit 1
             ;;
     esac
@@ -649,6 +718,91 @@ build_web() {
     fi
 }
 
+# 构建鸿蒙 HAP
+build_ohos() {
+    local APP_NAME="$1"
+    local VERSION="$2"
+    local BUILD_NUMBER="$3"
+
+    local ABI_SUFFIX="$OHOS_TARGET_ABI"
+    local CODESIGN_ARGS=()
+    if [[ "$OHOS_CODESIGN" == "0" ]]; then
+        ABI_SUFFIX="${ABI_SUFFIX}-unsigned"
+        CODESIGN_ARGS=(--no-codesign)
+    fi
+
+    local OUTPUT_NAME="${APP_NAME}_${VERSION}_${BUILD_NUMBER}_${ABI_SUFFIX}.hap"
+
+    echo "📦 构建 HarmonyOS HAP..."
+    echo "版本信息: ${VERSION}_${BUILD_NUMBER}"
+    echo "目标 ABI: ${OHOS_TARGET_ABI}"
+    echo "OHOS Flutter: ${OHOS_FLUTTER}"
+
+    # 清掉上一轮产物，避免构建未更新时误打包旧 HAP
+    rm -f build/ohos/hap/*.hap
+    rm -f ohos/entry/build/default/outputs/default/entry-default-*.hap
+
+    # 一次显式解析依赖，失败时能在这里看清是哪个包的问题
+    "$OHOS_FLUTTER" pub get
+    "$OHOS_FLUTTER" build hap \
+        --release \
+        --no-tree-shake-icons \
+        --no-pub \
+        --target-platform "$OHOS_TARGET_ABI" \
+        "${CODESIGN_ARGS[@]}"
+
+    local HAP=""
+    if compgen -G "build/ohos/hap/*.hap" > /dev/null; then
+        HAP="$(ls -t build/ohos/hap/*.hap | head -n 1)"
+    elif compgen -G "ohos/entry/build/default/outputs/default/*.hap" > /dev/null; then
+        HAP="$(ls -t ohos/entry/build/default/outputs/default/*.hap | head -n 1)"
+    fi
+
+    if [[ -z "$HAP" || ! -f "$HAP" ]]; then
+        echo "❌ HAP 构建失败，未找到输出文件"
+        find build/ohos ohos -type f -name '*.hap' 2>/dev/null | head -5
+        exit 1
+    fi
+
+    # 同一份产物放两处：build/ 便于回看，release/ 是交付目录
+    local BUILD_PATH="build/ohos/hap/$OUTPUT_NAME"
+    mkdir -p build/ohos/hap ../release
+    cp "$HAP" "$BUILD_PATH"
+    cp "$HAP" "../release/$OUTPUT_NAME"
+
+    echo "✅ $OUTPUT_NAME ($(du -h "$BUILD_PATH" | cut -f1))"
+    echo "📁 构建产物: $BUILD_PATH"
+    echo "📦 交付包: ../release/$OUTPUT_NAME"
+    if [[ "$OHOS_CODESIGN" == "0" ]]; then
+        echo "⚠️  未签名产物，不能安装到真机；请用 $0 sign-ohos 手动签名，或配置 DevEco 签名后重新构建"
+    fi
+}
+
+# 用 AGC 证书 / Profile 给未签名 HAP 手动签名。
+# 密码只从 .sign/manual-sign.json 读取；不依赖 DevEco 的加密 sign-config.json5。
+sign_ohos() {
+    local HAP="${1:-}"
+    if [[ -z "$HAP" ]]; then
+        HAP="$(ls -t build/ohos/hap/*-unsigned.hap 2>/dev/null | head -n 1 || true)"
+    fi
+    if [[ -z "$HAP" || ! -f "$HAP" ]]; then
+        echo "❌ 错误: 未找到未签名 HAP，请先执行 OHOS_CODESIGN=0 bash dev.sh build ohos"
+        exit 1
+    fi
+    if [[ ! -f "$OHOS_SIGN_CONFIG" ]]; then
+        echo "❌ 错误: 找不到签名配置: $OHOS_SIGN_CONFIG"
+        echo "   请按 README 的鸿蒙签名说明准备 certificate/profile 和 manual-sign.json"
+        exit 1
+    fi
+    check_command python3
+
+    local SIGN_ARGS=(--config "$OHOS_SIGN_CONFIG" --hap "$HAP")
+    if [[ -n "${2:-}" ]]; then
+        SIGN_ARGS+=(--out "$2")
+    fi
+    python3 tools/sign_ohos.py "${SIGN_ARGS[@]}"
+}
+
 # 获取参数
 ACTION="${1:-all}"
 PLATFORM="${2:-android}"  # 默认平台为 android
@@ -678,6 +832,17 @@ case "$ACTION" in
         else
             echo "🚀 运行 Flutter 应用..."
             puro flutter run
+        fi
+        ;;
+
+    run-ohos)
+        check_ohos_flutter
+        if [[ -n "${2:-}" ]]; then
+            echo "🚀 运行鸿蒙 Flutter 应用（设备: $2）..."
+            "$OHOS_FLUTTER" run -d "$2"
+        else
+            echo "🚀 运行鸿蒙 Flutter 应用..."
+            "$OHOS_FLUTTER" run
         fi
         ;;
 
@@ -715,27 +880,44 @@ case "$ACTION" in
         bump_version
         ;;
 
+    sign-ohos)
+        sign_ohos "${2:-}" "${3:-}"
+        ;;
+
     l10n)
         cmd_l10n
         ;;
 
     build)
-        check_flutter_commands
+        if [[ "$PLATFORM" == "ohos" ]]; then
+            check_ohos_flutter
+        else
+            check_flutter_commands
+        fi
         # 在第一次修改文件之前就设置 trap，确保任何阶段失败都能恢复
-        trap 'restore_build_number; restore_commit_hash_in_about' EXIT
+        trap 'restore_build_number; restore_commit_hash_in_about; restore_ohos_app_json' EXIT
+        backup_ohos_app_json
         update_build_number
         replace_commit_hash_in_about
-        puro flutter pub get
+        # 鸿蒙构建由 build_ohos 内部用 OHOS Flutter 解析依赖
+        if [[ "$PLATFORM" != "ohos" ]]; then
+            puro flutter pub get
+        fi
         run_flutter_build "$PLATFORM"
         restore_build_number
         restore_commit_hash_in_about
+        restore_ohos_app_json
         trap - EXIT
         ;;
 
     all|"")
         check_flutter_commands
+        if [[ "$PLATFORM" == "ohos" ]]; then
+            check_ohos_flutter
+        fi
         # 在第一次修改文件之前就设置 trap，确保任何阶段失败都能恢复
-        trap 'restore_build_number; restore_commit_hash_in_about' EXIT
+        trap 'restore_build_number; restore_commit_hash_in_about; restore_ohos_app_json' EXIT
+        backup_ohos_app_json
         update_build_number
         replace_commit_hash_in_about
         puro flutter pub get
@@ -745,6 +927,7 @@ case "$ACTION" in
         run_flutter_build "$PLATFORM"
         restore_build_number
         restore_commit_hash_in_about
+        restore_ohos_app_json
         trap - EXIT
         echo "✅ 所有构建任务已完成！"
         ;;

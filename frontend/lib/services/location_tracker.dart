@@ -34,7 +34,7 @@ class LocationTracker extends ChangeNotifier {
   static const _queueKey = 'pending';
   static const _batchSize = 50;
   static const _retryDelay = Duration(seconds: 30);
-  static const _androidLocationInterval = Duration(seconds: 10);
+  static const _foregroundLocationInterval = Duration(seconds: 10);
 
   final LocalStorage _ls;
   final ServerRepository _repo;
@@ -412,7 +412,15 @@ class LocationTracker extends ChangeNotifier {
       return AndroidSettings(
         accuracy: LocationAccuracy.high,
         distanceFilter: 0,
-        intervalDuration: _androidLocationInterval,
+        intervalDuration: _foregroundLocationInterval,
+        timeLimit: timeout,
+      );
+    }
+    if (isOhos()) {
+      return _OhosLocationSettings(
+        accuracy: LocationAccuracy.high,
+        distanceFilter: 0,
+        intervalDuration: _foregroundLocationInterval,
         timeLimit: timeout,
       );
     }
@@ -443,7 +451,14 @@ class LocationTracker extends ChangeNotifier {
       return AndroidSettings(
         accuracy: LocationAccuracy.high,
         distanceFilter: 0,
-        intervalDuration: _androidLocationInterval,
+        intervalDuration: _foregroundLocationInterval,
+      );
+    }
+    if (isOhos()) {
+      return _OhosLocationSettings(
+        accuracy: LocationAccuracy.high,
+        distanceFilter: 0,
+        intervalDuration: _foregroundLocationInterval,
       );
     }
     return const LocationSettings(
@@ -472,4 +487,25 @@ class LocationTracker extends ChangeNotifier {
   double? _asDouble(dynamic value) {
     return value is num ? value.toDouble() : null;
   }
+}
+
+/// 鸿蒙定位设置。
+///
+/// `geolocator_ohos` 用 `timeInterval` 接收更新间隔；不能直接使用
+/// `OhosSettings`，否则普通 Flutter 构建会编译不到该类型。
+class _OhosLocationSettings extends LocationSettings {
+  const _OhosLocationSettings({
+    super.accuracy,
+    super.distanceFilter,
+    super.timeLimit,
+    this.intervalDuration,
+  });
+
+  final Duration? intervalDuration;
+
+  @override
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    ...super.toJson(),
+    'timeInterval': intervalDuration?.inMilliseconds,
+  };
 }

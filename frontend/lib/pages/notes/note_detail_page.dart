@@ -398,7 +398,9 @@ class _NoteDetailViewState extends State<_NoteDetailView> {
     try {
       final stream = await recorder.startStream(
         const RecordConfig(
-          encoder: AudioEncoder.wav,
+          // startStream 各端都不支持带容器头的 WAV，这里只录裸 PCM16，
+          // WAV 头由客户端自己补。
+          encoder: AudioEncoder.pcm16bits,
           sampleRate: 16000,
           numChannels: 1,
           echoCancel: true,

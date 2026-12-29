@@ -17,9 +17,19 @@ bool isDesktop() {
       defaultTargetPlatform == TargetPlatform.macOS;
 }
 
+/// 是否运行在 HarmonyOS（OpenHarmony Flutter 分支）
+///
+/// 用 `defaultTargetPlatform.name` 而不是 `TargetPlatform.ohos`：后者只存在于
+/// 鸿蒙版 Flutter SDK，用普通 Flutter 编 Android / Web 时会编译不过。
+bool isOhos() {
+  if (kIsWeb) return false;
+  return defaultTargetPlatform.name == 'ohos';
+}
+
 /// 是否运行在移动平台
 bool isMobile() {
   if (kIsWeb) return false;
   return defaultTargetPlatform == TargetPlatform.android ||
-      defaultTargetPlatform == TargetPlatform.iOS;
+      defaultTargetPlatform == TargetPlatform.iOS ||
+      isOhos();
 }

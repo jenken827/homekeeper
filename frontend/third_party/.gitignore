@@ -1,0 +1,7 @@
+# 三方插件目录中的本机依赖与编译产物
+**/oh_modules/
+**/build/
+**/.hvigor/
+**/.cxx/
+**/BuildProfile.ets
+**/oh-package-lock.json5

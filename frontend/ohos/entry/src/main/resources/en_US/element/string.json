@@ -1,0 +1,32 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "HomeKeeper: family finance, inventory and notes"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "HomeKeeper"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "HomeKeeper"
+    },
+    {
+      "name": "reason_location",
+      "value": "Used to record location history while you are using the app"
+    },
+    {
+      "name": "reason_approximately_location",
+      "value": "Used to record approximate location history"
+    },
+    {
+      "name": "reason_microphone",
+      "value": "Used to record voice notes and voice input"
+    },
+    {
+      "name": "reason_background_running",
+      "value": "Used to keep recording and voice playback running in the background"
+    }
+  ]
+}

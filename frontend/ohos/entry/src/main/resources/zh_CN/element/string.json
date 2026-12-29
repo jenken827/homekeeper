@@ -1,0 +1,32 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "生活管家：家庭记账、库存与日常事务"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "生活管家"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "生活管家"
+    },
+    {
+      "name": "reason_location",
+      "value": "用于记录你主动查看时的位置轨迹"
+    },
+    {
+      "name": "reason_approximately_location",
+      "value": "用于记录粗略位置轨迹"
+    },
+    {
+      "name": "reason_microphone",
+      "value": "用于录制语音消息和 AI 语音输入"
+    },
+    {
+      "name": "reason_background_running",
+      "value": "用于在后台继续录音和播放语音"
+    }
+  ]
+}

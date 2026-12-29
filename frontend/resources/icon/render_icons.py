@@ -18,6 +18,8 @@
   resources/splash_screen.png       启动页居中大图（1152，内容 58%）
   web/icons/*                       由 flutter_launcher_icons 从 logo_pwa.png 生成
   web/favicon.png                   32px 整图标（生成流程最后一步，避免用 maskable 版本）
+  ohos/.../media/app_icon.png       鸿蒙应用图标（512，扁平台只有 ohos/ 目录时生成）
+  ohos/.../media/icon.png           鸿蒙 Ability 图标（144）
 """
 
 from __future__ import annotations
@@ -142,6 +144,19 @@ def main() -> None:
     print("\n📐 导出常用尺寸…")
     for size in EXTRA_SIZES:
         save(render(ICON_SVG, size), ICON_DIR / "png" / f"icon-{size}.png")
+
+    # 6) 鸿蒙：只有 ohos/ 存在时才生成，Android/iOS/Web 构建不受影响
+    ohos = FRONTEND / "ohos"
+    if ohos.is_dir():
+        print("\n📱 同步鸿蒙图标…")
+        save(
+            render(ICON_SVG, 512),
+            ohos / "AppScope" / "resources" / "base" / "media" / "app_icon.png",
+        )
+        save(
+            render(ICON_SVG, 144),
+            ohos / "entry" / "src" / "main" / "resources" / "base" / "media" / "icon.png",
+        )
 
     print("\n✅ 图标 PNG 生成完成；接着执行 flutter_launcher_icons 铺到各平台")
 

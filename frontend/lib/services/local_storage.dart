@@ -3,11 +3,11 @@ import 'dart:math';
 
 import 'package:flex_color_scheme/flex_color_scheme.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:hive_ce_flutter/adapters.dart';
 
 import '../models/models.dart';
 import '../utils/app_config.dart';
+import 'secure_storage.dart';
 
 class LocalStorage {
   LocalStorage._();
@@ -72,7 +72,7 @@ class LocalStorage {
   }
 
   Future<void> _init() async {
-    const secureStorage = FlutterSecureStorage();
+    const secureStorage = AppSecureStorage();
     final localEncryptionKey = await secureStorage.read(
       key: _localEncryptionKeyKey,
     );

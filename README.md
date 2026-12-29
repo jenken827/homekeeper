@@ -1,8 +1,8 @@
 # 生活管家（homekeeper）
 
 一款跨平台家庭生活管家：以记账为核心，同时管理家里的物品库存、临期食品与日常事务。
-支持 Android、iOS、Windows、macOS、Linux 及 Web（PWA）多端运行，后端 Go + ConnectRPC + GORM，
-前端 Flutter，前后端分离、服务端集中存储，多端共享同一账号数据。
+支持 Android、iOS、HarmonyOS NEXT（5.x 及以上 / API 17+）、Windows、macOS、Linux 及 Web（PWA）多端运行，
+后端 Go + ConnectRPC + GORM，前端 Flutter，前后端分离、服务端集中存储，多端共享同一账号数据。
 
 ## 文档导航
 
@@ -21,7 +21,7 @@
 | ORM | GORM |
 | 数据库 | SQLite（`db.type: sqlite3`，本地默认）／PostgreSQL（本机生产部署） |
 | 接口定义 | Protobuf（`protoc-gen-go` / `protoc-gen-connect-go` / `protoc-gen-sgorm`）；ORM 实体由 proto 生成到 `internal/entity/` |
-| 前端框架 | Flutter（3.47.6 / Dart 3.13.5，经 puro 管理） |
+| 前端框架 | Flutter（常规平台 3.47.6 / Dart 3.13.5，经 puro 管理；鸿蒙用 OHOS Flutter 3.47.9） |
 | 前端状态管理 | flutter_bloc / Cubit |
 | 前端路由 | go_router（代码生成，hash 模式） |
 | 前端网络 | Dio |
@@ -379,7 +379,8 @@ amap:
 
 ### 前端
 
-> 前端构建统一走 `frontend/dev.sh`（内部使用 puro 管理 Flutter 版本），**不要**直接执行 `flutter build`。
+> 前端构建统一走 `frontend/dev.sh`（常规平台由 puro 管理 Flutter 版本，鸿蒙单独使用 OHOS Flutter），
+> **不要**直接执行 `flutter build`。
 
 1. 进入前端目录并安装依赖：
 
@@ -412,6 +413,7 @@ bash dev.sh build_runner
 bash dev.sh run            # 默认设备
 bash dev.sh run chrome     # Chrome 浏览器（Web）
 bash dev.sh run windows    # Windows 桌面
+bash dev.sh run-ohos       # HarmonyOS NEXT 真机（需先配置 OHOS 工具链）
 ```
 
 5. 构建发布版：
@@ -419,6 +421,7 @@ bash dev.sh run windows    # Windows 桌面
 ```bash
 bash dev.sh build android  # Android APK
 bash dev.sh build web      # Web（PWA）
+OHOS_FLUTTER=/path/to/ohos-flutter/bin/flutter bash dev.sh build ohos  # HarmonyOS HAP
 ```
 
 > 构建发布版时脚本会附加 `--no-tree-shake-icons`，避免字体树摇优化导致图标缺失。
@@ -480,6 +483,85 @@ Flutter 默认会从 `www.gstatic.com` 加载渲染引擎与字体，国内不�
 grep -c gstatic build/web/main.dart.js                       # 应为 0
 grep -o '"useLocalCanvasKit":true' build/web/flutter_bootstrap.js
 ```
+
+### HarmonyOS NEXT（5.x 及以上 / API 17+）
+
+鸿蒙端使用 Flutter OHOS 版构建 Stage 模型 `.hap`。**HAP 只运行在 HarmonyOS NEXT（5.x 及以上 / API 17+）**；
+HarmonyOS 4.x 及更早版本仍使用 Android APK。项目内 `frontend/ohos/` 是鸿蒙工程，
+bundleName 与既有 Android applicationId 保持一致（`com.shifangyuan.money_tracker`）。
+
+**前置环境**
+
+- 单独准备 Flutter OHOS SDK（3.47.9+ohos 或兼容版本），不要覆盖 puro 管理的普通 Flutter。
+- HarmonyOS Command Line Tools（或 DevEco Studio 自带的工具链），以及 JDK 17+；
+  `ohpm`、`hvigorw`、`hdc`、`node` 需在 `PATH` 中。
+- 签名材料（华为开发者证书、Profile 等）不入库；真机安装必须使用已签名 HAP。
+
+```bash
+export OHOS_FLUTTER=/path/to/flutter_flutter/bin/flutter
+export HOS_SDK_HOME=/path/to/command-line-tools/sdk   # 或 DEVECO_SDK_HOME
+export JAVA_HOME=/path/to/jdk17
+export PATH=/path/to/command-line-tools/bin:/path/to/command-line-tools/tool/node/bin:/path/to/command-line-tools/sdk/default/openharmony/toolchains:$PATH
+```
+
+**构建与运行**
+
+```bash
+cd frontend
+
+bash dev.sh build ohos           # 默认 Release + DevEco 自动签名
+bash dev.sh run-ohos             # 安装并运行到已连接真机
+
+# 命令行手动签名（使用 AGC 签发的证书与 Profile）
+OHOS_CODESIGN=0 bash dev.sh build ohos
+bash dev.sh sign-ohos
+
+# 仅验证能否编译（无签名材料时；产物不可安装）
+OHOS_CODESIGN=0 bash dev.sh build ohos
+```
+
+- 产物：`frontend/build/ohos/hap/homekeeper_<版本>_<日期>-<commit>_ohos-arm64.hap`，
+  脚本同时复制到仓库根 `release/`。`OHOS_CODESIGN=0` 时文件名带 `-unsigned`。
+- 命令行签名：准备 AppGallery Connect 的调试证书 `.cer`、调试 Profile `.p7b` 和密钥库
+  `.p12`（Profile 必须已加入目标设备 UDID，且其 `bundle-name` 必须与工程
+  `AppScope/app.json5` 的 `bundleName` 一致），放入 `frontend/ohos/.sign/`（整个目录被
+  `.gitignore` 忽略），并按 `frontend/README.md` 配置 `manual-sign.json`。
+  `bash dev.sh sign-ohos` 直接调用 SDK 的 `hap-sign-tool.jar`，输出 `*-signed.hap`。
+  该配置含明文密码，不得提交；它不同于 DevEco 生成的加密 `sign-config.json5`。
+- 也可在 DevEco Studio 中打开 `frontend/ohos/`，通过
+  **File → Project Structure → Signing Configs** 登录华为开发者账号并开启自动签名。
+  生成的 `signingConfigs` 和证书路径属于本机配置，不要提交。
+- HarmonyOS NEXT 真机不接受 OpenHarmony 社区默认调试证书。`hdc` 本地安装必须使用调试证书 +
+  调试 Profile（Profile 绑定设备 UDID）；发布证书 + 发布 Profile 只能用于 AGC 分发，
+  签出的 HAP 会被 `hdc` 以 9568322 拒绝。
+- 真机：开启开发者模式与 HDC 调试授权，`hdc list targets` 能看到设备后即可安装；
+  也可用 `hdc install -r <hap>` 手动安装。第一次安装后，后续升级需保持签名一致。
+- 本机未安装 HarmonyOS SDK 时，`flutter` 会提示 `No Hmos SDK found`，HAP 构建会中止。
+
+**工程配置**
+
+- `frontend/ohos/entry/src/main/module.json5` 声明 `INTERNET`、`LOCATION`、
+  `APPROXIMATELY_LOCATION`、`MICROPHONE`（使用期间）与 `KEEP_BACKGROUND_RUNNING`
+  （系统授权）；`EntryAbility` 的 `backgroundModes` 为 `audioRecording` / `audioPlayback`，
+  供录音和语音消息播放使用。定位不申请后台权限。
+- `frontend/ohos/entry/src/main/resources/base/profile/network_config.json` 允许明文 HTTP，
+  用于连接自建服务；若服务已全量 HTTPS，可改为 `false`。
+- 图标由 `bash dev.sh icon` 从 `resources/icon/app_icon.svg` 一并生成到
+  `frontend/ohos/AppScope/.../app_icon.png` 与 `frontend/ohos/entry/.../icon.png`。
+- 鸿蒙适配插件：安全存储、图片选择、文件选择、录音、定位、包信息、路径管理等使用
+  OHOS 实现；`audioplayers` 的 Dart 层保持上游 6.5.1，仅鸿蒙原生实现使用 `audioplayers_ohos`。
+  git 依赖均固定到具体提交，升级时需同步验证 Android/Web 构建。
+- 部分依赖为鸿蒙兼容做了固定或本地修补，见 `frontend/pubspec.yaml` 注释和
+  `frontend/third_party/`（`flex_color_scheme` 补 `TargetPlatform` 默认分支，
+  `file_selector_harmonyos` 修 Linux 大小写不一致的文件名）；升级这些包前先确认
+  Android/Web 与 HAP 都能构建。
+
+**与 Android 的关系**
+
+- 同一套 `lib/` 代码，不新增鸿蒙专用 Dart 入口。
+- 平台判定统一走 `isOhos()`（内部按 `defaultTargetPlatform.name` 判断），
+  不直接引用只存在于 OHOS Flutter 的 `TargetPlatform.ohos`。
+- Android APK、Web 构建方式不变；鸿蒙产物单独走 `build ohos`。
 
 ## 配置说明
 

@@ -1,0 +1,10 @@
+{
+  "app": {
+    "bundleName": "com.shifangyuan.money_tracker",
+    "vendor": "shifangyuan",
+    "versionCode": 1000048,
+    "versionName": "1.0.48",
+    "icon": "$media:app_icon",
+    "label": "$string:app_name"
+  }
+}

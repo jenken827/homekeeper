@@ -47,6 +47,8 @@ app.*.map.json
 # Auto-generated file
 *.g.dart
 *.g.yaml
+# 三方补丁包随源码提供的生成文件，构建不会重新生成
+!third_party/file_selector_harmonyos/lib/src/file_selector_api.g.dart
 
 # Editor config files
 .codebuddy
