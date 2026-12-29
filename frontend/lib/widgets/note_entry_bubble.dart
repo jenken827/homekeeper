@@ -39,9 +39,9 @@ class NoteEntryBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final payload = decodeNotePayload(entry.kind, entry.payload);
     final when = entry.hasDisplayAt()
-        ? entry.displayAt.toDateTime()
+        ? entry.displayAt.toDateTime().toLocal()
         : (entry.hasCreatedAt()
-            ? entry.createdAt.toDateTime()
+            ? entry.createdAt.toDateTime().toLocal()
             : DateTime.now());
     final theme = Theme.of(context);
     return Padding(

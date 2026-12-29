@@ -620,8 +620,10 @@ class _NoteDetailViewState extends State<_NoteDetailView> {
 
   Future<void> _setDisplayTime(NoteEntryView entry) async {
     final current = entry.hasDisplayAt()
-        ? entry.displayAt.toDateTime()
-        : (entry.hasCreatedAt() ? entry.createdAt.toDateTime() : DateTime.now());
+        ? entry.displayAt.toDateTime().toLocal()
+        : (entry.hasCreatedAt()
+            ? entry.createdAt.toDateTime().toLocal()
+            : DateTime.now());
     final date = await showDatePicker(
       context: context,
       initialDate: current,

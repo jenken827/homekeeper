@@ -63,8 +63,8 @@ class _NoteCalendarPageState extends State<NoteCalendarPage> {
   }
 
   DateTime _timeOf(NoteEntryView entry) {
-    if (entry.hasDisplayAt()) return entry.displayAt.toDateTime();
-    if (entry.hasCreatedAt()) return entry.createdAt.toDateTime();
+    if (entry.hasDisplayAt()) return entry.displayAt.toDateTime().toLocal();
+    if (entry.hasCreatedAt()) return entry.createdAt.toDateTime().toLocal();
     return DateTime.now();
   }
 
