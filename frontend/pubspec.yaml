@@ -16,7 +16,7 @@ publish_to: "none" # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.0.49+1
+version: 1.0.50+1
 
 environment:
   # 统一 Flutter SDK 版本：所有 Flutter 项目共用同一个 SDK（当前 Flutter 3.47.6 /
@@ -80,11 +80,9 @@ dependencies:
   # 鸿蒙实现是纯原生插件，Dart 层用上游 6.5.1；fork 的 Dart 层引用了
   # TargetPlatform.ohos，会让普通 Flutter 的 Android/Web 测试和构建编译失败。
   audioplayers: 6.5.1
+  # 本地补丁副本：补全全局方法通道应答，避免音频初始化一直等待。
   audioplayers_ohos:
-    git:
-      url: https://gitcode.com/CPF-Flutter/flutter_audioplayers.git
-      path: packages/audioplayers_ohos
-      ref: 5e91ae0480a5f3da9f174d4ab2223dabdca1f74d
+    path: third_party/audioplayers_ohos
   geolocator: ^14.0.2
   flutter_geolocator_ohos:
     git:

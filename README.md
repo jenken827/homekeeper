@@ -549,12 +549,12 @@ OHOS_CODESIGN=0 bash dev.sh build ohos
 - 图标由 `bash dev.sh icon` 从 `resources/icon/app_icon.svg` 一并生成到
   `frontend/ohos/AppScope/.../app_icon.png` 与 `frontend/ohos/entry/.../icon.png`。
 - 鸿蒙适配插件：安全存储、图片选择、文件选择、录音、定位、包信息、路径管理等使用
-  OHOS 实现；`audioplayers` 的 Dart 层保持上游 6.5.1，仅鸿蒙原生实现使用 `audioplayers_ohos`。
-  git 依赖均固定到具体提交，升级时需同步验证 Android/Web 构建。
+  OHOS 实现；`audioplayers` 的 Dart 层保持上游 6.5.1，鸿蒙原生实现使用
+  `frontend/third_party/audioplayers_ohos` 本地补丁副本。
+  `audioplayers_ohos` 之外的 git 依赖均固定到具体提交，升级时需同步验证 Android/Web 构建。
 - 部分依赖为鸿蒙兼容做了固定或本地修补，见 `frontend/pubspec.yaml` 注释和
-  `frontend/third_party/`（`flex_color_scheme` 补 `TargetPlatform` 默认分支，
-  `file_selector_harmonyos` 修 Linux 大小写不一致的文件名）；升级这些包前先确认
-  Android/Web 与 HAP 都能构建。
+  `frontend/third_party/`（`flex_color_scheme`、`file_selector_harmonyos`、
+  `audioplayers_ohos`）；升级这些包前先确认 Android/Web 与 HAP 都能构建。
 
 **与 Android 的关系**
 
