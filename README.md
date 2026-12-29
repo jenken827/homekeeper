@@ -488,7 +488,7 @@ grep -o '"useLocalCanvasKit":true' build/web/flutter_bootstrap.js
 
 鸿蒙端使用 Flutter OHOS 版构建 Stage 模型 `.hap`。**HAP 只运行在 HarmonyOS NEXT（5.x 及以上 / API 17+）**；
 HarmonyOS 4.x 及更早版本仍使用 Android APK。项目内 `frontend/ohos/` 是鸿蒙工程，
-bundleName 与既有 Android applicationId 保持一致（`com.shifangyuan.money_tracker`）。
+各端应用包名统一为 `com.shifangyuan.homekeeper`。
 
 **前置环境**
 

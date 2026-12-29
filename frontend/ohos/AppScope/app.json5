@@ -1,6 +1,6 @@
 {
   "app": {
-    "bundleName": "com.shifangyuan.money_tracker",
+    "bundleName": "com.shifangyuan.homekeeper",
     "vendor": "shifangyuan",
     "versionCode": 1000048,
     "versionName": "1.0.48",

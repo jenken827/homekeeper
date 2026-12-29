@@ -525,7 +525,7 @@ class _LocationMap extends StatelessWidget {
           children: [
             TileLayer(
               urlTemplate: 'https://tile.openstreetmap.de/{z}/{x}/{y}.png',
-              userAgentPackageName: 'com.shifangyuan.money_tracker',
+              userAgentPackageName: 'com.shifangyuan.homekeeper',
             ),
             PolylineLayer<Object>(polylines: polylines),
             _TrackArrowLayer(segments: arrowSegments),
