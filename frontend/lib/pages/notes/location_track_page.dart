@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -36,12 +38,12 @@ class _LocationTrackView extends StatefulWidget {
 class _LocationTrackViewState extends State<_LocationTrackView> {
   static const _maxSegmentGap = Duration(minutes: 30);
   static const _devicePalette = <Color>[
-    Color(0xFF1976D2),
-    Color(0xFFEF6C00),
+    Color(0xFF0D47A1),
+    Color(0xFFE65100),
     Color(0xFF6A1B9A),
-    Color(0xFF2E7D32),
-    Color(0xFFC62828),
-    Color(0xFF00838F),
+    Color(0xFF1B5E20),
+    Color(0xFFB71C1C),
+    Color(0xFF006064),
   ];
 
   final MapController _mapController = MapController();
@@ -239,6 +241,180 @@ class _LocationTrackViewState extends State<_LocationTrackView> {
   }
 }
 
+class _TrackSegment {
+  const _TrackSegment(this.points, this.color);
+
+  final List<LatLng> points;
+  final Color color;
+}
+
+/// 在轨迹线上叠加方向箭头：按屏幕距离取点，缩小时稀疏、放大时变密。
+/// 用 CustomPainter 直接画，避免每次缩放都重建大量 Marker widget。
+class _TrackArrowLayer extends StatefulWidget {
+  const _TrackArrowLayer({required this.segments});
+
+  final List<_TrackSegment> segments;
+
+  @override
+  State<_TrackArrowLayer> createState() => _TrackArrowLayerState();
+}
+
+class _TrackArrowLayerState extends State<_TrackArrowLayer> {
+  Crs? _crs;
+  List<_ProjectedTrackSegment> _projected = const [];
+
+  @override
+  void didUpdateWidget(covariant _TrackArrowLayer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.segments, widget.segments)) {
+      _crs = null;
+      _projected = const [];
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final camera = MapCamera.of(context);
+    if (_crs != camera.crs) {
+      final projection = camera.crs.projection;
+      _projected = [
+        for (final segment in widget.segments)
+          _ProjectedTrackSegment(
+            [for (final point in segment.points) projection.project(point)],
+            segment.color,
+          ),
+      ];
+      _crs = camera.crs;
+    }
+    return IgnorePointer(
+      child: MobileLayerTransformer(
+        child: CustomPaint(
+          size: camera.size,
+          painter: _TrackArrowPainter(camera, _projected),
+        ),
+      ),
+    );
+  }
+}
+
+class _ProjectedTrackSegment {
+  const _ProjectedTrackSegment(this.points, this.color);
+
+  final List<Offset> points;
+  final Color color;
+}
+
+class _TrackArrowPainter extends CustomPainter {
+  const _TrackArrowPainter(this.camera, this.segments);
+
+  final MapCamera camera;
+  final List<_ProjectedTrackSegment> segments;
+
+  static const _minSpacing = 90.0;
+  static final _arrowPath = ui.Path()
+    ..moveTo(0, -8)
+    ..lineTo(6, 7)
+    ..lineTo(0, 4)
+    ..lineTo(-6, 7)
+    ..close();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final zoomScale = camera.crs.scale(camera.zoom);
+    final origin = camera.pixelOrigin;
+    final view = (Offset.zero & size).inflate(12);
+    final outline = Paint()
+      ..style = PaintingStyle.stroke
+      ..color = Colors.white
+      ..strokeWidth = 3
+      ..strokeJoin = StrokeJoin.round;
+    final fill = Paint()..style = PaintingStyle.fill;
+
+    for (final segment in segments) {
+      final points = segment.points;
+      if (points.length < 2) continue;
+      Offset? previous;
+      Offset? firstVisibleFrom;
+      Offset? firstVisibleTo;
+      var drawn = false;
+      var pending = _minSpacing / 2;
+      for (var i = 1; i < points.length; i++) {
+        final current = _toScreen(points[i], zoomScale, origin);
+        final from = previous ?? _toScreen(points[0], zoomScale, origin);
+        final delta = current - from;
+        final edge = delta.distance;
+        if (edge <= 0) {
+          previous = current;
+          continue;
+        }
+        final visible = Rect.fromPoints(from, current).overlaps(view);
+        if (visible && firstVisibleFrom == null) {
+          firstVisibleFrom = from;
+          firstVisibleTo = current;
+        }
+        final direction = delta / edge;
+        var covered = 0.0;
+        while (pending <= edge - covered) {
+          covered += pending;
+          pending = _minSpacing;
+          if (!visible) continue;
+          final position = from + direction * covered;
+          if (!view.contains(position)) continue;
+          _drawArrow(canvas, position, direction, segment.color, outline, fill);
+          drawn = true;
+        }
+        pending -= edge - covered;
+        previous = current;
+      }
+      if (!drawn && firstVisibleFrom != null && firstVisibleTo != null) {
+        final position = (firstVisibleFrom + firstVisibleTo) / 2;
+        if (view.contains(position)) {
+          _drawArrow(
+            canvas,
+            position,
+            firstVisibleTo - firstVisibleFrom,
+            segment.color,
+            outline,
+            fill,
+          );
+        }
+      }
+    }
+  }
+
+  Offset _toScreen(Offset projected, double zoomScale, Offset origin) {
+    final (x, y) = camera.crs.transform(
+      projected.dx,
+      projected.dy,
+      zoomScale,
+    );
+    return Offset(x, y) - origin;
+  }
+
+  void _drawArrow(
+    Canvas canvas,
+    Offset position,
+    Offset direction,
+    Color color,
+    Paint outline,
+    Paint fill,
+  ) {
+    final angle = math.atan2(direction.dx, -direction.dy);
+    canvas.save();
+    canvas.translate(position.dx, position.dy);
+    canvas.rotate(angle);
+    fill.color = color;
+    canvas.drawPath(_arrowPath, outline);
+    canvas.drawPath(_arrowPath, fill);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _TrackArrowPainter oldDelegate) =>
+      oldDelegate.camera != camera ||
+      !identical(oldDelegate.segments, segments);
+}
+
 class _LocationMap extends StatelessWidget {
   const _LocationMap({
     required this.state,
@@ -276,6 +452,7 @@ class _LocationMap extends StatelessWidget {
     }
 
     final polylines = <Polyline<Object>>[];
+    final arrowSegments = <_TrackSegment>[];
     for (final entry in groups.entries) {
       final points = [...entry.value]..sort(
           (a, b) => a.capturedAt.toDateTime().compareTo(
@@ -293,10 +470,13 @@ class _LocationMap extends StatelessWidget {
             polylines.add(
               Polyline<Object>(
                 points: List<LatLng>.of(segment),
-                color: color.withValues(alpha: 0.65),
-                strokeWidth: 3,
+                color: color,
+                strokeWidth: 4,
+                borderColor: const Color(0x99000000),
+                borderStrokeWidth: 2,
               ),
             );
+            arrowSegments.add(_TrackSegment(List<LatLng>.of(segment), color));
           }
           segment.clear();
         }
@@ -307,10 +487,13 @@ class _LocationMap extends StatelessWidget {
         polylines.add(
           Polyline<Object>(
             points: segment,
-            color: color.withValues(alpha: 0.65),
-            strokeWidth: 3,
+            color: color,
+            strokeWidth: 4,
+            borderColor: const Color(0x99000000),
+            borderStrokeWidth: 2,
           ),
         );
+        arrowSegments.add(_TrackSegment(List<LatLng>.of(segment), color));
       }
     }
 
@@ -319,12 +502,10 @@ class _LocationMap extends StatelessWidget {
         if (point.latWgs84 != 0 || point.lngWgs84 != 0)
           CircleMarker<LocationPointView>(
             point: LatLng(point.latWgs84, point.lngWgs84),
-            radius: state.selected?.id == point.id ? 8 : 4,
-            color: (deviceColors[point.deviceId] ?? Colors.blue).withValues(
-              alpha: state.selected?.id == point.id ? 1 : 0.8,
-            ),
+            radius: state.selected?.id == point.id ? 10 : 6,
+            color: deviceColors[point.deviceId] ?? Colors.blue,
             borderColor: Colors.white,
-            borderStrokeWidth: state.selected?.id == point.id ? 3 : 1,
+            borderStrokeWidth: state.selected?.id == point.id ? 3 : 2,
             hitValue: point,
           ),
     ];
@@ -343,10 +524,11 @@ class _LocationMap extends StatelessWidget {
           ),
           children: [
             TileLayer(
-              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+              urlTemplate: 'https://tile.openstreetmap.de/{z}/{x}/{y}.png',
               userAgentPackageName: 'com.shifangyuan.money_tracker',
             ),
             PolylineLayer<Object>(polylines: polylines),
+            _TrackArrowLayer(segments: arrowSegments),
             GestureDetector(
               behavior: HitTestBehavior.translucent,
               onTap: onTap,
