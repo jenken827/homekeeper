@@ -648,6 +648,9 @@ func recalcAssetAccountBalance(where string, arg any) error {
 
 // createIndexes 创建数据库索引
 func createIndexes() error {
+	if err := ensureOIDCIdentityUserIssuerIndex(); err != nil {
+		return err
+	}
 	indexes := []struct {
 		Name  string
 		Table string
