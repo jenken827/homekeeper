@@ -5,7 +5,7 @@
 //   - Start 返回 login_id 与 Authentik 授权地址；
 //   - 浏览器完成登录后 Authentik 回调本服务 /auth/oidc/callback；
 //   - 回调换到 ID token，由业务层找到/创建本地用户并签发本应用 JWT；
-//   - 客户端用 login_id 轮询 /auth/oidc/poll 领取 JWT（一次性）。
+//   - 客户端用 login_id 轮询 /api/auth/oidc/poll 领取 JWT（一次性）。
 //
 // 状态只放进程内存，TTL 10 分钟；服务重启后未完成的登录需要重来。
 package oidcflow

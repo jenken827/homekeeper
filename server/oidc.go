@@ -37,6 +37,10 @@ func getOIDCFlow() *oidcflow.Flow {
 }
 
 func oidcRoute(mux *http.ServeMux) {
+	// API 客户端（Flutter Web/移动端）使用的路径。
+	mux.HandleFunc("/api/auth/oidc/start", handleOIDCStart)
+	mux.HandleFunc("/api/auth/oidc/poll", handleOIDCPoll)
+	// 保留旧路径，兼容已发布客户端与直接调用。
 	mux.HandleFunc("/auth/oidc/start", handleOIDCStart)
 	mux.HandleFunc("/auth/oidc/callback", handleOIDCCallback)
 	mux.HandleFunc("/auth/oidc/poll", handleOIDCPoll)
