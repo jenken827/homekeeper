@@ -34,6 +34,7 @@ final GoRouter approuter = GoRouter(
     ...transactions.$appRoutes,
     ...stats.$appRoutes,
     ...settings.$appRoutes,
+    ...settings.settingsExtraRoutes,
     ...about.$appRoutes,
     ...assets.$appRoutes,
     ...transaction_form.$appRoutes,
