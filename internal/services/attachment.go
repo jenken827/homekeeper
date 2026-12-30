@@ -175,8 +175,8 @@ type attachmentStoragePlan struct {
 // resolveAttachmentStorage 决定这份字节存哪：
 //
 //   - 没配 PFM 凭据 → 只落本地（与旧版行为一致）；
-//   - 配了 → 先传 PFM：成功则本地不落盘（这才是省空间的意义）；
-//     失败且模式是 require 就直接报错，auto 则回退本地并标 pending（下次读取时自愈）。
+//   - 已绑定 PFM → 先传 PFM：成功则本地不落盘（这才是省空间的意义）；
+//     失败则回退本地并标 pending（下次读取时自愈，不因为 PFM 临时故障丢这次上传）。
 func resolveAttachmentStorage(ctx context.Context, userID, sha, mime string, data []byte, rel string) (attachmentStoragePlan, *models.Err) {
 	if !pfm.EnabledFor(userID) {
 		if err := saveAttachmentLocal(rel, data); err != nil {
@@ -197,13 +197,7 @@ func resolveAttachmentStorage(ctx context.Context, userID, sha, mime string, dat
 		}, nil
 	}
 
-	if pfm.Mode() == "require" {
-		return attachmentStoragePlan{}, &models.Err{
-			E: fmt.Errorf("附件存储到 PFM 失败: %w", uploadErr),
-			C: native.RespCode_INTERNAL_ERROR,
-		}
-	}
-	// auto：先落本地保住这次上传，标 pending 等下次读取时重试
+	// 先落本地保住这次上传，标 pending 等下次读取时重试
 	llog.L().Warnf("pfm upload failed, falling back to local: user=%s err=%v", userID, uploadErr)
 	if err := saveAttachmentLocal(rel, data); err != nil {
 		return attachmentStoragePlan{}, err

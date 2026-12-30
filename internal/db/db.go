@@ -302,6 +302,8 @@ func migrateFamilyToGroup() {
 func autoMigrate() error {
 	return db.AutoMigrate(
 		&entity.UserORM{},
+		&OIDCIdentity{},
+		&PfmBinding{},
 		&entity.GroupORM{},
 		&entity.GroupMemberORM{},
 		&entity.AssetAccountORM{},

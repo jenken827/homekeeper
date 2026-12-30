@@ -74,9 +74,13 @@
   <div id="login" class="card hidden">
     <h2>登录</h2>
     <p class="hint">用生活管家账号登录即可，不需要填 MCP 地址或令牌。</p>
-    <input id="login-user" placeholder="用户名" autocomplete="username">
-    <input id="login-pass" type="password" placeholder="密码" autocomplete="current-password">
-    <button id="login-btn" class="primary">登录</button>
+    <div id="login-local">
+      <input id="login-user" placeholder="用户名" autocomplete="username">
+      <input id="login-pass" type="password" placeholder="密码" autocomplete="current-password">
+      <button id="login-btn" class="primary">登录</button>
+    </div>
+    <button id="login-oidc" class="primary hidden">使用 Authentik 登录</button>
+    <p id="login-oidc-hint" class="hint hidden">账号由 Authentik 统一管理，登录后会自动返回本页。</p>
     <p id="login-error" class="hint warn"></p>
   </div>
 
@@ -217,6 +221,24 @@ function bubble(cls, text, steps) {
 }
 
 // ===== 登录 / 退出 =====
+let authConfig = null;
+async function loadAuthConfig() {
+  try {
+    const res = await fetch('/api/auth/config');
+    if (res.ok) authConfig = await res.json();
+  } catch (e) { authConfig = null; }
+  const oidc = Boolean(authConfig && authConfig.oidc_enabled);
+  const local = !authConfig || authConfig.local_login_enabled !== false;
+  $('login-oidc').classList.toggle('hidden', !oidc);
+  $('login-oidc-hint').classList.toggle('hidden', !oidc);
+  $('login-local').classList.toggle('hidden', !local);
+  if (!local && !oidc) {
+    $('login-error').textContent = '当前没有可用的登录方式，请联系管理员。';
+  }
+}
+$('login-oidc').onclick = () => {
+  location.href = '/web/api/oidc/login';
+};
 $('login-btn').onclick = async () => {
   $('login-error').textContent = '';
   try {
@@ -397,6 +419,7 @@ async function refreshPlan() {
 $('cfg-plan-refresh').onclick = refreshPlan;
 
 loadAll();
+loadAuthConfig();
 </script>
 </body>
 </html>

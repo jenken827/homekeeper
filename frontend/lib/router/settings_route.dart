@@ -1,8 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+
 import '../pages/pages.dart';
 
 part 'settings_route.g.dart';
+
+/// 不走路由生成器的设置子页（避免只为新增一个页面重跑 build_runner）。
+final List<RouteBase> settingsExtraRoutes = <RouteBase>[
+  GoRoute(
+    path: '/settings/pfm',
+    builder: (context, state) => const PfmConnectPage(),
+  ),
+];
 
 @TypedGoRoute<SettingsRoute>(
   path: '/settings',

@@ -10,7 +10,6 @@ type Config struct {
 	Auth  Auth  `json:"auth" yaml:"auth"`
 	Mcp   Mcp   `json:"mcp" yaml:"mcp"`
 	Agent Agent `json:"agent" yaml:"agent"`
-	Pfm   Pfm   `json:"pfm" yaml:"pfm"`
 	Amap  Amap  `json:"amap" yaml:"amap"`
 }
 
@@ -22,34 +21,6 @@ type Amap struct {
 	WebServiceKey string `json:"web_service_key" yaml:"web_service_key"`
 	// BaseURL 默认 https://restapi.amap.com，测试/代理时可覆盖
 	BaseURL string `json:"base_url" yaml:"base_url"`
-}
-
-// Pfm PFM 文件后端（可选）
-//
-// 开启后附件字节存到 PFM，本服务只留元数据（file_id + BLAKE3），于是「记账小票」与
-// 「相册自动备份」里的同一张图在物理上只占一份（PFM 按内容去重）。
-//
-// 一人一凭据：每个用户配自己的 PFM 应用凭据，属主 / 配额 / 回收站都落在该用户名下；
-// 没配凭据的用户继续用本地目录（这台服务上的附件仍可正常用）。
-type Pfm struct {
-	// Enabled 总开关；关掉时行为与旧版完全一致（只落本地）
-	Enabled bool `json:"enabled" yaml:"enabled"`
-	// BaseURL PFM 地址（如 http://127.0.0.1:10999），不带尾斜杠
-	BaseURL string `json:"base_url" yaml:"base_url"`
-	// Mode off | auto | require
-	//   auto    = 优先存 PFM，失败回退本地并标记 pending（默认）
-	//   require = 必须存 PFM，失败即上传失败（不静默降级）
-	//   off     = 只用本地
-	Mode string `json:"mode" yaml:"mode"`
-	// PathPrefix PFM 命名空间根下的相对目录前缀（再按年月分一级）
-	PathPrefix string `json:"path_prefix" yaml:"path_prefix"`
-	// Users 用户名 → PFM 应用凭据（pfm_app_…）
-	//
-	// 凭据由 PFM 的 `pfm app-credential create` 签发，只能操作它绑定的那棵子树。
-	// 轮换 = 改这里 + 重启；没列出的用户走本地存储。
-	Users map[string]string `json:"users" yaml:"users"`
-	// TimeoutSeconds 单次 PFM 请求超时（秒），默认 60
-	TimeoutSeconds int `json:"timeout_seconds" yaml:"timeout_seconds"`
 }
 
 // Schema http server config
@@ -96,12 +67,38 @@ type Cors struct {
 	AllowHeaders []string `json:"allow_headers" yaml:"allow_headers"`
 }
 
-// Auth 本地账号认证配置
+// Auth 账号认证配置
 type Auth struct {
 	// JWTSecret 签发 token 的密钥；留空则每次启动随机生成（重启后旧 token 失效）
 	JWTSecret string `json:"jwt_secret" yaml:"jwt_secret"`
 	// JWTExpireHours token 有效期（小时），默认 720
 	JWTExpireHours int `json:"jwt_expire_hours" yaml:"jwt_expire_hours"`
+	// LocalLoginEnabled 是否允许本地密码登录；不填时：未启用 OIDC 为 true，启用 OIDC 为 false
+	LocalLoginEnabled *bool `json:"local_login_enabled" yaml:"local_login_enabled"`
+	// OIDC Authentik / 通用 OIDC 登录
+	OIDC OIDC `json:"oidc" yaml:"oidc"`
+}
+
+// OIDC 外部身份提供方登录配置
+//
+// 只负责“人是 Authentik 的谁”；本地 users 表仍保留，首次 OIDC 登录按 oidc_sub 关联或创建本地用户。
+type OIDC struct {
+	Enabled bool `json:"enabled" yaml:"enabled"`
+	// Issuer Authentik Provider 的 issuer URL，例如 https://auth.example/application/o/homekeeper/
+	Issuer string `json:"issuer" yaml:"issuer"`
+	// ClientID / ClientSecret OIDC 客户端凭据（Authentik 的 confidentiality 建议 confidential）
+	ClientID     string `json:"client_id" yaml:"client_id"`
+	ClientSecret string `json:"client_secret" yaml:"client_secret"`
+	// RedirectURL 回调地址，例如 https://homekeeper.example/auth/oidc/callback
+	RedirectURL string `json:"redirect_url" yaml:"redirect_url"`
+	// Scopes 默认 openid profile email
+	Scopes []string `json:"scopes" yaml:"scopes"`
+	// AllowedGroups 非空时，只有属于这些 Authentik 组的用户才能登录/建号
+	AllowedGroups []string `json:"allowed_groups" yaml:"allowed_groups"`
+	// AutoCreateUsers 首次登录是否自动建本地用户；默认 true
+	AutoCreateUsers *bool `json:"auto_create_users" yaml:"auto_create_users"`
+	// LinkExistingByUsername 首次 OIDC 登录时，若本地已有同名且未绑定 OIDC 的用户，是否自动关联；默认 true
+	LinkExistingByUsername *bool `json:"link_existing_by_username" yaml:"link_existing_by_username"`
 }
 
 // Mcp MCP 服务配置

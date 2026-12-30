@@ -36,7 +36,7 @@
 | 资金管理 | 三大模块之一：首页汇总本月收支、最近流水，并提供流水/资产/统计/往来/周期记账/分类/标签入口 |
 | 物品管理 | 三大模块之一：家里的东西分批记：名称、分类、位置、数量、到期日；支持消耗（先进先出）、盘点纠偏、借出/归还、丢弃/送人/退役、换位置；每件都有批次与流水可追溯 |
 | 事件管理 | 三大模块之一：随手记的日记本 + 记录：文字、待办、表格、图片、语音、任意文件；内置待办本发消息即自动成为待办，标题以 `mm.dd` 开头的待办自动进入日程提醒，可设为每年提醒（生日等长驻待办）；支持搜索、回收站、日历、旧记录改展示时间；日记本可私有或共享给群组；新增前台位置轨迹，位置与日记相互独立；数据存服务端，多端一致 |
-| 认证 | 本地账号登录 / 修改密码 / 登出（注册关闭，账号由命令行创建） |
+| 认证 | 本机账号 + 可选 Authentik/OIDC 登录 / 修改密码 / 登出（注册关闭，账号由命令行或 OIDC 首次登录创建） |
 | 资产账户 | 资金载体管理，支持自定义图标、颜色和当前余额，可编辑/删除 |
 | 群组共享 | 群组创建者可把资金账户 / 库存物品标记为共享，按成员设置只读或可记账；私有与群组数据分列表、分统计 |
 | 分类 | 收支通用的分类管理；创建用户时自动生成一份常用分类，之后全部可编辑/删除，支持图标选择 |
@@ -49,7 +49,7 @@
 | 周期性记账 | 固定收支按 cron 表达式自动记账 |
 | 主题 | 浅色/深色/跟随系统，支持多种主题颜色 |
 | 语言 | 中文/英文切换 |
-| 设置 | 从各模块首页右上角进入：分类/标签/周期性记账/群组共享管理、主题/语言设置、修改密码、关于、退出登录 |
+| 设置 | 从各模块首页右上角进入：分类/标签/周期性记账/群组共享管理、主题/语言设置、PFM 存储、修改密码、关于、退出登录 |
 | Web / PWA | 可安装、离线可用、编译期注入默认 API 地址 |
 
 ## AI 助手
@@ -321,25 +321,46 @@ bash dev.sh build            # 编译（自动注入 git 版本号，产物 ./ho
 > 非交互场景（脚本/CI）可用管道输入密码：
 > `printf 'pass123\npass123\n' | ./homekeeper user add alice -d ./data`
 
-### 附件存到 PFM（可选）
+### 接入 Authentik / OIDC（可选）
 
-默认附件落本地数据目录。配了 `config.yaml` 的 `pfm` 段之后，图片字节改存到 PFM
-（按内容去重），本服务只留 `pfm_file_id` 与状态：
+在 `config.yaml` 的 `auth.oidc` 里配置 Authentik（或任意标准 OIDC Provider）：
 
 ```yaml
-pfm:
-  enabled: true
-  base_url: "http://pfm.example"   # 不带尾斜杠
-  mode: "auto"                     # auto / require / off
-  path_prefix: "homekeeper"
-  users:                           # 一人一凭据：每个用户自己的 PFM 应用凭据
-    alice: "pfm_app_xxx"
+auth:
+  local_login_enabled: false        # 不填时：启用 OIDC 默认关闭本地密码登录
+  oidc:
+    enabled: true
+    issuer: "https://auth.example.com/application/o/homekeeper/"
+    client_id: "homekeeper"
+    client_secret: "replace-with-oidc-client-secret"
+    redirect_url: "https://homekeeper.example.com/auth/oidc/callback"
+    allowed_groups: ["homekeeper-users"]
 ```
 
-- 凭据在 PFM 侧用 `pfm app-credential create` 签发，只能操作它绑定的那棵子树；
-  没配凭据的用户继续落本地。
-- `auto`：上传失败回退本地并标记待同步，下次读取时自动补传；`require`：失败即报错。
-- 存量附件迁移（可分批、可重跑）：
+- Authentik 中为 Homekeeper 单独建 Provider/Application，回调地址填上面的 `redirect_url`；
+  需要限制访问时把 Application 绑定到对应组，或配置 `allowed_groups`（ID token 需要包含组声明）。
+- 首次 OIDC 登录按 `(issuer, subject)` 关联本地用户；本地已有同名且未绑定的用户默认自动关联
+  （`link_existing_by_username`），没有则自动建号（`auto_create_users`）。
+- 客户端使用 Homekeeper 自己签发的 JWT，不直接使用 Authentik token；本地密码登录关闭后，
+  账号密码仍可通过上面的命令行命令应急管理；需要临时恢复本地面板登录时可显式设置
+  `auth.local_login_enabled: true`（Authentik 故障时的应急开关）。
+- 如果还要连接 PFM，PFM 与 Homekeeper 的账号需要在**同一个 Authentik 系统**中，各自配置
+  独立的 Provider/Application。有疑问联系管理员。
+
+### 附件存到 PFM（可选）
+
+默认附件落本地数据目录。每个用户在客户端「设置 → PFM 存储」中填写自己的 PFM 地址
+和目录前缀，点击连接后按提示在浏览器中完成 PFM 授权：
+
+- Homekeeper 只在收到 PFM 授权结果后保存该用户自己的应用凭据；凭据用实例级 AES-GCM 密钥
+  加密存进数据库，不再有全局 `pfm` 配置段。
+- 未连接 PFM 的用户继续使用本地附件目录；已连接后新附件优先存 PFM，上传失败回退本地并
+  标记待同步，下次读取时自动补传（不再提供“必须成功”的强制模式）。
+- PFM 侧授权会以**当前登录的 PFM 用户**身份，在指定前缀目录下创建应用凭据，只能访问
+  该目录子树；授权页要求用户已登录 PFM，授权结果 10 分钟内有效。
+- 断开绑定只删除本机保存的凭据；要彻底收回权限，请到 PFM 的「设置 → 应用凭据」撤销
+  `homekeeper` 凭据。断开后此前已存到 PFM 的旧附件在重新连接前无法读取。
+- 存量附件迁移（可分批、可重跑；需要用户先完成连接）：
 
 ```bash
 ./homekeeper pfm migrate --user alice --dry-run      # 先看要搬多少
@@ -461,9 +482,9 @@ bash dev.sh run web-server                              # 本地起 Web Server �
 
 **Web 端登录**
 
-自建账号认证后，登录方式在所有平台完全一致：页面内输入用户名/密码 → 调用
-`native.UserService/UserLogin` → 把返回的 JWT 与用户信息写入本地加密存储。
-Web 端不再需要 OAuth 跳转、redirect URI 或 CORS 特例。
+登录方式在所有平台一致：配置了 Authentik/OIDC 时显示「使用 Authentik 登录」，在系统浏览器
+完成后由服务端回调签发本地 JWT，客户端轮询领取；未配置 OIDC 或显式允许本地登录时，仍可
+页面内输入用户名/密码。内置 `/web` 页面使用 HttpOnly Cookie 保存同一套本地会话。
 
 **API 地址**：优先用应用内配置（登录页「API Server」按钮，按 origin 存在本地存储）；
 未配置时回退到编译期注入的 `WEB_API_BASE_URL`。部署到独立域名时建议构建时注入，

@@ -127,19 +127,7 @@ func serveLoginAPI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	expiresAt := data.GetExpiresAt()
-	maxAge := int(time.Until(time.Unix(expiresAt, 0)).Seconds())
-	if maxAge <= 0 {
-		maxAge = 24 * 3600
-	}
-	http.SetCookie(w, &http.Cookie{
-		Name:     webCookieName,
-		Value:    token,
-		Path:     "/web",
-		HttpOnly: true,
-		SameSite: http.SameSiteLaxMode,
-		Secure:   r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https"),
-		MaxAge:   maxAge,
-	})
+	setWebSessionCookie(w, r, token, expiresAt)
 	user := data.GetUser()
 	writeJSON(w, map[string]any{
 		"user_id":  user.GetId(),
@@ -346,5 +334,22 @@ func serveChatAPI(w http.ResponseWriter, r *http.Request) {
 			"intent": result.Route.Intent, "executor_model": result.Route.ExecutorModel,
 			"auto_model": result.Route.AutoModel,
 		},
+	})
+}
+
+// setWebSessionCookie 写入内置 Web 的 HttpOnly 会话 Cookie（MaxAge 按 token 过期时间算）。
+func setWebSessionCookie(w http.ResponseWriter, r *http.Request, token string, expiresAt int64) {
+	maxAge := int(time.Until(time.Unix(expiresAt, 0)).Seconds())
+	if maxAge <= 0 {
+		maxAge = 24 * 3600
+	}
+	http.SetCookie(w, &http.Cookie{
+		Name:     webCookieName,
+		Value:    token,
+		Path:     "/web",
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+		Secure:   r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https"),
+		MaxAge:   maxAge,
 	})
 }

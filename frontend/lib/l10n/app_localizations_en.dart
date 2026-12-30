@@ -1948,4 +1948,93 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get locationCoordinatesGcj02 => 'GCJ-02 coordinates';
+
+  @override
+  String get loginOidcButton => 'Sign in with Authentik';
+
+  @override
+  String get loginOidcWaiting => 'Complete sign-in in your browser…';
+
+  @override
+  String get loginOidcOpenBrowserFailed =>
+      'Could not open the browser. Check your system default browser.';
+
+  @override
+  String get loginOidcTimeout =>
+      'Timed out waiting for sign-in. Please try again.';
+
+  @override
+  String get loginOr => 'or';
+
+  @override
+  String get loginLocalDisabled =>
+      'Password sign-in is disabled. Use Authentik to sign in.';
+
+  @override
+  String get settingsPfm => 'PFM storage';
+
+  @override
+  String get settingsPfmHint =>
+      'Connect PFM to store attachments in your PFM space';
+
+  @override
+  String get pfmConnectTitle => 'PFM storage';
+
+  @override
+  String get pfmConnectSubtitle =>
+      'Store attachments in your PFM space. Local storage is used until connected.';
+
+  @override
+  String get pfmBaseUrl => 'PFM URL';
+
+  @override
+  String get pfmBaseUrlHint => 'e.g. https://pfm.example.com';
+
+  @override
+  String get pfmPrefix => 'Folder prefix';
+
+  @override
+  String get pfmPrefixHint => 'e.g. homekeeper (empty means PFM root)';
+
+  @override
+  String get pfmConnectButton => 'Connect PFM';
+
+  @override
+  String get pfmReconnectButton => 'Reconnect';
+
+  @override
+  String get pfmDisconnectButton => 'Disconnect';
+
+  @override
+  String get pfmOpeningBrowser => 'Opening the PFM authorization page…';
+
+  @override
+  String get pfmPending => 'Waiting for you to confirm in PFM…';
+
+  @override
+  String get pfmConnected => 'Connected';
+
+  @override
+  String get pfmNotConnected => 'Not connected';
+
+  @override
+  String get pfmSameAuthentikHint =>
+      'PFM and Homekeeper accounts must be in the same Authentik system. Contact your administrator if you are unsure.';
+
+  @override
+  String get pfmConnectFailed => 'Failed to connect PFM';
+
+  @override
+  String get pfmOpenAuthPage => 'Open PFM authorization page';
+
+  @override
+  String get pfmCredentialsNote =>
+      'After disconnecting, no PFM credential is stored on this device. To fully revoke access, revoke the credential named homekeeper in PFM.';
+
+  @override
+  String get pfmDisconnectTitle => 'Disconnect PFM';
+
+  @override
+  String get pfmDisconnectMessage =>
+      'After disconnecting, existing attachments stored in PFM cannot be read until you reconnect. Disconnect anyway?';
 }

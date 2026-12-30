@@ -15,6 +15,8 @@ var vanguardServices []*vanguard.Service = make([]*vanguard.Service, 0)
 
 func route(mux *http.ServeMux) {
 	healthRoute(mux)
+	oidcRoute(mux)
+	pfmBindingRoute(mux)
 	userRoute(mux)
 	groupRoute(mux)
 	assetAccountRoute(mux)

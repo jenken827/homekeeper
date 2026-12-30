@@ -59,6 +59,9 @@ dependencies:
   # 配 6.0.x 会编译不过，所以下限锁 6.1.0（见 开发规范 §4）。
   protobuf: ^6.1.0
   dio: ^5.9.2
+  url_launcher: ^6.3.2
+  # 鸿蒙平台实现；其它平台构建时不注册
+  url_launcher_ohos: ^6.3.0
   equatable: ^2.0.8
   fixnum: ^1.1.1
   flutter_iconpicker: ^4.0.3

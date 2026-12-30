@@ -3787,6 +3787,168 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'GCJ-02 坐标'**
   String get locationCoordinatesGcj02;
+
+  /// No description provided for @loginOidcButton.
+  ///
+  /// In zh, this message translates to:
+  /// **'使用 Authentik 登录'**
+  String get loginOidcButton;
+
+  /// No description provided for @loginOidcWaiting.
+  ///
+  /// In zh, this message translates to:
+  /// **'请在浏览器中完成登录…'**
+  String get loginOidcWaiting;
+
+  /// No description provided for @loginOidcOpenBrowserFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法打开浏览器，请检查系统默认浏览器设置'**
+  String get loginOidcOpenBrowserFailed;
+
+  /// No description provided for @loginOidcTimeout.
+  ///
+  /// In zh, this message translates to:
+  /// **'等待登录超时，请重试'**
+  String get loginOidcTimeout;
+
+  /// No description provided for @loginOr.
+  ///
+  /// In zh, this message translates to:
+  /// **'或'**
+  String get loginOr;
+
+  /// No description provided for @loginLocalDisabled.
+  ///
+  /// In zh, this message translates to:
+  /// **'本地密码登录已关闭，请使用 Authentik 登录'**
+  String get loginLocalDisabled;
+
+  /// No description provided for @settingsPfm.
+  ///
+  /// In zh, this message translates to:
+  /// **'PFM 存储'**
+  String get settingsPfm;
+
+  /// No description provided for @settingsPfmHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接 PFM，把附件存到你的 PFM 空间'**
+  String get settingsPfmHint;
+
+  /// No description provided for @pfmConnectTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'PFM 存储'**
+  String get pfmConnectTitle;
+
+  /// No description provided for @pfmConnectSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'把附件存到你的 PFM 空间；未连接时继续使用本地存储。'**
+  String get pfmConnectSubtitle;
+
+  /// No description provided for @pfmBaseUrl.
+  ///
+  /// In zh, this message translates to:
+  /// **'PFM 地址'**
+  String get pfmBaseUrl;
+
+  /// No description provided for @pfmBaseUrlHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'例如 https://pfm.example.com'**
+  String get pfmBaseUrlHint;
+
+  /// No description provided for @pfmPrefix.
+  ///
+  /// In zh, this message translates to:
+  /// **'目录前缀'**
+  String get pfmPrefix;
+
+  /// No description provided for @pfmPrefixHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'例如 homekeeper（留空表示 PFM 根目录）'**
+  String get pfmPrefixHint;
+
+  /// No description provided for @pfmConnectButton.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接 PFM'**
+  String get pfmConnectButton;
+
+  /// No description provided for @pfmReconnectButton.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新连接'**
+  String get pfmReconnectButton;
+
+  /// No description provided for @pfmDisconnectButton.
+  ///
+  /// In zh, this message translates to:
+  /// **'断开当前绑定'**
+  String get pfmDisconnectButton;
+
+  /// No description provided for @pfmOpeningBrowser.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在打开 PFM 授权页…'**
+  String get pfmOpeningBrowser;
+
+  /// No description provided for @pfmPending.
+  ///
+  /// In zh, this message translates to:
+  /// **'等待你在 PFM 中确认授权…'**
+  String get pfmPending;
+
+  /// No description provided for @pfmConnected.
+  ///
+  /// In zh, this message translates to:
+  /// **'已连接'**
+  String get pfmConnected;
+
+  /// No description provided for @pfmNotConnected.
+  ///
+  /// In zh, this message translates to:
+  /// **'未连接'**
+  String get pfmNotConnected;
+
+  /// No description provided for @pfmSameAuthentikHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'PFM 与 Homekeeper 账号需要位于同一个 Authentik 系统中；有疑问请联系管理员。'**
+  String get pfmSameAuthentikHint;
+
+  /// No description provided for @pfmConnectFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接 PFM 失败'**
+  String get pfmConnectFailed;
+
+  /// No description provided for @pfmOpenAuthPage.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开 PFM 授权页'**
+  String get pfmOpenAuthPage;
+
+  /// No description provided for @pfmCredentialsNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'断开后本机不再保存 PFM 凭据；如要彻底收回权限，请到 PFM 的应用凭据页撤销名为 homekeeper 的凭据。'**
+  String get pfmCredentialsNote;
+
+  /// No description provided for @pfmDisconnectTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'断开 PFM 绑定'**
+  String get pfmDisconnectTitle;
+
+  /// No description provided for @pfmDisconnectMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'断开后，已存到 PFM 的旧附件将无法读取，直到重新连接。确定断开吗？'**
+  String get pfmDisconnectMessage;
 }
 
 class _AppLocalizationsDelegate

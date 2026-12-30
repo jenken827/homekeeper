@@ -88,6 +88,9 @@ func UserCreate(username, password, nickname string) (*entity.UserORM, int64, *m
 
 // UserLogin 校验账号密码并签发 token
 func UserLogin(ctx context.Context, req *native.UserLoginReq) (*native.UserLoginRespData, *models.Err) {
+	if !auth.LocalLoginEnabled() {
+		return nil, &models.Err{E: errors.New("已启用 Authentik 登录，本地密码登录已关闭；请使用 Authentik 登录"), C: native.RespCode_PERMISSION_DENIED}
+	}
 	username := strings.TrimSpace(req.GetUsername())
 	password := req.GetPassword()
 	if username == "" || password == "" {
@@ -136,6 +139,9 @@ func UserProfile(ctx context.Context, userId string) (*native.UserProfileRespDat
 // 密码更新会递增 token_version，使其它设备上的旧 token 立即失效；
 // 同时为当前设备换发一个新 token，避免改完密码立刻把自己踢下线。
 func UserChangePassword(ctx context.Context, userId string, req *native.UserChangePasswordReq) (*native.UserChangePasswordRespData, *models.Err) {
+	if !auth.LocalLoginEnabled() {
+		return nil, &models.Err{E: errors.New("已启用 Authentik 登录，密码由 Authentik 管理；本地密码修改已关闭"), C: native.RespCode_PERMISSION_DENIED}
+	}
 	if len(req.GetNewPassword()) < minPasswordLen {
 		return nil, &models.Err{
 			E: fmt.Errorf("新密码至少 %d 位", minPasswordLen),

@@ -159,6 +159,9 @@ func UserPurgeData(userId string) (map[string]int64, error) {
 			{"location_points", &entity.LocationPointORM{}},
 			{"attachments", &entity.AttachmentORM{}},
 		}
+		if err := OIDCIdentityDeleteByUser(tx, userId); err != nil {
+			return err
+		}
 		// 附件是「用户 → 附件 → 关联表」三层，删用户时先把关联行清掉，
 		// 否则会留下指向已删附件的悬挂记录。
 		for _, link := range []struct {

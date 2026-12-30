@@ -44,6 +44,7 @@ class ApiResult<T> {
   final T? data;
   final String? message;
   final bool success;
+
   /// 没拿到响应（断网 / 超时 / 连接被掐）。请求可能仍在服务端跑，别当成失败。
   final bool disconnected;
 
@@ -124,7 +125,12 @@ class ServerRepository {
   }) async {
     return _post(
       'native.AssetAccountService/AssetAccountList',
-      AssetAccountListReq(page: page, pageSize: pageSize, scope: scope, groupId: groupId),
+      AssetAccountListReq(
+        page: page,
+        pageSize: pageSize,
+        scope: scope,
+        groupId: groupId,
+      ),
       AssetAccountListRespData(),
     );
   }
@@ -210,7 +216,6 @@ class ServerRepository {
     );
   }
 
-
   // ========== Group（群组共享）API ==========
 
   Future<ApiResult<GroupGetRespData>> groupGet() async {
@@ -243,7 +248,11 @@ class ServerRepository {
   }) async {
     return _post(
       'native.GroupService/GroupAddMember',
-      GroupAddMemberReq(groupId: groupId, username: username, permission: permission),
+      GroupAddMemberReq(
+        groupId: groupId,
+        username: username,
+        permission: permission,
+      ),
       GroupGetRespData(),
     );
   }
@@ -255,12 +264,19 @@ class ServerRepository {
   }) async {
     return _post(
       'native.GroupService/GroupUpdateMember',
-      GroupUpdateMemberReq(groupId: groupId, userId: userId, permission: permission),
+      GroupUpdateMemberReq(
+        groupId: groupId,
+        userId: userId,
+        permission: permission,
+      ),
       GroupGetRespData(),
     );
   }
 
-  Future<ApiResult<GroupGetRespData>> groupRemoveMember(int groupId, String userId) async {
+  Future<ApiResult<GroupGetRespData>> groupRemoveMember(
+    int groupId,
+    String userId,
+  ) async {
     return _post(
       'native.GroupService/GroupRemoveMember',
       GroupRemoveMemberReq(groupId: groupId, userId: userId),
@@ -269,11 +285,17 @@ class ServerRepository {
   }
 
   Future<ApiResult<void>> groupLeave(int groupId) async {
-    return _postVoid('native.GroupService/GroupLeave', GroupLeaveReq(groupId: groupId));
+    return _postVoid(
+      'native.GroupService/GroupLeave',
+      GroupLeaveReq(groupId: groupId),
+    );
   }
 
   Future<ApiResult<void>> groupDissolve(int groupId) async {
-    return _postVoid('native.GroupService/GroupDissolve', GroupDissolveReq(groupId: groupId));
+    return _postVoid(
+      'native.GroupService/GroupDissolve',
+      GroupDissolveReq(groupId: groupId),
+    );
   }
 
   // ========== Category API ==========
@@ -449,11 +471,7 @@ class ServerRepository {
   }) async {
     return _post(
       'native.InventoryService/InventoryAdjust',
-      InventoryAdjustReq(
-        itemId: itemId,
-        actualQty: actualQty,
-        reason: reason,
-      ),
+      InventoryAdjustReq(itemId: itemId, actualQty: actualQty, reason: reason),
       InventoryAdjustRespData(),
     );
   }
@@ -499,11 +517,7 @@ class ServerRepository {
   }) async {
     return _post(
       'native.InventoryService/InventorySetExpiry',
-      InventorySetExpiryReq(
-        itemId: itemId,
-        expiresAt: expiresAt,
-        lotId: lotId,
-      ),
+      InventorySetExpiryReq(itemId: itemId, expiresAt: expiresAt, lotId: lotId),
       InventorySetExpiryRespData(),
     );
   }
@@ -858,6 +872,126 @@ class ServerRepository {
   }
 
   // ========== User API ==========
+
+  /// 读取服务端登录能力（是否启用 Authentik/OIDC、是否允许本地密码登录）
+  Future<ApiResult<Map<String, dynamic>>> authConfig() {
+    return _getRaw('/api/auth/config');
+  }
+
+  /// 发起 OIDC 登录，返回 login_id 与 Authentik 授权地址
+  Future<ApiResult<Map<String, dynamic>>> oidcStart() {
+    return _postRaw('/api/auth/oidc/start', const {});
+  }
+
+  /// 轮询 OIDC 登录结果：pending / ok / error / not_found
+  Future<ApiResult<Map<String, dynamic>>> oidcPoll(String loginId) {
+    return _getRaw('/api/auth/oidc/poll', {'login_id': loginId});
+  }
+
+  /// 写入 OIDC 登录拿到的本地会话；随后再调 userProfile 刷新昵称/邮箱
+  Future<void> saveOidcSession({
+    required String token,
+    required int expiresAt,
+    required int userId,
+    required String username,
+  }) async {
+    await _ls.saveSession(
+      Session(
+        accessToken: token,
+        expiresAt: expiresAt,
+        user: User(id: userId, username: username, nickname: username),
+      ),
+    );
+  }
+
+  /// 读取当前用户的 PFM 绑定状态
+  Future<ApiResult<Map<String, dynamic>>> pfmBindingStatus() {
+    return _getRaw('/api/pfm/binding/status');
+  }
+
+  /// 发起 PFM 连接授权：返回 connect_url，需用户在浏览器里确认
+  Future<ApiResult<Map<String, dynamic>>> pfmConnect({
+    required String baseUrl,
+    required String prefix,
+  }) {
+    return _postRaw('/api/pfm/binding/connect', {
+      'base_url': baseUrl,
+      'prefix': prefix,
+    });
+  }
+
+  /// 断开本地 PFM 绑定（PFM 侧凭据需在 PFM 应用凭据页撤销）
+  Future<ApiResult<Map<String, dynamic>>> pfmDisconnect() {
+    return _postRaw('/api/pfm/binding/disconnect', const {});
+  }
+
+  Future<ApiResult<Map<String, dynamic>>> _getRaw(
+    String path, [
+    Map<String, dynamic>? query,
+  ]) async {
+    try {
+      final response = await _dio.get('$_baseUrl$path', queryParameters: query);
+      return _rawResponse(response);
+    } on DioException catch (e) {
+      return _rawDioError(e);
+    } catch (e) {
+      return ApiResult(success: false, message: e.toString());
+    }
+  }
+
+  Future<ApiResult<Map<String, dynamic>>> _postRaw(
+    String path,
+    Map<String, dynamic> body,
+  ) async {
+    try {
+      final response = await _dio.post('$_baseUrl$path', data: body);
+      return _rawResponse(response);
+    } on DioException catch (e) {
+      return _rawDioError(e);
+    } catch (e) {
+      return ApiResult(success: false, message: e.toString());
+    }
+  }
+
+  ApiResult<Map<String, dynamic>> _rawResponse(Response<dynamic> response) {
+    final data = response.data;
+    if (data is Map) {
+      final map = Map<String, dynamic>.from(data);
+      if (map['status'] == 'error' || map['error'] != null) {
+        return ApiResult(
+          success: false,
+          message: (map['error'] ?? '请求失败').toString(),
+          data: map,
+        );
+      }
+      return ApiResult(success: true, data: map);
+    }
+    return ApiResult(success: false, message: '服务器返回了无法识别的数据');
+  }
+
+  ApiResult<Map<String, dynamic>> _rawDioError(DioException e) {
+    final response = e.response;
+    if (response != null) {
+      final data = response.data;
+      String? msg;
+      if (data is Map) {
+        msg = (data['error'] ?? data['message'])?.toString();
+      }
+      if (msg != null && msg.isNotEmpty) {
+        return ApiResult(success: false, message: msg);
+      }
+      return ApiResult(success: false, message: 'HTTP ${response.statusCode}');
+    }
+    final lost = switch (e.type) {
+      DioExceptionType.connectionTimeout ||
+      DioExceptionType.receiveTimeout ||
+      DioExceptionType.sendTimeout ||
+      DioExceptionType.connectionError ||
+      DioExceptionType.unknown => true,
+      _ => false,
+    };
+    return ApiResult(success: false, message: e.toString(), disconnected: lost);
+  }
 
   /// 登录：成功后把会话（token + 用户信息）写入本地存储
   Future<ApiResult<UserLoginRespData>> userLogin({
@@ -1253,9 +1387,7 @@ class ServerRepository {
         rangeStart: rangeStart == null
             ? null
             : Timestamp.fromDateTime(rangeStart),
-        rangeEnd: rangeEnd == null
-            ? null
-            : Timestamp.fromDateTime(rangeEnd),
+        rangeEnd: rangeEnd == null ? null : Timestamp.fromDateTime(rangeEnd),
       ),
       NoteEntryListRespData(),
     );
@@ -1278,9 +1410,7 @@ class ServerRepository {
         kind: kind,
         payload: payload,
         replyToEntryId: replyToEntryId,
-        displayAt: displayAt == null
-            ? null
-            : Timestamp.fromDateTime(displayAt),
+        displayAt: displayAt == null ? null : Timestamp.fromDateTime(displayAt),
         attachmentIds: attachmentIds,
         externalSource: externalSource,
         externalId: externalId,
@@ -1308,9 +1438,7 @@ class ServerRepository {
         kind: kind,
         payload: payload,
         replyToEntryId: replyToEntryId,
-        displayAt: displayAt == null
-            ? null
-            : Timestamp.fromDateTime(displayAt),
+        displayAt: displayAt == null ? null : Timestamp.fromDateTime(displayAt),
         resetDisplayAt: clearDisplayAt,
         attachmentIds: attachmentIds ?? const [],
         expectedUpdatedAt: expectedUpdatedAt == null

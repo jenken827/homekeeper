@@ -33,42 +33,60 @@ class SettingsPage extends StatelessWidget {
             leading: Icon(Icons.auto_awesome, color: colorScheme.primary),
             title: Text(al.aiTitle),
             subtitle: Text(al.aiEmptyHint),
-            trailing: Icon(Icons.chevron_right, color: colorScheme.onSurfaceVariant),
+            trailing: Icon(
+              Icons.chevron_right,
+              color: colorScheme.onSurfaceVariant,
+            ),
             onTap: () => context.push(AgentRoute().location),
           ),
           const Divider(),
           ListTile(
             leading: Icon(Icons.palette, color: colorScheme.primary),
             title: Text(al.settingsTheme),
-            trailing: Icon(Icons.chevron_right, color: colorScheme.onSurfaceVariant),
+            trailing: Icon(
+              Icons.chevron_right,
+              color: colorScheme.onSurfaceVariant,
+            ),
             onTap: () => context.push(ThemeRoute().location),
           ),
           const Divider(),
           ListTile(
             leading: Icon(Icons.language, color: colorScheme.primary),
             title: Text(al.settingsLanguage),
-            trailing: Icon(Icons.chevron_right, color: colorScheme.onSurfaceVariant),
+            trailing: Icon(
+              Icons.chevron_right,
+              color: colorScheme.onSurfaceVariant,
+            ),
             onTap: () => context.push(LanguageRoute().location),
           ),
           const Divider(),
           ListTile(
             leading: Icon(Icons.category, color: colorScheme.primary),
             title: Text(al.settingsCategory),
-            trailing: Icon(Icons.chevron_right, color: colorScheme.onSurfaceVariant),
+            trailing: Icon(
+              Icons.chevron_right,
+              color: colorScheme.onSurfaceVariant,
+            ),
             onTap: () => context.push(CategoriesRoute().location),
           ),
           const Divider(),
           ListTile(
             leading: Icon(Icons.label, color: colorScheme.primary),
             title: Text(al.settingsTag),
-            trailing: Icon(Icons.chevron_right, color: colorScheme.onSurfaceVariant),
+            trailing: Icon(
+              Icons.chevron_right,
+              color: colorScheme.onSurfaceVariant,
+            ),
             onTap: () => context.push(TagsRoute().location),
           ),
           const Divider(),
           ListTile(
             leading: Icon(Icons.repeat, color: colorScheme.primary),
             title: Text(al.settingsRecurring),
-            trailing: Icon(Icons.chevron_right, color: colorScheme.onSurfaceVariant),
+            trailing: Icon(
+              Icons.chevron_right,
+              color: colorScheme.onSurfaceVariant,
+            ),
             onTap: () => context.push(RecurringTasksRoute().location),
           ),
           const Divider(),
@@ -76,27 +94,50 @@ class SettingsPage extends StatelessWidget {
             leading: Icon(Icons.groups, color: colorScheme.primary),
             title: Text(al.groupTitle),
             subtitle: Text(al.groupCreateHint),
-            trailing: Icon(Icons.chevron_right, color: colorScheme.onSurfaceVariant),
+            trailing: Icon(
+              Icons.chevron_right,
+              color: colorScheme.onSurfaceVariant,
+            ),
             onTap: () => context.push(GroupRoute().location),
+          ),
+          const Divider(),
+          ListTile(
+            leading: Icon(Icons.cloud_outlined, color: colorScheme.primary),
+            title: Text(al.settingsPfm),
+            subtitle: Text(al.settingsPfmHint),
+            trailing: Icon(
+              Icons.chevron_right,
+              color: colorScheme.onSurfaceVariant,
+            ),
+            onTap: () => context.push('/settings/pfm'),
           ),
           const Divider(),
           ListTile(
             leading: Icon(Icons.lock_reset, color: colorScheme.primary),
             title: Text(al.settingsChangePassword),
-            trailing: Icon(Icons.chevron_right, color: colorScheme.onSurfaceVariant),
+            trailing: Icon(
+              Icons.chevron_right,
+              color: colorScheme.onSurfaceVariant,
+            ),
             onTap: () => context.push(ChangePasswordRoute().location),
           ),
           const Divider(),
           ListTile(
             leading: Icon(Icons.info, color: colorScheme.primary),
             title: Text(al.settingsAbout),
-            trailing: Icon(Icons.chevron_right, color: colorScheme.onSurfaceVariant),
+            trailing: Icon(
+              Icons.chevron_right,
+              color: colorScheme.onSurfaceVariant,
+            ),
             onTap: () => context.push(AboutRoute().location),
           ),
           const Divider(),
           ListTile(
             leading: Icon(Icons.logout, color: colorScheme.error),
-            title: Text(al.settingsLogout, style: TextStyle(color: colorScheme.error)),
+            title: Text(
+              al.settingsLogout,
+              style: TextStyle(color: colorScheme.error),
+            ),
             onTap: () => _confirmLogout(context, al),
           ),
         ],
@@ -107,7 +148,12 @@ class SettingsPage extends StatelessWidget {
     );
   }
 
-  Widget _buildConfigSection(BuildContext context, AppLocalizations al, ColorScheme colorScheme, LocalStorage ls) {
+  Widget _buildConfigSection(
+    BuildContext context,
+    AppLocalizations al,
+    ColorScheme colorScheme,
+    LocalStorage ls,
+  ) {
     final serverUrl = ls.serverUrl;
     final user = ls.user;
 
@@ -124,7 +170,10 @@ class SettingsPage extends StatelessWidget {
                 children: [
                   CircleAvatar(
                     backgroundColor: colorScheme.primaryContainer,
-                    child: Icon(Icons.person, color: colorScheme.onPrimaryContainer),
+                    child: Icon(
+                      Icons.person,
+                      color: colorScheme.onPrimaryContainer,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -133,22 +182,19 @@ class SettingsPage extends StatelessWidget {
                       children: [
                         Text(
                           user.displayName,
-                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.bold),
                         ),
                         Text(
                           user.username,
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                          ),
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: colorScheme.onSurfaceVariant),
                         ),
                         if (user.email != null && user.email!.isNotEmpty)
                           Text(
                             user.email!,
-                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
-                            ),
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: colorScheme.onSurfaceVariant),
                           ),
                       ],
                     ),
@@ -186,16 +232,14 @@ class SettingsPage extends StatelessWidget {
         const SizedBox(width: 8),
         Text(
           '$label: ',
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            color: colorScheme.onSurfaceVariant,
-          ),
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: colorScheme.onSurfaceVariant),
         ),
         Expanded(
           child: Text(
             value,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              fontWeight: FontWeight.w500,
-            ),
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(fontWeight: FontWeight.w500),
             overflow: TextOverflow.ellipsis,
           ),
         ),
@@ -229,7 +273,10 @@ class SettingsPage extends StatelessWidget {
                 context.go(LoginRoute().location);
               }
             },
-            child: Text(al.settingsLogoutSuccess, style: TextStyle(color: Colors.red)),
+            child: Text(
+              al.settingsLogoutSuccess,
+              style: TextStyle(color: Colors.red),
+            ),
           ),
         ],
       ),

@@ -12,7 +12,6 @@ import (
 	"testing"
 
 	"jenken827.com/jenken827/homekeeper/globals"
-	"jenken827.com/jenken827/homekeeper/internal/config"
 	"jenken827.com/jenken827/homekeeper/internal/db"
 	"jenken827.com/jenken827/homekeeper/internal/pfm"
 )
@@ -95,36 +94,22 @@ func writeEnvelope(w http.ResponseWriter, data map[string]any) {
 	_ = json.NewEncoder(w).Encode(map[string]any{"code": "SUCCESS", "message": "success", "data": data})
 }
 
-// setupPfmConfig 把 pfm 配置指向替身（用户名为测试用户的 u<id>）
-func setupPfmConfig(t *testing.T, baseURL, mode string, users map[string]string) {
+// setupPfmBinding 给测试用户 u1 写入一条已连接的 PFM 绑定（指向替身）
+func setupPfmBinding(t *testing.T, baseURL string) {
 	t.Helper()
-	var sb strings.Builder
-	sb.WriteString("pfm:\n  enabled: true\n")
-	fmt.Fprintf(&sb, "  base_url: %q\n", baseURL)
-	fmt.Fprintf(&sb, "  mode: %q\n", mode)
-	sb.WriteString("  path_prefix: homekeeper\n")
-	sb.WriteString("  timeout_seconds: 5\n")
-	if len(users) > 0 {
-		sb.WriteString("  users:\n")
-		for name, token := range users {
-			fmt.Fprintf(&sb, "    %s: %q\n", name, token)
-		}
-	}
-	path := filepath.Join(t.TempDir(), "config.yaml")
-	if err := os.WriteFile(path, []byte(sb.String()), 0o600); err != nil {
+	cipher, err := pfm.Seal("pfm_app_test")
+	if err != nil {
 		t.Fatal(err)
 	}
-	globals.ConfigPath = path
-	config.Init()
-	t.Cleanup(func() {
-		// 清空绑定，别让后面的用例误走 PFM
-		reset := filepath.Join(t.TempDir(), "config.yaml")
-		if err := os.WriteFile(reset, []byte("pfm:\n  enabled: false\n"), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		globals.ConfigPath = reset
-		config.Init()
-	})
+	if err := db.PfmBindingSave(&db.PfmBinding{
+		UserId:           1,
+		Status:           pfm.BindingConnected,
+		BaseUrl:          baseURL,
+		PathPrefix:       "homekeeper",
+		CredentialCipher: cipher,
+	}); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // TestAttachmentSaveStoresToPfm 配了凭据后：字节进 PFM，本地不落盘，读回走 PFM
@@ -132,7 +117,7 @@ func TestAttachmentSaveStoresToPfm(t *testing.T) {
 	ctx := setupAttachmentTest(t)
 	data := testPNG(t)
 	fake := newFakePfm(t, "pfm_app_test", data, []byte("thumb-bytes"))
-	setupPfmConfig(t, fake.srv.URL, "auto", map[string]string{"u1": "pfm_app_test"})
+	setupPfmBinding(t, fake.srv.URL)
 
 	id, e := AttachmentSave(ctx, testUser, data, "image/png", "chat")
 	if e != nil {
@@ -186,7 +171,7 @@ func TestAttachmentSaveFallsBackToLocal(t *testing.T) {
 	ctx := setupAttachmentTest(t)
 	data := testPNG(t)
 	fake := newFakePfm(t, "pfm_app_test", data, []byte("thumb-bytes"))
-	setupPfmConfig(t, fake.srv.URL, "auto", map[string]string{"u1": "pfm_app_test"})
+	setupPfmBinding(t, fake.srv.URL)
 	fake.setFail(true)
 
 	id, e := AttachmentSave(ctx, testUser, data, "image/png", "chat")
@@ -224,24 +209,11 @@ func TestAttachmentSaveFallsBackToLocal(t *testing.T) {
 	}
 }
 
-// TestAttachmentSaveRequireModeFails require 模式不静默降级
-func TestAttachmentSaveRequireModeFails(t *testing.T) {
-	ctx := setupAttachmentTest(t)
-	data := testPNG(t)
-	fake := newFakePfm(t, "pfm_app_test", data, []byte("thumb-bytes"))
-	setupPfmConfig(t, fake.srv.URL, "require", map[string]string{"u1": "pfm_app_test"})
-	fake.setFail(true)
-
-	if _, e := AttachmentSave(ctx, testUser, data, "image/png", "chat"); e == nil {
-		t.Fatal("require 模式下上传失败必须报错")
-	}
-}
-
 // TestAttachmentSaveLocalWhenDisabled 没配凭据的用户继续走本地（升级行为不变）
 func TestAttachmentSaveLocalWhenDisabled(t *testing.T) {
 	ctx := setupAttachmentTest(t)
 	data := testPNG(t)
-	setupPfmConfig(t, "http://127.0.0.1:1", "auto", nil)
+	// 不写绑定，保持本地存储
 
 	id, e := AttachmentSave(ctx, testUser, data, "image/png", "upload")
 	if e != nil {
@@ -277,7 +249,7 @@ func TestAttachmentMigrateToPfm(t *testing.T) {
 	}
 
 	fake := newFakePfm(t, "pfm_app_test", first, []byte("thumb"))
-	setupPfmConfig(t, fake.srv.URL, "auto", map[string]string{"u1": "pfm_app_test"})
+	setupPfmBinding(t, fake.srv.URL)
 
 	// dry-run 只数不改
 	stats, err := AttachmentMigrateToPfm(ctx, testUser, 0, true, true)

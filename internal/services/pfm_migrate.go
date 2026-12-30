@@ -32,7 +32,7 @@ type PfmMigrateStats struct {
 func AttachmentMigrateToPfm(ctx context.Context, userId string, limit int, purgeLocal, dryRun bool) (PfmMigrateStats, error) {
 	var stats PfmMigrateStats
 	if !pfm.EnabledFor(userId) {
-		return stats, fmt.Errorf("用户 %s 没有绑定 PFM 凭据（检查 config.pfm.enabled 与 pfm.users）", userId)
+		return stats, fmt.Errorf("用户 %s 尚未连接 PFM，请先在设置中完成连接", userId)
 	}
 	const batch = 50
 	afterID := uint32(0)

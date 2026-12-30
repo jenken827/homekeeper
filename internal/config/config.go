@@ -101,13 +101,16 @@ func defaultConfig() *models.Config {
 			BaseURL: "https://restapi.amap.com",
 		},
 
-		// PFM 默认关闭：没配凭据时附件继续落本地，升级行为不变
-		Pfm: models.Pfm{
-			Enabled:        false,
-			Mode:           "auto",
-			PathPrefix:     "homekeeper",
-			TimeoutSeconds: 60,
+		// OIDC 默认关闭；作用域与自动建号默认值写入默认配置，YAML 未写时沿用
+		Auth: models.Auth{
+			OIDC: models.OIDC{
+				Scopes:                 []string{"openid", "profile", "email"},
+				AutoCreateUsers:        boolPtr(true),
+				LinkExistingByUsername: boolPtr(true),
+			},
 		},
 	}
 
 }
+
+func boolPtr(v bool) *bool { return &v }

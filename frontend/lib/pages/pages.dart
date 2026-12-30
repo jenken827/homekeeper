@@ -7,6 +7,7 @@ export 'settings/theme_page.dart';
 export 'settings/language_page.dart';
 export 'settings/change_password_page.dart';
 export 'settings/group_page.dart';
+export 'settings/pfm_connect_page.dart';
 export 'assets/assets_page.dart';
 export 'transaction_form/transaction_form_page.dart';
 export 'asset_accounts/asset_accounts_page.dart';

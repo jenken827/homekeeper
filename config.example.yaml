@@ -23,12 +23,31 @@ db:
   user: ""
   password: ""
 
-# 本地账号认证（已移除 Casdoor；账号通过命令行创建，见 README「用户管理」）
+# 账号认证：本地账号 + 可选 Authentik/OIDC（见 README「用户管理」「接入 Authentik」）
 auth:
   # 签发 JWT 的密钥，务必改成足够随机的长字符串；留空则每次启动随机生成（重启后旧 token 失效）
   jwt_secret: "please-change-me-to-a-long-random-string"
   # token 有效期（小时），默认 720（30 天）
   jwt_expire_hours: 720
+  # 本地密码登录开关；不填时：未启用 OIDC 为 true，启用 OIDC 为 false。
+  # 关闭后仍可用命令行创建/重置用户，供故障时应急；需要临时恢复本地面板登录时
+  # 显式设为 true（Authentik 故障时的应急开关）。
+  # local_login_enabled: false
+  # Authentik / 通用 OIDC 登录。启用后客户端会自动隐藏本地密码框；
+  # 需要在 Authentik 中为本应用单独建 Provider + Application，并分配访问组。
+  oidc:
+    enabled: false
+    issuer: "https://auth.example.com/application/o/homekeeper/"
+    client_id: "homekeeper"
+    client_secret: "replace-with-oidc-client-secret"
+    redirect_url: "https://homekeeper.example.com/auth/oidc/callback"
+    scopes: ["openid", "profile", "email"]
+    # 非空时只允许这些组的成员登录/自动建号（例如只放 homekeeper-users 组）
+    allowed_groups: ["homekeeper-users"]
+    # 首次 OIDC 登录自动建本地用户；默认 true
+    auto_create_users: true
+    # 本地已有同名且未绑定 OIDC 的用户，首次登录自动关联；默认 true
+    link_existing_by_username: true
 
 # MCP：给 AI 客户端调用的接口（见 README「AI 接入（MCP）」）
 mcp:
@@ -57,21 +76,10 @@ agent:
   timeout_seconds: 60
 
 
-# 附件文件后端（可选）：把图片字节存到 PFM，本服务只留元数据
-#
-# 开启后「记账小票」与「相册自动备份」里的同一张图在物理上只有一份（PFM 按内容去重）。
-# 一人一凭据：每个用户配自己的 PFM 应用凭据，属主 / 配额 / 回收站都落在该用户自己名下。
-# 凭据在 PFM 侧用 `pfm app-credential create` 签发，只能操作它绑定的那棵子树。
-pfm:
-  enabled: false
-  base_url: ""              # PFM 地址，不带尾斜杠（例：http://pfm.example）
-  mode: "auto"              # auto（失败回退本地）/ require（失败即报错）/ off
-  path_prefix: "homekeeper" # PFM 命名空间根下的目录前缀（再按年月分一级）
-  timeout_seconds: 60
-  users: {}                 # 用户名 → 应用凭据，例如：
-  # users:
-  #   alice: "pfm_app_xxx"
-  #   bob: "pfm_app_yyy"
+# 附件文件后端（PFM）不再放在服务端配置里：
+# 每个用户在客户端「设置 → PFM 存储」填写 PFM 地址/目录前缀，并在浏览器中完成授权；
+# 凭据加密保存在数据库，未连接的用户继续使用本地附件目录。PFM 与 Homekeeper 账号
+# 需要在同一个 Authentik 系统中；详见 README。
 
 # 高德 Web 服务 API（可选）
 # 平台选择「Web服务」；只用服务端 Key，不放前端。当前用于选中点的逆地理编码。

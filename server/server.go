@@ -6,9 +6,10 @@ import (
 	"net/http"
 	"time"
 
-	"jenken827.com/jenken827/homekeeper/internal/config"
-	"jenken827.com/jenken827/homekeeper/internal/services"
 	"github.com/rs/cors"
+	"jenken827.com/jenken827/homekeeper/internal/config"
+	"jenken827.com/jenken827/homekeeper/internal/pfm"
+	"jenken827.com/jenken827/homekeeper/internal/services"
 )
 
 // Run 启动服务
@@ -33,6 +34,8 @@ func Run() {
 	handlerWithCors := c.Handler(mux)
 
 	route(mux)
+	// 服务重启后恢复未完成的 PFM 授权轮询
+	pfm.ResumePending()
 
 	// 启动周期性任务调度器
 	startRecurringTaskScheduler()

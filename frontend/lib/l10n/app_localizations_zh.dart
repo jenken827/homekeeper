@@ -1904,4 +1904,87 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get locationCoordinatesGcj02 => 'GCJ-02 坐标';
+
+  @override
+  String get loginOidcButton => '使用 Authentik 登录';
+
+  @override
+  String get loginOidcWaiting => '请在浏览器中完成登录…';
+
+  @override
+  String get loginOidcOpenBrowserFailed => '无法打开浏览器，请检查系统默认浏览器设置';
+
+  @override
+  String get loginOidcTimeout => '等待登录超时，请重试';
+
+  @override
+  String get loginOr => '或';
+
+  @override
+  String get loginLocalDisabled => '本地密码登录已关闭，请使用 Authentik 登录';
+
+  @override
+  String get settingsPfm => 'PFM 存储';
+
+  @override
+  String get settingsPfmHint => '连接 PFM，把附件存到你的 PFM 空间';
+
+  @override
+  String get pfmConnectTitle => 'PFM 存储';
+
+  @override
+  String get pfmConnectSubtitle => '把附件存到你的 PFM 空间；未连接时继续使用本地存储。';
+
+  @override
+  String get pfmBaseUrl => 'PFM 地址';
+
+  @override
+  String get pfmBaseUrlHint => '例如 https://pfm.example.com';
+
+  @override
+  String get pfmPrefix => '目录前缀';
+
+  @override
+  String get pfmPrefixHint => '例如 homekeeper（留空表示 PFM 根目录）';
+
+  @override
+  String get pfmConnectButton => '连接 PFM';
+
+  @override
+  String get pfmReconnectButton => '重新连接';
+
+  @override
+  String get pfmDisconnectButton => '断开当前绑定';
+
+  @override
+  String get pfmOpeningBrowser => '正在打开 PFM 授权页…';
+
+  @override
+  String get pfmPending => '等待你在 PFM 中确认授权…';
+
+  @override
+  String get pfmConnected => '已连接';
+
+  @override
+  String get pfmNotConnected => '未连接';
+
+  @override
+  String get pfmSameAuthentikHint =>
+      'PFM 与 Homekeeper 账号需要位于同一个 Authentik 系统中；有疑问请联系管理员。';
+
+  @override
+  String get pfmConnectFailed => '连接 PFM 失败';
+
+  @override
+  String get pfmOpenAuthPage => '打开 PFM 授权页';
+
+  @override
+  String get pfmCredentialsNote =>
+      '断开后本机不再保存 PFM 凭据；如要彻底收回权限，请到 PFM 的应用凭据页撤销名为 homekeeper 的凭据。';
+
+  @override
+  String get pfmDisconnectTitle => '断开 PFM 绑定';
+
+  @override
+  String get pfmDisconnectMessage => '断开后，已存到 PFM 的旧附件将无法读取，直到重新连接。确定断开吗？';
 }
