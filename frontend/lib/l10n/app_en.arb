@@ -46,6 +46,7 @@
   "aboutDescriptionTitle": "What is Homekeeper?",
   "aboutDescription": "Homekeeper is a self-hosted family life manager: expense tracking at its core, plus home inventory, expiring food, notes, and everyday chores. Data lives on your own server, and Android, iOS, HarmonyOS NEXT, Windows, macOS, Linux, and Web share the same account.",
   "aboutSourceGithub": "GitHub Source",
+  "aboutSourceGitcode": "GitCode Source",
   "aboutOpenSourceFailed": "Unable to open link",
   "transactionTitle": "Transactions",
   "transactionAdd": "Add Transaction",

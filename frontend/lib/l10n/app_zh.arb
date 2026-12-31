@@ -46,6 +46,7 @@
   "aboutDescriptionTitle": "生活管家是什么？",
   "aboutDescription": "生活管家（Homekeeper）是一款可自托管的家庭生活管家：以记账为核心，同时管理家里的物品库存、临期食品、随手记与日常事务。数据保存在自己的服务器上，Android、iOS、HarmonyOS NEXT、Windows、macOS、Linux 与 Web 共享同一账号。",
   "aboutSourceGithub": "GitHub 源码",
+  "aboutSourceGitcode": "GitCode 源码",
   "aboutOpenSourceFailed": "无法打开链接",
   "transactionTitle": "交易流水",
   "transactionAdd": "记一笔",

@@ -149,6 +149,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aboutSourceGithub => 'GitHub 源码';
 
   @override
+  String get aboutSourceGitcode => 'GitCode 源码';
+
+  @override
   String get aboutOpenSourceFailed => '无法打开链接';
 
   @override

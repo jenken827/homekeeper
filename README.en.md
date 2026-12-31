@@ -136,7 +136,9 @@ dart pub global activate protoc_plugin 25.1.0
 ### 1. Clone and generate protocol code
 
 ```bash
+# Pick one
 git clone https://github.com/jenken827/homekeeper.git
+git clone https://gitcode.com/jenken827/homekeeper.git
 cd homekeeper
 bash dev.sh proto
 ```

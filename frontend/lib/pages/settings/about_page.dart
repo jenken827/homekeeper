@@ -10,8 +10,10 @@ import 'package:url_launcher/url_launcher.dart';
 /// `abiIndex*1000+base`，日期语义丢失；源码里也不放占位符，没注入就整段不显示。
 const _buildId = String.fromEnvironment('HOMEKEEPER_BUILD');
 
-const _sourceCodeUrl = 'https://github.com/jenken827/homekeeper';
-const _sourceCodeLabel = 'github.com/jenken827/homekeeper';
+const _sourceCodeGitHubUrl = 'https://github.com/jenken827/homekeeper';
+const _sourceCodeGitHubLabel = 'github.com/jenken827/homekeeper';
+const _sourceCodeGitCodeUrl = 'https://gitcode.com/jenken827/homekeeper';
+const _sourceCodeGitCodeLabel = 'gitcode.com/jenken827/homekeeper';
 
 class AboutPage extends StatefulWidget {
   const AboutPage({super.key});
@@ -44,12 +46,12 @@ class _AboutPageState extends State<AboutPage> {
     return _buildId.isEmpty ? version : '$version ($_buildId)';
   }
 
-  Future<void> _openSourceCode() async {
+  Future<void> _openSourceCode(String url) async {
     final al = AppLocalizations.of(context)!;
     var launched = false;
     try {
       launched = await launchUrl(
-        Uri.parse(_sourceCodeUrl),
+        Uri.parse(url),
         mode: kIsWeb
             ? LaunchMode.platformDefault
             : LaunchMode.externalApplication,
@@ -164,8 +166,15 @@ class _AboutPageState extends State<AboutPage> {
           _buildInfoTile(
             icon: Icons.code,
             title: al.aboutSourceGithub,
-            subtitle: _sourceCodeLabel,
-            onTap: _openSourceCode,
+            subtitle: _sourceCodeGitHubLabel,
+            onTap: () => _openSourceCode(_sourceCodeGitHubUrl),
+          ),
+          const Divider(height: 1, indent: 56),
+          _buildInfoTile(
+            icon: Icons.code,
+            title: al.aboutSourceGitcode,
+            subtitle: _sourceCodeGitCodeLabel,
+            onTap: () => _openSourceCode(_sourceCodeGitCodeUrl),
           ),
         ],
       ),

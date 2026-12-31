@@ -374,6 +374,12 @@ abstract class AppLocalizations {
   /// **'GitHub 源码'**
   String get aboutSourceGithub;
 
+  /// No description provided for @aboutSourceGitcode.
+  ///
+  /// In zh, this message translates to:
+  /// **'GitCode 源码'**
+  String get aboutSourceGitcode;
+
   /// No description provided for @aboutOpenSourceFailed.
   ///
   /// In zh, this message translates to:

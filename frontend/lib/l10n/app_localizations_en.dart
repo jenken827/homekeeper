@@ -150,6 +150,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aboutSourceGithub => 'GitHub Source';
 
   @override
+  String get aboutSourceGitcode => 'GitCode Source';
+
+  @override
   String get aboutOpenSourceFailed => 'Unable to open link';
 
   @override

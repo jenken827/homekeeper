@@ -136,7 +136,9 @@ dart pub global activate protoc_plugin 25.1.0
 ### 1. 获取代码并生成协议代码
 
 ```bash
+# 二选一
 git clone https://github.com/jenken827/homekeeper.git
+git clone https://gitcode.com/jenken827/homekeeper.git
 cd homekeeper
 bash dev.sh proto
 ```
