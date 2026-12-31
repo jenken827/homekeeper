@@ -19,7 +19,7 @@ pluginManagement {
 
 plugins {
     id("dev.flutter.flutter-plugin-loader") version "1.0.0"
-    // 与其它 Flutter 项目保持一致（= Flutter 3.47 模板的默认值，见 开发规范 §4）
+    // 沿用 Flutter 3.47 模板的默认值
     id("com.android.application") version "9.1.0" apply false
     id("org.jetbrains.kotlin.android") version "2.4.0" apply false
 }

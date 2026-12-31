@@ -134,34 +134,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aboutTitle => 'About';
 
   @override
-  String get aboutVersionInfo => 'Version Info';
+  String get aboutSubtitle => 'Money · Inventory · Schedule';
 
   @override
   String get aboutVersion => 'Version';
 
   @override
-  String get aboutBuildNumber => 'Build Number';
+  String get aboutDescriptionTitle => 'What is Homekeeper?';
 
   @override
-  String get aboutAppInfo => 'App Info';
+  String get aboutDescription =>
+      'Homekeeper is a self-hosted family life manager: expense tracking at its core, plus home inventory, expiring food, notes, and everyday chores. Data lives on your own server, and Android, iOS, HarmonyOS NEXT, Windows, macOS, Linux, and Web share the same account.';
 
   @override
-  String get aboutAppName => 'App Name';
+  String get aboutSourceGithub => 'GitHub Source';
 
   @override
-  String get aboutPackageName => 'Package Name';
-
-  @override
-  String get aboutTechStack => 'Tech Stack';
-
-  @override
-  String get aboutFrontend => 'Frontend Framework';
-
-  @override
-  String get aboutBackend => 'Backend Framework';
-
-  @override
-  String get aboutDatabase => 'Database';
+  String get aboutOpenSourceFailed => 'Unable to open link';
 
   @override
   String get transactionTitle => 'Transactions';
@@ -1716,7 +1705,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get moduleItems => 'Items';
 
   @override
-  String get moduleEvents => 'Events';
+  String get moduleEvents => 'Schedule';
 
   @override
   String get bottomNavFinance => 'Money';
@@ -1725,7 +1714,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bottomNavItems => 'Items';
 
   @override
-  String get bottomNavEvents => 'Events';
+  String get bottomNavEvents => 'Schedule';
 
   @override
   String get quickActions => 'Quick actions';

@@ -4,7 +4,7 @@ plugins {
     id("com.android.application")
     // ⚠️ 这里**故意不写** id("kotlin-android")：android.builtInKotlin=false 时
     // Flutter Gradle 插件会自己给本项目应用 KGP，手写反而会触发 Flutter 的
-    // "applies the Kotlin Gradle Plugin" 警告（见 开发规范 §4）。
+    // "applies the Kotlin Gradle Plugin" 警告。
     // The Flutter Gradle Plugin must be applied after the Android Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }

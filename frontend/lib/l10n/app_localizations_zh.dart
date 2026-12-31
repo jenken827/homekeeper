@@ -133,34 +133,23 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aboutTitle => '关于';
 
   @override
-  String get aboutVersionInfo => '版本信息';
+  String get aboutSubtitle => '家庭记账 · 物品库存 · 日程管理';
 
   @override
   String get aboutVersion => '版本号';
 
   @override
-  String get aboutBuildNumber => '构建号';
+  String get aboutDescriptionTitle => '生活管家是什么？';
 
   @override
-  String get aboutAppInfo => '应用信息';
+  String get aboutDescription =>
+      '生活管家（Homekeeper）是一款可自托管的家庭生活管家：以记账为核心，同时管理家里的物品库存、临期食品、随手记与日常事务。数据保存在自己的服务器上，Android、iOS、HarmonyOS NEXT、Windows、macOS、Linux 与 Web 共享同一账号。';
 
   @override
-  String get aboutAppName => '应用名称';
+  String get aboutSourceGithub => 'GitHub 源码';
 
   @override
-  String get aboutPackageName => '包名';
-
-  @override
-  String get aboutTechStack => '技术栈';
-
-  @override
-  String get aboutFrontend => '前端框架';
-
-  @override
-  String get aboutBackend => '后端框架';
-
-  @override
-  String get aboutDatabase => '数据库';
+  String get aboutOpenSourceFailed => '无法打开链接';
 
   @override
   String get transactionTitle => '交易流水';
@@ -1680,7 +1669,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get moduleItems => '物品管理';
 
   @override
-  String get moduleEvents => '事件管理';
+  String get moduleEvents => '日程管理';
 
   @override
   String get bottomNavFinance => '资金';
@@ -1689,7 +1678,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get bottomNavItems => '物品';
 
   @override
-  String get bottomNavEvents => '事件';
+  String get bottomNavEvents => '日程';
 
   @override
   String get quickActions => '常用功能';

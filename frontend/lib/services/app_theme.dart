@@ -29,7 +29,7 @@ final class AppTheme {
     menuSchemeColor: SchemeColor.error,
     menuOpacity: 0.45,
     menuPadding: EdgeInsetsDirectional.fromSTEB(8, 9, 12, 20),
-    navigationBarSelectedIconSchemeColor: SchemeColor.secondaryContainer,
+    navigationBarSelectedIconSchemeColor: SchemeColor.onSecondaryContainer,
     navigationBarLabelBehavior:
         NavigationDestinationLabelBehavior.onlyShowSelected,
     navigationRailUseIndicator: true,

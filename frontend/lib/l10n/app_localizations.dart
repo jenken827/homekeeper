@@ -344,11 +344,11 @@ abstract class AppLocalizations {
   /// **'关于'**
   String get aboutTitle;
 
-  /// No description provided for @aboutVersionInfo.
+  /// No description provided for @aboutSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'版本信息'**
-  String get aboutVersionInfo;
+  /// **'家庭记账 · 物品库存 · 日程管理'**
+  String get aboutSubtitle;
 
   /// No description provided for @aboutVersion.
   ///
@@ -356,53 +356,29 @@ abstract class AppLocalizations {
   /// **'版本号'**
   String get aboutVersion;
 
-  /// No description provided for @aboutBuildNumber.
+  /// No description provided for @aboutDescriptionTitle.
   ///
   /// In zh, this message translates to:
-  /// **'构建号'**
-  String get aboutBuildNumber;
+  /// **'生活管家是什么？'**
+  String get aboutDescriptionTitle;
 
-  /// No description provided for @aboutAppInfo.
+  /// No description provided for @aboutDescription.
   ///
   /// In zh, this message translates to:
-  /// **'应用信息'**
-  String get aboutAppInfo;
+  /// **'生活管家（Homekeeper）是一款可自托管的家庭生活管家：以记账为核心，同时管理家里的物品库存、临期食品、随手记与日常事务。数据保存在自己的服务器上，Android、iOS、HarmonyOS NEXT、Windows、macOS、Linux 与 Web 共享同一账号。'**
+  String get aboutDescription;
 
-  /// No description provided for @aboutAppName.
+  /// No description provided for @aboutSourceGithub.
   ///
   /// In zh, this message translates to:
-  /// **'应用名称'**
-  String get aboutAppName;
+  /// **'GitHub 源码'**
+  String get aboutSourceGithub;
 
-  /// No description provided for @aboutPackageName.
+  /// No description provided for @aboutOpenSourceFailed.
   ///
   /// In zh, this message translates to:
-  /// **'包名'**
-  String get aboutPackageName;
-
-  /// No description provided for @aboutTechStack.
-  ///
-  /// In zh, this message translates to:
-  /// **'技术栈'**
-  String get aboutTechStack;
-
-  /// No description provided for @aboutFrontend.
-  ///
-  /// In zh, this message translates to:
-  /// **'前端框架'**
-  String get aboutFrontend;
-
-  /// No description provided for @aboutBackend.
-  ///
-  /// In zh, this message translates to:
-  /// **'后端框架'**
-  String get aboutBackend;
-
-  /// No description provided for @aboutDatabase.
-  ///
-  /// In zh, this message translates to:
-  /// **'数据库'**
-  String get aboutDatabase;
+  /// **'无法打开链接'**
+  String get aboutOpenSourceFailed;
 
   /// No description provided for @transactionTitle.
   ///
@@ -3371,7 +3347,7 @@ abstract class AppLocalizations {
   /// No description provided for @moduleEvents.
   ///
   /// In zh, this message translates to:
-  /// **'事件管理'**
+  /// **'日程管理'**
   String get moduleEvents;
 
   /// No description provided for @bottomNavFinance.
@@ -3389,7 +3365,7 @@ abstract class AppLocalizations {
   /// No description provided for @bottomNavEvents.
   ///
   /// In zh, this message translates to:
-  /// **'事件'**
+  /// **'日程'**
   String get bottomNavEvents;
 
   /// No description provided for @quickActions.

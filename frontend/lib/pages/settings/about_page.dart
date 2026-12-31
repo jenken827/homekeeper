@@ -1,6 +1,17 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:homekeeper/l10n/l10n.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+/// 构建标识（`<构建日期>-<短 commit>`），构建期由 `--dart-define=HOMEKEEPER_BUILD=...` 注入。
+///
+/// 不直接用 PackageInfo.buildNumber：`--split-per-abi` 会把它改写成
+/// `abiIndex*1000+base`，日期语义丢失；源码里也不放占位符，没注入就整段不显示。
+const _buildId = String.fromEnvironment('HOMEKEEPER_BUILD');
+
+const _sourceCodeUrl = 'https://github.com/jenken827/homekeeper';
+const _sourceCodeLabel = 'github.com/jenken827/homekeeper';
 
 class AboutPage extends StatefulWidget {
   const AboutPage({super.key});
@@ -27,6 +38,31 @@ class _AboutPageState extends State<AboutPage> {
     }
   }
 
+  /// 版本号；有构建标识时拼在后面，一处就能看出装的是哪次构建。
+  String _versionLabel(AppLocalizations al) {
+    final version = _packageInfo?.version ?? al.loading;
+    return _buildId.isEmpty ? version : '$version ($_buildId)';
+  }
+
+  Future<void> _openSourceCode() async {
+    final al = AppLocalizations.of(context)!;
+    var launched = false;
+    try {
+      launched = await launchUrl(
+        Uri.parse(_sourceCodeUrl),
+        mode: kIsWeb
+            ? LaunchMode.platformDefault
+            : LaunchMode.externalApplication,
+      );
+    } catch (_) {
+      // 统一按打开失败提示，避免把平台异常直接暴露给用户。
+    }
+    if (!mounted || launched) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(al.aboutOpenSourceFailed)));
+  }
+
   @override
   Widget build(BuildContext context) {
     final al = AppLocalizations.of(context)!;
@@ -34,111 +70,104 @@ class _AboutPageState extends State<AboutPage> {
     return Scaffold(
       appBar: AppBar(title: Text(al.aboutTitle), centerTitle: true),
       body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 24, 16, 24),
         children: [
-          _buildAppHeader(),
+          _buildAppHeader(al),
           const SizedBox(height: 24),
+          _buildIntroCard(al),
+          const SizedBox(height: 24),
+          _buildInfoCard(al),
+          const SizedBox(height: 32),
+          _buildCopyright(al),
+        ],
+      ),
+    );
+  }
 
-          _buildSectionHeader(al.aboutVersionInfo),
+  Widget _buildAppHeader(AppLocalizations al) {
+    final theme = Theme.of(context);
+    return Column(
+      children: [
+        Image.asset(
+          'resources/icon/png/icon-512.png',
+          width: 80,
+          height: 80,
+          fit: BoxFit.contain,
+        ),
+        const SizedBox(height: 12),
+        Text(
+          al.appName,
+          style: theme.textTheme.headlineSmall?.copyWith(
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          al.aboutSubtitle,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildIntroCard(AppLocalizations al) {
+    final theme = Theme.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  Icons.auto_awesome_outlined,
+                  size: 20,
+                  color: theme.colorScheme.primary,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  al.aboutDescriptionTitle,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              al.aboutDescription,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+                height: 1.7,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildInfoCard(AppLocalizations al) {
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
           _buildInfoTile(
             icon: Icons.info_outline,
             title: al.aboutVersion,
-            subtitle: _packageInfo?.version ?? al.loading,
+            subtitle: _versionLabel(al),
           ),
-          const Divider(height: 1),
+          const Divider(height: 1, indent: 56),
           _buildInfoTile(
-            icon: Icons.build_outlined,
-            title: al.aboutBuildNumber,
-            // 不直接显示 PackageInfo.buildNumber:--split-per-abi 会把它
-            // override 为 abiIndex*1000+base(如 20262817),日期语义丢失。
-            // 改为构建时由 dev.sh 注入真实日期 20261201。
-            subtitle: '20261201-0ed78bf2',
-          ),
-          const SizedBox(height: 24),
-
-          _buildSectionHeader(al.aboutAppInfo),
-          _buildInfoTile(
-            icon: Icons.description_outlined,
-            title: al.aboutAppName,
-            subtitle: _packageInfo?.appName ?? 'Money Tracker',
-          ),
-          const Divider(height: 1),
-          _buildInfoTile(
-            icon: Icons.inventory_2_outlined,
-            title: al.aboutPackageName,
-            subtitle: _packageInfo?.packageName ?? al.loading,
-          ),
-          const SizedBox(height: 24),
-
-          _buildSectionHeader(al.aboutTechStack),
-          _buildInfoTile(
-            icon: Icons.phone_android,
-            title: al.aboutFrontend,
-            subtitle: 'Flutter',
-          ),
-          const Divider(height: 1),
-          _buildInfoTile(
-            icon: Icons.storage,
-            title: al.aboutBackend,
-            subtitle: 'Go + ConnectRPC',
-          ),
-          const Divider(height: 1),
-          _buildInfoTile(icon: Icons.dataset, title: al.aboutDatabase, subtitle: 'SQLite'),
-          const SizedBox(height: 24),
-
-          _buildCopyright(),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildAppHeader() {
-    final al = AppLocalizations.of(context)!;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 32),
-      child: Column(
-        children: [
-          Container(
-            width: 80,
-            height: 80,
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.primaryContainer,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Icon(
-              Icons.account_balance_wallet,
-              size: 48,
-              color: Theme.of(context).colorScheme.onPrimaryContainer,
-            ),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            _packageInfo?.appName ?? 'Money Tracker',
-            style: Theme.of(
-              context,
-            ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            al.appName,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
+            icon: Icons.code,
+            title: al.aboutSourceGithub,
+            subtitle: _sourceCodeLabel,
+            onTap: _openSourceCode,
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildSectionHeader(String title) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-      child: Text(
-        title,
-        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-          color: Theme.of(context).colorScheme.primary,
-          fontWeight: FontWeight.bold,
-        ),
       ),
     );
   }
@@ -147,31 +176,71 @@ class _AboutPageState extends State<AboutPage> {
     required IconData icon,
     required String title,
     required String subtitle,
+    VoidCallback? onTap,
   }) {
-    return ListTile(
-      leading: Icon(icon),
-      title: Text(title),
-      subtitle: Text(
-        subtitle,
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCopyright() {
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final content = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Row(
         children: [
-          Text(
-            '© 2026 Money Tracker',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: colorScheme.primaryContainer,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(
+              icon,
+              size: 18,
+              color: colorScheme.onPrimaryContainer,
             ),
           ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (onTap != null) ...[
+            const SizedBox(width: 8),
+            Icon(
+              Icons.chevron_right,
+              size: 20,
+              color: colorScheme.onSurfaceVariant,
+            ),
+          ],
         ],
+      ),
+    );
+    if (onTap == null) return content;
+    return InkWell(onTap: onTap, child: content);
+  }
+
+  Widget _buildCopyright(AppLocalizations al) {
+    final theme = Theme.of(context);
+    return Center(
+      child: Text(
+        '© 2026 ${al.appName}',
+        style: theme.textTheme.labelSmall?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
       ),
     );
   }

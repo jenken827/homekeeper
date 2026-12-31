@@ -106,8 +106,8 @@ show_help() {
 EOF
 }
 
-# 关于页面路径
-ABOUT_FILE="lib/pages/settings/about_page.dart"
+# 构建标识：<构建日期>-<短 commit>，构建期通过 --dart-define=HOMEKEEPER_BUILD 注入 About 页
+BUILD_ID="$(date +%Y%m%d)-$(git rev-parse --short=8 HEAD 2>/dev/null || echo unknown)"
 
 
 # 检查必要的命令是否存在
@@ -310,48 +310,6 @@ restore_ohos_app_json() {
     fi
 }
 
-# 替换about页面中的commit hash占位符
-replace_commit_hash_in_about() {
-    if [[ ! -f "$ABOUT_FILE" ]]; then
-        echo "⚠️  警告: about页面文件未找到: $ABOUT_FILE"
-        return 0
-    fi
-
-    # 获取当前commit hash的前8位
-    COMMIT_HASH=$(git rev-parse --short=8 HEAD)
-    # 获取构建日期(YYYYMMDD),注入 about 页面构建号
-    BUILD_DATE=$(date +%Y%m%d)
-
-    # 备份about页面文件
-    cp "$ABOUT_FILE" "$ABOUT_FILE.backup"
-    echo "✅ 已备份about页面文件"
-
-    # 替换{{commit-hash}}和{{build-number}}占位符
-    # 注:不直接用 PackageInfo.buildNumber --split-per-abi 会把它 override 为
-    # abiIndex*1000+base(如 20262817),日期语义丢失,故构建时注入真实日期
-    if [[ "$OSTYPE" == "darwin"* ]]; then
-        if command -v gsed &> /dev/null; then
-            gsed -i -e "s/{{commit-hash}}/$COMMIT_HASH/g" -e "s/{{build-number}}/$BUILD_DATE/g" "$ABOUT_FILE"
-        else
-            sed -i '' -e "s/{{commit-hash}}/$COMMIT_HASH/g" -e "s/{{build-number}}/$BUILD_DATE/g" "$ABOUT_FILE"
-        fi
-    else
-        sed -i -e "s/{{commit-hash}}/$COMMIT_HASH/g" -e "s/{{build-number}}/$BUILD_DATE/g" "$ABOUT_FILE"
-    fi
-
-    echo "✅ About页面中的commit hash已替换为: $COMMIT_HASH, 构建日期: $BUILD_DATE"
-}
-
-# 恢复about页面中的commit hash占位符
-restore_commit_hash_in_about() {
-    if [[ -f "$ABOUT_FILE.backup" ]]; then
-        echo "🔄 恢复about页面中的commit hash占位符..."
-        cp "$ABOUT_FILE.backup" "$ABOUT_FILE"
-        rm "$ABOUT_FILE.backup"
-        echo "✅ About页面已恢复"
-    fi
-}
-
 # 生成应用图标
 #
 # 两步：先把 resources/icon/app_icon.svg 渲染成各尺寸 PNG（需要 python3 + cairosvg + Pillow），
@@ -487,7 +445,7 @@ build_android_apk() {
     rm -f "$APK_DIR"/app-*-release.apk "$APK_DIR"/app-*-release.apk.sha1
 
     # 执行构建（使用 ABI 拆分减小体积；目标 ABI 见 TARGET_ABIS）
-    puro flutter build apk --release --split-per-abi --no-tree-shake-icons --target-platform "$TARGET_ABIS"
+    puro flutter build apk --release --split-per-abi --no-tree-shake-icons --target-platform "$TARGET_ABIS" --dart-define=HOMEKEEPER_BUILD="$BUILD_ID"
 
     # 查找本次生成的APK文件（split-per-abi 每个 ABI 一个）
     local found=0
@@ -534,7 +492,7 @@ build_android_appbundle() {
     echo "目标输出文件名: $OUTPUT_NAME"
 
     # 执行构建
-    puro flutter build appbundle --release --no-tree-shake-icons
+    puro flutter build appbundle --release --no-tree-shake-icons --dart-define=HOMEKEEPER_BUILD="$BUILD_ID"
 
     # 查找生成的AAB文件
     local DEFAULT_AAB="build/app/outputs/bundle/release/app-release.aab"
@@ -570,7 +528,7 @@ build_ios() {
     echo "📱 构建 iOS..."
 
     # 执行构建
-    puro flutter build ios --release --no-tree-shake-icons
+    puro flutter build ios --release --no-tree-shake-icons --dart-define=HOMEKEEPER_BUILD="$BUILD_ID"
 
     if [[ -d "build/ios/iphoneos" ]]; then
         echo "✅ iOS构建完成"
@@ -594,7 +552,7 @@ build_windows() {
     echo "目标输出目录: $OUTPUT_NAME"
 
     # 执行构建
-    puro flutter build windows --release --no-tree-shake-icons
+    puro flutter build windows --release --no-tree-shake-icons --dart-define=HOMEKEEPER_BUILD="$BUILD_ID"
 
     if [[ -d "build/windows/x64/runner/Release" ]]; then
         echo "✅ Windows构建完成"
@@ -623,7 +581,7 @@ build_macos() {
     echo "🍎 构建 macOS..."
 
     # 执行构建
-    puro flutter build macos --release --no-tree-shake-icons
+    puro flutter build macos --release --no-tree-shake-icons --dart-define=HOMEKEEPER_BUILD="$BUILD_ID"
 
     if [[ -d "build/macos/Build/Products/Release" ]]; then
         echo "✅ macOS构建完成"
@@ -643,7 +601,7 @@ build_linux() {
     echo "🐧 构建 Linux..."
 
     # 执行构建
-    puro flutter build linux --release --no-tree-shake-icons
+    puro flutter build linux --release --no-tree-shake-icons --dart-define=HOMEKEEPER_BUILD="$BUILD_ID"
 
     if [[ -d "build/linux/x64/release/bundle" ]]; then
         echo "✅ Linux构建完成"
@@ -694,6 +652,7 @@ build_web() {
         --no-tree-shake-icons \
         --no-web-resources-cdn \
         --pwa-strategy offline-first \
+        --dart-define=HOMEKEEPER_BUILD="$BUILD_ID" \
         "${BASE_HREF_ARGS[@]}" \
         "${API_URL_ARGS[@]}" \
         "${WASM_ARGS[@]}"
@@ -749,6 +708,7 @@ build_ohos() {
         --no-tree-shake-icons \
         --no-pub \
         --target-platform "$OHOS_TARGET_ABI" \
+        --dart-define=HOMEKEEPER_BUILD="$BUILD_ID" \
         "${CODESIGN_ARGS[@]}"
 
     local HAP=""
@@ -828,10 +788,10 @@ case "$ACTION" in
         check_flutter_commands
         if [[ -n "$2" ]]; then
             echo "🚀 运行 Flutter 应用（设备: $2）..."
-            puro flutter run -d "$2"
+            puro flutter run -d "$2" --dart-define=HOMEKEEPER_BUILD="$BUILD_ID"
         else
             echo "🚀 运行 Flutter 应用..."
-            puro flutter run
+            puro flutter run --dart-define=HOMEKEEPER_BUILD="$BUILD_ID"
         fi
         ;;
 
@@ -839,10 +799,10 @@ case "$ACTION" in
         check_ohos_flutter
         if [[ -n "${2:-}" ]]; then
             echo "🚀 运行鸿蒙 Flutter 应用（设备: $2）..."
-            "$OHOS_FLUTTER" run -d "$2"
+            "$OHOS_FLUTTER" run -d "$2" --dart-define=HOMEKEEPER_BUILD="$BUILD_ID"
         else
             echo "🚀 运行鸿蒙 Flutter 应用..."
-            "$OHOS_FLUTTER" run
+            "$OHOS_FLUTTER" run --dart-define=HOMEKEEPER_BUILD="$BUILD_ID"
         fi
         ;;
 
@@ -895,17 +855,15 @@ case "$ACTION" in
             check_flutter_commands
         fi
         # 在第一次修改文件之前就设置 trap，确保任何阶段失败都能恢复
-        trap 'restore_build_number; restore_commit_hash_in_about; restore_ohos_app_json' EXIT
+        trap 'restore_build_number; restore_ohos_app_json' EXIT
         backup_ohos_app_json
         update_build_number
-        replace_commit_hash_in_about
         # 鸿蒙构建由 build_ohos 内部用 OHOS Flutter 解析依赖
         if [[ "$PLATFORM" != "ohos" ]]; then
             puro flutter pub get
         fi
         run_flutter_build "$PLATFORM"
         restore_build_number
-        restore_commit_hash_in_about
         restore_ohos_app_json
         trap - EXIT
         ;;
@@ -916,17 +874,15 @@ case "$ACTION" in
             check_ohos_flutter
         fi
         # 在第一次修改文件之前就设置 trap，确保任何阶段失败都能恢复
-        trap 'restore_build_number; restore_commit_hash_in_about; restore_ohos_app_json' EXIT
+        trap 'restore_build_number; restore_ohos_app_json' EXIT
         backup_ohos_app_json
         update_build_number
-        replace_commit_hash_in_about
         puro flutter pub get
         generate_icons
         generate_splash
         run_build_runner
         run_flutter_build "$PLATFORM"
         restore_build_number
-        restore_commit_hash_in_about
         restore_ohos_app_json
         trap - EXIT
         echo "✅ 所有构建任务已完成！"

@@ -14,7 +14,7 @@ import 'package:homekeeper/widgets/module_settings_button.dart';
 
 /// 资金管理首页：本月收支、常用入口、最近流水
 ///
-/// 首页只回答「钱」的问题；临期与补货归物品管理，随手记归事件管理。
+/// 首页只回答「钱」的问题；临期与补货归物品管理，随手记归日程管理。
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
 

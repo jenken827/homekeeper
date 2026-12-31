@@ -5,7 +5,7 @@ import 'package:homekeeper/router/router.dart';
 
 /// 主界面底部导航的模块序号
 ///
-/// 全局只保留三大模块：资金 / 物品 / 事件。各模块内部的子页面（流水、资产、
+/// 全局只保留三大模块：资金 / 物品 / 日程。各模块内部的子页面（流水、资产、
 /// 库存、随手记等）仍复用这里，只是高亮所属模块，不再各自占一个底部入口。
 class MainTab {
   static const int finance = 0;
