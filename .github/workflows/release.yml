@@ -233,7 +233,8 @@ jobs:
     name: Android（arm64-v8a）
     needs: [meta, proto]
     if: ${{ needs.meta.outputs.frontend == 'true' }}
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
+    timeout-minutes: 60
     steps:
       - name: 检出本仓库
         uses: actions/checkout@v7
@@ -279,6 +280,20 @@ jobs:
           else
             echo "$bin" >> "$GITHUB_PATH"
           fi
+
+      - name: 缓存 pub 依赖
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/pub-cache
+          key: pub-cache-${{ runner.os }}-${{ hashFiles('frontend/pubspec.yaml') }}
+          restore-keys: |
+            pub-cache-${{ runner.os }}-
+
+      - name: 配置 PUB_CACHE
+        run: printf 'PUB_CACHE=%s/pub-cache\n' "${{ runner.temp }}" >> "$GITHUB_ENV"
+
+      - name: 启用 Git 长路径
+        run: git config --global core.longpaths true
 
       - name: 安装发布签名密钥
         env:
@@ -332,7 +347,16 @@ jobs:
             echo "::error::ANDROID_SDK_ROOT / ANDROID_HOME 未设置"
             exit 1
           fi
-          apksigner=$(ls "$sdk"/build-tools/*/apksigner | sort -V | tail -1)
+          if [ "${RUNNER_OS:-}" = "Windows" ]; then
+            sdk=$(cygpath -u "$sdk")
+          fi
+          shopt -s nullglob
+          signers=("$sdk"/build-tools/*/apksigner "$sdk"/build-tools/*/apksigner.bat)
+          if [ "${#signers[@]}" -eq 0 ]; then
+            echo "::error::找不到 apksigner"
+            exit 1
+          fi
+          apksigner=$(printf '%s\n' "${signers[@]}" | sort -V | tail -1)
           "$apksigner" verify --print-certs "$apk" | tee certs.txt
 
           expected=$(printf '%s' "${ANDROID_CERT_SHA256}" | tr -d ':' | tr 'A-F' 'a-f')
@@ -358,6 +382,7 @@ jobs:
     needs: [meta, proto]
     if: ${{ needs.meta.outputs.frontend == 'true' }}
     runs-on: windows-latest
+    timeout-minutes: 60
     steps:
       - name: 检出本仓库
         uses: actions/checkout@v7
@@ -397,6 +422,17 @@ jobs:
           else
             echo "$bin" >> "$GITHUB_PATH"
           fi
+
+      - name: 缓存 pub 依赖
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/pub-cache
+          key: pub-cache-${{ runner.os }}-${{ hashFiles('frontend/pubspec.yaml') }}
+          restore-keys: |
+            pub-cache-${{ runner.os }}-
+
+      - name: 配置 PUB_CACHE
+        run: printf 'PUB_CACHE=%s/pub-cache\n' "${{ runner.temp }}" >> "$GITHUB_ENV"
 
       - name: 启用 Git 长路径
         run: git config --global core.longpaths true
