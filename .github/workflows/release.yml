@@ -1,0 +1,591 @@
+name: 发布
+
+# 推送 v* tag 时自动构建并发布：
+#   - Android arm64-v8a APK
+#   - Windows x64 zip（解压后运行 Release/homekeeper.exe）
+#   - Linux amd64 服务器包（homekeeper + config.example.yaml + LICENSE）
+# tag 必须等于 v<frontend/pubspec.yaml 的版本>（如 v1.0.58）。
+#
+# 变更识别：比较上一个 tag 到当前 tag 的 diff。只改后端时不构建 Android/Windows，
+# 只改前端时不构建 Linux 服务器包；proto/ 与根 dev.sh 同时算前后端；首个 tag 构建两端。
+# 纯 frontend/pubspec.yaml 的 version: 行变化不算前端变更。
+#
+# 手动触发：
+#   - 不填 tag：只构建、不发布，用来先验证流程；
+#   - 填一个已存在的 tag：按该 tag 构建并发布（手工补发）。
+#
+# 需要的仓库 Secrets：
+#   ANDROID_KEYSTORE_BASE64     发布 keystore 的 base64（无换行）
+#   ANDROID_KEYSTORE_PASSWORD   keystore 口令
+#   ANDROID_KEY_ALIAS           key alias
+#   ANDROID_KEY_PASSWORD        key 口令
+# 缺少时 Android job 直接失败，不回退 debug 签名。
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '要发布的 tag（v<version>，如 v1.0.58）；留空只构建、不发布'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  FLUTTER_VERSION: '3.47.6'
+  BUF_VERSION: '1.66.0'
+  TZ: UTC
+  # 现有 Android 发布证书的 SHA-256；换密钥时同步修改，用于防止 CI 签错包。
+  ANDROID_CERT_SHA256: 'C6:2B:AB:21:8D:A3:9D:3A:24:F2:A0:40:F7:74:DC:E2:A6:EC:5B:9F:C8:41:D4:31:54:6E:7F:55:27:85:34:A4'
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  meta:
+    name: 解析版本与变更
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      build_date: ${{ steps.v.outputs.build_date }}
+      short: ${{ steps.v.outputs.short }}
+      tag: ${{ steps.v.outputs.tag }}
+      name: ${{ steps.v.outputs.name }}
+      dry_run: ${{ steps.v.outputs.dry_run }}
+      frontend: ${{ steps.v.outputs.frontend }}
+      backend: ${{ steps.v.outputs.backend }}
+    steps:
+      - name: 检出本仓库
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - name: 计算版本、变更范围
+        id: v
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+        run: |
+          set -euo pipefail
+
+          version=$(sed -nE 's/^version: ([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' frontend/pubspec.yaml | head -1)
+          if [ -z "${version}" ]; then
+            echo "::error::frontend/pubspec.yaml 里读不到 x.y.z 形式的版本号"
+            exit 1
+          fi
+
+          if [ "${EVENT_NAME}" = "workflow_dispatch" ]; then
+            tag="${INPUT_TAG}"
+            if [ -z "${tag}" ]; then dry=true; else dry=false; fi
+          else
+            tag="${GITHUB_REF_NAME}"
+            dry=false
+          fi
+
+          if [ "${dry}" = "false" ] && [ "v${version}" != "${tag}" ]; then
+            echo "::error::tag ${tag} 与 frontend/pubspec.yaml 的版本 ${version} 不一致（应为 v${version}）"
+            exit 1
+          fi
+
+          frontend=false
+          backend=false
+          if [ "${dry}" = "true" ]; then
+            frontend=true
+            backend=true
+            echo "手动试构建：前后端都构建"
+          else
+            prev=$(git describe --tags --abbrev=0 "${tag}^" 2>/dev/null || true)
+            if [ -z "${prev}" ]; then
+              frontend=true
+              backend=true
+              echo "没有更早的 tag，首次发布构建前后端"
+            else
+              changed=$(git diff --name-only "${prev}" HEAD)
+
+              # 前端：frontend/、proto/、根 dev.sh。纯 pubspec 版本号变化不算前端变更。
+              other_frontend=$(printf '%s\n' "${changed}" | grep -E '^(frontend/|proto/|dev\.sh$)' | grep -v '^frontend/pubspec\.yaml$' || true)
+              if [ -n "${other_frontend}" ]; then
+                frontend=true
+              fi
+              if printf '%s\n' "${changed}" | grep -q '^frontend/pubspec\.yaml$'; then
+                pubspec_changes=$(git diff -U0 "${prev}" HEAD -- frontend/pubspec.yaml | grep -E '^[+-][^+-]' | grep -vE '^[+-]version:' | grep . || true)
+                if [ -n "${pubspec_changes}" ]; then
+                  frontend=true
+                fi
+              fi
+
+              # 后端：Go 服务端及其构建输入；proto/ 与根 dev.sh 同时算两端。
+              backend_changes=$(printf '%s\n' "${changed}" | grep -E '^(api|bootstrap|cmd|globals|internal|server|utils|proto)(/|$)|^(main\.go|go\.mod|go\.sum|config\.example\.yaml|dev\.sh|LICENSE)$' || true)
+              if [ -n "${backend_changes}" ]; then
+                backend=true
+              fi
+
+              echo "自 ${prev} 起：frontend=${frontend} backend=${backend}"
+            fi
+          fi
+
+          build_date=$(date -u +%Y%m%d)
+          short=$(git rev-parse --short=8 HEAD)
+
+          {
+            echo "version=${version}"
+            echo "build_date=${build_date}"
+            echo "short=${short}"
+            echo "tag=${tag}"
+            echo "name=homekeeper_${version}_${build_date}-${short}"
+            echo "dry_run=${dry}"
+            echo "frontend=${frontend}"
+            echo "backend=${backend}"
+          } >> "$GITHUB_OUTPUT"
+
+          {
+            echo "### Homekeeper 发布构建"
+            echo "- tag: ${tag:-（未指定，试构建）}"
+            echo "- 版本: ${version}"
+            echo "- 构建日期: ${build_date}"
+            echo "- 前端（Android/Windows）: ${frontend}"
+            echo "- 后端（Linux）: ${backend}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  proto:
+    name: 生成协议代码
+    needs: meta
+    if: ${{ needs.meta.outputs.frontend == 'true' || needs.meta.outputs.backend == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出本仓库
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - name: 安装 Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: 安装 Dart
+        uses: dart-lang/setup-dart@v1
+        with:
+          sdk: '3.13.5'
+
+      - name: 安装 buf
+        uses: bufbuild/buf-setup-action@v1
+        with:
+          version: ${{ env.BUF_VERSION }}
+
+      - name: 安装 Go protobuf 插件
+        run: |
+          set -euo pipefail
+          go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.11
+          go install connectrpc.com/connect/cmd/protoc-gen-connect-go@v1.19.1
+          go install github.com/jenken827/protoc-gen-sgorm/cmd/protoc-gen-sgorm@v0.1.0
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: 安装 Dart protobuf 插件
+        env:
+          PUB_CACHE: ${{ runner.temp }}/pub-cache
+        run: |
+          set -euo pipefail
+          dart pub global activate protoc_plugin 25.1.0
+          echo "${PUB_CACHE}/bin" >> "$GITHUB_PATH"
+
+      - name: 生成 Go 与 Dart 协议代码
+        env:
+          PUB_CACHE: ${{ runner.temp }}/pub-cache
+        run: bash dev.sh proto
+
+      - name: 检查生成结果
+        run: |
+          set -euo pipefail
+          test -d proto/gen
+          test -d frontend/lib/proto
+          find proto/gen -type f | head
+          find frontend/lib/proto -type f | head
+
+      - name: 上传 Go 协议代码
+        uses: actions/upload-artifact@v7
+        with:
+          name: proto-go
+          path: proto/gen
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: 上传 Dart 协议代码
+        uses: actions/upload-artifact@v7
+        with:
+          name: proto-dart
+          path: frontend/lib/proto
+          if-no-files-found: error
+          retention-days: 7
+
+  android:
+    name: Android（arm64-v8a）
+    needs: [meta, proto]
+    if: ${{ needs.meta.outputs.frontend == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出本仓库
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - name: 下载 Dart 协议代码
+        uses: actions/download-artifact@v8
+        with:
+          name: proto-dart
+          path: frontend/lib/proto
+
+      - name: 安装 JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: 安装 Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: 准备 puro 兼容层
+        run: |
+          set -euo pipefail
+          bin="${RUNNER_TEMP}/puro-bin"
+          mkdir -p "$bin"
+          cat > "$bin/puro" <<'SH'
+          #!/usr/bin/env bash
+          set -e
+          case "${1:-}" in
+            flutter) shift; exec flutter "$@" ;;
+            dart) shift; exec dart "$@" ;;
+            *) exec flutter "$@" ;;
+          esac
+          SH
+          chmod +x "$bin/puro"
+          if command -v cygpath >/dev/null 2>&1; then
+            echo "$(cygpath -w "$bin")" >> "$GITHUB_PATH"
+          else
+            echo "$bin" >> "$GITHUB_PATH"
+          fi
+
+      - name: 安装发布签名密钥
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          for var in KEYSTORE_B64 STORE_PASSWORD KEY_PASSWORD KEY_ALIAS; do
+            if [ -z "${!var}" ]; then
+              echo "::error::缺少 Android 签名 Secret: ${var}"
+              exit 1
+            fi
+          done
+          printf '%s' "$KEYSTORE_B64" | base64 -d > frontend/android/release.jks
+          chmod 600 frontend/android/release.jks
+          {
+            printf 'storePassword=%s\n' "${STORE_PASSWORD}"
+            printf 'keyPassword=%s\n' "${KEY_PASSWORD}"
+            printf 'keyAlias=%s\n' "${KEY_ALIAS}"
+            echo 'storeFile=../release.jks'
+          } > frontend/android/key.properties
+          chmod 600 frontend/android/key.properties
+
+      - name: 依赖与代码生成
+        run: |
+          set -euo pipefail
+          cd frontend
+          bash dev.sh get
+          puro flutter pub run flutter_iconpicker:generate_packs -p material
+          bash dev.sh l10n
+          bash dev.sh build_runner
+
+      - name: 构建 APK
+        run: |
+          set -euo pipefail
+          cd frontend
+          bash dev.sh build android
+
+      - name: 校验签名并打包
+        env:
+          ARTIFACT: ${{ needs.meta.outputs.name }}
+        run: |
+          set -euo pipefail
+          apk="frontend/build/app/outputs/flutter-apk/${ARTIFACT}_arm64-v8a.apk"
+          ls -l "$apk"
+
+          sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          if [ -z "$sdk" ]; then
+            echo "::error::ANDROID_SDK_ROOT / ANDROID_HOME 未设置"
+            exit 1
+          fi
+          apksigner=$(ls "$sdk"/build-tools/*/apksigner | sort -V | tail -1)
+          "$apksigner" verify --print-certs "$apk" | tee certs.txt
+
+          expected=$(printf '%s' "${ANDROID_CERT_SHA256}" | tr -d ':' | tr 'A-F' 'a-f')
+          if ! grep -qi "SHA-256 digest: ${expected}" certs.txt; then
+            echo "::error::APK 签名证书与预期不符（密钥或 alias 用错了？）"
+            exit 1
+          fi
+
+          mkdir -p dist
+          cp "$apk" "dist/${ARTIFACT}_arm64-v8a.apk"
+          ls -l dist
+
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v7
+        with:
+          name: dist-android
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+  windows:
+    name: Windows（x64）
+    needs: [meta, proto]
+    if: ${{ needs.meta.outputs.frontend == 'true' }}
+    runs-on: windows-latest
+    steps:
+      - name: 检出本仓库
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - name: 下载 Dart 协议代码
+        uses: actions/download-artifact@v8
+        with:
+          name: proto-dart
+          path: frontend/lib/proto
+
+      - name: 安装 Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: 准备 puro 兼容层
+        run: |
+          set -euo pipefail
+          bin="${RUNNER_TEMP}/puro-bin"
+          mkdir -p "$bin"
+          cat > "$bin/puro" <<'SH'
+          #!/usr/bin/env bash
+          set -e
+          case "${1:-}" in
+            flutter) shift; exec flutter "$@" ;;
+            dart) shift; exec dart "$@" ;;
+            *) exec flutter "$@" ;;
+          esac
+          SH
+          chmod +x "$bin/puro"
+          if command -v cygpath >/dev/null 2>&1; then
+            echo "$(cygpath -w "$bin")" >> "$GITHUB_PATH"
+          else
+            echo "$bin" >> "$GITHUB_PATH"
+          fi
+
+      - name: 启用 Git 长路径
+        run: git config --global core.longpaths true
+
+      - name: 依赖与代码生成
+        run: |
+          set -euo pipefail
+          cd frontend
+          bash dev.sh get
+          puro flutter pub run flutter_iconpicker:generate_packs -p material
+          bash dev.sh l10n
+          bash dev.sh build_runner
+
+      - name: 构建 Windows
+        run: |
+          set -euo pipefail
+          cd frontend
+          bash dev.sh build windows
+
+      - name: 打包 zip
+        env:
+          ARTIFACT: ${{ needs.meta.outputs.name }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          ZIP="${ARTIFACT}_windows-x64.zip" python - <<'PY'
+          import os
+          import zipfile
+
+          root = 'frontend/build/windows/x64/runner/Release'
+          if not os.path.isdir(root):
+              raise SystemExit(f'找不到构建输出目录: {root}')
+          out = os.path.join('dist', os.environ['ZIP'])
+          with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
+              for base, _, files in os.walk(root):
+                  for f in files:
+                      p = os.path.join(base, f)
+                      z.write(p, os.path.join('Release', os.path.relpath(p, root)))
+          print(out, os.path.getsize(out), 'bytes')
+          PY
+          ls -l dist
+
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v7
+        with:
+          name: dist-windows
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+  backend:
+    name: Linux 服务器（amd64）
+    needs: [meta, proto]
+    if: ${{ needs.meta.outputs.backend == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出本仓库
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - name: 下载 Go 协议代码
+        uses: actions/download-artifact@v8
+        with:
+          name: proto-go
+          path: proto/gen
+
+      - name: 安装 Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: 编译服务器
+        env:
+          HOMEKEEPER_VERSION: ${{ needs.meta.outputs.version }}
+        run: bash dev.sh build
+
+      - name: 校验服务器版本
+        run: ./homekeeper version
+
+      - name: 打包服务器
+        env:
+          ARTIFACT: ${{ needs.meta.outputs.name }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          tmp=$(mktemp -d)
+          cp homekeeper config.example.yaml LICENSE "$tmp"/
+          tar -C "$tmp" -czf "dist/${ARTIFACT}_linux-amd64.tar.gz" homekeeper config.example.yaml LICENSE
+          rm -rf "$tmp"
+          tar -tzf "dist/${ARTIFACT}_linux-amd64.tar.gz"
+          ls -l dist
+
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v7
+        with:
+          name: dist-linux
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: 发布 GitHub Release
+    needs: [meta, proto, android, windows, backend]
+    if: ${{ always() && !cancelled() && needs.meta.outputs.dry_run == 'false' && (needs.meta.outputs.frontend == 'true' || needs.meta.outputs.backend == 'true') && needs.meta.result == 'success' && needs.proto.result == 'success' && (needs.meta.outputs.frontend != 'true' || (needs.android.result == 'success' && needs.windows.result == 'success')) && (needs.meta.outputs.backend != 'true' || needs.backend.result == 'success') }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出本仓库
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - name: 汇总构建产物
+        uses: actions/download-artifact@v8
+        with:
+          pattern: dist-*
+          merge-multiple: true
+          path: dist
+
+      - name: 生成校验和
+        run: |
+          set -euo pipefail
+          (cd dist && sha256sum ./* > checksums.txt && cat checksums.txt)
+
+      - name: 生成发布说明
+        env:
+          TAG: ${{ needs.meta.outputs.tag }}
+          NAME: ${{ needs.meta.outputs.name }}
+          FRONTEND: ${{ needs.meta.outputs.frontend }}
+          BACKEND: ${{ needs.meta.outputs.backend }}
+        run: |
+          set -euo pipefail
+          prev=$(git describe --tags --abbrev=0 "${TAG}^" 2>/dev/null || true)
+          {
+            if [ -n "${prev}" ]; then
+              echo "## 自 ${prev} 起的变更"
+              echo
+              git log --no-merges --pretty='- %s' "${prev}..${TAG}"
+              echo
+              echo "**完整对比**：https://github.com/${GITHUB_REPOSITORY}/compare/${prev}...${TAG}"
+            else
+              echo "## 首个版本"
+              echo
+              echo "Homekeeper 客户端与服务器。"
+            fi
+            echo
+            echo "## 下载"
+            echo
+            echo "| 平台 | 文件 |"
+            echo "|---|---|"
+            if [ "${FRONTEND}" = "true" ]; then
+              echo "| Android（arm64-v8a） | \`${NAME}_arm64-v8a.apk\` |"
+              echo "| Windows（x64，解压后运行 \`Release/homekeeper.exe\`） | \`${NAME}_windows-x64.zip\` |"
+            fi
+            if [ "${BACKEND}" = "true" ]; then
+              echo "| Linux 服务器（amd64，含二进制、示例配置、LICENSE） | \`${NAME}_linux-amd64.tar.gz\` |"
+            fi
+            echo
+            echo "\`checksums.txt\` 里是各包的 SHA-256。"
+            if [ "${FRONTEND}" = "true" ]; then
+              echo
+              echo "Android 签名证书 SHA-256：\`${ANDROID_CERT_SHA256}\`"
+            fi
+          } > release-notes.md
+          cat release-notes.md
+
+      - name: 创建或更新 Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.meta.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            for name in $(gh release view "$TAG" --json assets -q '.assets[].name'); do
+              case "$name" in
+                homekeeper_*|checksums.txt)
+                  grep -qxF "$name" <(cd dist && ls) || gh release delete-asset "$TAG" "$name" -y
+                  ;;
+              esac
+            done
+            gh release upload "$TAG" dist/* --clobber
+            gh release edit "$TAG" --notes-file release-notes.md --draft=false --latest
+          else
+            gh release create "$TAG" dist/* \
+              --title "$TAG" \
+              --notes-file release-notes.md \
+              --latest \
+              --verify-tag
+          fi

@@ -193,6 +193,8 @@ bash dev.sh build linux     # Linux
 bash dev.sh build web       # Web / PWA，产物在 frontend/build/web
 ```
 
+推送 `v<版本>` tag（如 `v1.0.58`，须与 `frontend/pubspec.yaml` 的版本一致）会触发 GitHub Actions：从上一个 tag 到当前 tag 的 diff 判断改动范围，只构建改动的一侧，然后发布到 GitHub Releases。Android 构建 arm64-v8a APK，Windows 构建 x64 zip，后端构建 Linux amd64 服务器包（二进制、示例配置和 LICENSE）；`proto/` 与根目录 `dev.sh` 的变化同时触发两端。Actions 页面手动触发且不填 tag 时只构建、不发布。
+
 ### Web / PWA
 
 ```bash

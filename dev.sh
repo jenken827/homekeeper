@@ -35,6 +35,9 @@ show_help() {
 选项 (仅用于 build/run 命令):
   [输出路径]      位置参数，指定编译产物路径（默认: ./homekeeper）
 
+环境变量:
+  HOMEKEEPER_VERSION  覆盖 build/run 注入的版本号（默认 日期-commit），供 tag 发布使用
+
 示例:
   $0 build                   # 编译服务器
   $0 build /usr/local/bin/homekeeper  # 编译到指定路径
@@ -51,7 +54,8 @@ show_help() {
 
 注意:
   - build 和 run 命令会自动从 git commit hash 和日期生成版本号
-    （通过 -ldflags -X jenken827.com/jenken827/homekeeper/globals.Version 注入）
+    （通过 -ldflags -X jenken827.com/jenken827/homekeeper/globals.Version 注入）；
+    设置 HOMEKEEPER_VERSION 时用该值代替自动版本号
   - proto 命令需要在 proto/ 目录下执行 buf generate
   - 项目模块路径: jenken827.com/jenken827/homekeeper
 
@@ -68,8 +72,12 @@ EOF
 # 通用辅助
 # ============================================================
 
-# 获取版本号：日期 + commit hash
+# 获取版本号：日期 + commit hash；HOMEKEEPER_VERSION 非空时直接使用它（tag 发布）
 get_version() {
+    if [[ -n "${HOMEKEEPER_VERSION:-}" ]]; then
+        echo "${HOMEKEEPER_VERSION}"
+        return
+    fi
     local COMMIT_HASH=$(git rev-parse --short=8 HEAD 2>/dev/null || echo "unknown")
     local DATETIME=$(date +"%Y%m%d%H%M%S")
     echo "${DATETIME}-${COMMIT_HASH}"
