@@ -6,6 +6,9 @@ final class AppTheme {
   AppTheme({required this.themeName});
   final String themeName;
 
+  /// 全局字体：Noto Sans SC，避免系统回退字体导致中文粗细/颜色深浅不一致。
+  static const String fontFamily = 'NotoSansSC';
+
   static const subThemesData = FlexSubThemesData(
     interactionEffects: true,
     tintedDisabledControls: true,
@@ -44,6 +47,7 @@ final class AppTheme {
       ),
       // Component theme configurations for light mode.
       subThemesData: subThemesData,
+      fontFamily: fontFamily,
       // Direct ThemeData properties.
       visualDensity: FlexColorScheme.comfortablePlatformDensity,
       cupertinoOverrideTheme: const CupertinoThemeData(applyThemeToAll: true),
@@ -59,6 +63,7 @@ final class AppTheme {
       ),
       // Component theme configurations for dark mode.
       subThemesData: subThemesData,
+      fontFamily: fontFamily,
     );
   }
 }
