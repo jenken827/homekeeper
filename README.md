@@ -434,7 +434,7 @@ mcp:
 
 ### 附件存储到 PFM
 
-默认附件落本地数据目录。每个用户可在客户端「设置 → PFM 存储」中填写自己的 [PFM](https://github.com/jenken827/pfm)（Personal File Manager）地址和目录前缀，并在浏览器中完成授权：
+默认附件落本地数据目录。每个用户可在客户端「设置 → PFM 存储」中填写自己的 [PFM](https://github.com/jenken827/pfm)（Personal File Manager；[GitCode 镜像](https://gitcode.com/jenken827/pfm)）地址和目录前缀，并在浏览器中完成授权：
 
 - Homekeeper 只在收到授权结果后保存该用户自己的应用凭据；凭据用实例级 AES-GCM 密钥加密存进数据库。
 - 未连接 PFM 的用户继续使用本地附件目录；已连接后新附件优先存 PFM，上传失败回退本地并标记待同步，下次读取时自动补传。

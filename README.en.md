@@ -434,7 +434,7 @@ Design choices: amounts are in **yuan** (not cents); categories and accounts are
 
 ### Storing attachments in PFM
 
-Attachments are stored in the local data directory by default. Each user can fill in their [PFM](https://github.com/jenken827/pfm) (Personal File Manager) address and directory prefix under Settings → PFM Storage in the client and complete authorization in the browser:
+Attachments are stored in the local data directory by default. Each user can fill in their [PFM](https://github.com/jenken827/pfm) (Personal File Manager; [GitCode mirror](https://gitcode.com/jenken827/pfm)) address and directory prefix under Settings → PFM Storage in the client and complete authorization in the browser:
 
 - Homekeeper stores the user's own app credentials only after receiving the authorization result; credentials are encrypted with an instance-level AES-GCM key and stored in the database.
 - Users who have not connected PFM keep using the local attachment directory; once connected, new attachments go to PFM first, and upload failures fall back to local storage with a pending-sync flag, retried on the next read.
