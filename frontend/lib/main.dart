@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:homekeeper/api/server_repository.dart';
 import 'package:homekeeper/hive/hive.dart';
+import 'package:homekeeper/hive/hive_paths.dart';
 import 'package:get_it/get_it.dart';
 import 'package:hive_ce_flutter/hive_ce_flutter.dart';
 import 'package:talker_flutter/talker_flutter.dart';
@@ -14,13 +15,8 @@ void main() async {
 
   _initTalkerLogger();
 
-  // 本地存储目录沿用改名前的名字：换掉等于让所有已安装用户丢登录态与本地对话历史，
-  // 目录名不是品牌展示面，不要跟着改名。
-  if (kReleaseMode) {
-    await Hive.initFlutter('money-tracker');
-  } else {
-    await Hive.initFlutter('money-tracker-dev');
-  }
+  // 本地存储子目录沿用改名前的名字，见 hive/hive_paths.dart。
+  await Hive.initFlutter(hiveSubDir);
 
   Hive.registerAdapters();
 

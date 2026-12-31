@@ -7,6 +7,7 @@ import 'package:hive_ce_flutter/adapters.dart';
 
 import '../models/models.dart';
 import '../utils/app_config.dart';
+import 'hive_box_recovery.dart';
 import 'secure_storage.dart';
 
 class LocalStorage {
@@ -88,17 +89,35 @@ class LocalStorage {
 
     final encryptionKeyUint8List = base64Url.decode(key!);
 
-    _box = await Hive.openBox(
+    _box = await _openLocalBox(
       _boxname,
-      encryptionCipher: HiveAesCipher(encryptionKeyUint8List),
+      cipher: HiveAesCipher(encryptionKeyUint8List),
     );
-    _settingsBox = await Hive.openBox(_settingsBoxname);
-    _locationBox = await Hive.openBox(
+    _settingsBox = await _openLocalBox(_settingsBoxname);
+    _locationBox = await _openLocalBox(
       _locationBoxname,
-      encryptionCipher: HiveAesCipher(encryptionKeyUint8List),
+      cipher: HiveAesCipher(encryptionKeyUint8List),
     );
 
     await _clearLegacyAuthData();
+  }
+
+  Future<Box> _openLocalBox(String name, {HiveAesCipher? cipher}) async {
+    try {
+      return await Hive.openBox(name, encryptionCipher: cipher);
+    } catch (error, stackTrace) {
+      final backup = await backupHiveBox(name);
+      debugPrint(
+        'Hive box "$name" could not be opened; moving it to $backup '
+        'and starting fresh. $error\n$stackTrace',
+      );
+      try {
+        await Hive.deleteBoxFromDisk(name);
+      } catch (_) {
+        // 旧箱已经移到备份；没有可删的文件也没关系。
+      }
+      return Hive.openBox(name, encryptionCipher: cipher);
+    }
   }
 
   /// 清理 Casdoor 时代的本地登录数据
