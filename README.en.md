@@ -127,7 +127,7 @@ go install github.com/bufbuild/buf/cmd/buf@latest
 # Go code generation plugins (versions match go.mod)
 go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.11
 go install connectrpc.com/connect/cmd/protoc-gen-connect-go@v1.19.1
-go install github.com/jenken827/protoc-gen-sgorm/cmd/protoc-gen-sgorm@v0.1.0
+go install github.com/jenken827/protoc-gen-sgorm/cmd/protoc-gen-sgorm@v0.1.1
 
 # Dart code generation plugin (paired with the protobuf runtime)
 dart pub global activate protoc_plugin 25.1.0

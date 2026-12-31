@@ -127,7 +127,7 @@ go install github.com/bufbuild/buf/cmd/buf@latest
 # Go 代码生成插件（版本与 go.mod 对应）
 go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.11
 go install connectrpc.com/connect/cmd/protoc-gen-connect-go@v1.19.1
-go install github.com/jenken827/protoc-gen-sgorm/cmd/protoc-gen-sgorm@v0.1.0
+go install github.com/jenken827/protoc-gen-sgorm/cmd/protoc-gen-sgorm@v0.1.1
 
 # Dart 代码生成插件（与 protobuf 运行时配对）
 dart pub global activate protoc_plugin 25.1.0
