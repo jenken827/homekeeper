@@ -277,10 +277,12 @@ class _LoginPageState extends State<LoginPage> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Icon(
-                    Icons.lock_outline,
-                    size: 80,
-                    color: colorScheme.primary,
+                  Image.asset(
+                    'resources/icon/png/icon-512.png',
+                    width: 80,
+                    height: 80,
+                    fit: BoxFit.contain,
+                    semanticLabel: al.appName,
                   ),
                   const SizedBox(height: 24),
 
