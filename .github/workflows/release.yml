@@ -557,7 +557,7 @@ jobs:
       - name: 生成校验和
         run: |
           set -euo pipefail
-          (cd dist && sha256sum ./* > checksums.txt && cat checksums.txt)
+          (cd dist && for f in *.apk *.zip *.tar.gz; do if [ -f "$f" ]; then sha256sum "$f"; fi; done > checksums.txt && cat checksums.txt)
 
       - name: 生成发布说明
         env:
