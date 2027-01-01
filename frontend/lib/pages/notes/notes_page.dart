@@ -6,6 +6,7 @@ import 'package:homekeeper/api/server_repository.dart';
 import 'package:homekeeper/blocs/note_cubit.dart';
 import 'package:homekeeper/blocs/note_reminder_cubit.dart';
 import 'package:homekeeper/l10n/l10n.dart';
+import 'package:homekeeper/models/note_content.dart';
 import 'package:homekeeper/proto/native/enum.pbenum.dart';
 import 'package:homekeeper/proto/native/group_api.pb.dart';
 import 'package:homekeeper/proto/native/note_api.pb.dart';
@@ -13,7 +14,6 @@ import 'package:homekeeper/router/router.dart';
 import 'package:homekeeper/services/location_tracker.dart';
 import 'package:homekeeper/utils/note_reminder.dart';
 import 'package:homekeeper/widgets/main_bottom_nav.dart';
-import 'package:homekeeper/widgets/module_settings_button.dart';
 
 class NotesPage extends StatelessWidget {
   const NotesPage({super.key});
@@ -61,7 +61,10 @@ class _NotesView extends StatelessWidget {
               ),
               IconButton(
                 icon: const Icon(Icons.calendar_month),
-                tooltip: al.noteCalendarTitle(DateTime.now().year, DateTime.now().month),
+                tooltip: al.noteCalendarTitle(
+                  DateTime.now().year,
+                  DateTime.now().month,
+                ),
                 onPressed: () => context.push(NoteCalendarRoute().location),
               ),
               IconButton(
@@ -69,7 +72,6 @@ class _NotesView extends StatelessWidget {
                 tooltip: al.noteTrashTitle,
                 onPressed: () => context.push(NoteTrashRoute().location),
               ),
-              const ModuleSettingsButton(),
             ],
           ),
           body: state.isLoading && state.notebooks.isEmpty
@@ -84,7 +86,6 @@ class _NotesView extends StatelessWidget {
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(8, 8, 8, 96),
                     children: [
-                      _EventsOverviewCard(notebooks: state.notebooks),
                       const _EventsScheduleCard(),
                       const _EventsLocationCard(),
                       if (state.notebooks.isEmpty)
@@ -103,28 +104,11 @@ class _NotesView extends StatelessWidget {
             icon: const Icon(Icons.add),
             label: Text(al.noteNotebookAdd),
           ),
-          bottomNavigationBar: const MainBottomNav(currentIndex: MainTab.events),
+          bottomNavigationBar: const MainBottomNav(
+            currentIndex: MainTab.events,
+          ),
         );
       },
-    );
-  }
-}
-
-class _EventsOverviewCard extends StatelessWidget {
-  final List<NoteNotebookView> notebooks;
-  const _EventsOverviewCard({required this.notebooks});
-
-  @override
-  Widget build(BuildContext context) {
-    final al = AppLocalizations.of(context)!;
-    final entries = notebooks.fold<int>(0, (sum, n) => sum + n.entryCount);
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: ListTile(
-        leading: const CircleAvatar(child: Icon(Icons.event_note_outlined)),
-        title: Text(al.noteTitle),
-        subtitle: Text(al.eventHubSummary(notebooks.length, entries)),
-      ),
     );
   }
 }
@@ -219,11 +203,13 @@ class _NotebookTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final al = AppLocalizations.of(context)!;
     final shared = notebook.groupId > 0;
+    final builtinTodo =
+        notebook.builtin && notebook.defaultKind == NoteTodoPayload.kindName;
     return Card(
       child: ListTile(
         leading: CircleAvatar(
           child: Icon(
-            notebook.builtin
+            builtinTodo
                 ? Icons.checklist
                 : (shared ? Icons.group : Icons.menu_book_outlined),
           ),
@@ -232,9 +218,11 @@ class _NotebookTile extends StatelessWidget {
         subtitle: Text(
           [
             al.noteEntryCount(notebook.entryCount),
-            if (notebook.builtin) al.noteBuiltinTodo,
+            if (builtinTodo) al.noteBuiltinTodo,
             if (shared)
-              notebook.hasOwnerName() ? notebook.ownerName : al.noteNotebookShared,
+              notebook.hasOwnerName()
+                  ? notebook.ownerName
+                  : al.noteNotebookShared,
           ].join(' · '),
         ),
         onTap: () => context.push(
@@ -252,7 +240,9 @@ class _NotebookTile extends StatelessWidget {
                       context: context,
                       builder: (ctx) => AlertDialog(
                         title: Text(al.noteNotebookDelete),
-                        content: Text(al.noteNotebookDeleteConfirm(notebook.name)),
+                        content: Text(
+                          al.noteNotebookDeleteConfirm(notebook.name),
+                        ),
                         actions: [
                           TextButton(
                             onPressed: () => Navigator.pop(ctx, false),
@@ -266,17 +256,28 @@ class _NotebookTile extends StatelessWidget {
                       ),
                     );
                     if (ok == true && context.mounted) {
-                      context.read<NoteNotebookCubit>().delete(notebook.id.toInt());
+                      context.read<NoteNotebookCubit>().delete(
+                        notebook.id.toInt(),
+                      );
                     }
                   }
                 },
                 itemBuilder: (_) => [
                   if (notebook.canWrite)
-                    PopupMenuItem(value: 'rename', child: Text(al.noteNotebookRename)),
+                    PopupMenuItem(
+                      value: 'rename',
+                      child: Text(al.noteNotebookRename),
+                    ),
                   if (notebook.canManage && !notebook.builtin)
-                    PopupMenuItem(value: 'share', child: Text(al.noteShareTitle)),
+                    PopupMenuItem(
+                      value: 'share',
+                      child: Text(al.noteShareTitle),
+                    ),
                   if (notebook.canManage && !notebook.builtin)
-                    PopupMenuItem(value: 'delete', child: Text(al.noteNotebookDelete)),
+                    PopupMenuItem(
+                      value: 'delete',
+                      child: Text(al.noteNotebookDelete),
+                    ),
                 ],
               )
             : null,
@@ -285,13 +286,18 @@ class _NotebookTile extends StatelessWidget {
   }
 }
 
-Future<void> _promptNotebook(BuildContext context, {NoteNotebookView? notebook}) async {
+Future<void> _promptNotebook(
+  BuildContext context, {
+  NoteNotebookView? notebook,
+}) async {
   final al = AppLocalizations.of(context)!;
   final ctrl = TextEditingController(text: notebook?.name ?? '');
   final ok = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text(notebook == null ? al.noteNotebookAdd : al.noteNotebookRename),
+      title: Text(
+        notebook == null ? al.noteNotebookAdd : al.noteNotebookRename,
+      ),
       content: TextField(
         controller: ctrl,
         autofocus: true,
@@ -317,11 +323,17 @@ Future<void> _promptNotebook(BuildContext context, {NoteNotebookView? notebook})
   if (notebook == null) {
     await context.read<NoteNotebookCubit>().create(name: name);
   } else {
-    await context.read<NoteNotebookCubit>().update(id: notebook.id.toInt(), name: name);
+    await context.read<NoteNotebookCubit>().update(
+      id: notebook.id.toInt(),
+      name: name,
+    );
   }
 }
 
-Future<void> _showShareDialog(BuildContext context, NoteNotebookView notebook) async {
+Future<void> _showShareDialog(
+  BuildContext context,
+  NoteNotebookView notebook,
+) async {
   final al = AppLocalizations.of(context)!;
   final repo = context.read<ServerRepository>();
   final cubit = context.read<NoteNotebookCubit>();

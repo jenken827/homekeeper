@@ -98,7 +98,7 @@ func NoteNotebookUpdate(ctx context.Context, userId string, req *native.NoteNote
 			return noteDeniedErr("只有日记本创建者可以修改共享归属")
 		}
 		if derefBool(nb.Builtin) {
-			return noteParamErr("内置待办日记本不能更改共享范围")
+			return noteParamErr("内置日记本不能更改共享范围")
 		}
 		groupID, e := resolveNoteShareTarget(userId, req.GetScope(), req.GetGroupId())
 		if e != nil {
@@ -129,7 +129,7 @@ func NoteNotebookDelete(ctx context.Context, userId string, req *native.NoteNote
 		return noteDeniedErr("只有日记本创建者可以删除这个日记本")
 	}
 	if derefBool(nb.Builtin) {
-		return noteParamErr("内置待办日记本不能删除")
+		return noteParamErr("内置日记本不能删除")
 	}
 	if nb.DeletedAt != nil {
 		return nil

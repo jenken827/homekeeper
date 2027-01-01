@@ -72,9 +72,9 @@ func TestNoteCreateChoosesBuiltinTodo(t *testing.T) {
 	}
 	var builtinID, normalID uint32
 	for _, nb := range list {
-		if nb.GetBuiltin() {
+		if nb.GetBuiltin() && nb.GetDefaultKind() == "todo" {
 			builtinID = nb.GetId()
-		} else if nb.GetName() == "日常" {
+		} else if nb.GetName() == "日常" && !nb.GetBuiltin() {
 			normalID = nb.GetId()
 		}
 	}

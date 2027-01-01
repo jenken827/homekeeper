@@ -33,7 +33,7 @@ func TestNoteLifecycle(t *testing.T) {
 	if e != nil {
 		t.Fatalf("create notebook: %v", e)
 	}
-	if _, total, e := NoteNotebookListView(ctx, user, &native.NoteNotebookListReq{}); e != nil || total != 2 {
+	if _, total, e := NoteNotebookListView(ctx, user, &native.NoteNotebookListReq{}); e != nil || total != 3 {
 		t.Fatalf("notebook list: total=%d err=%v", total, e)
 	}
 
@@ -213,12 +213,12 @@ func TestNoteBuiltinTodoNotebook(t *testing.T) {
 	}
 	var builtin *native.NoteNotebookView
 	for _, nb := range list {
-		if nb.GetBuiltin() {
+		if nb.GetBuiltin() && nb.GetDefaultKind() == "todo" {
 			builtin = nb
 			break
 		}
 	}
-	if builtin == nil || builtin.GetDefaultKind() != "todo" || builtin.GetName() != "待办" {
+	if builtin == nil || builtin.GetName() != "待办" {
 		t.Fatalf("builtin notebook = %v", builtin)
 	}
 
@@ -281,11 +281,94 @@ func TestEnsureBuiltinTodoNotebookTakesOverExistingTodo(t *testing.T) {
 		}
 	}
 	list, total, e := NoteNotebookListView(ctx, userId, &native.NoteNotebookListReq{})
-	if e != nil || total != 1 || len(list) != 1 {
+	if e != nil || total != 2 || len(list) != 2 {
 		t.Fatalf("list total=%d len=%d err=%v", total, len(list), e)
 	}
-	if list[0].GetId() != todoID || !list[0].GetBuiltin() || list[0].GetDefaultKind() != "todo" {
-		t.Fatalf("takeover notebook = %v", list[0])
+	var todo *native.NoteNotebookView
+	for _, nb := range list {
+		if nb.GetId() == todoID {
+			todo = nb
+		}
+	}
+	if todo == nil || !todo.GetBuiltin() || todo.GetDefaultKind() != "todo" {
+		t.Fatalf("takeover notebook = %v", list)
+	}
+}
+
+func TestNoteBuiltinNotesNotebook(t *testing.T) {
+	ctx, user := setupNoteTest(t)
+	list, _, e := NoteNotebookListView(ctx, user, &native.NoteNotebookListReq{})
+	if e != nil {
+		t.Fatal(e)
+	}
+	var notes *native.NoteNotebookView
+	for _, nb := range list {
+		if nb.GetBuiltin() && nb.GetDefaultKind() == "" {
+			notes = nb
+			break
+		}
+	}
+	if notes == nil || notes.GetName() != "随手记" {
+		t.Fatalf("builtin notes notebook = %v", notes)
+	}
+	if list[0].GetId() != notes.GetId() {
+		t.Fatalf("随手记本应排在第一位: %v", list)
+	}
+
+	// 内置随手记本支持所有记录类型
+	for _, tc := range []struct{ kind, payload string }{
+		{"text", `{"text":"今天去公园"}`},
+		{"todo", `{"items":[{"id":"i1","title":"买牛奶"}]}`},
+		{"table", `{"columns":[],"rows":[]}`},
+	} {
+		if _, e := NoteEntryCreate(ctx, user, &native.NoteEntryCreateReq{
+			NotebookId: notes.Id, Kind: sptr(tc.kind), Payload: sptr(tc.payload),
+		}); e != nil {
+			t.Fatalf("create %s entry: %v", tc.kind, e)
+		}
+	}
+	if e := NoteNotebookDelete(ctx, user, &native.NoteNotebookDeleteReq{Id: notes.Id}); e == nil {
+		t.Fatal("内置随手记本不应能删除")
+	}
+	if e := NoteNotebookUpdate(ctx, user, &native.NoteNotebookUpdateReq{
+		Id:    notes.Id,
+		Scope: scopePtr(native.DataScope_DATA_SCOPE_PRIVATE),
+	}); e == nil {
+		t.Fatal("内置随手记本不应能更改共享范围")
+	}
+}
+
+func TestEnsureBuiltinNotesNotebookTakesOverExisting(t *testing.T) {
+	if _, err := db.NewTestDB("note_notes_takeover_" + t.Name()); err != nil {
+		t.Fatal(err)
+	}
+	u := &entity.UserORM{Username: sptr("legacy2"), Nickname: sptr("Legacy"), PasswordHash: sptr("x")}
+	if err := db.GetDB().Create(u).Error; err != nil {
+		t.Fatal(err)
+	}
+	userId := strconv.FormatUint(uint64(*u.Id), 10)
+	ctx := context.Background()
+	notesID, e := NoteNotebookCreate(ctx, userId, &native.NoteNotebookCreateReq{Name: sptr("随手记")})
+	if e != nil {
+		t.Fatal(e)
+	}
+	for i := 0; i < 2; i++ {
+		if err := db.EnsureBuiltinNoteNotebookForUser(userId); err != nil {
+			t.Fatalf("ensure builtin %d: %v", i, err)
+		}
+	}
+	list, total, e := NoteNotebookListView(ctx, userId, &native.NoteNotebookListReq{})
+	if e != nil || total != 2 || len(list) != 2 {
+		t.Fatalf("list total=%d len=%d err=%v", total, len(list), e)
+	}
+	var notes *native.NoteNotebookView
+	for _, nb := range list {
+		if nb.GetId() == notesID {
+			notes = nb
+		}
+	}
+	if notes == nil || !notes.GetBuiltin() || notes.GetDefaultKind() != "" || notes.GetName() != "随手记" {
+		t.Fatalf("takeover notebook = %v", list)
 	}
 }
 
@@ -322,7 +405,7 @@ func TestNoteReminderList(t *testing.T) {
 	}
 	var todoNB *native.NoteNotebookView
 	for _, nb := range nbList {
-		if nb.GetBuiltin() {
+		if nb.GetBuiltin() && nb.GetDefaultKind() == "todo" {
 			todoNB = nb
 			break
 		}

@@ -40,6 +40,7 @@ _Self-hosted · Multi-device · Family sharing · Built-in AI assistant_
 
 - **Notebooks and entries**: text, to-do, table, image, voice, and arbitrary files; a notebook can be private or shared with a group.
 - **Built-in to-do notebook**: messages become to-dos automatically; a to-do whose title starts with `mm.dd` enters the schedule and can be set to repeat yearly (birthdays and other long-lived to-dos).
+- **Built-in notes notebook**: every account comes with a "随手记" notebook that accepts text, to-dos, tables, images, voice, and files.
 - **Organization**: keyword search, trash, calendar view, and the ability to change the display time of old entries.
 - **Location tracking (foreground)**: records the current location when the app opens and appends track points while moving in the foreground; queued locally in encrypted storage, retried on weak networks, and idempotent per client point id. Location is independent data; notes are not required.
 

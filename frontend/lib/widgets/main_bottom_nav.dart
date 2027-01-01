@@ -5,12 +5,13 @@ import 'package:homekeeper/router/router.dart';
 
 /// 主界面底部导航的模块序号
 ///
-/// 全局只保留三大模块：资金 / 物品 / 日程。各模块内部的子页面（流水、资产、
+/// 底部固定四个入口：资金 / 物品 / 日程 / 设置。各模块内部的子页面（流水、资产、
 /// 库存、随手记等）仍复用这里，只是高亮所属模块，不再各自占一个底部入口。
 class MainTab {
   static const int finance = 0;
   static const int items = 1;
   static const int events = 2;
+  static const int settings = 3;
 }
 
 /// 全应用统一的底部导航
@@ -42,6 +43,11 @@ class MainBottomNav extends StatelessWidget {
           selectedIcon: const Icon(Icons.event_note),
           label: al.bottomNavEvents,
         ),
+        NavigationDestination(
+          icon: const Icon(Icons.settings_outlined),
+          selectedIcon: const Icon(Icons.settings),
+          label: al.bottomNavSettings,
+        ),
       ],
     );
   }
@@ -54,6 +60,8 @@ class MainBottomNav extends StatelessWidget {
         context.go(InventoryRoute().location);
       case MainTab.events:
         context.go(NotesRoute().location);
+      case MainTab.settings:
+        context.go(SettingsRoute().location);
     }
   }
 }

@@ -10,7 +10,6 @@ import 'package:homekeeper/proto/native/transaction_api.pb.dart';
 import 'package:homekeeper/router/router.dart';
 import 'package:homekeeper/widgets/ai_fab.dart';
 import 'package:homekeeper/widgets/main_bottom_nav.dart';
-import 'package:homekeeper/widgets/module_settings_button.dart';
 
 /// 资金管理首页：本月收支、常用入口、最近流水
 ///
@@ -54,7 +53,6 @@ class _HomeView extends StatelessWidget {
               tooltip: al.transactionAdd,
               onPressed: () => _openAddTransaction(context),
             ),
-            const ModuleSettingsButton(),
           ],
         ),
         body: BlocBuilder<HomeCubit, HomeState>(

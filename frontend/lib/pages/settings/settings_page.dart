@@ -11,6 +11,7 @@ import 'package:go_router/go_router.dart';
 import 'package:homekeeper/services/attachment_store.dart';
 import 'package:homekeeper/widgets/ai_fab.dart';
 import 'package:homekeeper/widgets/attachment_image.dart';
+import 'package:homekeeper/widgets/main_bottom_nav.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
@@ -142,6 +143,7 @@ class SettingsPage extends StatelessWidget {
           ),
         ],
       ),
+      bottomNavigationBar: const MainBottomNav(currentIndex: MainTab.settings),
       floatingActionButton: const AiFloatingActionButton(
         heroTag: 'ai-fab-settings',
       ),
