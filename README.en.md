@@ -198,6 +198,8 @@ bash dev.sh build web       # Web / PWA; output in frontend/build/web
 
 Pushing a `v<version>` tag (for example `v1.0.58`, which must match the version in `frontend/pubspec.yaml`) triggers GitHub Actions. It compares the tag with the previous tag, builds only the side(s) that changed (the first tag builds both sides; docs/CI-only changes build and publish nothing), and publishes the result to GitHub Releases: an arm64-v8a Android APK, a Windows x64 zip, and a Linux amd64 server package (binary, example config, and LICENSE). Changes under `proto/` or the root `dev.sh` build both sides. Manual runs from the Actions tab without a tag build without publishing.
 
+Release asset names include `_client_` or `_server_`, so Linux client and server packages on the same platform can be told apart automatically.
+
 ### Web / PWA
 
 ```bash

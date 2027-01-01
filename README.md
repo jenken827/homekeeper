@@ -196,7 +196,9 @@ bash dev.sh build web       # Web / PWA，产物在 frontend/build/web
 
 `HOMEKEEPER_VERSION=1.0.58 bash dev.sh build` 可覆盖后端二进制注入的版本号；不设置时使用「日期-commit」的默认版本，CI 发布时会传入 tag 版本。
 
-推送 `v<版本>` tag（如 `v1.0.58`，须与 `frontend/pubspec.yaml` 的版本一致）会触发 GitHub Actions：从上一个 tag 到当前 tag 的 diff 判断改动范围，只构建改动的一侧（首个 tag 会两端都构建；只改文档或 CI 配置时不会构建或发布），然后发布到 GitHub Releases。Android 构建 arm64-v8a APK，Windows 构建 x64 zip，后端构建 Linux amd64 服务器包（二进制、示例配置和 LICENSE）；`proto/` 与根目录 `dev.sh` 的变化同时触发两端。Actions 页面手动触发且不填 tag 时只构建、不发布。
+推送 `v<版本>` tag（如 `v1.0.58`，须与 `frontend/pubspec.yaml` 的版本一致）会触发 GitHub Actions：从上一个 tag 到当前 tag 的 diff 判断改动范围，只构建改动的一侧（首个 tag 会两端都构建；只改文档或 CI 配置时不会构建或发布），然后发布到 GitHub Releases。Android 构建 arm64-v8a APK，Windows 构建 x64 zip，后端构建 Linux amd64 服务端包（二进制、示例配置和 LICENSE）；`proto/` 与根目录 `dev.sh` 的变化同时触发两端。Actions 页面手动触发且不填 tag 时只构建、不发布。
+
+发布资产文件名里的 `_client_` / `_server_` 标明客户端还是服务端；Linux 同平台同时提供客户端和服务端时可自动区分。
 
 ### Web / PWA
 
