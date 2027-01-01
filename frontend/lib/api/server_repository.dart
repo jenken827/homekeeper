@@ -38,6 +38,7 @@ import '../proto/native/user_api.pb.dart'
 import '../models/models.dart' show Session, User;
 import '../services/local_storage.dart';
 import '../services/logger.dart';
+import '../services/session_manager.dart';
 
 /// API 响应结果
 class ApiResult<T> {
@@ -895,13 +896,19 @@ class ServerRepository {
     required int userId,
     required String username,
   }) async {
-    await _ls.saveSession(
+    await _startSession(
       Session(
         accessToken: token,
         expiresAt: expiresAt,
         user: User(id: userId, username: username, nickname: username),
       ),
     );
+  }
+
+  /// 开始一个新会话前，先结束旧会话并清掉上一个账号的客户端状态。
+  Future<void> _startSession(Session session) async {
+    await GetIt.I<SessionManager>().end();
+    await _ls.saveSession(session);
   }
 
   /// 读取当前用户的 PFM 绑定状态
@@ -972,6 +979,9 @@ class ServerRepository {
   ApiResult<Map<String, dynamic>> _rawDioError(DioException e) {
     final response = e.response;
     if (response != null) {
+      if (response.statusCode == 401) {
+        unawaited(_handleTokenInvalid());
+      }
       final data = response.data;
       String? msg;
       if (data is Map) {
@@ -1008,7 +1018,7 @@ class ServerRepository {
     }
 
     final data = res.data!;
-    await _ls.saveSession(
+    await _startSession(
       Session(
         accessToken: data.accessToken,
         expiresAt: data.expiresAt.toInt(),
@@ -1085,13 +1095,12 @@ class ServerRepository {
 
   /// 处理 token 失效
   Future<void> _handleTokenInvalid() async {
-    if (!_ls.isLoggedIn) {
-      // 登录请求本身失败（如密码错误）不应触发登出跳转
-      return;
-    }
-    _logger.info('Token invalid, clearing login info');
+    // 登录请求失败时本来就没有会话，不应触发登出；但只要本地还留着会话
+    // （包括 expiresAt 已过、isLoggedIn 已为 false 的情况），就要清理并回登录页。
+    if (_ls.session == null) return;
+    _logger.info('Token invalid, ending current session');
     final ctx = navigatorKey.currentContext;
-    await _ls.clearLoginInfo();
+    await GetIt.I<SessionManager>().end();
     if (ctx != null && ctx.mounted) {
       ctx.go('/login');
     }

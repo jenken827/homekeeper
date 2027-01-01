@@ -3,9 +3,11 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:get_it/get_it.dart';
 import 'package:homekeeper/api/server_repository.dart';
 import 'package:homekeeper/l10n/l10n.dart';
 import 'package:homekeeper/services/attachment_store.dart';
+import 'package:homekeeper/services/local_storage.dart';
 
 /// 附件字节缓存（内存 + 磁盘）
 ///
@@ -27,8 +29,20 @@ class AttachmentCache extends ChangeNotifier {
   // 记录失败的键，供组件显示「点一下重试」而不是一直转圈
   final Set<String> _failed = {};
 
-  static String _key(int id, bool thumb) =>
-      '${AttachmentStore.keyPrefix}$id:${thumb ? 't' : 'o'}';
+  /// 缓存键按「服务器 + 用户 + 附件 id + 缩略图」隔离。
+  static String keyFor({
+    required String scope,
+    required int id,
+    required bool thumb,
+  }) => '${AttachmentStore.keyPrefix}$scope:$id:${thumb ? 't' : 'o'}';
+
+  String _key(int id, bool thumb) {
+    return keyFor(
+      scope: GetIt.I<LocalStorage>().accountScope,
+      id: id,
+      thumb: thumb,
+    );
+  }
 
   /// 已有的字节（同步，命中就能直接渲染）
   Uint8List? peek(int id, {bool thumb = true}) => _bytes[_key(id, thumb)];
@@ -47,11 +61,7 @@ class AttachmentCache extends ChangeNotifier {
   bool failed(int id, {bool thumb = true}) => _failed.contains(_key(id, thumb));
 
   /// 取图：内存 → 磁盘 → 网络（失败重试一次）
-  Future<Uint8List?> load(
-    BuildContext context,
-    int id, {
-    bool thumb = true,
-  }) {
+  Future<Uint8List?> load(BuildContext context, int id, {bool thumb = true}) {
     final key = _key(id, thumb);
     final cached = _bytes[key];
     if (cached != null) return Future.value(cached);
@@ -60,8 +70,12 @@ class AttachmentCache extends ChangeNotifier {
     if (pending != null) return pending;
 
     final repo = context.read<ServerRepository>();
-    final future = _load(repo, key, id, thumb)
-        .whenComplete(() => _inflight.remove(key));
+    final future = _load(
+      repo,
+      key,
+      id,
+      thumb,
+    ).whenComplete(() => _inflight.remove(key));
     _inflight[key] = future;
     return future;
   }
@@ -284,7 +298,8 @@ class _RemoteImageState extends State<_RemoteImage> {
                     Icons.refresh,
                     size: 20,
                     color: Theme.of(context).colorScheme.primary,
-                    semanticLabel: AppLocalizations.of(context)!.attachmentRetry,
+                    semanticLabel: AppLocalizations.of(context)!
+                        .attachmentRetry,
                   )
                 : const SizedBox(
                     width: 16,
@@ -318,8 +333,11 @@ Future<void> showAttachmentViewer(
                 child: bytes != null
                     ? Image.memory(bytes)
                     : FutureBuilder<Uint8List?>(
-                        future: AttachmentCache.instance
-                            .load(context, id, thumb: false),
+                        future: AttachmentCache.instance.load(
+                          context,
+                          id,
+                          thumb: false,
+                        ),
                         builder: (context, snapshot) {
                           final data = snapshot.data;
                           if (data == null) {

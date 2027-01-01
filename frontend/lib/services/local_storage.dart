@@ -7,6 +7,7 @@ import 'package:hive_ce_flutter/adapters.dart';
 
 import '../models/models.dart';
 import '../utils/app_config.dart';
+import 'account_scope.dart';
 import 'hive_box_recovery.dart';
 import 'secure_storage.dart';
 
@@ -205,6 +206,10 @@ class LocalStorage {
 
   /// 获取 access token
   String? get accessToken => session?.accessToken;
+
+  /// 当前本地数据作用域：服务器 + 用户；定位队列与附件缓存都按它隔离。
+  String get accountScope =>
+      accountScopeId(serverUrl: effectiveServerUrl, userId: user?.id);
 
   /// 获取服务器 URL
   String? get serverUrl {

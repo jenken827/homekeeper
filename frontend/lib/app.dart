@@ -6,6 +6,7 @@ import 'package:get_it/get_it.dart';
 import 'package:homekeeper/api/server_repository.dart';
 import 'package:homekeeper/blocs/agent_chat_cubit.dart';
 import 'package:homekeeper/services/services.dart';
+
 import 'l10n/l10n.dart';
 import 'router/router.dart';
 
@@ -19,11 +20,16 @@ class App extends StatefulWidget {
 
 class _AppState extends State<App> with WidgetsBindingObserver {
   late final LocationTracker _tracker;
+  late final AgentChatCubit _agentChat;
 
   @override
   void initState() {
     super.initState();
     _tracker = GetIt.I<LocationTracker>();
+    _agentChat = AgentChatCubit(widget.serverRepository);
+    GetIt.I<SessionManager>().setChatReset(() async {
+      _agentChat.reset();
+    });
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final ls = GetIt.I<LocalStorage>();
@@ -36,6 +42,7 @@ class _AppState extends State<App> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    unawaited(_agentChat.close());
     super.dispose();
   }
 
@@ -73,8 +80,8 @@ class _AppState extends State<App> with WidgetsBindingObserver {
           // AI 对话的状态挂在应用级：切到别的页面时请求照旧在跑，
           // 回来后还能看到「思考中」和刚回来的回复（以前挂在对话页上，
           // 一离开页面 cubit 就被 dispose，回复回来无处可落）。
-          child: BlocProvider<AgentChatCubit>(
-            create: (_) => AgentChatCubit(widget.serverRepository),
+          child: BlocProvider<AgentChatCubit>.value(
+            value: _agentChat,
             child: MaterialApp.router(
               key: navigatorKey,
               debugShowCheckedModeBanner: false,

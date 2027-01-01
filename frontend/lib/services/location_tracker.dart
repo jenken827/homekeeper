@@ -74,6 +74,9 @@ class LocationTracker extends ChangeNotifier {
     bool forcePermission = false,
   }) async {
     _foreground = true;
+    // 先过滤掉其他账号/服务器的待上传点，再做「是否已在采集」的短路判断；
+    // 否则旧定位流还在时直接 return，会把上一个账号的队列留到这次会话。
+    await _dropForeignPending();
     if (_starting || _positionSub != null) return;
     _starting = true;
     _status = LocationTrackingStatus.starting;
@@ -84,7 +87,6 @@ class LocationTracker extends ChangeNotifier {
         _status = LocationTrackingStatus.idle;
         return;
       }
-      await _dropForeignPending();
       unawaited(syncNow());
       final serviceEnabled = await Geolocator.isLocationServiceEnabled();
       if (!serviceEnabled) {
@@ -94,8 +96,7 @@ class LocationTracker extends ChangeNotifier {
       var permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied ||
           permission == LocationPermission.unableToDetermine ||
-          (forcePermission &&
-              permission == LocationPermission.deniedForever)) {
+          (forcePermission && permission == LocationPermission.deniedForever)) {
         if (requestPermission || forcePermission) {
           permission = await Geolocator.requestPermission();
         }
@@ -207,21 +208,21 @@ class LocationTracker extends ChangeNotifier {
 
   void _listen() {
     if (!_foreground || _positionSub != null) return;
-    _positionSub = Geolocator.getPositionStream(
-      locationSettings: _streamSettings(),
-    ).listen(
-      _onPosition,
-      onError: (Object e) {
-        if (e is LocationServiceDisabledException) {
-          _status = LocationTrackingStatus.serviceDisabled;
-          _positionSub?.cancel();
-          _positionSub = null;
-        } else {
-          _lastError = _describeError(e);
-        }
-        notifyListeners();
-      },
-    );
+    _positionSub =
+        Geolocator.getPositionStream(locationSettings: _streamSettings())
+            .listen(
+              _onPosition,
+              onError: (Object e) {
+                if (e is LocationServiceDisabledException) {
+                  _status = LocationTrackingStatus.serviceDisabled;
+                  _positionSub?.cancel();
+                  _positionSub = null;
+                } else {
+                  _lastError = _describeError(e);
+                }
+                notifyListeners();
+              },
+            );
   }
 
   Future<void> _onPosition(Position position) async {
@@ -248,6 +249,7 @@ class LocationTracker extends ChangeNotifier {
     final deviceId = await _ls.ensureLocationDeviceId();
     final point = <String, dynamic>{
       'client_point_id': _newPointId(),
+      'scope': _ls.accountScope,
       'user_id': userId,
       'device_id': deviceId,
       'captured_at': position.timestamp.toUtc().toIso8601String(),
@@ -270,15 +272,21 @@ class LocationTracker extends ChangeNotifier {
 
   /// 把本地队列分批上传；成功的点从本地删除，失败保留并稍后重试。
   Future<void> syncNow() async {
+    final scope = _ls.accountScope;
     if (_syncing || _pending.isEmpty || !_ls.isLoggedIn) return;
     _syncing = true;
     _syncRetry?.cancel();
     _syncRetry = null;
     try {
       while (_pending.isNotEmpty) {
-        if (!_ls.isLoggedIn) break;
+        if (!_ls.isLoggedIn || _ls.accountScope != scope) break;
+        _pending.removeWhere((p) => p['scope'] != scope);
+        if (_pending.isEmpty) break;
         final batch = _pending.take(_batchSize).toList(growable: false);
-        final inputs = batch.map(_toInput).whereType<LocationPointInput>().toList();
+        final inputs = batch
+            .map(_toInput)
+            .whereType<LocationPointInput>()
+            .toList();
         if (inputs.isEmpty) {
           _pending.removeWhere((p) => p['captured_at'] is! String);
           await _persistQueue();
@@ -320,10 +328,9 @@ class LocationTracker extends ChangeNotifier {
   }
 
   Future<void> _dropForeignPending() async {
-    final userId = _ls.user?.id.toString();
-    if (userId == null) return;
+    final scope = _ls.accountScope;
     final before = _pending.length;
-    _pending.removeWhere((p) => p['user_id'] != userId);
+    _pending.removeWhere((p) => p['scope'] != scope);
     if (_pending.length != before) {
       await _persistQueue();
     }
@@ -332,13 +339,15 @@ class LocationTracker extends ChangeNotifier {
   void _loadPending() {
     final raw = _ls.locationBox.get(_queueKey);
     if (raw is! List) return;
+    final scope = _ls.accountScope;
     for (final item in raw) {
       if (item is! Map) continue;
       final point = <String, dynamic>{};
       item.forEach((key, value) {
         if (key is String) point[key] = value;
       });
-      if (point['client_point_id'] is String &&
+      if (point['scope'] == scope &&
+          point['client_point_id'] is String &&
           point['captured_at'] is String) {
         _pending.add(point);
       }
@@ -479,9 +488,10 @@ class LocationTracker extends ChangeNotifier {
 
   String _newPointId() {
     final rnd = Random.secure();
-    return List<int>.generate(16, (_) => rnd.nextInt(256))
-        .map((b) => b.toRadixString(16).padLeft(2, '0'))
-        .join();
+    return List<int>.generate(
+      16,
+      (_) => rnd.nextInt(256),
+    ).map((b) => b.toRadixString(16).padLeft(2, '0')).join();
   }
 
   double? _asDouble(dynamic value) {

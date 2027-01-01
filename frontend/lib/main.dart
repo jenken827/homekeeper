@@ -6,7 +6,10 @@ import 'package:homekeeper/hive/hive_paths.dart';
 import 'package:get_it/get_it.dart';
 import 'package:hive_ce_flutter/hive_ce_flutter.dart';
 import 'package:talker_flutter/talker_flutter.dart';
+
+import 'services/attachment_store.dart';
 import 'services/services.dart';
+import 'widgets/attachment_image.dart';
 import 'router/router.dart';
 import 'app.dart';
 
@@ -25,7 +28,23 @@ void main() async {
 
   final sr = ServerRepository();
   GetIt.I.registerSingleton<ServerRepository>(sr);
-  GetIt.I.registerSingleton<LocationTracker>(LocationTracker(ls, sr));
+  final tracker = LocationTracker(ls, sr);
+  GetIt.I.registerSingleton<LocationTracker>(tracker);
+
+  final session = SessionManager(
+    deleteSession: ls.clearLoginInfo,
+    stopLocation: () => tracker.stop(clearPending: true),
+    clearAttachments: () async {
+      AttachmentCache.instance.clear();
+      await AttachmentStore.instance.clear();
+    },
+  );
+  GetIt.I.registerSingleton<SessionManager>(session);
+
+  // 登录信息已过期或不存在时，连同上一会话留下的本地缓存一起清掉。
+  if (!ls.isLoggedIn) {
+    await session.end();
+  }
 
   // 根据登录状态设置初始路由
   if (ls.isLoggedIn) {
