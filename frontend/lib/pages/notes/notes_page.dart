@@ -14,6 +14,7 @@ import 'package:homekeeper/router/router.dart';
 import 'package:homekeeper/services/location_tracker.dart';
 import 'package:homekeeper/utils/note_reminder.dart';
 import 'package:homekeeper/widgets/main_bottom_nav.dart';
+import 'package:homekeeper/widgets/soft_icon_badge.dart';
 
 class NotesPage extends StatelessWidget {
   const NotesPage({super.key});
@@ -135,8 +136,8 @@ class _EventsScheduleCard extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
-        leading: const CircleAvatar(
-          child: Icon(Icons.notifications_active_outlined),
+        leading: const SoftIconBadge(
+          icon: Icons.notifications_active_outlined,
         ),
         title: Text(al.noteScheduleTitle),
         subtitle: Text(subtitle),
@@ -177,9 +178,7 @@ class _EventsLocationCard extends StatelessWidget {
         return Card(
           margin: const EdgeInsets.only(bottom: 8),
           child: ListTile(
-            leading: const CircleAvatar(
-              child: Icon(Icons.location_on_outlined),
-            ),
+            leading: const SoftIconBadge(icon: Icons.location_on_outlined),
             title: Text(al.locationCardTitle),
             subtitle: Text(
               pending > 0
@@ -207,12 +206,10 @@ class _NotebookTile extends StatelessWidget {
         notebook.builtin && notebook.defaultKind == NoteTodoPayload.kindName;
     return Card(
       child: ListTile(
-        leading: CircleAvatar(
-          child: Icon(
-            builtinTodo
-                ? Icons.checklist
-                : (shared ? Icons.group : Icons.menu_book_outlined),
-          ),
+        leading: SoftIconBadge(
+          icon: builtinTodo
+              ? Icons.checklist
+              : (shared ? Icons.group : Icons.menu_book_outlined),
         ),
         title: Text(notebook.name),
         subtitle: Text(

@@ -12,6 +12,7 @@ import 'package:homekeeper/services/attachment_store.dart';
 import 'package:homekeeper/widgets/ai_fab.dart';
 import 'package:homekeeper/widgets/attachment_image.dart';
 import 'package:homekeeper/widgets/main_bottom_nav.dart';
+import 'package:homekeeper/widgets/soft_icon_badge.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
@@ -170,13 +171,7 @@ class SettingsPage extends StatelessWidget {
             if (user != null) ...[
               Row(
                 children: [
-                  CircleAvatar(
-                    backgroundColor: colorScheme.primaryContainer,
-                    child: Icon(
-                      Icons.person,
-                      color: colorScheme.onPrimaryContainer,
-                    ),
-                  ),
+                  const SoftIconBadge(icon: Icons.person),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(

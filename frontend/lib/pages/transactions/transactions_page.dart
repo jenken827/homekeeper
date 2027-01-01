@@ -13,6 +13,7 @@ import 'package:homekeeper/utils/utils.dart';
 import 'package:homekeeper/widgets/ai_fab.dart';
 import 'package:homekeeper/widgets/main_bottom_nav.dart';
 import 'package:homekeeper/widgets/scope_selector.dart';
+import 'package:homekeeper/widgets/soft_icon_badge.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
@@ -975,20 +976,13 @@ class _TxLeading extends StatelessWidget {
                 ? Icons.arrow_downward
                 : Icons.arrow_upward);
 
-    return CircleAvatar(
-      backgroundColor: isTransfer
-          ? Colors.blue[50]
+    return SoftIconBadge(
+      icon: iconData,
+      color: isTransfer
+          ? Colors.blue
           : isExpense
-              ? Colors.red[50]
-              : Colors.green[50],
-      child: Icon(
-        iconData,
-        color: isTransfer
-            ? Colors.blue
-            : isExpense
-                ? Colors.red
-                : Colors.green,
-      ),
+              ? Colors.red
+              : Colors.green,
     );
   }
 }

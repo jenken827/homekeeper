@@ -10,6 +10,7 @@ import 'package:homekeeper/proto/native/transaction_api.pb.dart';
 import 'package:homekeeper/router/router.dart';
 import 'package:homekeeper/widgets/ai_fab.dart';
 import 'package:homekeeper/widgets/main_bottom_nav.dart';
+import 'package:homekeeper/widgets/soft_icon_badge.dart';
 
 /// 资金管理首页：本月收支、常用入口、最近流水
 ///
@@ -373,11 +374,9 @@ class _TransactionItemTile extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
-        leading: CircleAvatar(
-          child: Icon(
-            isExpense ? Icons.arrow_upward : Icons.arrow_downward,
-            color: isExpense ? Colors.red : Colors.green,
-          ),
+        leading: SoftIconBadge(
+          icon: isExpense ? Icons.arrow_upward : Icons.arrow_downward,
+          color: isExpense ? Colors.red : Colors.green,
         ),
         title: Text(transaction.categoryName),
         subtitle: Text('${transaction.assetAccountName} ${transaction.note}'),

@@ -5,6 +5,7 @@ import 'package:homekeeper/blocs/group_cubit.dart';
 import 'package:homekeeper/l10n/l10n.dart';
 import 'package:homekeeper/proto/native/enum.pbenum.dart';
 import 'package:homekeeper/proto/native/group_api.pb.dart';
+import 'package:homekeeper/widgets/soft_icon_badge.dart';
 
 /// 群组共享：创建群组、管理成员与读写权限
 class GroupPage extends StatelessWidget {
@@ -367,8 +368,8 @@ class _MemberTile extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
-        leading: CircleAvatar(
-          child: Icon(isGroupOwner ? Icons.shield_outlined : Icons.person),
+        leading: SoftIconBadge(
+          icon: isGroupOwner ? Icons.shield_outlined : Icons.person,
         ),
         title: Text(name),
         subtitle: Text(

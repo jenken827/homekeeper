@@ -60,11 +60,10 @@ class _TagsView extends StatelessWidget {
               itemBuilder: (context, index) {
                 final tag = tags[index];
                 return ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: tag.color.isNotEmpty
+                  leading: _TagColorDot(
+                    color: tag.color.isNotEmpty
                         ? _parseColor(tag.color)
                         : Colors.blue,
-                    radius: 12,
                   ),
                   title: Text(tag.name),
                   subtitle: Text('${al.tagUsageCount}: ${tag.usageCount}'),
@@ -155,5 +154,33 @@ class _TagsView extends StatelessWidget {
     } catch (_) {
       return Colors.blue;
     }
+  }
+}
+
+/// 标签色点：浅色圆底 + 小色点，保留颜色识别但不铺满实色。
+class _TagColorDot extends StatelessWidget {
+  const _TagColorDot({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final alpha = Theme.of(context).brightness == Brightness.dark
+        ? 0.16
+        : 0.10;
+    return Container(
+      width: 24,
+      height: 24,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: alpha),
+        shape: BoxShape.circle,
+      ),
+      child: Container(
+        width: 8,
+        height: 8,
+        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+      ),
+    );
   }
 }

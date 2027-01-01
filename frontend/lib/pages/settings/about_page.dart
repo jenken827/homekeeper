@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:homekeeper/l10n/l10n.dart';
 import 'package:homekeeper/pages/legal/legal_document_page.dart';
 import 'package:homekeeper/utils/legal_links.dart';
+import 'package:homekeeper/widgets/soft_icon_badge.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -221,14 +222,11 @@ class _AboutPageState extends State<AboutPage> {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(
         children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: colorScheme.primaryContainer,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Icon(icon, size: 18, color: colorScheme.onPrimaryContainer),
+          SoftIconBadge(
+            icon: icon,
+            size: 36,
+            iconSize: 18,
+            borderRadius: BorderRadius.circular(8),
           ),
           const SizedBox(width: 12),
           Expanded(

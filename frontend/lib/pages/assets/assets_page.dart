@@ -14,6 +14,7 @@ import 'package:homekeeper/utils/utils.dart';
 import 'package:homekeeper/widgets/ai_fab.dart';
 import 'package:homekeeper/widgets/main_bottom_nav.dart';
 import 'package:homekeeper/widgets/scope_selector.dart';
+import 'package:homekeeper/widgets/soft_icon_badge.dart';
 
 class AssetsPage extends StatelessWidget {
   const AssetsPage({super.key});
@@ -520,15 +521,13 @@ class _AccountCard extends StatelessWidget {
                             fontSize: 10, color: Colors.deepOrange),
                       ),
                     ),
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: colorScheme.primaryContainer,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: stat.icon.isNotEmpty
-                        ? Icon(parseCategoryIcon(stat.icon), color: colorScheme.onPrimaryContainer)
-                        : Icon(Icons.account_balance_wallet, color: colorScheme.onPrimaryContainer),
+                  SoftIconBadge(
+                    icon: stat.icon.isNotEmpty
+                        ? parseCategoryIcon(stat.icon)
+                        : Icons.account_balance_wallet,
+                    size: 40,
+                    iconSize: 24,
+                    borderRadius: BorderRadius.circular(8),
                   ),
                   const SizedBox(width: 12),
                   Expanded(

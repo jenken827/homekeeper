@@ -16,6 +16,7 @@ import 'package:homekeeper/widgets/ai_fab.dart';
 import 'package:homekeeper/widgets/inventory_dialogs.dart';
 import 'package:homekeeper/widgets/main_bottom_nav.dart';
 import 'package:homekeeper/widgets/scope_selector.dart';
+import 'package:homekeeper/widgets/soft_icon_badge.dart';
 
 /// 库存页：家里有什么、还剩多少、什么时候到期
 class InventoryPage extends StatelessWidget {
@@ -523,9 +524,7 @@ class _InventoryTile extends StatelessWidget {
                 height: 40,
                 borderRadius: BorderRadius.circular(10),
               )
-            : CircleAvatar(
-                child: Icon(inventoryIcon(item.categoryPath), size: 20),
-              ),
+            : SoftIconBadge(icon: inventoryIcon(item.categoryPath)),
         title: Row(
           children: [
             Expanded(
