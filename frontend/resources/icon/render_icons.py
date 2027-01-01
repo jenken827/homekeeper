@@ -18,8 +18,11 @@
   resources/splash_screen.png       启动页居中大图（1152，内容 58%）
   web/icons/*                       由 flutter_launcher_icons 从 logo_pwa.png 生成
   web/favicon.png                   32px 整图标（生成流程最后一步，避免用 maskable 版本）
-  ohos/.../media/app_icon.png       鸿蒙应用图标（512，扁平台只有 ohos/ 目录时生成）
-  ohos/.../media/icon.png           鸿蒙 Ability 图标（144）
+  ohos/AppScope/.../app_icon.png    鸿蒙单层图标（1024，方形不透明，兼容/审查兜底）
+  ohos/.../background.png           鸿蒙分层图标背景层（1024，满幅不透明）
+  ohos/.../foreground.png           鸿蒙分层图标前景层（1024，透明，图形在 682 安全区内）
+  ohos/.../layered_image.json       鸿蒙分层图标描述（AppScope 与 entry 各一份）
+  ohos/.../startIcon.png            鸿蒙启动页图标（144，仅 entry）
 """
 
 from __future__ import annotations
@@ -45,6 +48,15 @@ SAFE_SCALE = 0.62
 SPLASH_SCALE = 0.58
 # 额外导出的常用尺寸（像素边长）
 EXTRA_SIZES = (48, 64, 72, 96, 128, 144, 152, 180, 192, 256, 384, 512, 1024)
+# 鸿蒙分层图标前景层的内容安全区（系统规范：1024 画布中央 682px）
+OHOS_SAFE_ZONE = 682
+OHOS_LAYERED_IMAGE = """{
+  "layered-image": {
+    "background": "$media:background",
+    "foreground": "$media:foreground"
+  }
+}
+"""
 
 
 def render(svg: Path, size: int) -> Image.Image:
@@ -83,6 +95,30 @@ def fit(glyph: Image.Image, canvas: int, scale: float) -> Image.Image:
     layer = Image.new("RGBA", (canvas, canvas), (0, 0, 0, 0))
     offset = (canvas - inner) // 2
     layer.alpha_composite(scaled, (offset, offset))
+    return layer
+
+
+def fit_ohos_safe_zone(glyph: Image.Image) -> Image.Image:
+    """把可见图形缩进鸿蒙分层图标规定的中央 682px 安全区。
+
+    与 Android 自适应图标的 fit(glyph, 1024, 0.62) 不同：系统检查的是
+    内容本身的外接框，粗放地缩小整张带留白的画布会让房子显得过小。
+    """
+    bbox = glyph.getchannel("A").point(lambda value: 255 if value > 5 else 0).getbbox()
+    if bbox is None:
+        raise SystemExit("error: 没有从图标中提取到前景图形")
+    cropped = glyph.crop(bbox)
+    scale = min(1.0, OHOS_SAFE_ZONE / max(cropped.size))
+    if scale < 1.0:
+        cropped = cropped.resize(
+            (max(1, round(cropped.width * scale)), max(1, round(cropped.height * scale))),
+            Image.LANCZOS,
+        )
+    layer = Image.new("RGBA", (1024, 1024), (0, 0, 0, 0))
+    layer.alpha_composite(
+        cropped,
+        ((1024 - cropped.width) // 2, (1024 - cropped.height) // 2),
+    )
     return layer
 
 
@@ -145,18 +181,24 @@ def main() -> None:
     for size in EXTRA_SIZES:
         save(render(ICON_SVG, size), ICON_DIR / "png" / f"icon-{size}.png")
 
-    # 6) 鸿蒙：只有 ohos/ 存在时才生成，Android/iOS/Web 构建不受影响
+    # 6) 鸿蒙：只有 ohos/ 存在时才生成，Android/iOS/Web 构建不受影响。
+    # 分层图标 + 1024 方形不透明单层图，供 AGC 上架检测；单层图保留原图形比例。
     ohos = FRONTEND / "ohos"
     if ohos.is_dir():
         print("\n📱 同步鸿蒙图标…")
-        save(
-            render(ICON_SVG, 512),
-            ohos / "AppScope" / "resources" / "base" / "media" / "app_icon.png",
-        )
-        save(
-            render(ICON_SVG, 144),
-            ohos / "entry" / "src" / "main" / "resources" / "base" / "media" / "icon.png",
-        )
+        app_media = ohos / "AppScope" / "resources" / "base" / "media"
+        entry_media = ohos / "entry" / "src" / "main" / "resources" / "base" / "media"
+        foreground = fit_ohos_safe_zone(glyph)
+        single_layer = compose(background, glyph).convert("RGB")
+        for media in (app_media, entry_media):
+            save(background, media / "background.png", opaque=True)
+            save(foreground, media / "foreground.png")
+            (media / "layered_image.json").write_text(OHOS_LAYERED_IMAGE, encoding="utf-8")
+        save(single_layer, app_media / "app_icon.png", opaque=True)
+        save(render(ICON_SVG, 144), entry_media / "startIcon.png")
+        legacy_icon = entry_media / "icon.png"
+        if legacy_icon.exists():
+            legacy_icon.unlink()
 
     print("\n✅ 图标 PNG 生成完成；接着执行 flutter_launcher_icons 铺到各平台")
 
