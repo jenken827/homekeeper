@@ -2029,4 +2029,55 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get pfmDisconnectMessage =>
       'After disconnecting, existing attachments stored in PFM cannot be read until you reconnect. Disconnect anyway?';
+
+  @override
+  String get privacyDialogTitle => 'Privacy Policy and User Agreement';
+
+  @override
+  String get privacyDialogIntro =>
+      'Please read and agree to the following documents before continuing:';
+
+  @override
+  String get privacyUserAgreement => 'User Agreement';
+
+  @override
+  String get privacyPolicy => 'Privacy Policy';
+
+  @override
+  String get privacyDialogHint =>
+      'We process necessary personal information only after you consent. You can review these documents on the About page at any time.';
+
+  @override
+  String get privacyAgree => 'Agree and continue';
+
+  @override
+  String get privacyDecline => 'Not now';
+
+  @override
+  String get privacyNoticePrefix =>
+      'By signing in, you acknowledge that you have read and agree to';
+
+  @override
+  String get privacyAnd => 'and';
+
+  @override
+  String get privacyRequiredHint =>
+      'You have not agreed to the privacy policy yet, so sign-in is unavailable. Please read and agree first.';
+
+  @override
+  String get privacyReviewAction => 'Review and agree';
+
+  @override
+  String get privacyOpenFailed =>
+      'Unable to open the legal document. Check your network or system browser.';
+
+  @override
+  String get privacySaveFailed =>
+      'Could not save your privacy consent. Please try again.';
+
+  @override
+  String get privacyViewDocument => 'Tap to view';
+
+  @override
+  String get privacyLoadFailed => 'Could not load the legal document';
 }

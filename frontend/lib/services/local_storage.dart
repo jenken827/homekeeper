@@ -34,6 +34,10 @@ class LocalStorage {
   static const String _sessionKey = 'session';
   // 后端服务器地址键
   static const String _serverUrlKey = 'server_url';
+  // 已同意的隐私政策版本键
+  static const String _privacyPolicyVersionKey = 'privacy_policy_version';
+  // 当前隐私政策版本；政策变更时递增以重新征求同意
+  static const int privacyPolicyVersion = 1;
 
   // 旧 Casdoor 体系遗留的键，启动时清理一次
   static const String _legacyCasdoorConfigKey = 'casdoorconfig';
@@ -65,6 +69,17 @@ class LocalStorage {
 
   /// 是否有可用的后端地址
   bool get isConfigured => effectiveServerUrl != null;
+
+  /// 用户是否已同意当前版本的隐私政策。
+  bool get hasAcceptedPrivacyPolicy {
+    final value = _settingsBox.get(_privacyPolicyVersionKey);
+    return value is int && value >= privacyPolicyVersion;
+  }
+
+  /// 记录用户已同意当前版本的隐私政策。
+  Future<void> acceptPrivacyPolicy() async {
+    await _settingsBox.put(_privacyPolicyVersionKey, privacyPolicyVersion);
+  }
 
   /// 检查用户是否已登录（token 过期视为未登录）
   bool get isLoggedIn {
@@ -202,7 +217,6 @@ class LocalStorage {
     await _box.put(_serverUrlKey, url);
   }
 
-
   /// 清除登录信息（退出登录）
   Future<void> clearLoginInfo() async {
     await _box.delete(_sessionKey);
@@ -215,9 +229,10 @@ class LocalStorage {
       return existing;
     }
     final rnd = Random.secure();
-    final id = List<int>.generate(16, (_) => rnd.nextInt(256))
-        .map((b) => b.toRadixString(16).padLeft(2, '0'))
-        .join();
+    final id = List<int>.generate(
+      16,
+      (_) => rnd.nextInt(256),
+    ).map((b) => b.toRadixString(16).padLeft(2, '0')).join();
     await _locationBox.put('device_id', id);
     return id;
   }

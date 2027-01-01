@@ -732,5 +732,20 @@
   "pfmOpenAuthPage": "Open PFM authorization page",
   "pfmCredentialsNote": "After disconnecting, no PFM credential is stored on this device. To fully revoke access, revoke the credential named homekeeper in PFM.",
   "pfmDisconnectTitle": "Disconnect PFM",
-  "pfmDisconnectMessage": "After disconnecting, existing attachments stored in PFM cannot be read until you reconnect. Disconnect anyway?"
+  "pfmDisconnectMessage": "After disconnecting, existing attachments stored in PFM cannot be read until you reconnect. Disconnect anyway?",
+  "privacyDialogTitle": "Privacy Policy and User Agreement",
+  "privacyDialogIntro": "Please read and agree to the following documents before continuing:",
+  "privacyUserAgreement": "User Agreement",
+  "privacyPolicy": "Privacy Policy",
+  "privacyDialogHint": "We process necessary personal information only after you consent. You can review these documents on the About page at any time.",
+  "privacyAgree": "Agree and continue",
+  "privacyDecline": "Not now",
+  "privacyNoticePrefix": "By signing in, you acknowledge that you have read and agree to",
+  "privacyAnd": "and",
+  "privacyRequiredHint": "You have not agreed to the privacy policy yet, so sign-in is unavailable. Please read and agree first.",
+  "privacyReviewAction": "Review and agree",
+  "privacyOpenFailed": "Unable to open the legal document. Check your network or system browser.",
+  "privacySaveFailed": "Could not save your privacy consent. Please try again.",
+  "privacyViewDocument": "Tap to view",
+  "privacyLoadFailed": "Could not load the legal document"
 }

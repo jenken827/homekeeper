@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:homekeeper/l10n/l10n.dart';
+import 'package:homekeeper/pages/legal/legal_document_page.dart';
+import 'package:homekeeper/utils/legal_links.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -60,9 +62,15 @@ class _AboutPageState extends State<AboutPage> {
       // 统一按打开失败提示，避免把平台异常直接暴露给用户。
     }
     if (!mounted || launched) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(al.aboutOpenSourceFailed)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(al.aboutOpenSourceFailed)));
+  }
+
+  Future<void> _openLegalDocument({
+    required String title,
+    required String assetPath,
+  }) async {
+    await openLegalDocument(context, title: title, assetPath: assetPath);
   }
 
   @override
@@ -176,6 +184,26 @@ class _AboutPageState extends State<AboutPage> {
             subtitle: _sourceCodeGitCodeLabel,
             onTap: () => _openSourceCode(_sourceCodeGitCodeUrl),
           ),
+          const Divider(height: 1, indent: 56),
+          _buildInfoTile(
+            icon: Icons.description_outlined,
+            title: al.privacyUserAgreement,
+            subtitle: al.privacyViewDocument,
+            onTap: () => _openLegalDocument(
+              title: al.privacyUserAgreement,
+              assetPath: LegalLinks.userAgreementAsset,
+            ),
+          ),
+          const Divider(height: 1, indent: 56),
+          _buildInfoTile(
+            icon: Icons.privacy_tip_outlined,
+            title: al.privacyPolicy,
+            subtitle: al.privacyViewDocument,
+            onTap: () => _openLegalDocument(
+              title: al.privacyPolicy,
+              assetPath: LegalLinks.privacyPolicyAsset,
+            ),
+          ),
         ],
       ),
     );
@@ -200,11 +228,7 @@ class _AboutPageState extends State<AboutPage> {
               color: colorScheme.primaryContainer,
               borderRadius: BorderRadius.circular(8),
             ),
-            child: Icon(
-              icon,
-              size: 18,
-              color: colorScheme.onPrimaryContainer,
-            ),
+            child: Icon(icon, size: 18, color: colorScheme.onPrimaryContainer),
           ),
           const SizedBox(width: 12),
           Expanded(

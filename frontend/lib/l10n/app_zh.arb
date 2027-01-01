@@ -773,5 +773,20 @@
   "pfmOpenAuthPage": "打开 PFM 授权页",
   "pfmCredentialsNote": "断开后本机不再保存 PFM 凭据；如要彻底收回权限，请到 PFM 的应用凭据页撤销名为 homekeeper 的凭据。",
   "pfmDisconnectTitle": "断开 PFM 绑定",
-  "pfmDisconnectMessage": "断开后，已存到 PFM 的旧附件将无法读取，直到重新连接。确定断开吗？"
+  "pfmDisconnectMessage": "断开后，已存到 PFM 的旧附件将无法读取，直到重新连接。确定断开吗？",
+  "privacyDialogTitle": "隐私政策与用户协议",
+  "privacyDialogIntro": "请仔细阅读并同意以下文件，以继续使用本应用：",
+  "privacyUserAgreement": "《用户协议》",
+  "privacyPolicy": "《隐私政策》",
+  "privacyDialogHint": "我们仅在您同意后处理必要的个人信息。您可以随时在“关于”页面查看相关文件。",
+  "privacyAgree": "同意并继续",
+  "privacyDecline": "暂不同意",
+  "privacyNoticePrefix": "登录即表示您已阅读并同意",
+  "privacyAnd": "和",
+  "privacyRequiredHint": "您尚未同意隐私政策，暂时无法登录。请先阅读并同意。",
+  "privacyReviewAction": "查看并同意",
+  "privacyOpenFailed": "无法打开法律文档，请检查网络或系统浏览器",
+  "privacySaveFailed": "无法保存隐私政策同意状态，请重试",
+  "privacyViewDocument": "点按查看",
+  "privacyLoadFailed": "无法加载法律文档"
 }

@@ -6,6 +6,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:homekeeper/api/server_repository.dart';
 import 'package:get_it/get_it.dart';
 import 'package:homekeeper/l10n/l10n.dart';
+import 'package:homekeeper/pages/legal/legal_document_page.dart';
+import 'package:homekeeper/utils/legal_links.dart';
+import 'package:homekeeper/widgets/privacy_consent_dialog.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../router/router.dart';
@@ -29,12 +32,52 @@ class _LoginPageState extends State<LoginPage> {
   bool _authLoaded = false;
   bool _oidcEnabled = false;
   bool _localLoginEnabled = true;
+  bool _privacyAccepted = false;
+  bool _privacyDialogShowing = false;
   int _oidcPollGeneration = 0;
 
   @override
   void initState() {
     super.initState();
-    _loadAuthConfig();
+    _privacyAccepted = _ls.hasAcceptedPrivacyPolicy;
+    if (_privacyAccepted) {
+      _loadAuthConfig();
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_requestPrivacyConsent());
+      });
+    }
+  }
+
+  /// 首次启动或尚未同意时弹出隐私政策与用户协议。
+  Future<void> _requestPrivacyConsent() async {
+    if (_privacyAccepted || _privacyDialogShowing) return;
+    _privacyDialogShowing = true;
+    bool accepted = false;
+    try {
+      accepted = await showPrivacyConsentDialog(context);
+    } finally {
+      _privacyDialogShowing = false;
+    }
+    if (!mounted) return;
+    if (!accepted) {
+      // 用户暂不同意：仍展示登录页，但禁用登录入口并保留提示。
+      setState(() => _authLoaded = true);
+      return;
+    }
+
+    try {
+      await _ls.acceptPrivacyPolicy();
+    } catch (_) {
+      if (!mounted) return;
+      final al = AppLocalizations.of(context)!;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(al.privacySaveFailed)));
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _privacyAccepted = true);
+    await _loadAuthConfig();
   }
 
   Future<void> _loadAuthConfig() async {
@@ -65,6 +108,10 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   Future<void> _handleLogin() async {
+    if (!_privacyAccepted) {
+      unawaited(_requestPrivacyConsent());
+      return;
+    }
     if (_isLoading) return;
 
     final al = AppLocalizations.of(context)!;
@@ -102,6 +149,10 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   Future<void> _handleOidcLogin() async {
+    if (!_privacyAccepted) {
+      unawaited(_requestPrivacyConsent());
+      return;
+    }
     if (_isLoading) return;
     final al = AppLocalizations.of(context)!;
     if (!_ls.isConfigured) {
@@ -239,7 +290,7 @@ class _LoginPageState extends State<LoginPage> {
                 if (ctx.mounted && mounted) {
                   context.read<ServerRepository>().setBaseUrl(url);
                   Navigator.pop(ctx);
-                  unawaited(_loadAuthConfig());
+                  if (_privacyAccepted) unawaited(_loadAuthConfig());
                   ScaffoldMessenger.of(
                     context,
                   ).showSnackBar(SnackBar(content: Text(al.serverConfigSaved)));
@@ -310,7 +361,9 @@ class _LoginPageState extends State<LoginPage> {
                   ] else ...[
                     if (_oidcEnabled) ...[
                       FilledButton.icon(
-                        onPressed: _isLoading ? null : _handleOidcLogin,
+                        onPressed: _isLoading || !_privacyAccepted
+                            ? null
+                            : _handleOidcLogin,
                         icon: _isLoading
                             ? SizedBox(
                                 width: 20,
@@ -348,7 +401,7 @@ class _LoginPageState extends State<LoginPage> {
                     if (_localLoginEnabled) ...[
                       TextFormField(
                         controller: _usernameController,
-                        enabled: !_isLoading,
+                        enabled: !_isLoading && _privacyAccepted,
                         textInputAction: TextInputAction.next,
                         autocorrect: false,
                         decoration: InputDecoration(
@@ -366,7 +419,7 @@ class _LoginPageState extends State<LoginPage> {
                       const SizedBox(height: 16),
                       TextFormField(
                         controller: _passwordController,
-                        enabled: !_isLoading,
+                        enabled: !_isLoading && _privacyAccepted,
                         obscureText: _obscurePassword,
                         textInputAction: TextInputAction.done,
                         onFieldSubmitted: (_) => _handleLogin(),
@@ -393,7 +446,9 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                       const SizedBox(height: 24),
                       FilledButton.icon(
-                        onPressed: _isLoading ? null : _handleLogin,
+                        onPressed: _isLoading || !_privacyAccepted
+                            ? null
+                            : _handleLogin,
                         icon: _isLoading
                             ? SizedBox(
                                 width: 20,
@@ -421,6 +476,14 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                     ],
                   ],
+                  const SizedBox(height: 16),
+                  if (!_privacyAccepted) ...[
+                    _PrivacyRequiredCard(
+                      onReview: () => unawaited(_requestPrivacyConsent()),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                  const _PrivacyNotice(),
                   const SizedBox(height: 16),
 
                   OutlinedButton.icon(
@@ -468,6 +531,106 @@ class _LoginPageState extends State<LoginPage> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _PrivacyRequiredCard extends StatelessWidget {
+  const _PrivacyRequiredCard({required this.onReview});
+
+  final VoidCallback onReview;
+
+  @override
+  Widget build(BuildContext context) {
+    final al = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: colorScheme.errorContainer,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        children: [
+          Text(
+            al.privacyRequiredHint,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: colorScheme.onErrorContainer,
+            ),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 4),
+          TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: colorScheme.onErrorContainer,
+            ),
+            onPressed: onReview,
+            child: Text(al.privacyReviewAction),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PrivacyNotice extends StatelessWidget {
+  const _PrivacyNotice();
+
+  @override
+  Widget build(BuildContext context) {
+    final al = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final style = theme.textTheme.bodySmall?.copyWith(
+      color: colorScheme.onSurfaceVariant,
+    );
+    return Column(
+      children: [
+        Text(al.privacyNoticePrefix, style: style, textAlign: TextAlign.center),
+        const SizedBox(height: 4),
+        Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            _LegalLinkButton(
+              label: al.privacyUserAgreement,
+              assetPath: LegalLinks.userAgreementAsset,
+            ),
+            Text(al.privacyAnd, style: style),
+            _LegalLinkButton(
+              label: al.privacyPolicy,
+              assetPath: LegalLinks.privacyPolicyAsset,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _LegalLinkButton extends StatelessWidget {
+  const _LegalLinkButton({required this.label, required this.assetPath});
+
+  final String label;
+  final String assetPath;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return TextButton(
+      style: TextButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        minimumSize: const Size(0, 32),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        visualDensity: VisualDensity.compact,
+        textStyle: theme.textTheme.bodySmall?.copyWith(
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      onPressed: () =>
+          openLegalDocument(context, title: label, assetPath: assetPath),
+      child: Text(label),
     );
   }
 }

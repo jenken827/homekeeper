@@ -1979,4 +1979,49 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get pfmDisconnectMessage => '断开后，已存到 PFM 的旧附件将无法读取，直到重新连接。确定断开吗？';
+
+  @override
+  String get privacyDialogTitle => '隐私政策与用户协议';
+
+  @override
+  String get privacyDialogIntro => '请仔细阅读并同意以下文件，以继续使用本应用：';
+
+  @override
+  String get privacyUserAgreement => '《用户协议》';
+
+  @override
+  String get privacyPolicy => '《隐私政策》';
+
+  @override
+  String get privacyDialogHint => '我们仅在您同意后处理必要的个人信息。您可以随时在“关于”页面查看相关文件。';
+
+  @override
+  String get privacyAgree => '同意并继续';
+
+  @override
+  String get privacyDecline => '暂不同意';
+
+  @override
+  String get privacyNoticePrefix => '登录即表示您已阅读并同意';
+
+  @override
+  String get privacyAnd => '和';
+
+  @override
+  String get privacyRequiredHint => '您尚未同意隐私政策，暂时无法登录。请先阅读并同意。';
+
+  @override
+  String get privacyReviewAction => '查看并同意';
+
+  @override
+  String get privacyOpenFailed => '无法打开法律文档，请检查网络或系统浏览器';
+
+  @override
+  String get privacySaveFailed => '无法保存隐私政策同意状态，请重试';
+
+  @override
+  String get privacyViewDocument => '点按查看';
+
+  @override
+  String get privacyLoadFailed => '无法加载法律文档';
 }
