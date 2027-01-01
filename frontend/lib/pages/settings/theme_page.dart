@@ -159,11 +159,11 @@ class ThemePage extends StatelessWidget {
         return GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            crossAxisSpacing: 16,
-            mainAxisSpacing: 16,
-            childAspectRatio: 1.5,
+          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+            maxCrossAxisExtent: 120,
+            mainAxisExtent: 82,
+            crossAxisSpacing: 10,
+            mainAxisSpacing: 10,
           ),
           itemCount: colorSchemes.length,
           itemBuilder: (context, index) {
@@ -209,6 +209,7 @@ class _ColorSchemeCard extends StatelessWidget {
     final tertiaryColor = colorScheme.tertiary;
 
     return Card(
+      margin: EdgeInsets.zero,
       elevation: isSelected ? 4 : 1,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(8),
@@ -254,12 +255,14 @@ class _ColorSchemeCard extends StatelessWidget {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.all(8.0),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
               child: Text(
                 _getSchemeDisplayName(scheme),
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                 ),
+                maxLines: 1,
+                softWrap: false,
                 overflow: TextOverflow.ellipsis,
               ),
             ),

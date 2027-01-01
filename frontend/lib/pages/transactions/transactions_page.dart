@@ -976,13 +976,6 @@ class _TxLeading extends StatelessWidget {
                 ? Icons.arrow_downward
                 : Icons.arrow_upward);
 
-    return SoftIconBadge(
-      icon: iconData,
-      color: isTransfer
-          ? Colors.blue
-          : isExpense
-              ? Colors.red
-              : Colors.green,
-    );
+    return SoftIconBadge(icon: iconData);
   }
 }

@@ -376,7 +376,6 @@ class _TransactionItemTile extends StatelessWidget {
       child: ListTile(
         leading: SoftIconBadge(
           icon: isExpense ? Icons.arrow_upward : Icons.arrow_downward,
-          color: isExpense ? Colors.red : Colors.green,
         ),
         title: Text(transaction.categoryName),
         subtitle: Text('${transaction.assetAccountName} ${transaction.note}'),
